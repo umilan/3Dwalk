@@ -81,11 +81,30 @@ export class TreePanel {
     return e ? e.inner.children : o.children;
   }
 
+  /**
+   * Default view of a newly loaded model: open the chain of folders down to the first level
+   * that holds a real object (mesh, points…), so you see parts instead of one collapsed row.
+   */
+  autoExpand(entry) {
+    let o = entry.wrapper;
+    for (let depth = 0; depth < 64; depth++) {
+      const kids = this.childrenOf(o);
+      if (!kids.length) return;
+      this.expanded.add(o);
+      if (kids.some((c) => c.isMesh || c.isPoints || c.isLine)) return; // reached real objects
+      const next = kids.find((c) => this.childrenOf(c).length);
+      if (!next) return;
+      o = next;
+    }
+  }
+
   render() {
     this.byId = new Map();
     const out = [];
     const entries = this.app.models.entries;
     if (!entries.length) { this.list.innerHTML = '<div class="empty">No model loaded.</div>'; return; }
+    this.autoExpanded ||= new WeakSet();
+    for (const e of entries) if (!this.autoExpanded.has(e)) { this.autoExpanded.add(e); this.autoExpand(e); }
     if (this.query) {
       let count = 0;
       for (const e of entries) {
