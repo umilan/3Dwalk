@@ -11,11 +11,13 @@ Walk through 3D models and point clouds in the browser — desktop and phone. Dr
 - **Loading:** drag & drop files, several files at once, whole folders or ZIP archives (e.g. OBJ + MTL + textures). Also the open button, or `?model=URL`.
 - **Walking:** capsule collision against the real geometry (BVH), gravity, jumping, stairs and ramps. For point clouds the ground is estimated from the points. Optional virtual ground plane under the model.
 - **Fly mode and no-clip, orbit overview, respawn.**
-- **Drop-in figure:** drag the little figure from the toolbar onto the model (like Street View in Google Maps) to start walking there.
+- **Drop-in figure:** drag the little figure from the top-right controls onto the model (like Street View in Google Maps) to start walking there.
 - **Size detection:** units are read from file metadata (glTF, FBX `UnitScaleFactor`, USD `metersPerUnit`, Collada `<unit>`, 3MF `unit`, LAS GeoTIFF/WKT units). Without metadata the app guesses from:
   - floor-to-ceiling heights (≈ 2.6 m),
   - named objects (door, chair, table, car, person, wall…),
   - the most plausible overall size.
+
+  **Real-size check:** even when the file states a unit, the same clues are used to check it. Exporters often get it wrong by exactly ×10, ×100 or ×1000, e.g. a "metres" USDZ that is really in centimetres, which makes a house look 16 cm big. When the clues clearly disagree, the size is corrected by that factor and a warning says why. Reset scale returns to this corrected size.
 
   It shows what it detected and why, with a confidence label.
 - **Manual scale:** unit dropdown, extra scale factor, up-axis switch. The **measure tool** lets you click two points and type the real length to rescale the model.

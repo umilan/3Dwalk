@@ -29,6 +29,27 @@ function snapUnit(mpu, tol = 0.3) {
   return bestErr < Math.log(1 + tol) ? best : null;
 }
 
+/**
+ * Snap an estimate to a standard unit, or to a power of ten (exporters often get the unit wrong by
+ * exactly ×10 / ×100 / ×1000, e.g. a "metres" file that is really in centimetres).
+ */
+function snapMpu(est, tol = 0.35) {
+  const cands = [...UNITS.map((u) => ({ mpu: u.mpu, label: u.label }))];
+  for (let k = -4; k <= 4; k++) {
+    const mpu = 10 ** k;
+    if (!cands.some((c) => Math.abs(c.mpu - mpu) / mpu < 1e-9)) cands.push({ mpu, label: `1 unit = ${unitLabel(mpu)}` });
+  }
+  let best = null, bestErr = Infinity;
+  for (const c of cands) {
+    const err = Math.abs(Math.log(est / c.mpu));
+    if (err < bestErr) { bestErr = err; best = c; }
+  }
+  return bestErr < Math.log(1 + tol) ? best : null;
+}
+
+// Names that only appear in buildings / architectural scenes (any language we know).
+const BUILDING_WORDS = /\b(walls?|floors?|roofs?|ceiling|stairs?|steps|room|house|building|garage|terrace|balcony|facade|attic|basement|slab|beam|column|stena|steny|stěna|podlaha|strop|krov|strecha|střecha|schody|izba|pokoj|dom|dům|chata|chatka|garaz|garáž|terasa|balkon|fasada|fasáda|podkrovie|podkroví|podzemie|suteren|wand|boden|dach|decke|treppe|zimmer|haus)\b/i;
+
 // Typical heights (metres) of named things.
 const NAME_CUES = [
   [/\b(door|doors|dvere|dveře|tür)\b/i, 2.05],
@@ -40,7 +61,7 @@ const NAME_CUES = [
   [/\b(fridge|refrigerator)\b/i, 1.8],
   [/\b(car|auto|vehicle)\b/i, 1.5],
   [/\b(person|human|man|woman|character|body|figure)\b/i, 1.75],
-  [/\b(wall|walls|stena|stěna|wand)\b/i, 2.7],
+  [/\b(wall|walls|stena|stěna|steny|wand)\b/i, 2.7],
   [/\b(bathtub|bath|vana)\b/i, 0.58],
   [/\b(bottle|flasa|fľaša)\b/i, 0.28],
   [/\b(mug|cup|hrnek|hrnček)\b/i, 0.1],
@@ -132,6 +153,52 @@ function ceilingCue(root) {
   return { h: best.h, mpu: 2.6 / best.h };
 }
 
+/**
+ * Visual evidence for the real size, independent of metadata. Returns { mpu, why, strong } or null.
+ * strong = good enough to overrule metadata that said otherwise.
+ */
+function visualEstimate(root, maxDim) {
+  const ceil = ceilingCue(root);
+  if (ceil) return { mpu: ceil.mpu, why: `floor-to-ceiling height ${+ceil.h.toPrecision(3)} units ≈ 2.6 m`, strong: true };
+  const names = nameCues(root);
+  if (names.length >= 2) {
+    const sorted = names.map((n) => n.mpu).sort((p, q) => p - q);
+    const med = sorted[Math.floor(sorted.length / 2)];
+    const agree = names.filter((n) => Math.abs(Math.log(n.mpu / med)) < Math.log(2)).length;
+    if (agree >= 2) return { mpu: med, why: `named objects (${names.find((n) => Math.abs(Math.log(n.mpu / med)) < Math.log(2)).why}, +${agree - 1} more)`, strong: true };
+  }
+  // A building (named walls, floors, roof…) is somewhere between a few metres and a few hundred.
+  let building = 0;
+  root.traverse((o) => { if (o.name && BUILDING_WORDS.test(o.name.replace(/[_\-.]+/g, ' '))) building++; });
+  if (building >= 3) return { mpu: 20 / maxDim, why: `${building} building parts (walls, floors, roof…), a building is ~5–200 m`, strong: false, range: [5, 200] };
+  return null;
+}
+
+/** If the model clearly does not look its metadata size, return a corrected detection result. */
+function crossCheck(root, maxDim, meta) {
+  const v = visualEstimate(root, maxDim);
+  if (!v) return null;
+  const off = v.mpu / meta.mpu;
+  if (v.range) {
+    // weak cue: only act when the metadata size is far outside what a building can be
+    const s = maxDim * meta.mpu;
+    if (s >= v.range[0] / 3 && s <= v.range[1] * 3) return null;
+  } else if (Math.abs(Math.log(off)) < Math.log(4)) {
+    return null; // agrees well enough
+  }
+  if (!v.strong && meta.mpuConfidence === 'high' && !v.range) return null;
+  // the fix is usually an exact factor of the metadata unit: ×10, ×100, ×1000, inch↔cm…
+  const k = Math.round(Math.log10(off));
+  let mpu = meta.mpu * 10 ** k;
+  if (!v.range) { const u = snapMpu(v.mpu, 0.6); if (u && Math.abs(Math.log(u.mpu / v.mpu)) < Math.abs(Math.log(mpu / v.mpu))) mpu = u.mpu; }
+  if (Math.abs(Math.log(mpu / meta.mpu)) < 1e-6) return null;
+  const f = mpu / meta.mpu;
+  return {
+    mpu, confidence: v.strong ? 'medium' : 'low', method: 'corrected',
+    source: `File said ${unitLabel(meta.mpu)} per unit, but ${v.why} → size ×${f >= 1 ? +f.toPrecision(3) : '1/' + +(1 / f).toPrecision(3)}`,
+  };
+}
+
 /** Pick the unit that gives the most plausible overall size. */
 function plausibility(maxDim, isPoints, hint) {
   let best = null;
@@ -162,7 +229,10 @@ export function detectScale(root, metas = []) {
   if (meta) {
     const s = maxDim * meta.mpu;
     if (s > 0.005 && s < 50_000) {
-      return { mpu: meta.mpu, source: meta.mpuSource, confidence: meta.mpuConfidence || 'high', method: 'metadata' };
+      const res = { mpu: meta.mpu, source: meta.mpuSource, confidence: meta.mpuConfidence || 'high', method: 'metadata' };
+      // Real-size check: exporters often write the wrong unit. Cross-check with what the model looks like.
+      const fixed = isPoints ? null : crossCheck(root, maxDim, meta);
+      return fixed || res;
     }
   }
 
@@ -170,7 +240,7 @@ export function detectScale(root, metas = []) {
   if (!isPoints) {
     const ceil = ceilingCue(root);
     if (ceil) {
-      const u = snapUnit(ceil.mpu, 0.25);
+      const u = snapUnit(ceil.mpu, 0.25) || snapMpu(ceil.mpu, 0.25);
       if (u) {
         return {
           mpu: u.mpu, confidence: 'medium', method: 'ceiling',
@@ -182,7 +252,7 @@ export function detectScale(root, metas = []) {
     if (names.length) {
       const sorted = names.map((n) => n.mpu).sort((p, q) => p - q);
       const med = sorted[Math.floor(sorted.length / 2)];
-      const u = snapUnit(med, 0.4);
+      const u = snapUnit(med, 0.4) || snapMpu(med, 0.4);
       if (u) {
         const ex = names.find((n) => snapUnit(n.mpu, 0.4) === u) || names[0];
         return {

@@ -759,7 +759,7 @@ class App {
     this.session.changed();
     if (opts.quiet) { this.updateHud(); return true; }
     const d = entry.detected;
-    this.toast(`Units: 1 unit = ${unitLabel(d.mpu)} — ${d.source}`, d.confidence === 'low' ? 'warn' : '', 6000);
+    this.toast(`Units: 1 unit = ${unitLabel(d.mpu)} — ${d.source}`, d.confidence === 'low' || d.method === 'corrected' ? 'warn' : '', d.method === 'corrected' ? 9000 : 6000);
     if (entry.decimated) this.toast(`Large point cloud: showing ${entry.stats.points.toLocaleString()} of ${entry.totalPoints.toLocaleString()} points (see Settings)`, 'warn', 6000);
     this.updateHud();
     return true;
