@@ -136,7 +136,7 @@ export class TreePanel {
     const cls = ['tnode'];
     if (o === this.selected) cls.push('selected');
     if (!effectiveVisible(o)) cls.push('hidden-obj');
-    const caret = `<span class="tcaret ${leaf ? 'leaf' : ''}">${open ? '▾' : '▸'}</span>`;
+    const caret = `<span class="tcaret ${leaf ? 'leaf' : ''} ${open ? 'open' : ''}">${icon('chevron')}</span>`;
     if (!o.visible) cls.push('own-hidden');
     const eye = `<span class="teye" title="${o.visible ? 'Hide' : 'Show'}" role="button" aria-label="${o.visible ? 'Hide' : 'Show'}">${icon(o.visible ? 'eye' : 'eyeOff')}</span>`;
     const t = typeLabel(o);
