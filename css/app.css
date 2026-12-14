@@ -237,7 +237,9 @@ select:focus, input:focus { outline: none; border-color: var(--accent); }
 input[type="number"] { width: 96px; }
 
 /* Model cards */
-.model-card { padding: 16px; margin-bottom: 16px; border: var(--border); border-radius: var(--radius); background: rgba(0, 0, 0, 0.16); }
+/* model settings sit directly in the panel (no box); several models are split by a line */
+.model-card { padding: 0; margin-bottom: 8px; border: 0; background: none; }
+.model-card + .model-card { border-top: var(--border); padding-top: 16px; margin-top: 8px; }
 .model-card h3 { margin: 0 0 4px; font-size: 14px; word-break: break-all; }
 .model-card .meta { color: var(--text-dim); font-size: 12px; margin-bottom: 8px; }
 .detect { padding: 8px; margin-bottom: 8px; border-radius: var(--radius); background: var(--surface-hover); font-size: 12px; }
