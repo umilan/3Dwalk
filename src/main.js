@@ -190,6 +190,14 @@ class App {
     if (!on) document.body.classList.remove('panning');
   }
 
+  /** The default tool: Select in the 3D view. `frame` frames all models, otherwise keeps the camera. */
+  enterSelectMode(frame = true) {
+    this.setTool(null);
+    if (!this.mode.orbit) this.setOrbit(true, frame);
+    else if (frame) this.fitView(null);
+    this.updateHud();
+  }
+
   get selectMode() { return this.tool === 'pick' || (this.mode.orbit && !this.tool); }
 
   /** Eye height of the person, in metres (settings eye height × person scale). */
@@ -224,7 +232,16 @@ class App {
   setMode(m) {
     if (!this.models.entries.length) return;
     if (m === 'orbit') { if (!this.mode.orbit) this.setOrbit(true); return; }
-    if (this.mode.orbit) this.setOrbit(false);
+    if (this.mode.orbit) {
+      this.setOrbit(false);
+      // first walk after loading: start at the model's spawn point, not from the overview camera
+      if (this.walkFromSpawn && this.spawnPose) {
+        const sp = this.spawnPose;
+        this.player.place(sp.feet); this.player.velocity.set(0, 0, 0);
+        this.yaw = sp.yaw; this.pitch = sp.pitch; this.eyeY = null;
+      }
+    }
+    this.walkFromSpawn = false;
     this.mode.fly = m === 'fly';
     if (!this.mode.fly) this.mode.noclip = false;
     this.updateHud();
@@ -680,6 +697,8 @@ class App {
     await this.rebuildCollider(true);
     clearTimeout(this._colTimer);
     this.respawn(entry);
+    // start in select mode (the 3D view, framed on the model); drag the pegman or press Shift+2 to walk
+    if (!opts.quiet) { this.enterSelectMode(true); this.walkFromSpawn = true; }
     this.session.changed();
     if (opts.quiet) { this.updateHud(); return true; }
     const d = entry.detected;
@@ -841,6 +860,7 @@ class App {
     this.mode.fly = false; this.mode.noclip = false;
     if (sp.lookAt) this.lookAt(sp.lookAt, sp.feet.clone().setY(sp.feet.y + this.eyeHeight));
     else { this.pitch = 0; }
+    this.spawnPose = { feet: sp.feet.clone(), yaw: this.yaw, pitch: this.pitch };
     // very large scenes: start faster
     const size = box.getSize(new THREE.Vector3());
     this.speedMult = Math.max(size.x, size.z) > 500 ? 4 : 1;

@@ -184,6 +184,8 @@ export class Session {
     }
     if (!ok) return false;
     if (state.view) app.applyView(state.view);
+    // the app always opens with the Select tool; a saved walk/fly view keeps its camera position
+    app.enterSelectMode(!state.view);
     app.toast(`Restored your last session (${sources.map((s) => s.name).join(', ')})`, '', 3500);
     this.saveSources();
     return true;
