@@ -621,6 +621,7 @@ class App {
         <tr><td>hold ${k('Space')} + drag</td><td>3D view: pan (like Figma); right-drag pans too</td></tr>
         <tr><td>${k('T')} · ${k('P')}</td><td>Model panel (file, Info, Layers) · properties panel (drag their inner edge to resize; also in the ⋯ menu of the bottom bar)</td></tr>
         <tr><td>${k('⌘')}+${k('\\')} (Ctrl+${k('\\')})</td><td>Hide / show both panels</td></tr>
+        <tr><td>${k('⌘')}+${k('Shift')}+${k('H')}</td><td>Hide / show the selected object</td></tr>
         <tr><td>Click (walking)</td><td>Select object at crosshair</td></tr>
         <tr><td>${k('A')}</td><td>Select mode only: fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left.</td></tr>
         <tr><td>trackpad pinch</td><td>While walking or flying: person scale (spread = bigger, pinch = smaller). Reset in Settings.</td></tr>
@@ -745,7 +746,7 @@ class App {
       <div class="row"><label title="Centre of the bounding box (x, y, z)">Centre</label><span class="val">${f(c.x)}, ${f(c.y)}, ${f(c.z)} m</span></div>
       ${meshes ? `<div class="row"><label>Meshes</label><span class="val">${meshes.toLocaleString()} · ${Math.round(tris).toLocaleString()} tris</span></div>` : ''}
       ${pts ? `<div class="row"><label>Points</label><span class="val">${pts.toLocaleString()}</span></div>` : ''}
-      <div class="row"><label for="sel-vis">Visible</label><input id="sel-vis" type="checkbox" ${o.visible ? 'checked' : ''}></div>
+      <div class="row"><label for="sel-vis">Visible</label><input id="sel-vis" type="checkbox" title="⌘+Shift+H" ${o.visible ? 'checked' : ''}></div>
       <div class="btn-row">
         <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>
         <button class="btn small" data-s="fly">Fly to</button>
@@ -1194,6 +1195,13 @@ class App {
         case 'settings': this.toggleRightTab('settings'); break;
         case 'measure': this.setTool(this.tool === 'measure' ? null : 'measure'); break;
         case 'grid': setSetting('grid', !settings.grid); break;
+        case 'toggleSelVisible': {
+          const o = this.tree.selected;
+          if (!o) { this.toast('Select an object to hide or show it', '', 1500); break; }
+          this.tree.setVisible(o, !o.visible);
+          this.toast(`${o.visible ? 'Shown' : 'Hidden'}: ${o.name || 'object'}`, '', 1200);
+          break;
+        }
         case 'speedUp': this.changeSpeed(1); break;
         case 'speedDown': this.changeSpeed(-1); break;
         case 'escape':

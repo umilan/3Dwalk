@@ -65,6 +65,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | trackpad pinch | while walking or flying: person scale, so you become a giant or an ant (eye height, body, step, jump and speed scale together) |
 | M | measure tool |
 | G · ⌘+' (Ctrl+') | ground grid on/off |
+| ⌘+Shift+H (Ctrl+Shift+H) | hide / show the selected object |
 | H | help |
 
 ## Hosting

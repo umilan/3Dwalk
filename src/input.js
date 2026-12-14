@@ -44,6 +44,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', 'grid');
         return;
       }
+      // Cmd+Shift+H (Ctrl+Shift+H) hides / shows the selected object, like Figma
+      if (e.code === 'KeyH' && e.shiftKey && (e.metaKey || e.ctrlKey) && !isTyping(e)) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', 'toggleSelVisible');
+        return;
+      }
       if (isTyping(e) || e.ctrlKey && e.code !== 'ControlLeft' || e.metaKey) return;
       const code = e.code;
       // Shift+1 / 2 / 3: orbit (3D view) / walk / fly
