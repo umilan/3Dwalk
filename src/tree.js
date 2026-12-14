@@ -29,7 +29,8 @@ export class TreePanel {
 
     this.list.addEventListener('click', (ev) => {
       const row = ev.target.closest('.tnode');
-      if (!row) return;
+      // click on the empty area below the rows: deselect
+      if (!row) { if (this.selected && !ev.target.closest('.empty')) this.select(null); return; }
       const obj = this.byId.get(+row.dataset.id);
       if (!obj) return;
       if (ev.target.closest('.tcaret')) {

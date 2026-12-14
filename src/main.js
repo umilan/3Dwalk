@@ -945,6 +945,7 @@ class App {
           if (!$('#more-menu').hidden) this.showMoreMenu(false);
           else if (this.pegman.armed) this.pegman.setArmed(false);
           else if (this.tool) this.setTool(null);
+          else if (this.tree.selected && this.selectMode) this.tree.select(null);
           else if (this.narrow && (this.leftOpen || this.rightOpen)) { this.setLeft(false); this.setRight(false); }
           break;
       }
@@ -962,11 +963,18 @@ class App {
       const tool = this.tool || (this.mode.orbit ? 'pick' : null);
       if (tool) {
         const hit = this.pick(info.center ? null : info);
-        if (!hit) { if (tool === 'pick' && this.tree.selected) this.tree.select(null); else this.toast('Nothing there', '', 1200); return; }
+        if (!hit) {
+          // clicked on the background: deselect (measure also tells you nothing was hit)
+          if (this.tree.selected) this.tree.select(null);
+          if (tool === 'measure') this.toast('Nothing there', '', 1200);
+          return;
+        }
         if (this.tool === 'measure') this.measure.add(hit);
         else if (tool === 'pick') { this.setLeft(true, 'layers'); this.tree.select(hit.object, true); }
         return;
       }
+      // walking/flying: a click on the background (sky) also deselects
+      if (!info.center && this.tree.selected && !this.pick(info)) this.tree.select(null);
       if (info.type === 'mouse' && info.button === 0 && this.models.entries.length) inp.requestLock();
     });
     // Gyro on touch devices needs a user gesture on iOS: retry on first touch if it was enabled before.
