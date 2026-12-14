@@ -42,7 +42,8 @@ export class Input extends EventTarget {
           this.emit('action', 'jump');
         }
         const map = { KeyF: 'toggleFly', KeyN: 'toggleNoclip', KeyO: 'toggleOrbit', KeyR: 'respawn', KeyT: 'tree',
-          KeyM: 'measure', KeyH: 'help', KeyX: 'pickCenter', KeyG: 'grid', Escape: 'escape', Backquote: 'settings' };
+          KeyM: 'measure', KeyH: 'help', KeyX: 'pickCenter', KeyG: 'grid', Escape: 'escape', Backquote: 'settings',
+          KeyP: 'props', Backslash: 'togglePanels' };
         if (map[code]) this.emit('action', map[code]);
         if (code === 'Equal' || code === 'NumpadAdd') this.emit('action', 'speedUp');
         if (code === 'Minus' || code === 'NumpadSubtract') this.emit('action', 'speedDown');

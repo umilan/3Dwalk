@@ -15,7 +15,7 @@ export class MeasureTool {
     this.label.className = 'measure-label';
     this.label.style.position = 'absolute';
     this.label.hidden = true;
-    document.getElementById('app').appendChild(this.label);
+    document.getElementById('stage').appendChild(this.label);
     this.markerMat = new THREE.MeshBasicMaterial({ color: 0xffcc33, depthTest: false });
     this.lineMat = new THREE.LineBasicMaterial({ color: 0xffcc33, depthTest: false });
   }

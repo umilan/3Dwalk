@@ -19,6 +19,7 @@ Walk through 3D models and point clouds in the browser — desktop and phone. Dr
 
   It shows what it detected and why, with a confidence label.
 - **Manual scale:** unit dropdown, extra scale factor, up-axis switch. The **measure tool** lets you click two points and type the real length to rescale the model.
+- **Figma-style layout:** layers (object tree) on the left, properties on the right (Design: selected object and models · Settings · Help), tools in a bar at the bottom. On phones the panels slide over the view and the tool bar sits at the top.
 - **Object tree:** the model's hierarchy with show/hide, search, isolate, fly-to, and picking objects in the view. Hidden parts also stop colliding.
 - **Mobile:** joystick + drag look, Jump / Fly / Run buttons, optional gyroscope look, fullscreen, can be installed to the home screen (PWA manifest).
 - **Settings** are saved in the browser: speeds, eye height, sensitivity, invert Y, lighting presets, grid, point size…
@@ -39,9 +40,11 @@ Files are read locally in the browser; nothing is uploaded.
 | mouse wheel, + / − | change speed |
 | N | no-clip |
 | O | orbit overview |
-| figure icon (toolbar) | drag onto the model to walk from that spot (or click it, then click the model) |
+| figure icon (bottom tool bar) | drag onto the model to walk from that spot (or click it, then click the model) |
 | R | back to start point |
-| T | object tree |
+| T | layers panel (left) |
+| P | properties panel (right) |
+| \\ | hide / show both panels |
 | X | select object at crosshair |
 | M | measure tool |
 | G | grid |

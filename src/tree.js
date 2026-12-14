@@ -15,15 +15,9 @@ export class TreePanel {
     el.innerHTML = `
       <div class="tree-tools">
         <input type="search" placeholder="Search objects…" aria-label="Search objects">
-        <button class="btn small" data-a="expand" title="Expand all top levels">Expand</button>
+        <button class="btn small" data-a="expand" title="Expand the top levels">Expand</button>
       </div>
-      <div class="tree" role="tree"></div>
-      <div class="tree-actions">
-        <button class="btn small" data-a="fly">Fly to</button>
-        <button class="btn small" data-a="isolate">Isolate</button>
-        <button class="btn small" data-a="hide">Hide</button>
-        <button class="btn small" data-a="showall">Show all</button>
-      </div>`;
+      <div class="tree" role="tree"></div>`;
     this.list = el.querySelector('.tree');
     this.search = el.querySelector('input');
     this.search.addEventListener('input', () => { this.query = this.search.value.trim().toLowerCase(); this.render(); });
@@ -32,10 +26,6 @@ export class TreePanel {
       for (const e of app.models.entries) walk(e.wrapper, 0);
       this.render();
     };
-    el.querySelector('[data-a="fly"]').onclick = () => this.selected && app.flyTo(this.selected);
-    el.querySelector('[data-a="isolate"]').onclick = () => this.selected && this.isolate(this.selected);
-    el.querySelector('[data-a="hide"]').onclick = () => this.selected && this.setVisible(this.selected, false);
-    el.querySelector('[data-a="showall"]').onclick = () => this.showAll();
 
     this.list.addEventListener('click', (ev) => {
       const row = ev.target.closest('.tnode');
@@ -120,6 +110,7 @@ export class TreePanel {
     o.visible = v;
     this.render();
     this.app.onVisibilityChanged();
+    this.app.renderDesign?.();
   }
 
   isolate(target) {
@@ -132,12 +123,14 @@ export class TreePanel {
     for (let p = target; p; p = p.parent) p.visible = true;
     this.render();
     this.app.onVisibilityChanged();
+    this.app.renderDesign?.();
   }
 
   showAll() {
     for (const e of this.app.models.entries) e.wrapper.traverse((o) => { o.visible = true; });
     this.render();
     this.app.onVisibilityChanged();
+    this.app.renderDesign?.();
   }
 
   select(o, reveal = false) {
@@ -150,6 +143,7 @@ export class TreePanel {
       }
     } else this.highlight.visible = false;
     this.render();
+    this.app.renderDesign?.();
     if (o && reveal) this.list.querySelector('.tnode.selected')?.scrollIntoView({ block: 'center' });
   }
 

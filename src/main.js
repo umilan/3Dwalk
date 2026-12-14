@@ -38,7 +38,7 @@ class App {
     this.orbit.enabled = false;
     this.orbit.enableDamping = true;
 
-    this.tree = new TreePanel($('#tab-tree'), this);
+    this.tree = new TreePanel($('#layers'), this);
     this.measure = new MeasureTool(this);
 
     this.buildToolbar();
@@ -47,12 +47,13 @@ class App {
     this.bindInput();
     this.renderSettings();
     this.renderHelp();
-    this.renderModels();
+    this.renderDesign();
+    this.initPanels();
     this.updateHud();
 
     this.models.addEventListener('change', (e) => {
       if (e.detail.geometry) this.scheduleColliderRebuild();
-      this.renderModels();
+      this.renderDesign();
       this.tree.render();
       this.tree.refreshHighlight();
       this.updateSceneExtents();
@@ -73,18 +74,18 @@ class App {
   buildToolbar() {
     const tb = $('#toolbar');
     const items = [
-      ['open', 'open', 'Open files…'],
+      ['open', 'open', 'Open files… (or drop files anywhere)'],
       ['sep'],
-      ['models', 'models', 'Models & scale', 'desk'],
-      ['tree', 'tree', 'Object tree (T)'],
-      ['pick', 'pick', 'Pick object in view (X)'],
+      ['pick', 'pick', 'Select object in view (X)'],
       ['measure', 'measure', 'Measure / rescale (M)'],
-      ['sep'],
       ['pegman', 'pegman', 'Drag onto the model to walk there (or click, then click the model)'],
+      ['sep'],
+      ['walk', 'walk', 'Walk', 'desk'],
+      ['fly', 'fly', 'Fly (F)', 'desk'],
       ['orbit', 'orbit', 'Orbit overview (O)'],
-      ['fly', 'fly', 'Fly mode (F)', 'desk'],
-      ['settings', 'settings', 'Settings'],
-      ['help', 'help', 'Help (H)', 'desk'],
+      ['sep'],
+      ['layers', 'tree', 'Layers panel (T)'],
+      ['props', 'sliders', 'Properties panel (P)'],
       ['fullscreen', 'fullscreen', 'Fullscreen'],
     ];
     for (const [id, ic, title, only] of items) {
@@ -97,22 +98,34 @@ class App {
       if (id !== 'pegman') b.onclick = () => this.toolbarAction(id);
       tb.appendChild(b);
     }
-    $('#panel-close').innerHTML = icon('close');
+    $('#left-close').innerHTML = icon('close');
+    $('#right-close').innerHTML = icon('close');
   }
 
   toolbarAction(id) {
     switch (id) {
       case 'open': $('#file-input').click(); break;
-      case 'models': case 'tree': case 'settings': case 'help': this.togglePanel(id); break;
+      case 'layers': this.setLeft(!this.leftOpen); break;
+      case 'props': this.setRight(!this.rightOpen); break;
       case 'pick': this.setTool(this.tool === 'pick' ? null : 'pick'); break;
       case 'measure': this.setTool(this.tool === 'measure' ? null : 'measure'); break;
-      case 'orbit': this.setOrbit(!this.mode.orbit); break;
-      case 'fly': this.toggleFly(); break;
+      case 'walk': this.setMode('walk'); break;
+      case 'fly': this.setMode('fly'); break;
+      case 'orbit': this.setMode(this.mode.orbit ? 'walk' : 'orbit'); break;
       case 'fullscreen':
         if (document.fullscreenElement) document.exitFullscreen();
         else document.documentElement.requestFullscreen?.().catch(() => {});
         break;
     }
+  }
+
+  setMode(m) {
+    if (!this.models.entries.length) return;
+    if (m === 'orbit') { if (!this.mode.orbit) this.setOrbit(true); return; }
+    if (this.mode.orbit) this.setOrbit(false);
+    this.mode.fly = m === 'fly';
+    if (!this.mode.fly) this.mode.noclip = false;
+    this.updateHud();
   }
 
   bindUI() {
@@ -123,8 +136,9 @@ class App {
     });
     $('#welcome-open').onclick = () => $('#file-input').click();
     $('#welcome-demo').onclick = () => this.loadDemo();
-    $('#panel-close').onclick = () => this.closePanel();
-    for (const b of document.querySelectorAll('#panel-tabs button')) b.onclick = () => this.openPanel(b.dataset.tab);
+    $('#left-close').onclick = () => this.setLeft(false);
+    $('#right-close').onclick = () => this.setRight(false);
+    for (const b of document.querySelectorAll('#panel-tabs button')) b.onclick = () => this.setRight(true, b.dataset.tab);
 
     // Drag & drop anywhere
     let depth = 0;
@@ -143,25 +157,51 @@ class App {
     });
   }
 
-  openPanel(tab) {
-    $('#panel').hidden = false;
-    this.panelTab = tab;
-    for (const b of document.querySelectorAll('#panel-tabs button')) b.classList.toggle('active', b.dataset.tab === tab);
-    for (const s of document.querySelectorAll('#panel .tab')) s.classList.toggle('active', s.id === `tab-${tab}`);
-    if (tab === 'tree') this.tree.render();
-    if (tab === 'models') this.renderModels();
-    this.input.exitLock();
+  // Panels: layers on the left, properties (design / settings / help) on the right, like Figma.
+  get narrow() { return window.innerWidth <= 900; }
+
+  initPanels() {
+    this.rightTab = 'design';
+    const wide = !this.narrow && !isTouch;
+    this.setLeft(wide && settings.leftPanel, false);
+    this.setRight(wide && settings.rightPanel, 'design', false);
+  }
+
+  setLeft(open, remember = true) {
+    this.leftOpen = open;
+    $('#left-panel').hidden = !open;
+    if (open) { this.tree.render(); if (this.narrow) this.setRight(false, null, false); this.input.exitLock(); }
+    if (remember && !this.narrow) setSetting('leftPanel', open);
     this.updateToolbarState();
   }
-  closePanel() { $('#panel').hidden = true; this.panelTab = null; this.updateToolbarState(); }
-  togglePanel(tab) { if (!$('#panel').hidden && this.panelTab === tab) this.closePanel(); else this.openPanel(tab); }
+
+  setRight(open, tab = null, remember = true) {
+    this.rightOpen = open;
+    if (tab) this.rightTab = tab;
+    $('#right-panel').hidden = !open;
+    for (const b of document.querySelectorAll('#panel-tabs button')) b.classList.toggle('active', b.dataset.tab === this.rightTab);
+    for (const sct of document.querySelectorAll('#right-panel .tab')) sct.classList.toggle('active', sct.id === `tab-${this.rightTab}`);
+    if (open) {
+      if (this.rightTab === 'design') this.renderDesign();
+      if (this.narrow) this.setLeft(false, false);
+      this.input.exitLock();
+    }
+    if (remember && !this.narrow) setSetting('rightPanel', open);
+    this.updateToolbarState();
+  }
+
+  /** Open the right panel on a tab, or close it if that tab is already showing. */
+  toggleRightTab(tab) {
+    if (this.rightOpen && this.rightTab === tab) this.setRight(false); else this.setRight(true, tab);
+  }
 
   updateToolbarState() {
-    const panelOpen = !$('#panel').hidden;
     for (const b of document.querySelectorAll('#toolbar .icon-btn')) {
       const id = b.dataset.id;
       let on = false;
-      if (['models', 'tree', 'settings', 'help'].includes(id)) on = panelOpen && this.panelTab === id;
+      if (id === 'layers') on = this.leftOpen;
+      if (id === 'props') on = this.rightOpen;
+      if (id === 'walk') on = !this.mode.orbit && !this.mode.fly;
       if (id === 'pick' || id === 'measure') on = this.tool === id;
       if (id === 'orbit') on = this.mode.orbit;
       if (id === 'fly') on = this.mode.fly && !this.mode.orbit;
@@ -187,10 +227,7 @@ class App {
   doneLoading() { $('#loading').hidden = true; }
 
   updateHud() {
-    const chip = $('#mode-chip');
-    const m = this.mode.orbit ? 'orbit' : this.mode.noclip ? 'noclip' : this.mode.fly ? 'fly' : 'walk';
-    chip.textContent = m.toUpperCase();
-    chip.className = `chip ${m}`;
+    $('#mode-chip').hidden = !this.mode.noclip || this.mode.orbit;
     const sc = $('#speed-chip');
     sc.hidden = Math.abs(this.speedMult - 1) < 0.01;
     sc.textContent = `speed ×${this.speedMult.toFixed(this.speedMult < 1 ? 2 : 1)}`;
@@ -202,8 +239,8 @@ class App {
     const hint = $('#hint');
     if (!hasContent) hint.hidden = true;
     else if (this.pegman?.armed) { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} on the model where you want to stand · <b>Esc</b> to cancel`; }
-    else if (this.mode.orbit) { hint.hidden = false; hint.innerHTML = 'Orbit: drag the <b>figure</b> from the toolbar onto the model to walk there · drag to rotate · right-drag / two fingers to pan · scroll / pinch to zoom · <b>O</b> to walk'; }
-    else if (this.tool === 'pick') { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} an object to select it in the tree`; }
+    else if (this.mode.orbit) { hint.hidden = false; hint.innerHTML = 'Orbit: drag the <b>figure</b> from the tool bar onto the model to walk there · drag to rotate · right-drag / two fingers to pan · scroll / pinch to zoom · <b>O</b> to walk'; }
+    else if (this.tool === 'pick') { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} an object to select it`; }
     else if (isTouch) { hint.hidden = this.hintDismissed; hint.innerHTML = 'Left stick: move · drag: look · buttons: jump / fly / run'; }
     else if (!this.input.locked) { hint.hidden = false; hint.innerHTML = '<b>WASD</b> move · <b>arrows</b> or <b>click</b> + mouse to look · <b>Space</b> jump · <b>F</b> fly · <b>Shift</b> run · <b>H</b> help'; }
     else hint.hidden = true;
@@ -290,9 +327,10 @@ class App {
         <tr><td>Wheel · ${k('+')} ${k('-')}</td><td>Change speed</td></tr>
         <tr><td>${k('N')}</td><td>No-clip (fly through walls)</td></tr>
         <tr><td>${k('O')}</td><td>Orbit overview</td></tr>
-        <tr><td>Figure icon</td><td>Drag it from the toolbar onto the model to start walking there (or click it, then click the model)</td></tr>
+        <tr><td>Figure icon</td><td>Drag it from the bottom tool bar onto the model to start walking there (or click it, then click the model)</td></tr>
         <tr><td>${k('R')}</td><td>Back to start point</td></tr>
-        <tr><td>${k('T')} · ${k('X')}</td><td>Object tree · select object at crosshair</td></tr>
+        <tr><td>${k('T')} · ${k('P')} · ${k('\\')}</td><td>Layers panel · properties panel · hide/show both</td></tr>
+        <tr><td>${k('X')}</td><td>Select object at crosshair</td></tr>
         <tr><td>${k('M')}</td><td>Measure tool</td></tr>
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
@@ -305,8 +343,58 @@ class App {
       <p>The unit is taken from the file when it says (glTF, FBX, USD, DAE, 3MF, LAS). Otherwise it is guessed from ceiling heights, named objects (door, chair…) and overall size. Fix it in <b>Models</b>, or measure something with the measure tool and type its real length.</p>`;
   }
 
+  /** Right panel "Design" tab: selected object + model properties. */
+  renderDesign() {
+    this.renderSelection();
+    this.renderModels();
+  }
+
+  renderSelection() {
+    const el = $('#design-selection');
+    const o = this.tree?.selected;
+    if (!o || !this.models.entries.length) {
+      el.innerHTML = this.models.entries.length
+        ? '<div class="section-title">Selection</div><p class="muted">Select an object in Layers, or with the select tool / <kbd>X</kbd> in the view.</p><div class="divider"></div>'
+        : '';
+      return;
+    }
+    const box = new THREE.Box3().setFromObject(o);
+    const size = box.isEmpty() ? new THREE.Vector3() : box.getSize(new THREE.Vector3());
+    const c = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
+    let tris = 0, pts = 0, meshes = 0;
+    o.traverse((x) => {
+      if (x.isMesh) { meshes++; const g = x.geometry; tris += (g.index ? g.index.count : g.attributes.position?.count || 0) / 3; }
+      if (x.isPoints) pts += x.geometry.attributes.position.count;
+    });
+    const entry = this.models.entryOf(o);
+    const name = o.userData.entry ? o.userData.entry.name : (o.name || o.type);
+    const f = (v) => v.toFixed(2);
+    el.innerHTML = `<div class="section-title">Selection</div>
+      <div class="sel-name">${esc(name)} <span class="ttype">${esc(o.type)}</span></div>
+      <dl class="prop-grid">
+        <dt>W × D × H</dt><dd>${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</dd>
+        <dt>Centre (x, y, z)</dt><dd>${f(c.x)}, ${f(c.y)}, ${f(c.z)} m</dd>
+        ${meshes ? `<dt>Meshes</dt><dd>${meshes.toLocaleString()} · ${Math.round(tris).toLocaleString()} tris</dd>` : ''}
+        ${pts ? `<dt>Points</dt><dd>${pts.toLocaleString()}</dd>` : ''}
+        ${entry && !o.userData.entry ? `<dt>Model</dt><dd>${esc(entry.name)}</dd>` : ''}
+      </dl>
+      <div class="row"><label for="sel-vis">Visible</label><input id="sel-vis" type="checkbox" ${o.visible ? 'checked' : ''}></div>
+      <div class="btn-row">
+        <button class="btn small" data-s="fly">Fly to</button>
+        <button class="btn small" data-s="isolate">Isolate</button>
+        <button class="btn small" data-s="showall">Show all</button>
+        <button class="btn small" data-s="clear">Deselect</button>
+      </div>
+      <div class="divider"></div>`;
+    el.querySelector('#sel-vis').onchange = (e) => this.tree.setVisible(o, e.target.checked);
+    el.querySelector('[data-s="fly"]').onclick = () => this.flyTo(o);
+    el.querySelector('[data-s="isolate"]').onclick = () => this.tree.isolate(o);
+    el.querySelector('[data-s="showall"]').onclick = () => this.tree.showAll();
+    el.querySelector('[data-s="clear"]').onclick = () => this.tree.select(null);
+  }
+
   renderModels() {
-    const el = $('#tab-models');
+    const el = $('#design-models');
     if (!this.models.entries.length) {
       el.innerHTML = '<div class="empty">No model loaded.<br><br><button class="btn" id="m-open">Open files…</button></div>';
       el.querySelector('#m-open').onclick = () => $('#file-input').click();
@@ -317,7 +405,7 @@ class App {
       if (!UNITS.some((u) => Math.abs(u.mpu - e.mpu) < 1e-9)) opts.unshift(`<option value="${e.mpu}" selected>${unitLabel(e.mpu)}</option>`);
       return opts.join('');
     };
-    el.innerHTML = this.models.entries.map((e) => {
+    el.innerHTML = '<div class="section-title">Models</div>' + this.models.entries.map((e) => {
       const s = this.models.scaleOf(e);
       const size = e.rawSize.clone().multiplyScalar(s);
       const stats = [
@@ -331,9 +419,9 @@ class App {
         <h3>${esc(e.name)}</h3>
         <div class="meta">${stats}</div>
         <div class="detect"><span class="conf ${d.confidence}">${d.confidence}</span> Detected: 1 unit = ${unitLabel(d.mpu)}<br><span style="color:var(--text-dim)">${esc(d.source)}</span></div>
-        <div class="row"><label>Size (W × D × H)</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>
+        <div class="row"><label title="Width × depth × height">Size</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>
         <div class="row"><label>File units</label><select data-f="unit">${unitOpts(e)}</select></div>
-        <div class="row"><label>Extra scale</label>
+        <div class="row"><label>Scale</label>
           <span class="scale-ctrl"><button class="btn small" data-f="half" title="Half size">÷2</button><input type="number" step="any" min="0" value="${+e.userScale.toPrecision(5)}" data-f="scale" aria-label="Extra scale factor"><button class="btn small" data-f="double" title="Double size">×2</button></span></div>
         <div class="row"><label>Up axis</label><select data-f="up">${UP_AXES.map((a) => `<option ${a === e.upAxis ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
         <div class="btn-row">
@@ -564,7 +652,7 @@ class App {
     const inp = this.input;
     inp.addEventListener('action', (e) => {
       const a = e.detail;
-      if (!this.models.entries.length && !['help', 'escape', 'settings'].includes(a)) return;
+      if (!this.models.entries.length && !['help', 'escape', 'settings', 'tree', 'props', 'togglePanels'].includes(a)) return;
       switch (a) {
         case 'jump': this._jump = true; break;
         case 'toggleFly': this.toggleFly(); break;
@@ -575,14 +663,16 @@ class App {
           this.updateHud(); break;
         case 'toggleOrbit': this.setOrbit(!this.mode.orbit); break;
         case 'respawn': this.respawn(); break;
-        case 'tree': this.togglePanel('tree'); break;
-        case 'help': this.togglePanel('help'); break;
-        case 'settings': this.togglePanel('settings'); break;
+        case 'tree': this.setLeft(!this.leftOpen); break;
+        case 'props': this.setRight(!this.rightOpen); break;
+        case 'togglePanels': { const any = this.leftOpen || this.rightOpen; this.setLeft(!any); this.setRight(!any); break; }
+        case 'help': this.toggleRightTab('help'); break;
+        case 'settings': this.toggleRightTab('settings'); break;
         case 'measure': this.setTool(this.tool === 'measure' ? null : 'measure'); break;
         case 'grid': setSetting('grid', !settings.grid); break;
         case 'pickCenter': {
           const hit = this.pick(null);
-          if (hit?.object) { this.openPanel('tree'); this.tree.select(hit.object, true); }
+          if (hit?.object) { this.setLeft(true); this.tree.select(hit.object, true); }
           break;
         }
         case 'speedUp': this.changeSpeed(1); break;
@@ -590,7 +680,7 @@ class App {
         case 'escape':
           if (this.pegman.armed) this.pegman.setArmed(false);
           else if (this.tool) this.setTool(null);
-          else if (!$('#panel').hidden) this.closePanel();
+          else if (this.narrow && (this.leftOpen || this.rightOpen)) { this.setLeft(false); this.setRight(false); }
           break;
       }
     });
@@ -607,7 +697,7 @@ class App {
         const hit = this.pick(info.center ? null : info);
         if (!hit) { this.toast('Nothing there', '', 1200); return; }
         if (this.tool === 'measure') this.measure.add(hit);
-        else if (this.tool === 'pick') { this.openPanel('tree'); this.tree.select(hit.object, true); }
+        else if (this.tool === 'pick') { this.setLeft(true); this.tree.select(hit.object, true); }
         return;
       }
       if (info.type === 'mouse' && info.button === 0 && this.models.entries.length) inp.requestLock();

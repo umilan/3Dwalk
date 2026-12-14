@@ -25,79 +25,86 @@
 </head>
 <body>
 <div id="app">
-  <div id="viewport"></div>
+  <!-- Left: layers (object tree) -->
+  <aside id="left-panel" class="side left" hidden aria-label="Layers">
+    <header class="side-head">
+      <span class="side-title">Layers</span>
+      <button id="left-close" class="icon-btn sm" aria-label="Hide layers"></button>
+    </header>
+    <div id="layers" class="side-body"></div>
+  </aside>
 
-  <div id="crosshair" hidden></div>
+  <!-- Centre: the 3D stage with its overlays -->
+  <main id="stage">
+    <div id="viewport"></div>
+    <div id="crosshair" hidden></div>
 
-  <div id="hud-top-left">
-    <span id="mode-chip" class="chip">WALK</span>
-    <span id="speed-chip" class="chip" hidden></span>
-    <span id="fps" class="chip" hidden></span>
-  </div>
+    <div id="hud-top-left">
+      <span id="mode-chip" class="chip" hidden>NO-CLIP</span>
+      <span id="speed-chip" class="chip" hidden></span>
+      <span id="fps" class="chip" hidden></span>
+    </div>
 
-  <div id="toolbar" role="toolbar" aria-label="Tools"></div>
+    <div id="hint" class="hint" hidden></div>
 
-  <div id="hint" class="hint" hidden></div>
-
-  <!-- Welcome / empty state -->
-  <div id="welcome" class="welcome">
-    <div class="welcome-card">
-      <h1>3D<span>walk</span></h1>
-      <p>Drop a 3D model or point cloud anywhere on this page, then walk through it.</p>
-      <div class="welcome-actions">
-        <button id="welcome-open" class="btn primary">Open files…</button>
-        <button id="welcome-demo" class="btn">Try the demo house</button>
+    <div id="welcome" class="welcome">
+      <div class="welcome-card">
+        <h1>3D<span>walk</span></h1>
+        <p>Drop a 3D model or point cloud anywhere on this page, then walk through it.</p>
+        <div class="welcome-actions">
+          <button id="welcome-open" class="btn primary">Open files…</button>
+          <button id="welcome-demo" class="btn">Try the demo house</button>
+        </div>
+        <p class="formats">glTF/GLB · USDZ/USD · OBJ+MTL · FBX · DAE · 3MF · STL · 3DS · VRML · PLY · PCD · XYZ/CSV/PTS · LAS/LAZ · ZIP · folders</p>
+        <p class="formats small">Files stay on your device — nothing is uploaded.</p>
       </div>
-      <p class="formats">glTF/GLB · USDZ/USD · OBJ+MTL · FBX · DAE · 3MF · STL · 3DS · VRML · PLY · PCD · XYZ/CSV/PTS · LAS/LAZ · ZIP · folders</p>
-      <p class="formats small">Files stay on your device — nothing is uploaded.</p>
     </div>
-  </div>
 
-  <!-- Drop overlay -->
-  <div id="drop-overlay" hidden><div>Drop to load</div></div>
-
-  <!-- Loading -->
-  <div id="loading" hidden>
-    <div class="loading-card">
-      <div id="loading-text">Loading…</div>
-      <div class="bar"><div id="loading-bar"></div></div>
+    <div id="loading" hidden>
+      <div class="loading-card">
+        <div id="loading-text">Loading…</div>
+        <div class="bar"><div id="loading-bar"></div></div>
+      </div>
     </div>
-  </div>
 
-  <!-- Side panel -->
-  <aside id="panel" hidden>
-    <header>
+    <div id="measure-box" hidden></div>
+
+    <div id="touch-ui" hidden>
+      <div id="joystick"><div id="joystick-knob"></div></div>
+      <div id="touch-buttons">
+        <button data-act="up" class="tbtn small fly-only" aria-label="Fly up">▲</button>
+        <button data-act="down" class="tbtn small fly-only" aria-label="Fly down">▼</button>
+        <button data-act="jump" class="tbtn big walk-only" aria-label="Jump">Jump</button>
+        <button data-act="fly" class="tbtn" aria-label="Toggle fly">Fly</button>
+        <button data-act="run" class="tbtn" aria-label="Toggle run">Run</button>
+      </div>
+    </div>
+
+    <div id="toasts"></div>
+
+    <!-- Bottom tool bar -->
+    <div id="toolbar" role="toolbar" aria-label="Tools"></div>
+  </main>
+
+  <!-- Right: properties -->
+  <aside id="right-panel" class="side right" hidden aria-label="Properties">
+    <header class="side-head">
       <nav id="panel-tabs">
-        <button data-tab="models">Models</button>
-        <button data-tab="tree">Objects</button>
+        <button data-tab="design">Design</button>
         <button data-tab="settings">Settings</button>
         <button data-tab="help">Help</button>
       </nav>
-      <button id="panel-close" class="icon-btn" aria-label="Close panel"></button>
+      <button id="right-close" class="icon-btn sm" aria-label="Hide properties"></button>
     </header>
-    <section id="tab-models" class="tab"></section>
-    <section id="tab-tree" class="tab"></section>
-    <section id="tab-settings" class="tab"></section>
-    <section id="tab-help" class="tab"></section>
+    <section id="tab-design" class="tab side-body">
+      <div id="design-selection"></div>
+      <div id="design-models"></div>
+    </section>
+    <section id="tab-settings" class="tab side-body"></section>
+    <section id="tab-help" class="tab side-body"></section>
   </aside>
 
-  <!-- Measure readout -->
-  <div id="measure-box" hidden></div>
-
-  <!-- Touch controls -->
-  <div id="touch-ui" hidden>
-    <div id="joystick"><div id="joystick-knob"></div></div>
-    <div id="touch-buttons">
-      <button data-act="up" class="tbtn small fly-only" aria-label="Fly up">▲</button>
-      <button data-act="down" class="tbtn small fly-only" aria-label="Fly down">▼</button>
-      <button data-act="jump" class="tbtn big walk-only" aria-label="Jump">Jump</button>
-      <button data-act="fly" class="tbtn" aria-label="Toggle fly">Fly</button>
-      <button data-act="run" class="tbtn" aria-label="Toggle run">Run</button>
-    </div>
-  </div>
-
-  <div id="toasts"></div>
-
+  <div id="drop-overlay" hidden><div>Drop to load</div></div>
   <input id="file-input" type="file" multiple hidden>
 </div>
 <script type="module" src="src/main.js"></script>
