@@ -179,6 +179,16 @@ class App {
     }
   }
 
+  /** Hold Space in the 3D view: the left mouse button pans instead of orbiting (like Figma's hand tool). */
+  setSpacePan(on) {
+    on = !!on;
+    if (this.spacePan === on) return;
+    this.spacePan = on;
+    this.orbit.mouseButtons.LEFT = on ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+    document.body.classList.toggle('space-pan', on);
+    if (!on) document.body.classList.remove('panning');
+  }
+
   get selectMode() { return this.tool === 'pick' || (this.mode.orbit && !this.tool); }
 
   /** Eye height of the person, in metres (settings eye height × person scale). */
@@ -476,6 +486,7 @@ class App {
         <tr><td>Figure icon</td><td>Drag it from the bottom tool bar onto the model to start walking there (or click it, then click the model)</td></tr>
         <tr><td>${k('R')}</td><td>Back to start point</td></tr>
         <tr><td>${k('Shift')}+${k('1')} / ${k('2')} / ${k('3')}</td><td>3D view (orbit, pan, zoom) / walk (WASD) / fly</td></tr>
+        <tr><td>hold ${k('Space')} + drag</td><td>3D view: pan (like Figma); right-drag pans too</td></tr>
         <tr><td>${k('T')} · ${k('P')}</td><td>Models &amp; layers panel · properties panel (drag their inner edge to resize; also in the ⋯ menu of the bottom bar)</td></tr>
         <tr><td>${k('⌘')}+${k('\\')} (Ctrl+${k('\\')})</td><td>Hide / show both panels</td></tr>
         <tr><td>${k('X')}</td><td>Select object at crosshair</td></tr>
@@ -875,6 +886,8 @@ class App {
     const cam = this.viewer.camera;
     this.mode.orbit = on;
     this.orbit.enabled = on;
+    this.input.orbitView = on;
+    if (!on) this.setSpacePan(false);
     this.camAnim = null;
     if (on && !frame) { this.input.exitLock(); this.orbit.target.copy(cam.position).add(cam.getWorldDirection(new THREE.Vector3())); }
     else if (on) {
@@ -956,8 +969,12 @@ class App {
     inp.addEventListener('drag', () => {
       if (isTouch && !this.hintDismissed && this.models.entries.length) { this.hintDismissed = true; this.updateHud(); }
     });
+    inp.addEventListener('spacePan', (e) => this.setSpacePan(e.detail && this.mode.orbit));
+    this.viewer.renderer.domElement.addEventListener('pointerdown', () => { if (this.spacePan) document.body.classList.add('panning'); });
+    window.addEventListener('pointerup', () => document.body.classList.remove('panning'));
     inp.addEventListener('click', (e) => {
       const info = e.detail;
+      if (this.spacePan) return; // Space held: the click belongs to panning, not selecting
       if (this.pegman.armed) { this.pegman.dropAt(info.center ? null : info); return; }
       // in the plain 3D view a click selects (same as the Select tool)
       const tool = this.tool || (this.mode.orbit ? 'pick' : null);

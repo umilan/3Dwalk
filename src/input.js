@@ -47,7 +47,10 @@ export class Input extends EventTarget {
         return;
       }
       if (!e.repeat) {
-        if (code === 'Space') {
+        if (code === 'Space' && this.orbitView) {
+          // 3D view: hold Space to pan with the left mouse button (like Figma); no jump / fly toggle
+          this.emit('spacePan', true);
+        } else if (code === 'Space') {
           const now = performance.now();
           if (now - this._lastSpace < 300) this.emit('action', 'toggleFly');
           this._lastSpace = now;
@@ -64,8 +67,11 @@ export class Input extends EventTarget {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) e.preventDefault();
       this.keys.add(code);
     });
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+      if (e.code === 'Space') this.emit('spacePan', false);
+    });
+    window.addEventListener('blur', () => { this.keys.clear(); this.emit('spacePan', false); });
   }
 
   // ---------------- mouse / pointer ----------------

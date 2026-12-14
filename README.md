@@ -41,6 +41,7 @@ Files are read locally in the browser; nothing is uploaded.
 | mouse wheel, + / − | change speed |
 | N | no-clip |
 | Shift+1 · Shift+2 · Shift+3 | 3D view (orbit / pan / zoom) · walk (WASD) · fly |
+| hold Space + drag (3D view) | pan, like Figma's hand tool (right-drag also pans) |
 | O | orbit overview |
 | figure icon (top right) | drag onto the model to walk from that spot (or click it, then click the model) |
 | + / − / home (top right) | zoom in / out (field of view while walking) · reset view to everything visible |

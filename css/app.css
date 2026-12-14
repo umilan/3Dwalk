@@ -391,3 +391,7 @@ body.touch #map-ctrls { top: calc(72px + var(--safe-top)); }
 /* keep toasts clear of the top-right controls; no keyboard hints on touch */
 #app.has-model #toasts { width: min(480px, calc(100% - 160px)); }
 body.touch .menu kbd { display: none; }
+
+/* Hold Space in the 3D view to pan (hand cursor, like Figma) */
+body.space-pan #viewport, body.space-pan #viewport canvas { cursor: grab; }
+body.space-pan.panning #viewport, body.space-pan.panning #viewport canvas { cursor: grabbing; }
