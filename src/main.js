@@ -548,22 +548,10 @@ class App {
     // unit shown after each slider's number field
     const fmts = { walkSpeed: 'm/s', flySpeed: 'm/s', sprintMult: '×', eyeHeight: 'm', jumpHeight: 'm', mouseSens: '', touchSens: '', pointSize: '×' };
     this.settingFmts = fmts;
-    rows.push('<div class="section-title">Movement</div>');
-    rows.push(slider('walkSpeed', 'Walk speed', 0.5, 10, 0.1, fmts.walkSpeed));
-    rows.push(slider('sprintMult', 'Run multiplier', 1, 5, 0.1, fmts.sprintMult));
-    rows.push(slider('flySpeed', 'Fly speed', 1, 100, 1, fmts.flySpeed));
-    rows.push(slider('eyeHeight', 'Eye height', 0.3, 2.5, 0.05, fmts.eyeHeight));
-    rows.push(slider('jumpHeight', 'Jump height', 0.2, 3, 0.1, fmts.jumpHeight));
-    rows.push(`<div class="row"><label for="s-person" title="Pinch on the trackpad while walking or flying. Scales eye height, body, steps, jump and speed together.">Person scale <span class="muted">(pinch)</span></label>${this.sliderField('s-person', { min: 0.1, max: 10, step: 0.05, value: +this.personScale.toPrecision(3), def: 1, unit: '×' })}</div>`);
-    rows.push('<div class="section-title">Looking</div>');
-    rows.push(slider('mouseSens', 'Mouse sensitivity', 0.2, 3, 0.1, fmts.mouseSens));
-    rows.push(slider('touchSens', 'Touch sensitivity', 0.2, 3, 0.1, fmts.touchSens));
-    rows.push(check('invertY', 'Invert vertical look'));
-    rows.push(check('gyro', 'Gyroscope look (phones)'));
-    rows.push('<div class="section-title">Physics</div>');
-    rows.push(check('collisions', 'Collide with model'));
-    rows.push(check('groundPlane', 'Virtual ground under model'));
-    rows.push(slider('gravity', '<span title="Earth = 9.81 m/s². Jump height stays the same; lower gravity makes jumps and falls slower.">Gravity</span>', 1, 50, 0.1, 'm/s²'));
+    // walking settings (speed, run, eye/jump height, person scale, look, physics) live in the Walk tab
+    rows.push(`<p class="muted">Walking settings (speed, eye and jump height, person scale, look, gravity, collisions) are in the <b>Walk</b> tab, shown while you walk or fly.</p>`);
+    rows.push('<div class="section-title">Phones</div>');
+    rows.push(check('gyro', 'Gyroscope look'));
     rows.push('<div class="section-title">Loading</div>');
     rows.push(check('replaceOnLoad', 'New files replace current model'));
     rows.push(check('restoreLast', 'Reopen last model & view on start'));
@@ -575,7 +563,6 @@ class App {
       const key = inp.dataset.slider;
       this.bindSliderField(el, `s-${key}`, (v) => setSetting(key, v));
     });
-    this.bindSliderField(el, 's-person', (v) => { if (v > 0) this.setPersonScale(v, true); });
     el.querySelectorAll('[data-key]').forEach((inp) => {
       const key = inp.dataset.key;
       inp.addEventListener('input', async () => {
