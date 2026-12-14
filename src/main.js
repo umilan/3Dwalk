@@ -14,7 +14,7 @@ import { Session, applyHiddenPaths, newSourceId } from './session.js';
 import { buildDemoHouse } from './demo.js';
 import { icon } from './icons.js';
 import { VERSION } from './version.js';
-import { settings, setSetting, onSettingChange, resetSettings, isTouch } from './settings.js';
+import { settings, setSetting, onSettingChange, resetSettings, isTouch, DEFAULTS } from './settings.js';
 
 const $ = (s) => document.querySelector(s);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -118,6 +118,20 @@ class App {
     $('#left-close').innerHTML = icon('close');
     $('#file-open').innerHTML = icon('open');
     $('#file-open').onclick = () => $('#file-input').click();
+    // Double-click any input that has a default to reset it (sliders, number fields, colour, checkboxes)
+    document.addEventListener('dblclick', (e) => {
+      const inp = e.target.closest?.('input[data-default]');
+      if (!inp) return;
+      e.preventDefault();
+      const d = inp.dataset.default;
+      if (inp.type === 'checkbox') inp.checked = d === 'true'; else inp.value = d;
+      // a slider resets its number field too (and the other way round)
+      const twin = inp.id.endsWith('-num') ? document.getElementById(inp.id.slice(0, -4)) : document.getElementById(`${inp.id}-num`);
+      if (twin && twin.type !== 'checkbox') twin.value = d;
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+      inp.classList.remove('reset-flash'); void inp.offsetWidth; inp.classList.add('reset-flash');
+    });
     $('#right-close').innerHTML = icon('close');
   }
 
@@ -419,15 +433,12 @@ class App {
   renderSettings() {
     const el = $('#tab-settings');
     const rows = [];
-    const slider = (key, label, min, max, step, fmt = (v) => v) =>
-      `<div class="row"><label for="s-${key}">${label}</label><input id="s-${key}" type="range" min="${min}" max="${max}" step="${step}" value="${settings[key]}" data-key="${key}" data-num><span class="val" data-val="${key}">${fmt(settings[key])}</span></div>`;
-    const check = (key, label) => `<div class="row"><label for="s-${key}">${label}</label><input id="s-${key}" type="checkbox" data-key="${key}" ${settings[key] ? 'checked' : ''}></div>`;
+    const slider = (key, label, min, max, step, fmt = '') =>
+      `<div class="row"><label for="s-${key}">${label}</label>${this.sliderField(`s-${key}`, { min, max, step, value: settings[key], def: DEFAULTS[key], unit: fmt, attrs: `data-slider="${key}"` })}</div>`;
+    const check = (key, label) => `<div class="row"><label for="s-${key}">${label}</label><input id="s-${key}" type="checkbox" data-key="${key}" data-default="${DEFAULTS[key]}" ${settings[key] ? 'checked' : ''}></div>`;
     const select = (key, label, opts) => `<div class="row"><label for="s-${key}">${label}</label><select id="s-${key}" data-key="${key}">${opts.map(([v, t]) => `<option value="${v}" ${String(settings[key]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
-    const fmts = {
-      walkSpeed: (v) => `${(+v).toFixed(1)} m/s`, flySpeed: (v) => `${(+v).toFixed(0)} m/s`, sprintMult: (v) => `×${(+v).toFixed(1)}`,
-      eyeHeight: (v) => `${(+v).toFixed(2)} m`, jumpHeight: (v) => `${(+v).toFixed(1)} m`, mouseSens: (v) => (+v).toFixed(1), touchSens: (v) => (+v).toFixed(1),
-      pointSize: (v) => `×${(+v).toFixed(1)}`,
-    };
+    // unit shown after each slider's number field
+    const fmts = { walkSpeed: 'm/s', flySpeed: 'm/s', sprintMult: '×', eyeHeight: 'm', jumpHeight: 'm', mouseSens: '', touchSens: '', pointSize: '×' };
     this.settingFmts = fmts;
     rows.push('<div class="section-title">Movement</div>');
     rows.push(slider('walkSpeed', 'Walk speed', 0.5, 10, 0.1, fmts.walkSpeed));
@@ -456,6 +467,11 @@ class App {
     rows.push(select('maxPoints', 'Max points per cloud', [[1e6, '1 M'], [3e6, '3 M'], [5e6, '5 M'], [1e7, '10 M'], [2e7, '20 M'], [5e7, '50 M']]));
     rows.push('<div class="btn-row"><button class="btn small" id="reset-settings">Reset settings</button></div>');
     el.innerHTML = rows.join('');
+    el.querySelectorAll('[data-slider]').forEach((inp) => {
+      if (inp.type !== 'range') return;
+      const key = inp.dataset.slider;
+      this.bindSliderField(el, `s-${key}`, (v) => setSetting(key, v));
+    });
     el.querySelector('#person-reset').onclick = () => this.setPersonScale(1);
     el.querySelectorAll('[data-key]').forEach((inp) => {
       const key = inp.dataset.key;
@@ -467,8 +483,6 @@ class App {
         }
         if (key === 'gyro' && !v) this.disableGyro();
         setSetting(key, v);
-        const out = el.querySelector(`[data-val="${key}"]`);
-        if (out) out.textContent = (fmts[key] || ((x) => x))(v);
       });
     });
     $('#reset-settings').onclick = () => { resetSettings(); this.renderSettings(); this.toast('Settings reset'); };
@@ -526,6 +540,31 @@ class App {
     this.renderScene();
   }
 
+  /**
+   * Slider with a number field next to it. Both carry data-default, so a double-click resets them.
+   * Returns the inner HTML; wire it with bindSliderField().
+   */
+  sliderField(id, { min, max, step, value, def, unit = '', attrs = '' }) {
+    const v = +(+value).toFixed(6);
+    return `<span class="slider-field">
+      <input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-default="${def}" ${attrs}>
+      <input id="${id}-num" class="num" type="number" min="${min}" step="${step}" value="${v}" data-default="${def}" aria-label="${id} value" ${attrs}>
+      <span class="unit">${unit}</span></span>`;
+  }
+
+  /** Keep the slider and its number field in sync and call onValue(number) on changes. */
+  bindSliderField(root, id, onValue) {
+    const r = root.querySelector(`#${id}`), n = root.querySelector(`#${id}-num`);
+    const min = +r.min;
+    r.addEventListener('input', () => { n.value = r.value; onValue(+r.value); });
+    n.addEventListener('input', () => {
+      const v = +n.value;
+      if (n.value === '' || !Number.isFinite(v) || v < min) return; // wait until it's a valid number
+      r.value = v; onValue(v);
+    });
+    n.addEventListener('change', () => { if (n.value === '' || +n.value < min) { n.value = r.value; } });
+  }
+
   /** Design tab, Scene section: background colour, ground grid, perspective (field of view). */
   renderScene() {
     const el = $('#design-scene');
@@ -535,15 +574,15 @@ class App {
     el.innerHTML = `<div class="divider"></div><div class="section-title">Scene</div>
       <div class="row"><label for="sc-bg">Background</label>
         <span class="bg-ctrl">${settings.bgColor ? '<button class="btn small" id="sc-bg-auto" title="Use the lighting preset colour">Auto</button>' : '<span class="muted">auto</span>'}
-        <input id="sc-bg" type="color" value="${bg}" aria-label="Background colour"></span></div>
-      <div class="row"><label for="sc-grid">Ground grid <kbd>${mod}'</kbd></label><input id="sc-grid" type="checkbox" ${settings.grid ? 'checked' : ''}></div>
+        <input id="sc-bg" type="color" value="${bg}" data-default="${this.viewer.presetBg()}" aria-label="Background colour"></span></div>
+      <div class="row"><label for="sc-grid">Ground grid <kbd>${mod}'</kbd></label><input id="sc-grid" type="checkbox" data-default="${DEFAULTS.grid}" ${settings.grid ? 'checked' : ''}></div>
       <div class="row"><label for="sc-fov" title="Field of view: low = flat, almost orthographic; high = strong perspective">Perspective</label>
-        <input id="sc-fov" type="range" min="10" max="110" step="1" value="${settings.fov}"><span class="val" id="sc-fov-val">${settings.fov}°</span></div>`;
-    el.querySelector('#sc-bg').oninput = (e) => setSetting('bgColor', e.target.value);
+        ${this.sliderField('sc-fov', { min: 10, max: 110, step: 1, value: settings.fov, def: DEFAULTS.fov, unit: '°' })}</div>`;
+    el.querySelector('#sc-bg').oninput = (e) => setSetting('bgColor', e.target.value === this.viewer.presetBg() ? '' : e.target.value);
     el.querySelector('#sc-bg').onchange = () => this.renderScene();
     el.querySelector('#sc-bg-auto')?.addEventListener('click', () => { setSetting('bgColor', ''); this.renderScene(); });
     el.querySelector('#sc-grid').onchange = (e) => setSetting('grid', e.target.checked);
-    el.querySelector('#sc-fov').oninput = (e) => { setSetting('fov', +e.target.value); el.querySelector('#sc-fov-val').textContent = `${settings.fov}°`; };
+    this.bindSliderField(el, 'sc-fov', (v) => setSetting('fov', THREE.MathUtils.clamp(v, 1, 170)));
   }
 
   /**
@@ -661,7 +700,7 @@ class App {
         <div class="row"><label title="Width × depth × height">Size</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>
         <div class="row"><label>File units</label><select data-f="unit">${unitOpts(e)}</select></div>
         <div class="row"><label>Scale</label>
-          <span class="scale-ctrl"><button class="btn small" data-f="half" title="Half size">÷2</button><input type="number" step="any" min="0" value="${+e.userScale.toPrecision(5)}" data-f="scale" aria-label="Extra scale factor"><button class="btn small" data-f="double" title="Double size">×2</button></span></div>
+          <span class="scale-ctrl"><button class="btn small" data-f="half" title="Half size">÷2</button><input type="number" step="any" min="0" value="${+e.userScale.toPrecision(5)}" data-f="scale" data-default="1" aria-label="Extra scale factor"><button class="btn small" data-f="double" title="Double size">×2</button></span></div>
         <div class="row"><label>Up axis</label><select data-f="up">${UP_AXES.map((a) => `<option ${a === e.upAxis ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
         <div class="btn-row">
           <button class="btn small" data-f="goto">Walk here</button>

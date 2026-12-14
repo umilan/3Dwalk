@@ -61,6 +61,9 @@ export class Viewer {
     renderer.setAnimationLoop(() => this.tick());
   }
 
+  /** Background colour of the current lighting preset, as #rrggbb. */
+  presetBg() { return '#' + new THREE.Color((ENV_PRESETS[settings.envPreset] || ENV_PRESETS.day).bg).getHexString(); }
+
   applyEnv() {
     const p = ENV_PRESETS[settings.envPreset] || ENV_PRESETS.day;
     this.scene.background = new THREE.Color(settings.bgColor || p.bg);
