@@ -44,7 +44,7 @@ Files are read locally in the browser; nothing is uploaded.
 | O | orbit overview |
 | figure icon (bottom tool bar) | drag onto the model to walk from that spot (or click it, then click the model) |
 | R | back to start point |
-| T | layers panel (left) |
+| T | left panel: Models tab (units, scale, up axis) and Layers tab (object tree) |
 | P | properties panel (right) |
 | ⌘+\\ (Ctrl+\\) or \\ | hide / show both panels |
 | drag a panel's inner edge | resize it (double-click the edge to reset) |

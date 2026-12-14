@@ -90,7 +90,7 @@ class App {
       ['fly', 'fly', 'Fly (Shift+3, F)', 'desk'],
       ['orbit', 'orbit', '3D view — orbit / pan / zoom (Shift+1, O)'],
       ['sep'],
-      ['layers', 'tree', 'Layers panel (T) · ⌘\\ hides both panels'],
+      ['layers', 'tree', 'Models & layers panel (T) · ⌘\\ hides both panels'],
       ['props', 'sliders', 'Properties panel (P) · ⌘\\ hides both panels'],
       ['fullscreen', 'fullscreen', 'Fullscreen'],
     ];
@@ -145,6 +145,7 @@ class App {
     $('#left-close').onclick = () => this.setLeft(false);
     $('#right-close').onclick = () => this.setRight(false);
     for (const b of document.querySelectorAll('#panel-tabs button')) b.onclick = () => this.setRight(true, b.dataset.tab);
+    for (const b of document.querySelectorAll('#left-tabs button')) b.onclick = () => this.setLeft(true, b.dataset.tab);
 
     // Drag & drop anywhere
     let depth = 0;
@@ -217,10 +218,15 @@ class App {
     }
   }
 
-  setLeft(open, remember = true) {
+  setLeft(open, tab = null, remember = true) {
+    if (typeof tab === 'boolean') { remember = tab; tab = null; }
     this.leftOpen = open;
+    if (tab) { this.leftTab = tab; if (remember) setSetting('leftTab', tab); }
+    this.leftTab ||= settings.leftTab === 'layers' ? 'layers' : 'models';
     $('#left-panel').hidden = !open;
-    if (open) { this.tree.render(); if (this.narrow) this.setRight(false, null, false); this.input.exitLock(); }
+    for (const b of document.querySelectorAll('#left-tabs button')) b.classList.toggle('active', b.dataset.tab === this.leftTab);
+    for (const sct of document.querySelectorAll('#left-panel .tab')) sct.classList.toggle('active', sct.id === `tab-${this.leftTab}`);
+    if (open) { if (this.leftTab === 'layers') this.tree.render(); else this.renderModels(); if (this.narrow) this.setRight(false, null, false); this.input.exitLock(); }
     if (remember && !this.narrow) setSetting('leftPanel', open);
     this.updateToolbarState();
   }
@@ -381,7 +387,7 @@ class App {
         <tr><td>Figure icon</td><td>Drag it from the bottom tool bar onto the model to start walking there (or click it, then click the model)</td></tr>
         <tr><td>${k('R')}</td><td>Back to start point</td></tr>
         <tr><td>${k('Shift')}+${k('1')} / ${k('2')} / ${k('3')}</td><td>3D view (orbit, pan, zoom) / walk (WASD) / fly</td></tr>
-        <tr><td>${k('T')} · ${k('P')}</td><td>Layers panel · properties panel (drag their inner edge to resize)</td></tr>
+        <tr><td>${k('T')} · ${k('P')}</td><td>Models &amp; layers panel · properties panel (drag their inner edge to resize)</td></tr>
         <tr><td>${k('⌘')}+${k('\\')} (Ctrl+${k('\\')})</td><td>Hide / show both panels</td></tr>
         <tr><td>${k('X')}</td><td>Select object at crosshair</td></tr>
         <tr><td>${k('A')} · ${k('Shift')}+${k('A')}</td><td>Fit the selected object (or everything visible) in view and orbit around its centre. Plain A works in orbit view or right after clicking in a panel; otherwise it walks left, so use Shift+A.</td></tr>
@@ -408,7 +414,7 @@ class App {
     const o = this.tree?.selected;
     if (!o || !this.models.entries.length) {
       el.innerHTML = this.models.entries.length
-        ? '<div class="section-title">Selection</div><p class="muted">Select an object in Layers, or with the select tool / <kbd>X</kbd> in the view. <kbd>A</kbd> fits everything visible in view.</p><div class="divider"></div>'
+        ? '<div class="section-title">Selection</div><p class="muted">Select an object in the Layers tab (left), or with the select tool / <kbd>X</kbd> in the view. <kbd>A</kbd> fits everything visible in view.</p><div class="divider"></div>'
         : '';
       return;
     }
@@ -461,7 +467,7 @@ class App {
       if (!UNITS.some((u) => Math.abs(u.mpu - e.mpu) < 1e-9)) opts.unshift(`<option value="${e.mpu}" selected>${unitLabel(e.mpu)}</option>`);
       return opts.join('');
     };
-    el.innerHTML = '<div class="section-title">Models</div>' + this.models.entries.map((e) => {
+    el.innerHTML = this.models.entries.map((e) => {
       const s = this.models.scaleOf(e);
       const size = e.rawSize.clone().multiplyScalar(s);
       const stats = [
@@ -838,7 +844,7 @@ class App {
         case 'grid': setSetting('grid', !settings.grid); break;
         case 'pickCenter': {
           const hit = this.pick(null);
-          if (hit?.object) { this.setLeft(true); this.tree.select(hit.object, true); }
+          if (hit?.object) { this.setLeft(true, 'layers'); this.tree.select(hit.object, true); }
           break;
         }
         case 'speedUp': this.changeSpeed(1); break;
@@ -863,7 +869,7 @@ class App {
         const hit = this.pick(info.center ? null : info);
         if (!hit) { this.toast('Nothing there', '', 1200); return; }
         if (this.tool === 'measure') this.measure.add(hit);
-        else if (this.tool === 'pick') { this.setLeft(true); this.tree.select(hit.object, true); }
+        else if (this.tool === 'pick') { this.setLeft(true, 'layers'); this.tree.select(hit.object, true); }
         return;
       }
       if (info.type === 'mouse' && info.button === 0 && this.models.entries.length) inp.requestLock();

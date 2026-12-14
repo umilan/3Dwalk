@@ -25,13 +25,17 @@
 </head>
 <body>
 <div id="app">
-  <!-- Left: layers (object tree) -->
-  <aside id="left-panel" class="side left" hidden aria-label="Layers">
+  <!-- Left: loaded models + layers (object tree) -->
+  <aside id="left-panel" class="side left" hidden aria-label="Models and layers">
     <header class="side-head">
-      <span class="side-title">Layers</span>
-      <button id="left-close" class="icon-btn sm" aria-label="Hide layers"></button>
+      <nav id="left-tabs" class="panel-tabs">
+        <button data-tab="models">Models</button>
+        <button data-tab="layers">Layers</button>
+      </nav>
+      <button id="left-close" class="icon-btn sm" aria-label="Hide left panel"></button>
     </header>
-    <div id="layers" class="side-body"></div>
+    <section id="tab-models" class="tab side-body"><div id="design-models"></div></section>
+    <section id="tab-layers" class="tab side-body"><div id="layers"></div></section>
   </aside>
 
   <!-- Centre: the 3D stage with its overlays -->
@@ -89,7 +93,7 @@
   <!-- Right: properties -->
   <aside id="right-panel" class="side right" hidden aria-label="Properties">
     <header class="side-head">
-      <nav id="panel-tabs">
+      <nav id="panel-tabs" class="panel-tabs">
         <button data-tab="design">Design</button>
         <button data-tab="settings">Settings</button>
         <button data-tab="help">Help</button>
@@ -98,7 +102,6 @@
     </header>
     <section id="tab-design" class="tab side-body">
       <div id="design-selection"></div>
-      <div id="design-models"></div>
     </section>
     <section id="tab-settings" class="tab side-body"></section>
     <section id="tab-help" class="tab side-body"></section>
