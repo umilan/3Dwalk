@@ -564,12 +564,6 @@ class App {
     rows.push(check('collisions', 'Collide with model'));
     rows.push(check('groundPlane', 'Virtual ground under model'));
     rows.push(slider('gravity', '<span title="Earth = 9.81 m/s². Jump height stays the same; lower gravity makes jumps and falls slower.">Gravity</span>', 1, 50, 0.1, 'm/s²'));
-    rows.push('<div class="section-title">Display</div>');
-    rows.push(select('envPreset', 'Lighting', ENV_NAMES.map((n) => [n, n[0].toUpperCase() + n.slice(1)])));
-    rows.push(check('doubleSided', 'Show back faces'));
-    rows.push(slider('pointSize', 'Point size', 0.2, 5, 0.1, fmts.pointSize));
-    rows.push(check('playAnimations', 'Play animations'));
-    rows.push(check('showFps', 'Show FPS'));
     rows.push('<div class="section-title">Loading</div>');
     rows.push(check('replaceOnLoad', 'New files replace current model'));
     rows.push(check('restoreLast', 'Reopen last model & view on start'));
@@ -692,6 +686,19 @@ class App {
     el.querySelector('#sc-bg-auto')?.addEventListener('click', () => { setSetting('bgColor', ''); this.renderScene(); });
     el.querySelector('#sc-grid').onchange = (e) => setSetting('grid', e.target.checked);
     this.bindSliderField(el, 'sc-fov', (v) => setSetting('fov', THREE.MathUtils.clamp(v, 1, 170)));
+
+    // Display: page-level settings, shown when nothing is selected (like Figma's canvas properties)
+    if (this.tree?.selected) return;
+    const chk = (key, label) => `<div class="row"><label for="d-${key}">${label}</label><input id="d-${key}" type="checkbox" data-dkey="${key}" data-default="${DEFAULTS[key]}" ${settings[key] ? 'checked' : ''}></div>`;
+    el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Display</div>
+      <div class="row"><label for="d-envPreset">Lighting</label><select id="d-envPreset">${ENV_NAMES.map((n) => `<option value="${n}" ${settings.envPreset === n ? 'selected' : ''}>${n[0].toUpperCase() + n.slice(1)}</option>`).join('')}</select></div>
+      ${chk('doubleSided', 'Show back faces')}
+      <div class="row"><label for="d-pointSize">Point size</label>${this.sliderField('d-pointSize', { min: 0.2, max: 5, step: 0.1, value: settings.pointSize, def: DEFAULTS.pointSize, unit: '×' })}</div>
+      ${chk('playAnimations', 'Play animations')}
+      ${chk('showFps', 'Show FPS')}`);
+    el.querySelector('#d-envPreset').onchange = (e) => { setSetting('envPreset', e.target.value); this.renderScene(); };
+    el.querySelectorAll('[data-dkey]').forEach((c) => { c.onchange = () => setSetting(c.dataset.dkey, c.checked); });
+    this.bindSliderField(el, 'd-pointSize', (v) => setSetting('pointSize', v));
   }
 
   /**

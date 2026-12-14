@@ -463,3 +463,6 @@ body.touch #version-tag { top: calc(58px + var(--safe-top)); }
 .tnode .teye { margin-left: 4px; display: none; visibility: visible; }
 .tnode:hover .teye, .tnode.own-hidden .teye, .tnode .teye:focus-visible { display: inline-flex; }
 body.touch .tnode .teye { display: inline-flex; }
+/* number fields: no spinner arrows over the digits */
+.slider-field input.num { -moz-appearance: textfield; appearance: textfield; }
+.slider-field input.num::-webkit-inner-spin-button, .slider-field input.num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
