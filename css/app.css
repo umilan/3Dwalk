@@ -81,7 +81,7 @@ button { font: inherit; color: inherit; }
 #toolbar .icon-btn { flex: none; }
 #toolbar .icon-btn.on { background: var(--accent); color: #06121f; }
 #toolbar .icon-btn.on:hover { background: var(--accent-hover); }
-#toolbar [data-id="pegman"].on { background: var(--accent-soft); }
+#map-ctrls [data-id="pegman"].on { background: var(--accent-soft); }
 
 /* ---------- HUD ---------- */
 #hud-top-left {
@@ -339,9 +339,9 @@ body.touch #toasts { top: calc(72px + var(--safe-top)); }
 body.touch #hud-top-left { top: calc(72px + var(--safe-top)); }
 
 /* Pegman (drag-to-walk figure) */
-#toolbar [data-id="pegman"] svg { width: 28px; height: 28px; }
-#toolbar [data-id="pegman"] { cursor: grab; touch-action: none; }
-#toolbar [data-id="pegman"]:active { cursor: grabbing; }
+#map-ctrls [data-id="pegman"] svg { width: 28px; height: 28px; }
+#map-ctrls [data-id="pegman"] { cursor: grab; touch-action: none; }
+#map-ctrls [data-id="pegman"]:active { cursor: grabbing; }
 .pegman-ghost {
   position: absolute; width: 48px; height: 48px; transform: translate(-50%, -88%) rotate(-8deg);
   pointer-events: none; z-index: 70; opacity: 0.7; transition: opacity 0.1s, transform 0.1s;
@@ -350,3 +350,38 @@ body.touch #hud-top-left { top: calc(72px + var(--safe-top)); }
 .pegman-ghost.ok { opacity: 0.5; transform: translate(-50%, -88%) rotate(0deg) scale(1.1); }
 .pegman-ghost svg { width: 48px; height: 48px; }
 body.touch #measure-box { top: calc(72px + var(--safe-top)); }
+body.touch #map-ctrls { top: calc(72px + var(--safe-top)); }
+
+/* ---------- Top-right view controls (pegman, zoom, reset, fullscreen) ---------- */
+#map-ctrls {
+  position: absolute; top: calc(16px + var(--safe-top)); right: calc(16px + var(--safe-right));
+  display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 20;
+}
+#map-ctrls > .icon-btn, #map-ctrls .ctrl-group {
+  background: var(--surface-solid); border: var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+}
+#map-ctrls .ctrl-group { display: flex; flex-direction: column; padding: 2px; gap: 2px; }
+#map-ctrls .ctrl-group .icon-btn { border-radius: var(--radius); }
+#map-ctrls [data-id="pegman"].on { background: var(--accent-soft); }
+#app:not(.has-model) #map-ctrls { display: none; }
+
+/* ---------- ⋯ menu ---------- */
+#toolbar [data-id="more"].active { background: var(--surface-active); }
+.menu {
+  position: absolute; z-index: 60; min-width: 240px; padding: 4px;
+  background: var(--surface-solid); border: var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+}
+.menu button {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px; min-height: 32px;
+  background: transparent; border: 0; border-radius: var(--radius); color: var(--text);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.menu button:hover { background: var(--surface-hover); }
+.menu button:active { background: var(--surface-active); }
+.menu .mi-check { width: 16px; height: 16px; flex: none; color: var(--accent); }
+.menu .mi-check svg { width: 16px; height: 16px; display: block; }
+.menu .mi-label { flex: 1; }
+.menu kbd { color: var(--text-dim); }
+/* keep toasts clear of the top-right controls; no keyboard hints on touch */
+#app.has-model #toasts { width: min(480px, calc(100% - 160px)); }
+body.touch .menu kbd { display: none; }

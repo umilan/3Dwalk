@@ -42,7 +42,9 @@ Files are read locally in the browser; nothing is uploaded.
 | N | no-clip |
 | Shift+1 · Shift+2 · Shift+3 | 3D view (orbit / pan / zoom) · walk (WASD) · fly |
 | O | orbit overview |
-| figure icon (bottom tool bar) | drag onto the model to walk from that spot (or click it, then click the model) |
+| figure icon (top right) | drag onto the model to walk from that spot (or click it, then click the model) |
+| + / − / home (top right) | zoom in / out (field of view while walking) · reset view to everything visible |
+| bottom bar | open · one tool at a time: select, walk, fly, measure · ⋯ menu for the panels |
 | R | back to start point |
 | T | left panel: Models tab (units, scale, up axis) and Layers tab (object tree) |
 | P | properties panel (right) |

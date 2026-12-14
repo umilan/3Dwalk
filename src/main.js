@@ -47,7 +47,7 @@ class App {
     document.addEventListener('pointerdown', (e) => { this.panelFocus = !e.target.closest('#viewport'); }, true);
 
     this.buildToolbar();
-    this.pegman = new Pegman(this, $('#toolbar [data-id="pegman"]'));
+    this.pegman = new Pegman(this, $('#map-ctrls [data-id="pegman"]'));
     this.bindUI();
     this.bindInput();
     this.renderSettings();
@@ -79,31 +79,41 @@ class App {
   // ------------------------------------------------------------------ UI
   buildToolbar() {
     const tb = $('#toolbar');
+    // Bottom bar: open | one exclusive group (select · walk · fly · measure) | ⋯ menu
     const items = [
       ['open', 'open', 'Open files… (or drop files anywhere)'],
       ['sep'],
-      ['pick', 'pick', 'Select object in view (X)'],
-      ['measure', 'measure', 'Measure / rescale (M)'],
-      ['pegman', 'pegman', 'Drag onto the model to walk there (or click, then click the model)'],
-      ['sep'],
+      ['pick', 'pick', 'Select (X) — click objects; in the 3D view (Shift+1) drag to orbit, right-drag to pan'],
       ['walk', 'walk', 'Walk — WASD (Shift+2)', 'desk'],
       ['fly', 'fly', 'Fly (Shift+3, F)', 'desk'],
-      ['orbit', 'orbit', '3D view — orbit / pan / zoom (Shift+1, O)'],
+      ['measure', 'measure', 'Measure / rescale (M)'],
       ['sep'],
-      ['layers', 'tree', 'Models & layers panel (T) · ⌘\\ hides both panels'],
-      ['props', 'sliders', 'Properties panel (P) · ⌘\\ hides both panels'],
-      ['fullscreen', 'fullscreen', 'Fullscreen'],
+      ['more', 'more', 'More…'],
     ];
-    for (const [id, ic, title, only] of items) {
-      if (id === 'sep') { const s = document.createElement('div'); s.className = 'sep'; tb.appendChild(s); continue; }
-      if (only === 'desk' && isTouch) continue;
-      if (id === 'fullscreen' && !document.documentElement.requestFullscreen) continue;
+    const mk = (parent, id, ic, title) => {
       const b = document.createElement('button');
       b.className = 'icon-btn'; b.dataset.id = id; b.title = title; b.setAttribute('aria-label', title);
       b.innerHTML = icon(ic);
-      if (id !== 'pegman') b.onclick = () => this.toolbarAction(id);
-      tb.appendChild(b);
+      if (id !== 'pegman') b.onclick = (e) => { e.stopPropagation(); this.toolbarAction(id); };
+      parent.appendChild(b);
+      return b;
+    };
+    for (const [id, ic, title, only] of items) {
+      if (id === 'sep') { const s = document.createElement('div'); s.className = 'sep'; tb.appendChild(s); continue; }
+      if (only === 'desk' && isTouch) continue;
+      mk(tb, id, ic, title);
     }
+    // Top-right view controls (Google-Maps-like): pegman, zoom, reset view, fullscreen
+    const mc = $('#map-ctrls');
+    mk(mc, 'pegman', 'pegman', 'Drag onto the model to walk there (or click, then click the model)');
+    const zoom = document.createElement('div'); zoom.className = 'ctrl-group'; mc.appendChild(zoom);
+    mk(zoom, 'zoomIn', 'plus', 'Zoom in');
+    mk(zoom, 'zoomOut', 'minus', 'Zoom out');
+    mk(mc, 'resetView', 'home', 'Reset view — fit everything visible (A)');
+    if (document.documentElement.requestFullscreen) mk(mc, 'fullscreen', 'fullscreen', 'Fullscreen');
+    document.addEventListener('pointerdown', (e) => {
+      if (!$('#more-menu').hidden && !e.target.closest('#more-menu, [data-id="more"]')) this.showMoreMenu(false);
+    }, true);
     $('#left-close').innerHTML = icon('close');
     $('#right-close').innerHTML = icon('close');
   }
@@ -111,18 +121,70 @@ class App {
   toolbarAction(id) {
     switch (id) {
       case 'open': $('#file-input').click(); break;
-      case 'layers': this.setLeft(!this.leftOpen); break;
-      case 'props': this.setRight(!this.rightOpen); break;
-      case 'pick': this.setTool(this.tool === 'pick' ? null : 'pick'); break;
-      case 'measure': this.setTool(this.tool === 'measure' ? null : 'measure'); break;
-      case 'walk': this.setMode('walk'); break;
-      case 'fly': this.setMode('fly'); break;
-      case 'orbit': this.setMode(this.mode.orbit ? 'walk' : 'orbit'); break;
+      case 'more': this.showMoreMenu($('#more-menu').hidden); break;
+      case 'pick': this.setTool('pick'); break;
+      case 'measure': this.setTool('measure'); break;
+      case 'walk': this.setTool(null); this.setMode('walk'); break;
+      case 'fly': this.setTool(null); this.setMode('fly'); break;
+      case 'zoomIn': this.zoom(1); break;
+      case 'zoomOut': this.zoom(-1); break;
+      case 'resetView': this.resetView(); break;
       case 'fullscreen':
         if (document.fullscreenElement) document.exitFullscreen();
         else document.documentElement.requestFullscreen?.().catch(() => {});
         break;
     }
+  }
+
+  /** ⋯ menu in the bottom bar: panel visibility. */
+  showMoreMenu(open) {
+    const menu = $('#more-menu');
+    menu.hidden = !open;
+    $('#toolbar [data-id="more"]')?.classList.toggle('active', open);
+    if (!open) return;
+    const both = this.leftOpen && this.rightOpen;
+    const items = [
+      ['left', 'Models & layers panel', 'T', this.leftOpen],
+      ['right', 'Properties panel', 'P', this.rightOpen],
+      ['both', both ? 'Hide both panels' : 'Show both panels', '⌘\\', null],
+    ];
+    menu.innerHTML = items.map(([id, label, key, on]) => `<button role="menuitemcheckbox" data-m="${id}" ${on != null ? `aria-checked="${on}"` : ''}>
+      <span class="mi-check">${on ? icon('check') : ''}</span><span class="mi-label">${label}</span><kbd>${key}</kbd></button>`).join('');
+    menu.querySelector('[data-m="left"]').onclick = () => { this.setLeft(!this.leftOpen); this.showMoreMenu(true); };
+    menu.querySelector('[data-m="right"]').onclick = () => { this.setRight(!this.rightOpen); this.showMoreMenu(true); };
+    menu.querySelector('[data-m="both"]').onclick = () => { const any = this.leftOpen || this.rightOpen; this.setLeft(!any); this.setRight(!any); this.showMoreMenu(true); };
+    // place it above the ⋯ button (below it when the bar is at the top on phones)
+    const btn = $('#toolbar [data-id="more"]').getBoundingClientRect();
+    const st = $('#stage').getBoundingClientRect();
+    const w = menu.offsetWidth;
+    menu.style.left = `${Math.max(8, Math.min(st.width - w - 8, btn.right - st.left - w))}px`;
+    if (isTouch) { menu.style.top = `${btn.bottom - st.top + 8}px`; menu.style.bottom = ''; }
+    else { menu.style.bottom = `${st.bottom - btn.top + 8}px`; menu.style.top = ''; }
+  }
+
+  /** Zoom buttons: dolly in the 3D view, narrow/widen the field of view while walking or flying. */
+  zoom(dir) {
+    if (!this.models.entries.length) return;
+    const cam = this.viewer.camera;
+    if (this.mode.orbit) {
+      this.camAnim = null;
+      const t = this.orbit.target;
+      const off = cam.position.clone().sub(t).multiplyScalar(dir > 0 ? 0.7 : 1 / 0.7);
+      cam.position.copy(t).add(off);
+      this.orbit.update();
+    } else {
+      cam.fov = THREE.MathUtils.clamp(cam.fov * (dir > 0 ? 0.8 : 1.25), 15, 100);
+      cam.updateProjectionMatrix();
+      this.toast(`Field of view ${Math.round(cam.fov)}°`, '', 1000);
+    }
+  }
+
+  /** Home button: normal field of view and everything visible in view. */
+  resetView() {
+    if (!this.models.entries.length) return;
+    const cam = this.viewer.camera;
+    if (cam.fov !== 70) { cam.fov = 70; cam.updateProjectionMatrix(); }
+    this.fitView(null);
   }
 
   setMode(m) {
@@ -252,15 +314,12 @@ class App {
   }
 
   updateToolbarState() {
-    for (const b of document.querySelectorAll('#toolbar .icon-btn')) {
+    // select · walk · fly · measure are one exclusive group; the plain 3D view counts as "select"
+    const active = this.tool || (this.mode.orbit ? 'pick' : this.mode.fly ? 'fly' : 'walk');
+    for (const b of document.querySelectorAll('#toolbar .icon-btn, #map-ctrls .icon-btn')) {
       const id = b.dataset.id;
       let on = false;
-      if (id === 'layers') on = this.leftOpen;
-      if (id === 'props') on = this.rightOpen;
-      if (id === 'walk') on = !this.mode.orbit && !this.mode.fly;
-      if (id === 'pick' || id === 'measure') on = this.tool === id;
-      if (id === 'orbit') on = this.mode.orbit;
-      if (id === 'fly') on = this.mode.fly && !this.mode.orbit;
+      if (['pick', 'walk', 'fly', 'measure'].includes(id)) on = active === id;
       if (id === 'pegman') on = !!this.pegman?.armed;
       b.classList.toggle('on', on);
     }
@@ -291,6 +350,7 @@ class App {
     $('#touch-ui').querySelector('[data-act="fly"]').classList.toggle('on', this.mode.fly);
     const hasContent = this.models.entries.length > 0;
     $('#welcome').hidden = hasContent;
+    $('#app').classList.toggle('has-model', hasContent);
     $('#crosshair').hidden = !this.input.locked || this.mode.orbit;
     const hint = $('#hint');
     if (!hasContent) hint.hidden = true;
@@ -387,7 +447,7 @@ class App {
         <tr><td>Figure icon</td><td>Drag it from the bottom tool bar onto the model to start walking there (or click it, then click the model)</td></tr>
         <tr><td>${k('R')}</td><td>Back to start point</td></tr>
         <tr><td>${k('Shift')}+${k('1')} / ${k('2')} / ${k('3')}</td><td>3D view (orbit, pan, zoom) / walk (WASD) / fly</td></tr>
-        <tr><td>${k('T')} · ${k('P')}</td><td>Models &amp; layers panel · properties panel (drag their inner edge to resize)</td></tr>
+        <tr><td>${k('T')} · ${k('P')}</td><td>Models &amp; layers panel · properties panel (drag their inner edge to resize; also in the ⋯ menu of the bottom bar)</td></tr>
         <tr><td>${k('⌘')}+${k('\\')} (Ctrl+${k('\\')})</td><td>Hide / show both panels</td></tr>
         <tr><td>${k('X')}</td><td>Select object at crosshair</td></tr>
         <tr><td>${k('A')} · ${k('Shift')}+${k('A')}</td><td>Fit the selected object (or everything visible) in view and orbit around its centre. Plain A works in orbit view or right after clicking in a panel; otherwise it walks left, so use Shift+A.</td></tr>
@@ -813,6 +873,7 @@ class App {
     this.input.toolActive = !!t;
     this.measure.setActive(t === 'measure');
     this.updateHud();
+    this.updateToolbarState();
   }
 
   bindInput() {
@@ -829,9 +890,9 @@ class App {
           this.toast(this.mode.noclip ? 'No-clip on: fly through walls' : 'No-clip off', '', 1500);
           this.updateHud(); break;
         case 'toggleOrbit': this.setOrbit(!this.mode.orbit); break;
-        case 'modeOrbit': this.setMode('orbit'); break;
-        case 'modeWalk': this.setMode('walk'); break;
-        case 'modeFly': this.setMode('fly'); break;
+        case 'modeOrbit': this.setTool(null); this.setMode('orbit'); break;
+        case 'modeWalk': this.setTool(null); this.setMode('walk'); break;
+        case 'modeFly': this.setTool(null); this.setMode('fly'); break;
         case 'fitKey': if (this.mode.orbit || this.panelFocus) this.fitView(); break;
         case 'fitForce': this.fitView(); break;
         case 'respawn': this.respawn(); break;
@@ -850,7 +911,8 @@ class App {
         case 'speedUp': this.changeSpeed(1); break;
         case 'speedDown': this.changeSpeed(-1); break;
         case 'escape':
-          if (this.pegman.armed) this.pegman.setArmed(false);
+          if (!$('#more-menu').hidden) this.showMoreMenu(false);
+          else if (this.pegman.armed) this.pegman.setArmed(false);
           else if (this.tool) this.setTool(null);
           else if (this.narrow && (this.leftOpen || this.rightOpen)) { this.setLeft(false); this.setRight(false); }
           break;
@@ -864,12 +926,13 @@ class App {
     inp.addEventListener('click', (e) => {
       const info = e.detail;
       if (this.pegman.armed) { this.pegman.dropAt(info.center ? null : info); return; }
-      if (this.mode.orbit && !this.tool) return;
-      if (this.tool) {
+      // in the plain 3D view a click selects (same as the Select tool)
+      const tool = this.tool || (this.mode.orbit ? 'pick' : null);
+      if (tool) {
         const hit = this.pick(info.center ? null : info);
-        if (!hit) { this.toast('Nothing there', '', 1200); return; }
+        if (!hit) { if (tool === 'pick' && this.tree.selected) this.tree.select(null); else this.toast('Nothing there', '', 1200); return; }
         if (this.tool === 'measure') this.measure.add(hit);
-        else if (this.tool === 'pick') { this.setLeft(true, 'layers'); this.tree.select(hit.object, true); }
+        else if (tool === 'pick') { this.setLeft(true, 'layers'); this.tree.select(hit.object, true); }
         return;
       }
       if (info.type === 'mouse' && info.button === 0 && this.models.entries.length) inp.requestLock();
