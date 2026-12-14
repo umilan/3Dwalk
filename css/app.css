@@ -406,3 +406,10 @@ body.space-pan.panning #viewport, body.space-pan.panning #viewport canvas { curs
 .ticon.tLight { color: #ffcf6b; }
 .ticon.tCamera, .ticon.tBone, .ticon.tEmpty { color: var(--text-dim); }
 .tnode.selected .ticon { color: var(--text); }
+
+/* Left panel top: open button + current file */
+.side-head.file-bar { padding-left: 8px; min-height: 56px; }
+.file-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.file-name { font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-meta { font-size: 12px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-tabs { padding: 8px; border-bottom: var(--border); }

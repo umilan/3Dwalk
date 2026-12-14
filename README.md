@@ -47,9 +47,9 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | O | orbit overview |
 | figure icon (top right) | drag onto the model to walk from that spot (or click it, then click the model) |
 | + / − / home (top right) | zoom in / out (field of view while walking) · reset view to everything visible |
-| bottom bar | open · one tool at a time: select, walk, fly, measure · ⋯ menu for the panels |
+| bottom bar | one tool at a time: select, walk, fly, measure · ⋯ menu for the panels |
 | R | back to start point |
-| T | left panel: Models tab (units, scale, up axis) and Layers tab (object tree) |
+| T | left panel: open button + file name on top, Info tab (units, scale, up axis) and Layers tab (object tree) |
 | P | properties panel (right) |
 | ⌘+\\ (Ctrl+\\) or \\ | hide / show both panels |
 | drag a panel's inner edge | resize it (double-click the edge to reset) |

@@ -82,8 +82,6 @@ class App {
     const tb = $('#toolbar');
     // Bottom bar: open | one exclusive group (select · walk · fly · measure) | ⋯ menu
     const items = [
-      ['open', 'open', 'Open files… (or drop files anywhere)'],
-      ['sep'],
       ['pick', 'pick', 'Select (X) — click objects; in the 3D view (Shift+1) drag to orbit, right-drag to pan'],
       ['walk', 'walk', 'Walk — WASD (Shift+2)', 'desk'],
       ['fly', 'fly', 'Fly (Shift+3, F)', 'desk'],
@@ -116,12 +114,13 @@ class App {
       if (!$('#more-menu').hidden && !e.target.closest('#more-menu, [data-id="more"]')) this.showMoreMenu(false);
     }, true);
     $('#left-close').innerHTML = icon('close');
+    $('#file-open').innerHTML = icon('open');
+    $('#file-open').onclick = () => $('#file-input').click();
     $('#right-close').innerHTML = icon('close');
   }
 
   toolbarAction(id) {
     switch (id) {
-      case 'open': $('#file-input').click(); break;
       case 'more': this.showMoreMenu($('#more-menu').hidden); break;
       case 'pick': this.setTool('pick'); break;
       case 'measure': this.setTool('measure'); break;
@@ -145,7 +144,7 @@ class App {
     if (!open) return;
     const both = this.leftOpen && this.rightOpen;
     const items = [
-      ['left', 'Models & layers panel', 'T', this.leftOpen],
+      ['left', 'Model panel (info & layers)', 'T', this.leftOpen],
       ['right', 'Properties panel', 'P', this.rightOpen],
       ['both', both ? 'Hide both panels' : 'Show both panels', '⌘\\', null],
     ];
@@ -505,7 +504,7 @@ class App {
         <tr><td>${k('R')}</td><td>Back to start point</td></tr>
         <tr><td>${k('Shift')}+${k('1')} / ${k('2')} / ${k('3')}</td><td>3D view (orbit, pan, zoom) / walk (WASD) / fly</td></tr>
         <tr><td>hold ${k('Space')} + drag</td><td>3D view: pan (like Figma); right-drag pans too</td></tr>
-        <tr><td>${k('T')} · ${k('P')}</td><td>Models &amp; layers panel · properties panel (drag their inner edge to resize; also in the ⋯ menu of the bottom bar)</td></tr>
+        <tr><td>${k('T')} · ${k('P')}</td><td>Model panel (file, Info, Layers) · properties panel (drag their inner edge to resize; also in the ⋯ menu of the bottom bar)</td></tr>
         <tr><td>${k('⌘')}+${k('\\')} (Ctrl+${k('\\')})</td><td>Hide / show both panels</td></tr>
         <tr><td>${k('X')}</td><td>Select object at crosshair</td></tr>
         <tr><td>${k('A')}</td><td>Select mode only: fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left.</td></tr>
@@ -519,7 +518,7 @@ class App {
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
       <p class="small" style="color:var(--text-dim)">Formats: ${MODEL_EXTS.join(', ')}, zip.</p>
       <div class="section-title">Size</div>
-      <p>The unit is taken from the file when it says (glTF, FBX, USD, DAE, 3MF, LAS). Otherwise it is guessed from ceiling heights, named objects (door, chair…) and overall size. Fix it in <b>Models</b>, or measure something with the measure tool and type its real length.</p>
+      <p>The unit is taken from the file when it says (glTF, FBX, USD, DAE, 3MF, LAS). Otherwise it is guessed from ceiling heights, named objects (door, chair…) and overall size. Fix it in the <b>Info</b> tab, or measure something with the measure tool and type its real length.</p>
       <p class="muted version">3Dwalk v${VERSION}</p>`;
   }
 
@@ -575,8 +574,35 @@ class App {
     el.querySelector('[data-s="clear"]').onclick = () => this.tree.select(null);
   }
 
+  modelStats(e) {
+    return [
+      e.stats.tris ? `${e.stats.tris.toLocaleString()} triangles` : '',
+      e.stats.points ? `${e.stats.points.toLocaleString()} points${e.decimated ? ` (of ${e.totalPoints.toLocaleString()})` : ''}` : '',
+      e.formats.join(', ').toUpperCase(),
+      e.bytes ? `${(e.bytes / 1048576).toFixed(1)} MB` : '',
+    ].filter(Boolean).join(' · ');
+  }
+
+  /** Top of the left panel: open button + file name and stats of the loaded model(s). */
+  renderFileBar() {
+    const es = this.models.entries;
+    const name = $('#file-name'), meta = $('#file-meta');
+    if (!es.length) { name.textContent = 'No model'; meta.textContent = 'Open or drop a 3D file'; name.title = ''; return; }
+    if (es.length === 1) {
+      name.textContent = es[0].name; name.title = es[0].name;
+      meta.textContent = this.modelStats(es[0]);
+    } else {
+      name.textContent = `${es.length} models`; name.title = es.map((e) => e.name).join('\n');
+      const tris = es.reduce((a, e) => a + (e.stats.tris || 0), 0), pts = es.reduce((a, e) => a + (e.stats.points || 0), 0);
+      meta.textContent = [tris ? `${tris.toLocaleString()} triangles` : '', pts ? `${pts.toLocaleString()} points` : ''].filter(Boolean).join(' · ');
+    }
+    meta.title = meta.textContent;
+  }
+
   renderModels() {
+    this.renderFileBar();
     const el = $('#design-models');
+    const single = this.models.entries.length === 1;
     if (!this.models.entries.length) {
       el.innerHTML = '<div class="empty">No model loaded.<br><br><button class="btn" id="m-open">Open files…</button></div>';
       el.querySelector('#m-open').onclick = () => $('#file-input').click();
@@ -590,16 +616,11 @@ class App {
     el.innerHTML = this.models.entries.map((e) => {
       const s = this.models.scaleOf(e);
       const size = e.rawSize.clone().multiplyScalar(s);
-      const stats = [
-        e.stats.tris ? `${e.stats.tris.toLocaleString()} triangles` : '',
-        e.stats.points ? `${e.stats.points.toLocaleString()} points${e.decimated ? ` (of ${e.totalPoints.toLocaleString()})` : ''}` : '',
-        e.formats.join(', ').toUpperCase(),
-        e.bytes ? `${(e.bytes / 1048576).toFixed(1)} MB` : '',
-      ].filter(Boolean).join(' · ');
+      const stats = this.modelStats(e);
       const d = e.detected;
       return `<div class="model-card" data-id="${e.id}">
-        <h3>${esc(e.name)}</h3>
-        <div class="meta">${stats}</div>
+        ${single ? '' : `<h3>${esc(e.name)}</h3>
+        <div class="meta">${stats}</div>`}
         <div class="detect"><span class="conf ${d.confidence}">${d.confidence}</span> Detected: 1 unit = ${unitLabel(d.mpu)}<br><span style="color:var(--text-dim)">${esc(d.source)}</span></div>
         <div class="row"><label title="Width × depth × height">Size</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>
         <div class="row"><label>File units</label><select data-f="unit">${unitOpts(e)}</select></div>

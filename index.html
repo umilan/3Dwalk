@@ -27,13 +27,20 @@
 <div id="app">
   <!-- Left: loaded models + layers (object tree) -->
   <aside id="left-panel" class="side left" hidden aria-label="Models and layers">
-    <header class="side-head">
-      <nav id="left-tabs" class="panel-tabs">
-        <button data-tab="models">Models</button>
-        <button data-tab="layers">Layers</button>
-      </nav>
+    <header class="side-head file-bar">
+      <button id="file-open" class="icon-btn sm" title="Open files… (or drop files anywhere)" aria-label="Open files"></button>
+      <div class="file-info">
+        <div id="file-name" class="file-name">No model</div>
+        <div id="file-meta" class="file-meta">Open or drop a 3D file</div>
+      </div>
       <button id="left-close" class="icon-btn sm" aria-label="Hide left panel"></button>
     </header>
+    <div class="side-tabs">
+      <nav id="left-tabs" class="panel-tabs">
+        <button data-tab="models">Info</button>
+        <button data-tab="layers">Layers</button>
+      </nav>
+    </div>
     <section id="tab-models" class="tab side-body"><div id="design-models"></div></section>
     <section id="tab-layers" class="tab side-body"><div id="layers"></div></section>
   </aside>
