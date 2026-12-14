@@ -86,12 +86,12 @@ class App {
       ['measure', 'measure', 'Measure / rescale (M)'],
       ['pegman', 'pegman', 'Drag onto the model to walk there (or click, then click the model)'],
       ['sep'],
-      ['walk', 'walk', 'Walk', 'desk'],
-      ['fly', 'fly', 'Fly (F)', 'desk'],
-      ['orbit', 'orbit', 'Orbit overview (O)'],
+      ['walk', 'walk', 'Walk — WASD (Shift+2)', 'desk'],
+      ['fly', 'fly', 'Fly (Shift+3, F)', 'desk'],
+      ['orbit', 'orbit', '3D view — orbit / pan / zoom (Shift+1, O)'],
       ['sep'],
-      ['layers', 'tree', 'Layers panel (T)'],
-      ['props', 'sliders', 'Properties panel (P)'],
+      ['layers', 'tree', 'Layers panel (T) · ⌘\\ hides both panels'],
+      ['props', 'sliders', 'Properties panel (P) · ⌘\\ hides both panels'],
       ['fullscreen', 'fullscreen', 'Fullscreen'],
     ];
     for (const [id, ic, title, only] of items) {
@@ -171,6 +171,50 @@ class App {
     const wide = !this.narrow && !isTouch;
     this.setLeft(wide && settings.leftPanel, false);
     this.setRight(wide && settings.rightPanel, 'design', false);
+    this.initPanelResize();
+  }
+
+  /** Panels are resizable by dragging their inner edge; widths are remembered. Double-click resets. */
+  initPanelResize() {
+    const MIN = 200, MAX = 640;
+    const defs = { left: 256, right: 296 };
+    const apply = (side, w) => {
+      w = Math.round(Math.min(MAX, Math.max(MIN, w, 0)));
+      document.documentElement.style.setProperty(`--${side}-w`, `${w}px`);
+      return w;
+    };
+    apply('left', settings.leftWidth || defs.left);
+    apply('right', settings.rightWidth || defs.right);
+    for (const side of ['left', 'right']) {
+      const panel = $(`#${side}-panel`);
+      const h = document.createElement('div');
+      h.className = 'resize-handle';
+      h.title = 'Drag to resize · double-click to reset';
+      panel.appendChild(h);
+      let start = null;
+      h.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        start = { x: e.clientX, w: panel.getBoundingClientRect().width, id: e.pointerId };
+        try { h.setPointerCapture(e.pointerId); } catch {}
+        h.classList.add('dragging'); document.body.classList.add('resizing');
+      });
+      h.addEventListener('pointermove', (e) => {
+        if (!start || e.pointerId !== start.id) return;
+        const dx = e.clientX - start.x;
+        const max = Math.min(MAX, window.innerWidth - 480 - (side === 'left' ? (this.rightOpen ? $('#right-panel').offsetWidth : 0) : (this.leftOpen ? $('#left-panel').offsetWidth : 0)));
+        apply(side, Math.min(Math.max(MIN, max), start.w + (side === 'left' ? dx : -dx)));
+      });
+      const end = (e) => {
+        if (!start || (e && e.pointerId !== start.id)) return;
+        start = null;
+        h.classList.remove('dragging'); document.body.classList.remove('resizing');
+        setSetting(`${side}Width`, Math.round(panel.getBoundingClientRect().width));
+      };
+      h.addEventListener('pointerup', end);
+      h.addEventListener('pointercancel', end);
+      h.addEventListener('dblclick', () => setSetting(`${side}Width`, apply(side, defs[side])));
+    }
   }
 
   setLeft(open, remember = true) {
@@ -336,7 +380,9 @@ class App {
         <tr><td>${k('O')}</td><td>Orbit overview</td></tr>
         <tr><td>Figure icon</td><td>Drag it from the bottom tool bar onto the model to start walking there (or click it, then click the model)</td></tr>
         <tr><td>${k('R')}</td><td>Back to start point</td></tr>
-        <tr><td>${k('T')} · ${k('P')} · ${k('\\')}</td><td>Layers panel · properties panel · hide/show both</td></tr>
+        <tr><td>${k('Shift')}+${k('1')} / ${k('2')} / ${k('3')}</td><td>3D view (orbit, pan, zoom) / walk (WASD) / fly</td></tr>
+        <tr><td>${k('T')} · ${k('P')}</td><td>Layers panel · properties panel (drag their inner edge to resize)</td></tr>
+        <tr><td>${k('⌘')}+${k('\\')} (Ctrl+${k('\\')})</td><td>Hide / show both panels</td></tr>
         <tr><td>${k('X')}</td><td>Select object at crosshair</td></tr>
         <tr><td>${k('A')} · ${k('Shift')}+${k('A')}</td><td>Fit the selected object (or everything visible) in view and orbit around its centre. Plain A works in orbit view or right after clicking in a panel; otherwise it walks left, so use Shift+A.</td></tr>
         <tr><td>${k('M')}</td><td>Measure tool</td></tr>
@@ -777,6 +823,9 @@ class App {
           this.toast(this.mode.noclip ? 'No-clip on: fly through walls' : 'No-clip off', '', 1500);
           this.updateHud(); break;
         case 'toggleOrbit': this.setOrbit(!this.mode.orbit); break;
+        case 'modeOrbit': this.setMode('orbit'); break;
+        case 'modeWalk': this.setMode('walk'); break;
+        case 'modeFly': this.setMode('fly'); break;
         case 'fitKey': if (this.mode.orbit || this.panelFocus) this.fitView(); break;
         case 'fitForce': this.fitView(); break;
         case 'respawn': this.respawn(); break;

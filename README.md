@@ -40,12 +40,14 @@ Files are read locally in the browser; nothing is uploaded.
 | Shift | run |
 | mouse wheel, + / − | change speed |
 | N | no-clip |
+| Shift+1 · Shift+2 · Shift+3 | 3D view (orbit / pan / zoom) · walk (WASD) · fly |
 | O | orbit overview |
 | figure icon (bottom tool bar) | drag onto the model to walk from that spot (or click it, then click the model) |
 | R | back to start point |
 | T | layers panel (left) |
 | P | properties panel (right) |
-| \\ | hide / show both panels |
+| ⌘+\\ (Ctrl+\\) or \\ | hide / show both panels |
+| drag a panel's inner edge | resize it (double-click the edge to reset) |
 | X | select object at crosshair |
 | A · Shift+A | fit the selected object (or everything visible) in view and orbit around its centre. Plain A works in orbit view or right after clicking in a panel; while walking A strafes left, so use Shift+A |
 | M | measure tool |

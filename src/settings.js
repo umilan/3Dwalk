@@ -26,6 +26,8 @@ export const DEFAULTS = {
   restoreLast: true,
   leftPanel: true,
   rightPanel: true,
+  leftWidth: 256,
+  rightWidth: 296,
 };
 
 function load() {

@@ -32,8 +32,20 @@ export class Input extends EventTarget {
   _initKeyboard() {
     const isTyping = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName) && e.target.type !== 'checkbox' && e.target.type !== 'range';
     window.addEventListener('keydown', (e) => {
+      // Cmd+\ (Ctrl+\ on Windows/Linux) shows/hides the panels, like Figma — works even while typing
+      if (e.code === 'Backslash' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', 'togglePanels');
+        return;
+      }
       if (isTyping(e) || e.ctrlKey && e.code !== 'ControlLeft' || e.metaKey) return;
       const code = e.code;
+      // Shift+1 / 2 / 3: orbit (3D view) / walk / fly
+      if (e.shiftKey && /^(Digit|Numpad)[123]$/.test(code)) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', ['modeOrbit', 'modeWalk', 'modeFly'][+code.slice(-1) - 1]);
+        return;
+      }
       if (!e.repeat) {
         if (code === 'Space') {
           const now = performance.now();

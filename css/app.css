@@ -170,8 +170,23 @@ button { font: inherit; color: inherit; }
   flex: none; display: flex; flex-direction: column; min-height: 0;
   background: var(--surface-solid); z-index: 30;
 }
-.side.left { width: 256px; border-right: var(--border); padding-left: var(--safe-left); }
-.side.right { width: 296px; border-left: var(--border); padding-right: var(--safe-right); }
+.side { position: relative; }
+.side.left { width: var(--left-w, 256px); border-right: var(--border); padding-left: var(--safe-left); }
+.side.right { width: var(--right-w, 296px); border-left: var(--border); padding-right: var(--safe-right); }
+/* Drag the inner edge of a panel to resize it */
+.resize-handle {
+  position: absolute; top: 0; bottom: 0; width: 8px; z-index: 2;
+  cursor: col-resize; touch-action: none;
+}
+.side.left .resize-handle { right: -4px; }
+.side.right .resize-handle { left: -4px; }
+.resize-handle::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px;
+  background: transparent; transition: background .12s;
+}
+.resize-handle:hover::after { background: var(--accent); opacity: .5; }
+.resize-handle:active::after, .resize-handle.dragging::after { background: var(--accent); opacity: 1; }
+body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
 .side-head {
   display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 8px 0 16px;
   border-bottom: var(--border); padding-top: var(--safe-top);
@@ -310,6 +325,7 @@ kbd { display: inline-block; min-width: 16px; padding: 0 4px; border: var(--bord
   .side { position: absolute; top: 0; bottom: 0; box-shadow: var(--shadow); width: min(320px, 88vw); }
   .side.left { left: 0; }
   .side.right { right: 0; width: min(320px, 88vw); }
+  .resize-handle { display: none; }
 }
 
 /* Touch devices: keep the hint clear of the joystick and buttons */
