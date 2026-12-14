@@ -15,6 +15,7 @@ export const DEFAULTS = {
   gyro: false,
   collisions: true,
   groundPlane: true,
+  gravity: 22,         // m/s² — a bit stronger than Earth (9.81) feels snappier in games
   doubleSided: true,
   envPreset: 'day',
   grid: true,

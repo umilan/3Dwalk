@@ -66,7 +66,7 @@ class App {
     });
     onSettingChange((k) => {
       if (k === 'groundPlane' || k === 'collisions') this.updateHud();
-      if (k === 'eyeHeight') this.setPersonScale(this.personScale, true);
+      if (k === 'eyeHeight' || k === 'gravity') this.setPersonScale(this.personScale, true);
       if (k === 'fov') this.applyFov(settings.fov);
       if (k === 'grid' && this.rightOpen && this.rightTab === 'design') this.renderScene();
       if (k === 'showFps') $('#fps').hidden = !settings.showFps;
@@ -227,7 +227,7 @@ class App {
     if (Math.abs(s - 1) < 0.03) s = 1; // snap back to real size
     this.personScale = s;
     const p = this.player;
-    p.radius = 0.3 * s; p.height = Math.max(1.8, settings.eyeHeight + 0.1) * s; p.stepHeight = 0.4 * s; p.gravity = 22 * s;
+    p.radius = 0.3 * s; p.height = Math.max(1.8, settings.eyeHeight + 0.1) * s; p.stepHeight = 0.4 * s; p.gravity = (settings.gravity || 22) * s;
     this.eyeY = null;
     const cam = this.viewer.camera;
     if (!this.mode.orbit && this.viewer.baseNear) { cam.near = this.viewer.baseNear * Math.min(1, s); cam.updateProjectionMatrix(); }
@@ -417,6 +417,7 @@ class App {
       <div class="section-title">Physics</div>
       ${scheck('collisions', 'Collide with model')}
       ${scheck('groundPlane', 'Virtual ground under model')}
+      ${sset('gravity', '<span title="Earth = 9.81 m/s². Jump height stays the same; lower gravity makes jumps and falls slower.">Gravity</span>', 1, 50, 0.1, 'm/s²')}
       <div class="divider"></div>
       <div class="section-title">Looking</div>
       ${isTouch ? sset('touchSens', 'Touch sensitivity', 0.2, 3, 0.1, '') : sset('mouseSens', 'Mouse sensitivity', 0.2, 3, 0.1, '')}
@@ -514,7 +515,10 @@ class App {
     sc.textContent = `speed ×${this.speedMult.toFixed(this.speedMult < 1 ? 2 : 1)}`;
     const pc = $('#person-chip');
     pc.hidden = this.personScale === 1 || this.mode.orbit;
-    const pv = $('#person-val'); if (pv) pv.textContent = `×${+this.personScale.toPrecision(3)}`;
+    for (const id of ['s-person', 'w-person']) { // keep person-scale fields in sync (pinch, other tab)
+      const r = document.getElementById(id), n = document.getElementById(`${id}-num`);
+      if (r && document.activeElement !== r && document.activeElement !== n) r.value = n.value = +this.personScale.toPrecision(3);
+    }
     pc.textContent = `person ×${this.personScale < 1 ? this.personScale.toPrecision(2) : this.personScale.toFixed(1)}`;
     $('#touch-ui').classList.toggle('flying', this.mode.fly || this.mode.noclip);
     $('#touch-ui').querySelector('[data-act="fly"]').classList.toggle('on', this.mode.fly);
@@ -550,7 +554,7 @@ class App {
     rows.push(slider('flySpeed', 'Fly speed', 1, 100, 1, fmts.flySpeed));
     rows.push(slider('eyeHeight', 'Eye height', 0.3, 2.5, 0.05, fmts.eyeHeight));
     rows.push(slider('jumpHeight', 'Jump height', 0.2, 3, 0.1, fmts.jumpHeight));
-    rows.push(`<div class="row"><label title="Pinch on the trackpad while walking or flying">Person scale <span class="muted">(pinch)</span></label><span class="val" id="person-val">×${+this.personScale.toPrecision(3)}</span><button class="btn small" id="person-reset">Reset</button></div>`);
+    rows.push(`<div class="row"><label for="s-person" title="Pinch on the trackpad while walking or flying. Scales eye height, body, steps, jump and speed together.">Person scale <span class="muted">(pinch)</span></label>${this.sliderField('s-person', { min: 0.1, max: 10, step: 0.05, value: +this.personScale.toPrecision(3), def: 1, unit: '×' })}</div>`);
     rows.push('<div class="section-title">Looking</div>');
     rows.push(slider('mouseSens', 'Mouse sensitivity', 0.2, 3, 0.1, fmts.mouseSens));
     rows.push(slider('touchSens', 'Touch sensitivity', 0.2, 3, 0.1, fmts.touchSens));
@@ -559,6 +563,7 @@ class App {
     rows.push('<div class="section-title">Physics</div>');
     rows.push(check('collisions', 'Collide with model'));
     rows.push(check('groundPlane', 'Virtual ground under model'));
+    rows.push(slider('gravity', '<span title="Earth = 9.81 m/s². Jump height stays the same; lower gravity makes jumps and falls slower.">Gravity</span>', 1, 50, 0.1, 'm/s²'));
     rows.push('<div class="section-title">Display</div>');
     rows.push(select('envPreset', 'Lighting', ENV_NAMES.map((n) => [n, n[0].toUpperCase() + n.slice(1)])));
     rows.push(check('doubleSided', 'Show back faces'));
@@ -576,7 +581,7 @@ class App {
       const key = inp.dataset.slider;
       this.bindSliderField(el, `s-${key}`, (v) => setSetting(key, v));
     });
-    el.querySelector('#person-reset').onclick = () => this.setPersonScale(1);
+    this.bindSliderField(el, 's-person', (v) => { if (v > 0) this.setPersonScale(v, true); });
     el.querySelectorAll('[data-key]').forEach((inp) => {
       const key = inp.dataset.key;
       inp.addEventListener('input', async () => {
