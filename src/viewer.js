@@ -101,11 +101,28 @@ export class Viewer {
     this.camera.updateProjectionMatrix();
   }
 
+  /**
+   * The canvas runs under the (see-through) side panels. `l` / `r` are the pixels covered on each side;
+   * the projection is shifted so the centre of the view stays the centre of the uncovered area.
+   */
+  setUnderlay(l, r) {
+    if (this.underL === l && this.underR === r) return;
+    this.underL = l; this.underR = r;
+    this.resize();
+  }
+
   resize() {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     if (!w || !h) return;
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    const l = this.underL || 0, r = this.underR || 0;
+    const sw = Math.max(1, w - l - r), m = Math.max(l, r), fw = sw + 2 * m;
+    const cam = this.camera;
+    cam.aspect = fw / h;
+    if (l || r) cam.setViewOffset(fw, h, m - l, 0, w, h); else cam.clearViewOffset();
+    cam.updateProjectionMatrix();
+    // aspect of the uncovered part of the view, and its centre in canvas NDC
+    this.visibleAspect = sw / h;
+    this.centerNdcX = ((l + sw / 2) / w) * 2 - 1;
     this.renderer.setSize(w, h);
   }
 

@@ -321,6 +321,17 @@ class App {
       document.documentElement.style.setProperty(`--${side}-w`, `${w}px`);
       return w;
     };
+    // The 3D view runs under the see-through panels (wide layout); keep the canvas and projection in step.
+    const syncUnderlay = () => {
+      const cover = (el) => (!this.narrow && !el.hidden ? el.offsetWidth : 0);
+      const l = cover($('#left-panel')), r = cover($('#right-panel'));
+      const st = $('#stage').style;
+      st.setProperty('--under-l', `${l}px`); st.setProperty('--under-r', `${r}px`);
+      this.viewer.setUnderlay(l, r);
+    };
+    const ro = new ResizeObserver(syncUnderlay);
+    ro.observe($('#left-panel')); ro.observe($('#right-panel')); ro.observe($('#stage'));
+    for (const id of ['#left-panel', '#right-panel']) new MutationObserver(syncUnderlay).observe($(id), { attributes: true, attributeFilter: ['hidden'] });
     apply('left', settings.leftWidth || defs.left);
     apply('right', settings.rightWidth || defs.right);
     for (const side of ['left', 'right']) {
@@ -976,7 +987,7 @@ class App {
     // coming from walking (looking level): look down a little for a nicer overview
     if (!this.mode.orbit && dir.y > -0.35) { dir.y = -0.35; dir.normalize(); }
     const vfov = THREE.MathUtils.degToRad(cam.fov);
-    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * cam.aspect);
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * (this.viewer.visibleAspect || cam.aspect));
     const dist = (r / Math.sin(Math.min(vfov, hfov) / 2)) * 1.05;
     if (!this.mode.orbit) this.setOrbit(true, false);
     // allow getting close to small objects
@@ -1255,7 +1266,7 @@ class App {
     const cam = this.viewer.camera;
     const el = this.viewer.renderer.domElement;
     const r = el.getBoundingClientRect();
-    const ndc = pos ? new THREE.Vector2(((pos.x - r.left) / r.width) * 2 - 1, -((pos.y - r.top) / r.height) * 2 + 1) : new THREE.Vector2(0, 0);
+    const ndc = pos ? new THREE.Vector2(((pos.x - r.left) / r.width) * 2 - 1, -((pos.y - r.top) / r.height) * 2 + 1) : new THREE.Vector2(this.viewer.centerNdcX || 0, 0);
     const rc = new THREE.Raycaster();
     rc.setFromCamera(ndc, cam);
     let best = null;

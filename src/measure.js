@@ -105,7 +105,7 @@ export class MeasureTool {
     const el = this.app.viewer.renderer.domElement;
     this.label.hidden = false;
     this.label.textContent = formatLen(this.distance());
-    this.label.style.left = `${(v.x * 0.5 + 0.5) * el.clientWidth}px`;
+    this.label.style.left = `${(v.x * 0.5 + 0.5) * el.clientWidth - (this.app.viewer.underL || 0)}px`;
     this.label.style.top = `${(-v.y * 0.5 + 0.5) * el.clientHeight - 24}px`;
     this.label.style.transform = 'translateX(-50%)';
   }
