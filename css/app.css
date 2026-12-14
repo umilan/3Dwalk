@@ -456,3 +456,10 @@ body.touch #version-tag { top: calc(58px + var(--safe-top)); }
 /* Tree chevron: same visual size and stroke as the type icons */
 .tcaret svg { width: 16px; height: 16px; stroke-width: 2; transition: transform 0.12s; }
 .tcaret.open svg { transform: rotate(90deg); }
+
+/* Layers: counts aligned on the right; the eye appears there on hover and pushes the count left */
+.tnode .tname { flex: 1 1 auto; }
+.tnode .ttype { margin-left: 8px; min-width: 16px; text-align: right; }
+.tnode .teye { margin-left: 4px; display: none; visibility: visible; }
+.tnode:hover .teye, .tnode.own-hidden .teye, .tnode .teye:focus-visible { display: inline-flex; }
+body.touch .tnode .teye { display: inline-flex; }
