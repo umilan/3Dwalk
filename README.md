@@ -1,0 +1,98 @@
+# 3Dwalk
+
+Walk through 3D models and point clouds in the browser — desktop and phone. Drop a file on the page and explore it in first person: WASD, jumping, stairs, fly mode, collisions.
+
+**No build step and no CDN.** Everything (including three.js) is in this repo, so the folder can be uploaded to any static host as-is.
+
+## Features
+
+- **Formats:** glTF/GLB (Draco, Meshopt, KTX2), USDZ/USDA/USDC, OBJ+MTL, FBX, Collada (DAE), 3MF, STL, 3DS, VRML, AMF, VTK, KMZ
+- **Point clouds:** PLY, PCD, XYZ/TXT/CSV/PTS, LAS, LAZ. Large clouds are thinned (limit in Settings). Gaussian-splat PLY files are shown as coloured points.
+- **Loading:** drag & drop files, several files at once, whole folders or ZIP archives (e.g. OBJ + MTL + textures). Also the open button, or `?model=URL`.
+- **Walking:** capsule collision against the real geometry (BVH), gravity, jumping, stairs and ramps. For point clouds the ground is estimated from the points. Optional virtual ground plane under the model.
+- **Fly mode and no-clip, orbit overview, respawn.**
+- **Size detection:** units are read from file metadata (glTF, FBX `UnitScaleFactor`, USD `metersPerUnit`, Collada `<unit>`, 3MF `unit`, LAS GeoTIFF/WKT units). Without metadata the app guesses from:
+  - floor-to-ceiling heights (≈ 2.6 m),
+  - named objects (door, chair, table, car, person, wall…),
+  - the most plausible overall size.
+
+  It shows what it detected and why, with a confidence label.
+- **Manual scale:** unit dropdown, extra scale factor, up-axis switch. The **measure tool** lets you click two points and type the real length to rescale the model.
+- **Object tree:** the model's hierarchy with show/hide, search, isolate, fly-to, and picking objects in the view. Hidden parts also stop colliding.
+- **Mobile:** joystick + drag look, Jump / Fly / Run buttons, optional gyroscope look, fullscreen, can be installed to the home screen (PWA manifest).
+- **Settings** are saved in the browser: speeds, eye height, sensitivity, invert Y, lighting presets, grid, point size…
+
+Files are read locally in the browser; nothing is uploaded.
+
+## Controls
+
+| Key | Action |
+|---|---|
+| W A S D / arrows | move |
+| mouse | look (click to capture, Esc to release; dragging also works) |
+| Space | jump · fly up |
+| Space ×2 or F | toggle fly mode |
+| E / Space, Q / C | fly up / down |
+| Shift | run |
+| mouse wheel, + / − | change speed |
+| N | no-clip |
+| O | orbit overview |
+| R | back to start point |
+| T | object tree |
+| X | select object at crosshair |
+| M | measure tool |
+| G | grid |
+| H | help |
+
+## Hosting
+
+### GitHub Pages
+The workflow in `.github/workflows/pages.yml` publishes the site on every push to `main`. One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+Alternatively choose *Deploy from a branch → main / (root)*; that works too, since there is no build step.
+
+### Your own server / FTP
+Upload everything except `.git`/`.github` (`index.html`, `manifest.webmanifest`, `css/`, `src/`, `vendor/`, `icons/`). Any static web server works. It must be served over http(s), not opened as a `file://`.
+
+Optional `.htaccess` for Apache:
+
+```apache
+AddType application/wasm .wasm
+AddType application/manifest+json .webmanifest
+# allow other sites (e.g. the github.io copy) to load models from this server via ?model=
+<FilesMatch "\.(glb|gltf|bin|usdz|obj|mtl|fbx|stl|ply|las|laz|xyz|zip|jpg|png|ktx2)$">
+  Header set Access-Control-Allow-Origin "*"
+</FilesMatch>
+```
+
+### Linking to models
+- `index.html?model=models/house.glb` — relative to the app
+- `index.html?model=https://example.com/scan.laz` — other servers need CORS (see above)
+- `index.html?model=a.glb|b.glb` — several models
+- `index.html?demo` — built-in demo house
+
+OBJ files load their `.mtl` and textures from next to the URL. glTF does the same for `.bin` files and textures.
+
+## Development
+
+Plain ES modules; just serve the folder:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open <http://localhost:8000>.
+
+| File | Purpose |
+|---|---|
+| `src/main.js` | app wiring, UI panels, camera & movement loop |
+| `src/loaders.js` | file gathering (drop, folders, zip), format dispatch |
+| `src/pointclouds.js` | LAS/LAZ/XYZ parsers, point helpers |
+| `src/scale.js` | unit detection & up-axis guess |
+| `src/physics.js` | BVH collider, capsule character controller, spawn finder |
+| `src/input.js` | keyboard, mouse, touch joystick, gyroscope |
+| `src/models.js` | loaded models: placement, scale, materials, animation |
+| `src/tree.js` | object tree panel |
+| `src/measure.js` | measure / rescale tool |
+| `src/demo.js` | procedural demo house |
+
+Vendored library versions are listed in `vendor/README.md`.

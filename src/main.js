@@ -1,0 +1,722 @@
+// 3Dwalk — app wiring: loading, walking, UI.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Viewer, ENV_NAMES } from './viewer.js';
+import { Input } from './input.js';
+import { Player, buildCollider, findSpawn, groundFromPoints, objectForFace } from './physics.js';
+import { ModelManager, UP_AXES } from './models.js';
+import { loadLocalFiles, loadURL, filesFromDataTransfer, filesFromInput, MODEL_EXTS } from './loaders.js';
+import { UNITS, unitLabel, formatLen } from './scale.js';
+import { TreePanel } from './tree.js';
+import { MeasureTool } from './measure.js';
+import { buildDemoHouse } from './demo.js';
+import { icon } from './icons.js';
+import { settings, setSetting, onSettingChange, resetSettings, isTouch } from './settings.js';
+
+const $ = (s) => document.querySelector(s);
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+class App {
+  constructor() {
+    this.isTouch = isTouch;
+    this.viewer = new Viewer($('#viewport'));
+    this.models = new ModelManager(this.viewer);
+    this.input = new Input(this.viewer.renderer.domElement, $('#touch-ui'));
+    this.player = new Player();
+    this.collider = null;
+    this.groundGeoms = [];
+    this.mode = { fly: false, noclip: false, orbit: false };
+    this.speedMult = 1;
+    this.yaw = 0; this.pitch = 0; this.gyroYaw = 0;
+    this.eyeY = null;
+    this.tool = null;
+    this.busy = false;
+
+    this.orbit = new OrbitControls(this.viewer.camera, this.viewer.renderer.domElement);
+    this.orbit.enabled = false;
+    this.orbit.enableDamping = true;
+
+    this.tree = new TreePanel($('#tab-tree'), this);
+    this.measure = new MeasureTool(this);
+
+    this.buildToolbar();
+    this.bindUI();
+    this.bindInput();
+    this.renderSettings();
+    this.renderHelp();
+    this.renderModels();
+    this.updateHud();
+
+    this.models.addEventListener('change', (e) => {
+      if (e.detail.geometry) this.scheduleColliderRebuild();
+      this.renderModels();
+      this.tree.render();
+      this.tree.refreshHighlight();
+      this.updateSceneExtents();
+    });
+    onSettingChange((k) => {
+      if (k === 'groundPlane' || k === 'collisions') this.updateHud();
+      if (k === 'showFps') $('#fps').hidden = !settings.showFps;
+    });
+    $('#fps').hidden = !settings.showFps;
+
+    this.player.place(new THREE.Vector3(0, 0, 6));
+    this.viewer.onUpdate((dt) => this.update(dt));
+    this.loadFromQuery();
+    if (isTouch) { $('#touch-ui').hidden = false; document.body.classList.add('touch'); }
+  }
+
+  // ------------------------------------------------------------------ UI
+  buildToolbar() {
+    const tb = $('#toolbar');
+    const items = [
+      ['open', 'open', 'Open files…'],
+      ['sep'],
+      ['models', 'models', 'Models & scale', 'desk'],
+      ['tree', 'tree', 'Object tree (T)'],
+      ['pick', 'pick', 'Pick object in view (X)'],
+      ['measure', 'measure', 'Measure / rescale (M)'],
+      ['sep'],
+      ['orbit', 'orbit', 'Orbit overview (O)'],
+      ['fly', 'fly', 'Fly mode (F)', 'desk'],
+      ['settings', 'settings', 'Settings'],
+      ['help', 'help', 'Help (H)', 'desk'],
+      ['fullscreen', 'fullscreen', 'Fullscreen'],
+    ];
+    for (const [id, ic, title, only] of items) {
+      if (id === 'sep') { const s = document.createElement('div'); s.className = 'sep'; tb.appendChild(s); continue; }
+      if (only === 'desk' && isTouch) continue;
+      if (id === 'fullscreen' && !document.documentElement.requestFullscreen) continue;
+      const b = document.createElement('button');
+      b.className = 'icon-btn'; b.dataset.id = id; b.title = title; b.setAttribute('aria-label', title);
+      b.innerHTML = icon(ic);
+      b.onclick = () => this.toolbarAction(id);
+      tb.appendChild(b);
+    }
+    $('#panel-close').innerHTML = icon('close');
+  }
+
+  toolbarAction(id) {
+    switch (id) {
+      case 'open': $('#file-input').click(); break;
+      case 'models': case 'tree': case 'settings': case 'help': this.togglePanel(id); break;
+      case 'pick': this.setTool(this.tool === 'pick' ? null : 'pick'); break;
+      case 'measure': this.setTool(this.tool === 'measure' ? null : 'measure'); break;
+      case 'orbit': this.setOrbit(!this.mode.orbit); break;
+      case 'fly': this.toggleFly(); break;
+      case 'fullscreen':
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen?.().catch(() => {});
+        break;
+    }
+  }
+
+  bindUI() {
+    $('#file-input').addEventListener('change', (e) => {
+      const files = filesFromInput(e.target.files);
+      e.target.value = '';
+      if (files.length) this.loadFiles(files);
+    });
+    $('#welcome-open').onclick = () => $('#file-input').click();
+    $('#welcome-demo').onclick = () => this.loadDemo();
+    $('#panel-close').onclick = () => this.closePanel();
+    for (const b of document.querySelectorAll('#panel-tabs button')) b.onclick = () => this.openPanel(b.dataset.tab);
+
+    // Drag & drop anywhere
+    let depth = 0;
+    const overlay = $('#drop-overlay');
+    window.addEventListener('dragenter', (e) => { if (hasFiles(e)) { depth++; overlay.hidden = false; e.preventDefault(); } });
+    window.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+    window.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) overlay.hidden = true; });
+    window.addEventListener('drop', async (e) => {
+      e.preventDefault(); depth = 0; overlay.hidden = true;
+      const files = await filesFromDataTransfer(e.dataTransfer);
+      if (files.length) this.loadFiles(files);
+      else {
+        const url = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain');
+        if (url && /^https?:/i.test(url)) this.loadUrls([url.trim()]);
+      }
+    });
+  }
+
+  openPanel(tab) {
+    $('#panel').hidden = false;
+    this.panelTab = tab;
+    for (const b of document.querySelectorAll('#panel-tabs button')) b.classList.toggle('active', b.dataset.tab === tab);
+    for (const s of document.querySelectorAll('#panel .tab')) s.classList.toggle('active', s.id === `tab-${tab}`);
+    if (tab === 'tree') this.tree.render();
+    if (tab === 'models') this.renderModels();
+    this.input.exitLock();
+    this.updateToolbarState();
+  }
+  closePanel() { $('#panel').hidden = true; this.panelTab = null; this.updateToolbarState(); }
+  togglePanel(tab) { if (!$('#panel').hidden && this.panelTab === tab) this.closePanel(); else this.openPanel(tab); }
+
+  updateToolbarState() {
+    const panelOpen = !$('#panel').hidden;
+    for (const b of document.querySelectorAll('#toolbar .icon-btn')) {
+      const id = b.dataset.id;
+      let on = false;
+      if (['models', 'tree', 'settings', 'help'].includes(id)) on = panelOpen && this.panelTab === id;
+      if (id === 'pick' || id === 'measure') on = this.tool === id;
+      if (id === 'orbit') on = this.mode.orbit;
+      if (id === 'fly') on = this.mode.fly;
+      b.classList.toggle('on', on);
+    }
+  }
+
+  toast(msg, kind = '', ms = 3500) {
+    const t = document.createElement('div');
+    t.className = `toast ${kind}`; t.textContent = msg;
+    $('#toasts').appendChild(t);
+    setTimeout(() => t.remove(), ms);
+    while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove();
+  }
+
+  progress(text, frac) {
+    $('#loading').hidden = false;
+    $('#loading-text').textContent = text;
+    const bar = $('#loading-bar');
+    if (frac == null) { bar.classList.add('indeterminate'); bar.style.width = ''; } else { bar.classList.remove('indeterminate'); bar.style.width = `${Math.round(frac * 100)}%`; }
+  }
+  doneLoading() { $('#loading').hidden = true; }
+
+  updateHud() {
+    const chip = $('#mode-chip');
+    const m = this.mode.orbit ? 'orbit' : this.mode.noclip ? 'noclip' : this.mode.fly ? 'fly' : 'walk';
+    chip.textContent = m.toUpperCase();
+    chip.className = `chip ${m}`;
+    const sc = $('#speed-chip');
+    sc.hidden = Math.abs(this.speedMult - 1) < 0.01;
+    sc.textContent = `speed ×${this.speedMult.toFixed(this.speedMult < 1 ? 2 : 1)}`;
+    $('#touch-ui').classList.toggle('flying', this.mode.fly || this.mode.noclip);
+    $('#touch-ui').querySelector('[data-act="fly"]').classList.toggle('on', this.mode.fly);
+    const hasContent = this.models.entries.length > 0;
+    $('#welcome').hidden = hasContent;
+    $('#crosshair').hidden = !this.input.locked || this.mode.orbit;
+    const hint = $('#hint');
+    if (!hasContent) hint.hidden = true;
+    else if (this.mode.orbit) { hint.hidden = false; hint.innerHTML = 'Orbit: drag to rotate · right-drag / two fingers to pan · scroll / pinch to zoom · <b>O</b> to walk'; }
+    else if (this.tool === 'pick') { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} an object to select it in the tree`; }
+    else if (isTouch) { hint.hidden = this.hintDismissed; hint.innerHTML = 'Left stick: move · drag: look · buttons: jump / fly / run'; }
+    else if (!this.input.locked) { hint.hidden = false; hint.innerHTML = '<b>Click</b> to look around · <b>WASD</b> move · <b>Space</b> jump · <b>F</b> fly · <b>Shift</b> run · <b>H</b> help'; }
+    else hint.hidden = true;
+    this.updateToolbarState();
+  }
+
+  // ------------------------------------------------------------------ Settings / Help / Models panels
+  renderSettings() {
+    const el = $('#tab-settings');
+    const rows = [];
+    const slider = (key, label, min, max, step, fmt = (v) => v) =>
+      `<div class="row"><label for="s-${key}">${label}</label><input id="s-${key}" type="range" min="${min}" max="${max}" step="${step}" value="${settings[key]}" data-key="${key}" data-num><span class="val" data-val="${key}">${fmt(settings[key])}</span></div>`;
+    const check = (key, label) => `<div class="row"><label for="s-${key}">${label}</label><input id="s-${key}" type="checkbox" data-key="${key}" ${settings[key] ? 'checked' : ''}></div>`;
+    const select = (key, label, opts) => `<div class="row"><label for="s-${key}">${label}</label><select id="s-${key}" data-key="${key}">${opts.map(([v, t]) => `<option value="${v}" ${String(settings[key]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
+    const fmts = {
+      walkSpeed: (v) => `${(+v).toFixed(1)} m/s`, flySpeed: (v) => `${(+v).toFixed(0)} m/s`, sprintMult: (v) => `×${(+v).toFixed(1)}`,
+      eyeHeight: (v) => `${(+v).toFixed(2)} m`, jumpHeight: (v) => `${(+v).toFixed(1)} m`, mouseSens: (v) => (+v).toFixed(1), touchSens: (v) => (+v).toFixed(1),
+      pointSize: (v) => `×${(+v).toFixed(1)}`,
+    };
+    this.settingFmts = fmts;
+    rows.push('<div class="section-title">Movement</div>');
+    rows.push(slider('walkSpeed', 'Walk speed', 0.5, 10, 0.1, fmts.walkSpeed));
+    rows.push(slider('sprintMult', 'Run multiplier', 1, 5, 0.1, fmts.sprintMult));
+    rows.push(slider('flySpeed', 'Fly speed', 1, 100, 1, fmts.flySpeed));
+    rows.push(slider('eyeHeight', 'Eye height', 0.3, 2.5, 0.05, fmts.eyeHeight));
+    rows.push(slider('jumpHeight', 'Jump height', 0.2, 3, 0.1, fmts.jumpHeight));
+    rows.push('<div class="section-title">Looking</div>');
+    rows.push(slider('mouseSens', 'Mouse sensitivity', 0.2, 3, 0.1, fmts.mouseSens));
+    rows.push(slider('touchSens', 'Touch sensitivity', 0.2, 3, 0.1, fmts.touchSens));
+    rows.push(check('invertY', 'Invert vertical look'));
+    rows.push(check('gyro', 'Gyroscope look (phones)'));
+    rows.push('<div class="section-title">Physics</div>');
+    rows.push(check('collisions', 'Collide with model'));
+    rows.push(check('groundPlane', 'Virtual ground under model'));
+    rows.push('<div class="section-title">Display</div>');
+    rows.push(select('envPreset', 'Lighting', ENV_NAMES.map((n) => [n, n[0].toUpperCase() + n.slice(1)])));
+    rows.push(check('grid', 'Ground grid'));
+    rows.push(check('doubleSided', 'Show back faces'));
+    rows.push(slider('pointSize', 'Point size', 0.2, 5, 0.1, fmts.pointSize));
+    rows.push(check('playAnimations', 'Play animations'));
+    rows.push(check('showFps', 'Show FPS'));
+    rows.push('<div class="section-title">Loading</div>');
+    rows.push(check('replaceOnLoad', 'New files replace current model'));
+    rows.push(select('maxPoints', 'Max points per cloud', [[1e6, '1 M'], [3e6, '3 M'], [5e6, '5 M'], [1e7, '10 M'], [2e7, '20 M'], [5e7, '50 M']]));
+    rows.push('<div class="btn-row"><button class="btn small" id="reset-settings">Reset settings</button></div>');
+    el.innerHTML = rows.join('');
+    el.querySelectorAll('[data-key]').forEach((inp) => {
+      const key = inp.dataset.key;
+      inp.addEventListener('input', async () => {
+        let v = inp.type === 'checkbox' ? inp.checked : inp.value;
+        if (inp.dataset.num !== undefined || key === 'maxPoints') v = +v;
+        if (key === 'gyro' && v) {
+          try { await this.input.enableGyro(); } catch (err) { this.toast(err.message, 'warn'); inp.checked = false; return; }
+        }
+        if (key === 'gyro' && !v) this.disableGyro();
+        setSetting(key, v);
+        const out = el.querySelector(`[data-val="${key}"]`);
+        if (out) out.textContent = (fmts[key] || ((x) => x))(v);
+      });
+    });
+    $('#reset-settings').onclick = () => { resetSettings(); this.renderSettings(); this.toast('Settings reset'); };
+  }
+
+  disableGyro() {
+    this.input.disableGyro();
+    // continue from the current view direction
+    const dir = this.viewer.camera.getWorldDirection(new THREE.Vector3());
+    this.yaw = Math.atan2(-dir.x, -dir.z);
+    this.pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1));
+  }
+
+  renderHelp() {
+    const k = (s) => s.split(' ').map((x) => `<kbd>${x}</kbd>`).join(' ');
+    $('#tab-help').innerHTML = `
+      <div class="section-title">Keyboard & mouse</div>
+      <table class="keys">
+        <tr><td>${k('W A S D')}</td><td>Move (arrows work too)</td></tr>
+        <tr><td>Mouse</td><td>Look — click the view to capture the mouse, <kbd>Esc</kbd> to release. Dragging also works.</td></tr>
+        <tr><td>${k('Space')}</td><td>Jump · fly up</td></tr>
+        <tr><td>${k('Space')} ×2 or ${k('F')}</td><td>Toggle fly mode</td></tr>
+        <tr><td>${k('C')} / ${k('Q')} · ${k('E')}</td><td>Fly down · up</td></tr>
+        <tr><td>${k('Shift')}</td><td>Run / fly faster</td></tr>
+        <tr><td>Wheel · ${k('+')} ${k('-')}</td><td>Change speed</td></tr>
+        <tr><td>${k('N')}</td><td>No-clip (fly through walls)</td></tr>
+        <tr><td>${k('O')}</td><td>Orbit overview</td></tr>
+        <tr><td>${k('R')}</td><td>Back to start point</td></tr>
+        <tr><td>${k('T')} · ${k('X')}</td><td>Object tree · select object at crosshair</td></tr>
+        <tr><td>${k('M')}</td><td>Measure tool</td></tr>
+        <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
+      </table>
+      <div class="section-title">Phone & tablet</div>
+      <p>Left stick moves, drag anywhere else to look. Buttons: Jump, Fly (then ▲▼), Run. Enable <i>Gyroscope look</i> in Settings to look around by turning the phone.</p>
+      <div class="section-title">Loading</div>
+      <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
+      <p class="small" style="color:var(--text-dim)">Formats: ${MODEL_EXTS.join(', ')}, zip.</p>
+      <div class="section-title">Size</div>
+      <p>The unit is taken from the file when it says (glTF, FBX, USD, DAE, 3MF, LAS). Otherwise it is guessed from ceiling heights, named objects (door, chair…) and overall size. Fix it in <b>Models</b>, or measure something with the measure tool and type its real length.</p>`;
+  }
+
+  renderModels() {
+    const el = $('#tab-models');
+    if (!this.models.entries.length) {
+      el.innerHTML = '<div class="empty">No model loaded.<br><br><button class="btn" id="m-open">Open files…</button></div>';
+      el.querySelector('#m-open').onclick = () => $('#file-input').click();
+      return;
+    }
+    const unitOpts = (e) => {
+      const opts = UNITS.map((u) => `<option value="${u.mpu}" ${Math.abs(u.mpu - e.mpu) < 1e-9 ? 'selected' : ''}>${u.label}</option>`);
+      if (!UNITS.some((u) => Math.abs(u.mpu - e.mpu) < 1e-9)) opts.unshift(`<option value="${e.mpu}" selected>${unitLabel(e.mpu)}</option>`);
+      return opts.join('');
+    };
+    el.innerHTML = this.models.entries.map((e) => {
+      const s = this.models.scaleOf(e);
+      const size = e.rawSize.clone().multiplyScalar(s);
+      const stats = [
+        e.stats.tris ? `${e.stats.tris.toLocaleString()} triangles` : '',
+        e.stats.points ? `${e.stats.points.toLocaleString()} points${e.decimated ? ` (of ${e.totalPoints.toLocaleString()})` : ''}` : '',
+        e.formats.join(', ').toUpperCase(),
+        e.bytes ? `${(e.bytes / 1048576).toFixed(1)} MB` : '',
+      ].filter(Boolean).join(' · ');
+      const d = e.detected;
+      return `<div class="model-card" data-id="${e.id}">
+        <h3>${esc(e.name)}</h3>
+        <div class="meta">${stats}</div>
+        <div class="detect"><span class="conf ${d.confidence}">${d.confidence}</span> Detected: 1 unit = ${unitLabel(d.mpu)}<br><span style="color:var(--text-dim)">${esc(d.source)}</span></div>
+        <div class="row"><label>Size (W × D × H)</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>
+        <div class="row"><label>File units</label><select data-f="unit">${unitOpts(e)}</select></div>
+        <div class="row"><label>Extra scale</label>
+          <span class="scale-ctrl"><button class="btn small" data-f="half" title="Half size">÷2</button><input type="number" step="any" min="0" value="${+e.userScale.toPrecision(5)}" data-f="scale" aria-label="Extra scale factor"><button class="btn small" data-f="double" title="Double size">×2</button></span></div>
+        <div class="row"><label>Up axis</label><select data-f="up">${UP_AXES.map((a) => `<option ${a === e.upAxis ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
+        <div class="btn-row">
+          <button class="btn small" data-f="goto">Walk here</button>
+          <button class="btn small" data-f="reset">Reset scale</button>
+          ${e.clips?.length ? `<span class="meta">${e.clips.length} animation(s)</span>` : ''}
+          <button class="btn small danger" data-f="remove">Remove</button>
+        </div>
+      </div>`;
+    }).join('');
+    el.querySelectorAll('.model-card').forEach((card) => {
+      const e = this.models.entries.find((x) => x.id === +card.dataset.id);
+      const f = (n) => card.querySelector(`[data-f="${n}"]`);
+      f('unit').onchange = () => { this.models.setUnit(e, +f('unit').value); this.respawn(); };
+      f('scale').onchange = () => { const v = +f('scale').value; if (v > 0) { this.models.setUserScale(e, v); this.respawn(); } };
+      f('scale').addEventListener('keydown', (ev) => ev.stopPropagation());
+      f('half').onclick = () => { this.models.setUserScale(e, e.userScale / 2); this.respawn(); };
+      f('double').onclick = () => { this.models.setUserScale(e, e.userScale * 2); this.respawn(); };
+      f('up').onchange = () => { this.models.setUpAxis(e, f('up').value); this.respawn(); };
+      f('reset').onclick = () => { e.mpu = e.detected.mpu; this.models.setUserScale(e, 1); this.respawn(); };
+      f('goto').onclick = () => { this.respawn(e); };
+      f('remove').onclick = () => { this.models.remove(e); this.updateHud(); };
+    });
+  }
+
+  // ------------------------------------------------------------------ Loading
+  async loadFiles(files) {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      const results = await loadLocalFiles(files, this.viewer.renderer, (t, p) => this.progress(t, p));
+      const top = files[0].path.split('/');
+      const name = results.length === 1 ? results[0].name : top.length > 1 ? top[0] : `${results.length} files`;
+      await this.addResults(results, name);
+    } catch (err) {
+      console.error(err);
+      this.toast(err.message || String(err), 'error', 6000);
+    } finally {
+      this.busy = false;
+      this.doneLoading();
+    }
+  }
+
+  async loadUrls(urls) {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      for (let i = 0; i < urls.length; i++) {
+        const results = await loadURL(urls[i], this.viewer.renderer, (t, p) => this.progress(t, p));
+        await this.addResults(results, results[0]?.name || 'model', i > 0);
+      }
+    } catch (err) {
+      console.error(err);
+      this.toast(`Could not load: ${err.message || err}`, 'error', 7000);
+    } finally {
+      this.busy = false;
+      this.doneLoading();
+    }
+  }
+
+  async addResults(results, name, keepExisting = false) {
+    for (const r of results) if (r.error) this.toast(`${r.name}: ${r.error.message || r.error}`, 'error', 7000);
+    if (!results.some((r) => r.object)) return;
+    if (settings.replaceOnLoad && !keepExisting) this.models.clear();
+    this.progress('Preparing…', null);
+    await nextFrame();
+    const entry = this.models.addEntry(results, name);
+    if (!entry) return;
+    await this.rebuildCollider(true);
+    clearTimeout(this._colTimer);
+    this.respawn(entry);
+    const d = entry.detected;
+    this.toast(`Units: 1 unit = ${unitLabel(d.mpu)} — ${d.source}`, d.confidence === 'low' ? 'warn' : '', 6000);
+    if (entry.decimated) this.toast(`Large point cloud: showing ${entry.stats.points.toLocaleString()} of ${entry.totalPoints.toLocaleString()} points (see Settings)`, 'warn', 6000);
+    this.updateHud();
+  }
+
+  async loadDemo() {
+    const object = buildDemoHouse();
+    await this.addResults([{ object, name: 'Demo house', format: 'demo', meta: { mpu: 1, mpuSource: 'built-in demo (metres)', mpuConfidence: 'high' } }], 'Demo house');
+    this.doneLoading();
+  }
+
+  loadFromQuery() {
+    const params = new URLSearchParams(location.search);
+    const urls = params.getAll('model').flatMap((u) => u.split('|')).filter(Boolean);
+    if (params.has('demo')) this.loadDemo();
+    else if (urls.length) this.loadUrls(urls);
+  }
+
+  // ------------------------------------------------------------------ Collision
+  scheduleColliderRebuild() {
+    clearTimeout(this._colTimer);
+    this._colTimer = setTimeout(() => this.rebuildCollider(false), 250);
+  }
+
+  async rebuildCollider(showProgress) {
+    const content = this.viewer.content;
+    let tris = 0;
+    content.traverseVisible((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+    if (showProgress && tris > 300_000) { this.progress(`Building collision for ${Math.round(tris).toLocaleString()} triangles…`, null); await nextFrame(); }
+    this.groundGeoms.forEach((g) => g.dispose());
+    this.groundGeoms = [];
+    for (const e of this.models.entries) {
+      if (!e.wrapper.visible) continue;
+      for (const p of e.pointClouds) {
+        if (!isVisible(p)) continue;
+        const g = groundFromPoints(p);
+        if (g) this.groundGeoms.push(g);
+      }
+    }
+    const t0 = performance.now();
+    this.collider?.geometry.dispose();
+    this.collider = buildCollider(content, this.groundGeoms);
+    if (this.collider?.userData.truncated) this.toast('Model is very large: collision covers only part of it', 'warn');
+    console.info(`3Dwalk: collider ${this.collider?.userData.triangles || 0} tris in ${(performance.now() - t0).toFixed(0)} ms`);
+  }
+
+  onVisibilityChanged() { this.scheduleColliderRebuild(); }
+
+  updateSceneExtents() {
+    const b = this.models.bounds();
+    if (b.isEmpty()) return;
+    const size = b.getSize(new THREE.Vector3());
+    const max = Math.max(size.x, size.y, size.z);
+    this.viewer.setSceneScale(max);
+    this.viewer.setGrid(Math.max(size.x, size.z), b.min.y);
+    this.groundY = b.min.y;
+  }
+
+  // ------------------------------------------------------------------ Movement & camera
+  respawn(entry = null) {
+    this.updateSceneExtents();
+    const box = entry ? new THREE.Box3().setFromObject(entry.wrapper) : this.models.bounds();
+    if (box.isEmpty()) return;
+    const gy = settings.groundPlane ? this.groundY : null;
+    const kinds = (entry ? [entry] : this.models.entries).map((e) => e.kind);
+    const size0 = box.getSize(new THREE.Vector3());
+    const fits = (feet) => {
+      const out = this.player.resolve(this.collider, feet, new THREE.Vector3());
+      return Math.hypot(out.x - feet.x, out.z - feet.z) < 0.05 && Math.abs(out.y - feet.y) < 0.3;
+    };
+    const sp = findSpawn(this.collider, box, gy, {
+      fits, preferInside: kinds.every((k) => k === 'points') && Math.max(size0.x, size0.z) > 5,
+    });
+    this.player.place(sp.feet);
+    this.eyeY = null;
+    if (this.mode.orbit) this.setOrbit(false);
+    this.mode.fly = false; this.mode.noclip = false;
+    if (sp.lookAt) this.lookAt(sp.lookAt, sp.feet.clone().setY(sp.feet.y + settings.eyeHeight));
+    else { this.pitch = 0; }
+    // very large scenes: start faster
+    const size = box.getSize(new THREE.Vector3());
+    this.speedMult = Math.max(size.x, size.z) > 500 ? 4 : 1;
+    // small objects (a part, a figurine) are nicer to inspect in orbit view
+    if (Math.max(size.x, size.y, size.z) < 1.2) { this.setOrbit(true); return; }
+    this.updateHud();
+  }
+
+  lookAt(target, from) {
+    const d = target.clone().sub(from);
+    this.yaw = Math.atan2(-d.x, -d.z);
+    this.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+    this.gyroYaw = 0;
+  }
+
+  flyTo(obj) {
+    const box = new THREE.Box3().setFromObject(obj);
+    if (box.isEmpty()) return;
+    const c = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3()).length();
+    const cam = this.viewer.camera;
+    let dir = cam.position.clone().sub(c); dir.y = Math.max(dir.y, 0);
+    if (dir.lengthSq() < 1e-6) dir.set(0, 0.4, 1);
+    dir.normalize();
+    const pos = c.clone().addScaledVector(dir, Math.max(1.5, size * 0.9));
+    if (this.mode.orbit) {
+      this.orbit.target.copy(c); cam.position.copy(pos); return;
+    }
+    this.mode.fly = true;
+    this.player.place(pos.clone().setY(pos.y - settings.eyeHeight));
+    this.eyeY = null;
+    this.lookAt(c, pos);
+    this.updateHud();
+  }
+
+  toggleFly() {
+    if (this.mode.orbit) this.setOrbit(false);
+    this.mode.fly = !this.mode.fly;
+    if (!this.mode.fly) this.mode.noclip = false;
+    this.toast(this.mode.fly ? 'Fly mode — Space/E up, C/Q down' : 'Walk mode', '', 1500);
+    this.updateHud();
+  }
+
+  setOrbit(on) {
+    const cam = this.viewer.camera;
+    this.mode.orbit = on;
+    this.orbit.enabled = on;
+    if (on) {
+      this.input.exitLock();
+      const b = this.models.bounds();
+      const c = b.isEmpty() ? new THREE.Vector3() : b.getCenter(new THREE.Vector3());
+      const r = b.isEmpty() ? 5 : b.getSize(new THREE.Vector3()).length() / 2;
+      this.orbit.target.copy(c);
+      cam.position.copy(c).add(new THREE.Vector3(r * 0.9, r * 0.8, r * 1.3));
+      cam.lookAt(c);
+      this.orbit.update();
+    } else {
+      // continue from the camera position, flying, so you don't drop from the sky
+      const dir = cam.getWorldDirection(new THREE.Vector3());
+      this.yaw = Math.atan2(-dir.x, -dir.z);
+      this.pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1));
+      this.player.place(cam.position.clone().setY(cam.position.y - settings.eyeHeight));
+      this.eyeY = null;
+      this.mode.fly = true;
+    }
+    this.updateHud();
+  }
+
+  setTool(t) {
+    this.tool = t;
+    this.input.toolActive = !!t;
+    this.measure.setActive(t === 'measure');
+    this.updateHud();
+  }
+
+  bindInput() {
+    const inp = this.input;
+    inp.addEventListener('action', (e) => {
+      const a = e.detail;
+      if (!this.models.entries.length && !['help', 'escape', 'settings'].includes(a)) return;
+      switch (a) {
+        case 'jump': this._jump = true; break;
+        case 'toggleFly': this.toggleFly(); break;
+        case 'toggleNoclip':
+          this.mode.noclip = !this.mode.noclip;
+          if (this.mode.noclip) this.mode.fly = true;
+          this.toast(this.mode.noclip ? 'No-clip on: fly through walls' : 'No-clip off', '', 1500);
+          this.updateHud(); break;
+        case 'toggleOrbit': this.setOrbit(!this.mode.orbit); break;
+        case 'respawn': this.respawn(); break;
+        case 'tree': this.togglePanel('tree'); break;
+        case 'help': this.togglePanel('help'); break;
+        case 'settings': this.togglePanel('settings'); break;
+        case 'measure': this.setTool(this.tool === 'measure' ? null : 'measure'); break;
+        case 'grid': setSetting('grid', !settings.grid); break;
+        case 'pickCenter': {
+          const hit = this.pick(null);
+          if (hit?.object) { this.openPanel('tree'); this.tree.select(hit.object, true); }
+          break;
+        }
+        case 'speedUp': this.changeSpeed(1); break;
+        case 'speedDown': this.changeSpeed(-1); break;
+        case 'escape':
+          if (this.tool) this.setTool(null);
+          else if (!$('#panel').hidden) this.closePanel();
+          break;
+      }
+    });
+    inp.addEventListener('wheel', (e) => { if (!this.mode.orbit) this.changeSpeed(-e.detail); });
+    inp.addEventListener('lock', () => this.updateHud());
+    inp.addEventListener('drag', () => {
+      if (isTouch && !this.hintDismissed && this.models.entries.length) { this.hintDismissed = true; this.updateHud(); }
+    });
+    inp.addEventListener('click', (e) => {
+      const info = e.detail;
+      if (this.mode.orbit && !this.tool) return;
+      if (this.tool) {
+        const hit = this.pick(info.center ? null : info);
+        if (!hit) { this.toast('Nothing there', '', 1200); return; }
+        if (this.tool === 'measure') this.measure.add(hit);
+        else if (this.tool === 'pick') { this.openPanel('tree'); this.tree.select(hit.object, true); }
+        return;
+      }
+      if (info.type === 'mouse' && info.button === 0 && this.models.entries.length) inp.requestLock();
+    });
+    // Gyro on touch devices needs a user gesture on iOS: retry on first touch if it was enabled before.
+    if (settings.gyro) {
+      const tryGyro = () => this.input.enableGyro().catch(() => setSetting('gyro', false));
+      window.addEventListener('pointerdown', tryGyro, { once: true });
+    }
+  }
+
+  changeSpeed(dir) {
+    this.speedMult = THREE.MathUtils.clamp(this.speedMult * (dir > 0 ? 1.25 : 0.8), 0.05, 200);
+    this.updateHud();
+  }
+
+  /** Raycast at screen position {x, y} or the screen centre (null). */
+  pick(pos) {
+    const cam = this.viewer.camera;
+    const el = this.viewer.renderer.domElement;
+    const r = el.getBoundingClientRect();
+    const ndc = pos ? new THREE.Vector2(((pos.x - r.left) / r.width) * 2 - 1, -((pos.y - r.top) / r.height) * 2 + 1) : new THREE.Vector2(0, 0);
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(ndc, cam);
+    let best = null;
+    if (this.collider) {
+      const hit = this.collider.geometry.boundsTree.raycastFirst(rc.ray, THREE.DoubleSide);
+      if (hit) {
+        const obj = objectForFace(this.collider, hit.faceIndex);
+        if (obj) best = { point: hit.point.clone(), object: obj, distance: hit.distance };
+      }
+    }
+    // points
+    const clouds = [];
+    for (const e of this.models.entries) for (const p of e.pointClouds) if (isVisible(p)) clouds.push(p);
+    for (const p of clouds) {
+      rc.params.Points.threshold = Math.max(p.material.size * 1.5, 0.01) / this.models.scaleOf(this.models.entryOf(p));
+      const hits = rc.intersectObject(p, false);
+      // closest to ray, then nearest
+      if (hits.length) {
+        hits.sort((a, b) => a.distanceToRay - b.distanceToRay || a.distance - b.distance);
+        const h = hits[0];
+        if (!best || h.distance < best.distance) best = { point: h.point.clone(), object: p, distance: h.distance };
+      }
+    }
+    return best;
+  }
+
+  update(dt) {
+    this.models.update(dt);
+    if (settings.showFps) $('#fps').textContent = `${this.viewer.fps} fps`;
+    this.measure.update();
+    const cam = this.viewer.camera;
+    if (this.mode.orbit) { this.orbit.update(); this.input.consumeLook(); return; }
+
+    // ---- look
+    const look = this.input.consumeLook();
+    const sens = 0.0022 * settings.mouseSens;
+    const inv = settings.invertY ? -1 : 1;
+    const gyro = this.input.gyro;
+    if (gyro.active && gyro.has) {
+      this.gyroYaw -= look.dx * sens;
+      const q = this.input.gyroQuaternion(new THREE.Quaternion());
+      cam.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.gyroYaw)).multiply(q);
+      const dir = cam.getWorldDirection(new THREE.Vector3());
+      this.yaw = Math.atan2(-dir.x, -dir.z);
+      this.pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1));
+    } else {
+      this.yaw -= look.dx * sens;
+      this.pitch -= look.dy * sens * inv;
+      this.pitch = THREE.MathUtils.clamp(this.pitch, -Math.PI / 2 + 0.01, Math.PI / 2 - 0.01);
+      cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    }
+
+    // ---- move
+    if (!this.models.entries.length) { this._jump = false; return; }
+    const intent = this.input.moveIntent();
+    const flying = this.mode.fly || this.mode.noclip;
+    let speed = (flying ? settings.flySpeed : settings.walkSpeed) * this.speedMult;
+    if (intent.sprint) speed *= settings.sprintMult;
+    const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const move = new THREE.Vector3();
+    if (flying) {
+      const lookDir = new THREE.Vector3(fwd.x * Math.cos(this.pitch), Math.sin(this.pitch), fwd.z * Math.cos(this.pitch));
+      move.addScaledVector(lookDir, intent.y).addScaledVector(right, intent.x);
+      move.y += intent.z;
+    } else {
+      move.addScaledVector(fwd, intent.y).addScaledVector(right, intent.x);
+    }
+    if (move.lengthSq() > 1) move.normalize();
+    move.multiplyScalar(speed * dt);
+    if (isTouch && !this.hintDismissed && move.lengthSq() > 0) { this.hintDismissed = true; this.updateHud(); }
+
+    const collider = settings.collisions ? this.collider : null;
+    const groundY = settings.groundPlane && this.groundY != null ? this.groundY : null;
+    // sub-step so fast movement doesn't tunnel through thin walls
+    const steps = Math.min(12, Math.max(2, Math.ceil(move.length() / (this.player.radius * 0.5))));
+    const sub = move.clone().divideScalar(steps);
+    const jump = this._jump && !flying; this._jump = false;
+    for (let i = 0; i < steps; i++) {
+      this.player.step(dt / steps, sub, {
+        collider, fly: flying, noclip: this.mode.noclip, groundY,
+        jump: jump && i === 0, jumpHeight: settings.jumpHeight,
+      });
+    }
+    // fell out of the world?
+    if (this.groundY != null && this.player.feet.y < this.groundY - 200) { this.toast('Fell out of the world — respawning'); this.respawn(); }
+
+    // smooth the eye over steps
+    const targetEye = this.player.feet.y + settings.eyeHeight;
+    if (this.eyeY == null || flying || Math.abs(targetEye - this.eyeY) > 0.6) this.eyeY = targetEye;
+    else this.eyeY += (targetEye - this.eyeY) * (1 - Math.exp(-dt * 18));
+    cam.position.set(this.player.feet.x, this.eyeY, this.player.feet.z);
+  }
+}
+
+function hasFiles(e) { return [...(e.dataTransfer?.types || [])].includes('Files'); }
+function isVisible(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
+
+window.app = new App();

@@ -1,0 +1,207 @@
+// Keyboard, mouse (pointer lock + drag), touch joystick/buttons and gyroscope look.
+import * as THREE from 'three';
+import { settings } from './settings.js';
+
+const zee = new THREE.Vector3(0, 0, 1);
+const euler = new THREE.Euler();
+const q0 = new THREE.Quaternion();
+const q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); // -90° around X
+
+export class Input extends EventTarget {
+  constructor(canvas, touchRoot) {
+    super();
+    this.canvas = canvas;
+    this.keys = new Set();
+    this.look = { dx: 0, dy: 0 };      // accumulated look delta in "mouse pixels"
+    this.joy = new THREE.Vector2();      // joystick -1..1 (x right, y forward)
+    this.touchHeld = { up: false, down: false };
+    this.runToggle = false;
+    this.locked = false;
+    this.toolActive = false;             // when true, clicks go to the tool instead of pointer-lock
+    this.gyro = { active: false, alpha: 0, beta: 0, gamma: 0, screen: 0, has: false };
+    this._lastSpace = 0;
+
+    this._initKeyboard();
+    this._initPointer();
+    this._initTouch(touchRoot);
+  }
+
+  emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
+
+  // ---------------- keyboard ----------------
+  _initKeyboard() {
+    const isTyping = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName) && e.target.type !== 'checkbox' && e.target.type !== 'range';
+    window.addEventListener('keydown', (e) => {
+      if (isTyping(e) || e.ctrlKey && e.code !== 'ControlLeft' || e.metaKey) return;
+      const code = e.code;
+      if (!e.repeat) {
+        if (code === 'Space') {
+          const now = performance.now();
+          if (now - this._lastSpace < 300) this.emit('action', 'toggleFly');
+          this._lastSpace = now;
+          this.emit('action', 'jump');
+        }
+        const map = { KeyF: 'toggleFly', KeyN: 'toggleNoclip', KeyO: 'toggleOrbit', KeyR: 'respawn', KeyT: 'tree',
+          KeyM: 'measure', KeyH: 'help', KeyX: 'pickCenter', KeyG: 'grid', Escape: 'escape', Backquote: 'settings' };
+        if (map[code]) this.emit('action', map[code]);
+        if (code === 'Equal' || code === 'NumpadAdd') this.emit('action', 'speedUp');
+        if (code === 'Minus' || code === 'NumpadSubtract') this.emit('action', 'speedDown');
+      }
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) e.preventDefault();
+      this.keys.add(code);
+    });
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('blur', () => this.keys.clear());
+  }
+
+  // ---------------- mouse / pointer ----------------
+  _initPointer() {
+    const c = this.canvas;
+    let drag = null;
+    c.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && this.locked) {
+        if (e.button === 0) this.emit('click', { center: true });
+        return;
+      }
+      if (drag) return; // one look pointer at a time
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: 0, type: e.pointerType, button: e.button };
+      try { c.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    });
+    c.addEventListener('pointermove', (e) => {
+      if (this.locked && e.pointerType === 'mouse') {
+        this.look.dx += e.movementX; this.look.dy += e.movementY;
+        return;
+      }
+      if (!drag || drag.id !== e.pointerId) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag.x = e.clientX; drag.y = e.clientY;
+      drag.moved += Math.abs(dx) + Math.abs(dy);
+      const k = drag.type === 'mouse' ? 1 : 1.6 * settings.touchSens;
+      this.look.dx += dx * k; this.look.dy += dy * k;
+      this.emit('drag');
+    });
+    const end = (e) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const isClick = drag.moved < 8 && performance.now() - drag.t < 500;
+      const info = { x: e.clientX, y: e.clientY, type: drag.type, button: drag.button };
+      drag = null;
+      if (isClick && e.type === 'pointerup') this.emit('click', info);
+    };
+    c.addEventListener('pointerup', end);
+    c.addEventListener('pointercancel', end);
+    c.addEventListener('contextmenu', (e) => e.preventDefault());
+    c.addEventListener('wheel', (e) => { e.preventDefault(); this.emit('wheel', Math.sign(e.deltaY)); }, { passive: false });
+
+    document.addEventListener('pointerlockchange', () => {
+      this.locked = document.pointerLockElement === c;
+      this.emit('lock', this.locked);
+    });
+  }
+
+  requestLock() {
+    if (!this.canvas.requestPointerLock) return;
+    try {
+      const p = this.canvas.requestPointerLock({ unadjustedMovement: false });
+      if (p && p.catch) p.catch(() => {});
+    } catch { /* not allowed (iframe etc.) — drag look still works */ }
+  }
+  exitLock() { if (document.pointerLockElement) document.exitPointerLock(); }
+
+  // ---------------- touch ----------------
+  _initTouch(root) {
+    if (!root) return;
+    const joy = root.querySelector('#joystick');
+    const knob = root.querySelector('#joystick-knob');
+    let jid = null, cx = 0, cy = 0;
+    const R = 48;
+    const setKnob = (x, y) => { knob.style.transform = `translate(${x}px, ${y}px)`; };
+    joy.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      jid = e.pointerId;
+      try { joy.setPointerCapture(jid); } catch { /* synthetic or already released */ }
+      const r = joy.getBoundingClientRect();
+      cx = r.left + r.width / 2; cy = r.top + r.height / 2;
+      move(e);
+    });
+    const move = (e) => {
+      if (e.pointerId !== jid) return;
+      let dx = e.clientX - cx, dy = e.clientY - cy;
+      const d = Math.hypot(dx, dy);
+      if (d > R) { dx *= R / d; dy *= R / d; }
+      setKnob(dx, dy);
+      this.joy.set(dx / R, -dy / R);
+    };
+    joy.addEventListener('pointermove', move);
+    const up = (e) => { if (e.pointerId !== jid) return; jid = null; setKnob(0, 0); this.joy.set(0, 0); };
+    joy.addEventListener('pointerup', up);
+    joy.addEventListener('pointercancel', up);
+
+    for (const b of root.querySelectorAll('.tbtn')) {
+      const act = b.dataset.act;
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); b.classList.add('pressed');
+        if (act === 'up' || act === 'down') this.touchHeld[act] = true;
+        else if (act === 'jump') this.emit('action', 'jump');
+        else if (act === 'fly') this.emit('action', 'toggleFly');
+        else if (act === 'run') { this.runToggle = !this.runToggle; b.classList.toggle('on', this.runToggle); }
+      });
+      const rel = () => { b.classList.remove('pressed'); if (act === 'up' || act === 'down') this.touchHeld[act] = false; };
+      b.addEventListener('pointerup', rel); b.addEventListener('pointercancel', rel); b.addEventListener('pointerleave', rel);
+    }
+  }
+
+  // ---------------- gyroscope ----------------
+  async enableGyro() {
+    const DOE = window.DeviceOrientationEvent;
+    if (!DOE) throw new Error('This device has no orientation sensor');
+    if (typeof DOE.requestPermission === 'function') {
+      const res = await DOE.requestPermission();
+      if (res !== 'granted') throw new Error('Motion permission denied');
+    }
+    if (!this._onOrient) {
+      this._onOrient = (e) => {
+        if (e.alpha == null) return;
+        this.gyro.alpha = e.alpha; this.gyro.beta = e.beta; this.gyro.gamma = e.gamma; this.gyro.has = true;
+      };
+      this._onScreen = () => { this.gyro.screen = screen.orientation?.angle ?? window.orientation ?? 0; };
+      window.addEventListener('deviceorientation', this._onOrient);
+      window.addEventListener('orientationchange', this._onScreen);
+      screen.orientation?.addEventListener?.('change', this._onScreen);
+      this._onScreen();
+    }
+    this.gyro.active = true;
+  }
+  disableGyro() { this.gyro.active = false; this.gyro.has = false; }
+
+  /** Device orientation as a camera quaternion (world: Y up). */
+  gyroQuaternion(out) {
+    const { alpha, beta, gamma, screen: orient } = this.gyro;
+    const d = THREE.MathUtils.DEG2RAD;
+    euler.set(beta * d, alpha * d, -gamma * d, 'YXZ');
+    out.setFromEuler(euler);
+    out.multiply(q1);
+    out.multiply(q0.setFromAxisAngle(zee, -orient * d));
+    return out;
+  }
+
+  consumeLook() { const l = { ...this.look }; this.look.dx = 0; this.look.dy = 0; return l; }
+
+  /** Movement intent: x = strafe right, y = forward, z = up. */
+  moveIntent() {
+    const k = this.keys;
+    let x = 0, y = 0, z = 0;
+    if (k.has('KeyW') || k.has('ArrowUp')) y += 1;
+    if (k.has('KeyS') || k.has('ArrowDown')) y -= 1;
+    if (k.has('KeyD') || k.has('ArrowRight')) x += 1;
+    if (k.has('KeyA') || k.has('ArrowLeft')) x -= 1;
+    if (k.has('Space') || k.has('KeyE') || this.touchHeld.up) z += 1;
+    if (k.has('KeyC') || k.has('KeyQ') || k.has('ControlLeft') || this.touchHeld.down) z -= 1;
+    const len = Math.hypot(x, y);
+    if (len > 1) { x /= len; y /= len; }
+    x += this.joy.x; y += this.joy.y;
+    const l2 = Math.hypot(x, y);
+    if (l2 > 1) { x /= l2; y /= l2; }
+    const sprint = k.has('ShiftLeft') || k.has('ShiftRight') || this.runToggle;
+    return { x, y, z, sprint };
+  }
+}

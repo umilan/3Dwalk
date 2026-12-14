@@ -1,0 +1,53 @@
+// Persistent user settings (localStorage).
+const KEY = '3dwalk.settings.v1';
+
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+
+export const DEFAULTS = {
+  walkSpeed: 3.0,        // m/s
+  sprintMult: 2.2,
+  flySpeed: 6.0,         // m/s
+  eyeHeight: 1.65,       // m
+  jumpHeight: 1.0,       // m
+  mouseSens: 1.0,
+  touchSens: 1.0,
+  invertY: false,
+  gyro: false,
+  collisions: true,
+  groundPlane: true,
+  doubleSided: true,
+  envPreset: 'day',
+  grid: true,
+  showFps: false,
+  pointSize: 1.0,        // multiplier on the auto-estimated point size
+  maxPoints: isTouch ? 3_000_000 : 10_000_000,
+  replaceOnLoad: true,
+  playAnimations: true,
+};
+
+function load() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
+    return { ...DEFAULTS, ...raw };
+  } catch {
+    return { ...DEFAULTS };
+  }
+}
+
+export const settings = load();
+const listeners = new Set();
+
+export function setSetting(key, value) {
+  if (settings[key] === value) return;
+  settings[key] = value;
+  try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* private mode */ }
+  listeners.forEach((fn) => fn(key, value));
+}
+
+export function resetSettings() {
+  for (const k of Object.keys(DEFAULTS)) setSetting(k, DEFAULTS[k]);
+}
+
+export function onSettingChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+
+export { isTouch };
