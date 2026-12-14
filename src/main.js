@@ -736,18 +736,14 @@ class App {
       if (x.isMesh) { meshes++; const g = x.geometry; tris += (g.index ? g.index.count : g.attributes.position?.count || 0) / 3; }
       if (x.isPoints) pts += x.geometry.attributes.position.count;
     });
-    const entry = this.models.entryOf(o);
     const name = o.userData.entry ? o.userData.entry.name : (o.name || o.type);
     const f = (v) => v.toFixed(2);
     el.innerHTML = `<div class="section-title">Selection</div>
       <div class="sel-name">${esc(name)} <span class="ttype">${esc(o.type)}</span></div>
-      <dl class="prop-grid">
-        <dt>W × D × H</dt><dd>${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</dd>
-        <dt>Centre (x, y, z)</dt><dd>${f(c.x)}, ${f(c.y)}, ${f(c.z)} m</dd>
-        ${meshes ? `<dt>Meshes</dt><dd>${meshes.toLocaleString()} · ${Math.round(tris).toLocaleString()} tris</dd>` : ''}
-        ${pts ? `<dt>Points</dt><dd>${pts.toLocaleString()}</dd>` : ''}
-        ${entry && !o.userData.entry ? `<dt>Model</dt><dd>${esc(entry.name)}</dd>` : ''}
-      </dl>
+      <div class="row"><label title="Width × depth × height">Size</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>
+      <div class="row"><label title="Centre of the bounding box (x, y, z)">Centre</label><span class="val">${f(c.x)}, ${f(c.y)}, ${f(c.z)} m</span></div>
+      ${meshes ? `<div class="row"><label>Meshes</label><span class="val">${meshes.toLocaleString()} · ${Math.round(tris).toLocaleString()} tris</span></div>` : ''}
+      ${pts ? `<div class="row"><label>Points</label><span class="val">${pts.toLocaleString()}</span></div>` : ''}
       <div class="row"><label for="sel-vis">Visible</label><input id="sel-vis" type="checkbox" ${o.visible ? 'checked' : ''}></div>
       <div class="btn-row">
         <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>

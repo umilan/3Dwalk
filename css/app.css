@@ -466,3 +466,9 @@ body.touch .tnode .teye { display: inline-flex; }
 /* number fields: no spinner arrows over the digits */
 .slider-field input.num { -moz-appearance: textfield; appearance: textfield; }
 .slider-field input.num::-webkit-inner-spin-button, .slider-field input.num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* One style for label / value rows everywhere (selection, model, scene, settings):
+   labels = normal text, read-only values = same size, dimmed, tabular numbers */
+.row .val { font-size: inherit; color: var(--text-dim); white-space: nowrap; }
+.row > label .muted { font-size: 12px; margin-left: 4px; }
+.sel-name { font-size: 14px; }
