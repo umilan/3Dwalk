@@ -63,7 +63,7 @@ export class Input extends EventTarget {
           this.emit('action', 'jump');
         }
         const map = { KeyF: 'toggleFly', KeyN: 'toggleNoclip', KeyO: 'toggleOrbit', KeyR: 'respawn', KeyT: 'tree',
-          KeyM: 'measure', KeyH: 'help', KeyX: 'pickCenter', KeyG: 'grid', Escape: 'escape', Backquote: 'settings',
+          KeyM: 'measure', KeyH: 'help', KeyG: 'grid', Escape: 'escape', Backquote: 'settings',
           KeyP: 'props', Backslash: 'togglePanels' };
         if (map[code]) this.emit('action', map[code]);
         if (code === 'KeyA') this.emit('action', e.shiftKey ? 'fitForce' : 'fitKey');

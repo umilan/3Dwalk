@@ -119,7 +119,6 @@ class App {
     document.addEventListener('pointerdown', (e) => {
       if (!$('#more-menu').hidden && !e.target.closest('#more-menu, [data-id="more"]')) this.showMoreMenu(false);
     }, true);
-    $('#left-close').innerHTML = icon('close');
     $('#file-open').innerHTML = icon('open');
     $('#file-open').onclick = () => $('#file-input').click();
     // Double-click any input that has a default to reset it (sliders, number fields, colour, checkboxes)
@@ -136,7 +135,6 @@ class App {
       inp.dispatchEvent(new Event('change', { bubbles: true }));
       inp.classList.remove('reset-flash'); void inp.offsetWidth; inp.classList.add('reset-flash');
     });
-    $('#right-close').innerHTML = icon('close');
   }
 
   toolbarAction(id) {
@@ -286,8 +284,6 @@ class App {
     });
     $('#welcome-open').onclick = () => $('#file-input').click();
     $('#welcome-demo').onclick = () => this.loadDemo();
-    $('#left-close').onclick = () => this.setLeft(false);
-    $('#right-close').onclick = () => this.setRight(false);
     for (const b of document.querySelectorAll('#panel-tabs button')) b.onclick = () => this.setRight(true, b.dataset.tab);
 
     // Drag & drop anywhere
@@ -443,7 +439,7 @@ class App {
       <table class="keys">
         <tr><td>${k('W A S D')}</td><td>move</td></tr>
         <tr><td>${k('← → ↑ ↓')}</td><td>look around</td></tr>
-        <tr><td>click</td><td>capture the mouse to look</td></tr>
+        <tr><td>click</td><td>capture the mouse to look · then select what the crosshair points at</td></tr>
         <tr><td>${k('Shift')}</td><td>run</td></tr>
         <tr><td>${k('Space')}</td><td>${fly ? 'up' : 'jump'} · twice: ${fly ? 'walk' : 'fly'}</td></tr>
         ${fly ? `<tr><td>${k('E')} / ${k('Q')} ${k('C')}</td><td>up / down</td></tr>` : ''}
@@ -625,7 +621,7 @@ class App {
         <tr><td>hold ${k('Space')} + drag</td><td>3D view: pan (like Figma); right-drag pans too</td></tr>
         <tr><td>${k('T')} · ${k('P')}</td><td>Model panel (file, Info, Layers) · properties panel (drag their inner edge to resize; also in the ⋯ menu of the bottom bar)</td></tr>
         <tr><td>${k('⌘')}+${k('\\')} (Ctrl+${k('\\')})</td><td>Hide / show both panels</td></tr>
-        <tr><td>${k('X')}</td><td>Select object at crosshair</td></tr>
+        <tr><td>Click (walking)</td><td>Select object at crosshair</td></tr>
         <tr><td>${k('A')}</td><td>Select mode only: fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left.</td></tr>
         <tr><td>trackpad pinch</td><td>While walking or flying: person scale (spread = bigger, pinch = smaller). Reset in Settings.</td></tr>
         <tr><td>${k('M')}</td><td>Measure tool</td></tr>
@@ -729,7 +725,7 @@ class App {
     const o = this.tree?.selected;
     if (!o || !this.models.entries.length) {
       el.innerHTML = this.models.entries.length
-        ? '<div class="section-title">Selection</div><p class="muted">Click an object in the view or in Layers (left); <kbd>X</kbd> picks what is under the crosshair. <kbd>A</kbd> fits everything visible in view.</p><div class="divider"></div>'
+        ? '<div class="section-title">Selection</div><p class="muted">Click an object in the view or in Layers (left); while walking, a click picks what is under the crosshair. <kbd>A</kbd> fits everything visible in view.</p><div class="divider"></div>'
         : '';
       return;
     }
@@ -1198,11 +1194,6 @@ class App {
         case 'settings': this.toggleRightTab('settings'); break;
         case 'measure': this.setTool(this.tool === 'measure' ? null : 'measure'); break;
         case 'grid': setSetting('grid', !settings.grid); break;
-        case 'pickCenter': {
-          const hit = this.pick(null);
-          if (hit?.object) { this.setLeft(true, 'layers'); this.tree.select(hit.object, true); }
-          break;
-        }
         case 'speedUp': this.changeSpeed(1); break;
         case 'speedDown': this.changeSpeed(-1); break;
         case 'escape':
@@ -1245,8 +1236,11 @@ class App {
         return;
       }
       // walking/flying: a click on the background (sky) deselects; a double-click there goes back to Select
-      const sky = !this.pick(info.center ? null : info);
+      const hitW = this.pick(info.center ? null : info);
+      const sky = !hitW;
       if (sky && this.tree.selected) this.tree.select(null);
+      // mouse captured: a click selects the object under the crosshair
+      if (info.center && hitW?.object) { this.setLeft(true, 'layers'); this.tree.select(hitW.object, true); }
       const now = performance.now();
       clearTimeout(this._lockTimer);
       if (sky && now - (this._skyClickAt || 0) < 400) { this._skyClickAt = 0; this.setMode('orbit'); return; }

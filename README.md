@@ -59,7 +59,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | ⌘+\\ (Ctrl+\\) or \\ | hide / show both panels |
 | drag a panel's inner edge | resize it (double-click the edge to reset) |
 | double-click a slider or value field | reset it to its default (also the scale field, background colour and checkboxes) |
-| X | select object at crosshair |
+| click (walking, mouse captured) | select object at crosshair |
 | click on background · Esc | deselect (also a click on the empty area of the Layers list) |
 | A | select mode only (Select tool or 3D view): fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left |
 | trackpad pinch | while walking or flying: person scale, so you become a giant or an ant (eye height, body, step, jump and speed scale together) |
