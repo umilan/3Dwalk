@@ -200,7 +200,7 @@ class App {
     else if (this.mode.orbit) { hint.hidden = false; hint.innerHTML = 'Orbit: drag to rotate · right-drag / two fingers to pan · scroll / pinch to zoom · <b>O</b> to walk'; }
     else if (this.tool === 'pick') { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} an object to select it in the tree`; }
     else if (isTouch) { hint.hidden = this.hintDismissed; hint.innerHTML = 'Left stick: move · drag: look · buttons: jump / fly / run'; }
-    else if (!this.input.locked) { hint.hidden = false; hint.innerHTML = '<b>Click</b> to look around · <b>WASD</b> move · <b>Space</b> jump · <b>F</b> fly · <b>Shift</b> run · <b>H</b> help'; }
+    else if (!this.input.locked) { hint.hidden = false; hint.innerHTML = '<b>WASD</b> move · <b>arrows</b> or <b>click</b> + mouse to look · <b>Space</b> jump · <b>F</b> fly · <b>Shift</b> run · <b>H</b> help'; }
     else hint.hidden = true;
     this.updateToolbarState();
   }
@@ -275,7 +275,8 @@ class App {
     $('#tab-help').innerHTML = `
       <div class="section-title">Keyboard & mouse</div>
       <table class="keys">
-        <tr><td>${k('W A S D')}</td><td>Move (arrows work too)</td></tr>
+        <tr><td>${k('W A S D')}</td><td>Move</td></tr>
+        <tr><td>${k('← → ↑ ↓')}</td><td>Look around (turn left/right, look up/down)</td></tr>
         <tr><td>Mouse</td><td>Look — click the view to capture the mouse, <kbd>Esc</kbd> to release. Dragging also works.</td></tr>
         <tr><td>${k('Space')}</td><td>Jump · fly up</td></tr>
         <tr><td>${k('Space')} ×2 or ${k('F')}</td><td>Toggle fly mode</td></tr>
@@ -658,17 +659,20 @@ class App {
     const look = this.input.consumeLook();
     const sens = 0.0022 * settings.mouseSens;
     const inv = settings.invertY ? -1 : 1;
+    // arrow keys turn the view at a steady rate (rad/s)
+    const arrows = this.input.arrowLook();
+    const turn = 2.0 * settings.mouseSens * dt;
     const gyro = this.input.gyro;
     if (gyro.active && gyro.has) {
-      this.gyroYaw -= look.dx * sens;
+      this.gyroYaw -= look.dx * sens + arrows.x * turn;
       const q = this.input.gyroQuaternion(new THREE.Quaternion());
       cam.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.gyroYaw)).multiply(q);
       const dir = cam.getWorldDirection(new THREE.Vector3());
       this.yaw = Math.atan2(-dir.x, -dir.z);
       this.pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1));
     } else {
-      this.yaw -= look.dx * sens;
-      this.pitch -= look.dy * sens * inv;
+      this.yaw -= look.dx * sens + arrows.x * turn;
+      this.pitch -= look.dy * sens * inv - arrows.y * turn * 0.75;
       this.pitch = THREE.MathUtils.clamp(this.pitch, -Math.PI / 2 + 0.01, Math.PI / 2 - 0.01);
       cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     }

@@ -28,7 +28,8 @@ Files are read locally in the browser; nothing is uploaded.
 
 | Key | Action |
 |---|---|
-| W A S D / arrows | move |
+| W A S D | move |
+| arrow keys | look around (turn left/right, look up/down) |
 | mouse | look (click to capture, Esc to release; dragging also works) |
 | Space | jump · fly up |
 | Space ×2 or F | toggle fly mode |

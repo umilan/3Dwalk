@@ -184,16 +184,25 @@ export class Input extends EventTarget {
     return out;
   }
 
+  /** Arrow-key look: -1..1 per axis (x: right, y: up). */
+  arrowLook() {
+    const k = this.keys;
+    return {
+      x: (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0),
+      y: (k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0),
+    };
+  }
+
   consumeLook() { const l = { ...this.look }; this.look.dx = 0; this.look.dy = 0; return l; }
 
   /** Movement intent: x = strafe right, y = forward, z = up. */
   moveIntent() {
     const k = this.keys;
     let x = 0, y = 0, z = 0;
-    if (k.has('KeyW') || k.has('ArrowUp')) y += 1;
-    if (k.has('KeyS') || k.has('ArrowDown')) y -= 1;
-    if (k.has('KeyD') || k.has('ArrowRight')) x += 1;
-    if (k.has('KeyA') || k.has('ArrowLeft')) x -= 1;
+    if (k.has('KeyW')) y += 1;
+    if (k.has('KeyS')) y -= 1;
+    if (k.has('KeyD')) x += 1;
+    if (k.has('KeyA')) x -= 1;
     if (k.has('Space') || k.has('KeyE') || this.touchHeld.up) z += 1;
     if (k.has('KeyC') || k.has('KeyQ') || k.has('ControlLeft') || this.touchHeld.down) z -= 1;
     const len = Math.hypot(x, y);
