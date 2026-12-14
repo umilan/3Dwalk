@@ -84,7 +84,7 @@ class App {
     const tb = $('#toolbar');
     // Bottom bar: open | one exclusive group (select · walk · fly · measure) | ⋯ menu
     const items = [
-      ['pick', 'pick', 'Select (X) — click objects; in the 3D view (Shift+1) drag to orbit, right-drag to pan'],
+      ['pick', 'pick', 'Select (Shift+1) — 3D view from where you are: click objects, drag to orbit, Space/right-drag to pan'],
       ['walk', 'walk', 'Walk — WASD (Shift+2)', 'desk'],
       ['fly', 'fly', 'Fly (Shift+3, F)', 'desk'],
       ['measure', 'measure', 'Measure / rescale (M)'],
@@ -138,7 +138,7 @@ class App {
   toolbarAction(id) {
     switch (id) {
       case 'more': this.showMoreMenu($('#more-menu').hidden); break;
-      case 'pick': this.setTool('pick'); break;
+      case 'pick': this.setTool(null); this.setMode('orbit'); break; // Select = the 3D view
       case 'measure': this.setTool('measure'); break;
       case 'walk': this.setTool(null); this.setMode('walk'); break;
       case 'fly': this.setTool(null); this.setMode('fly'); break;
@@ -246,7 +246,8 @@ class App {
 
   setMode(m) {
     if (!this.models.entries.length) return;
-    if (m === 'orbit') { if (!this.mode.orbit) this.setOrbit(true); return; }
+    // leaving walk/fly for the 3D view keeps the camera where it is (Home / A frame the model)
+    if (m === 'orbit') { if (!this.mode.orbit) this.setOrbit(true, false); return; }
     if (this.mode.orbit) {
       this.setOrbit(false);
       // first walk after loading: start at the model's spawn point, not from the overview camera
@@ -1007,7 +1008,19 @@ class App {
     this.input.orbitView = on;
     if (!on) this.setSpacePan(false);
     this.camAnim = null;
-    if (on && !frame) { this.input.exitLock(); this.orbit.target.copy(cam.position).add(cam.getWorldDirection(new THREE.Vector3())); }
+    if (on && !frame) {
+      // keep the camera exactly where it is; orbit around what you are looking at
+      this.input.exitLock();
+      const dir = cam.getWorldDirection(new THREE.Vector3());
+      const hit = this.pick(null);
+      let d = hit ? hit.distance : 0;
+      if (!(d > 0)) {
+        const b = this.models.bounds();
+        d = b.isEmpty() ? 5 : Math.max(2 * this.personScale, cam.position.distanceTo(b.getCenter(new THREE.Vector3())));
+      }
+      this.orbit.target.copy(cam.position).addScaledVector(dir, d);
+      this.orbit.update();
+    }
     else if (on) {
       this.input.exitLock();
       const b = this.models.bounds();
@@ -1055,7 +1068,7 @@ class App {
           if (this.mode.noclip) this.mode.fly = true;
           this.toast(this.mode.noclip ? 'No-clip on: fly through walls' : 'No-clip off', '', 1500);
           this.updateHud(); break;
-        case 'toggleOrbit': this.setOrbit(!this.mode.orbit); break;
+        case 'toggleOrbit': this.setOrbit(!this.mode.orbit, false); break;
         case 'modeOrbit': this.setTool(null); this.setMode('orbit'); break;
         case 'modeWalk': this.setTool(null); this.setMode('walk'); break;
         case 'modeFly': this.setTool(null); this.setMode('fly'); break;
