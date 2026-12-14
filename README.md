@@ -27,6 +27,8 @@ Walk through 3D models and point clouds in the browser — desktop and phone. Dr
 
 Files are read locally in the browser; nothing is uploaded.
 
+The current version is in `src/version.js` and at the bottom of the Help tab.
+
 ## Controls
 
 | Key | Action |

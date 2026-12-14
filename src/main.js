@@ -13,6 +13,7 @@ import { Pegman } from './pegman.js';
 import { Session, applyHiddenPaths, newSourceId } from './session.js';
 import { buildDemoHouse } from './demo.js';
 import { icon } from './icons.js';
+import { VERSION } from './version.js';
 import { settings, setSetting, onSettingChange, resetSettings, isTouch } from './settings.js';
 
 const $ = (s) => document.querySelector(s);
@@ -501,7 +502,8 @@ class App {
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
       <p class="small" style="color:var(--text-dim)">Formats: ${MODEL_EXTS.join(', ')}, zip.</p>
       <div class="section-title">Size</div>
-      <p>The unit is taken from the file when it says (glTF, FBX, USD, DAE, 3MF, LAS). Otherwise it is guessed from ceiling heights, named objects (door, chair…) and overall size. Fix it in <b>Models</b>, or measure something with the measure tool and type its real length.</p>`;
+      <p>The unit is taken from the file when it says (glTF, FBX, USD, DAE, 3MF, LAS). Otherwise it is guessed from ceiling heights, named objects (door, chair…) and overall size. Fix it in <b>Models</b>, or measure something with the measure tool and type its real length.</p>
+      <p class="muted version">3Dwalk v${VERSION}</p>`;
   }
 
   /** Right panel "Design" tab: selected object + model properties. */
@@ -1123,4 +1125,5 @@ class App {
 function hasFiles(e) { return [...(e.dataTransfer?.types || [])].includes('Files'); }
 function isVisible(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
 
+console.info(`3Dwalk v${VERSION}`);
 window.app = new App();
