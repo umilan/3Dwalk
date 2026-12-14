@@ -51,7 +51,6 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | R | back to start point |
 | T | left panel: open button + file name on top, then Layers (object tree) |
 | P | right panel: Design tab (selection, model units/scale/up axis, scene: background colour, ground grid, perspective) · Settings · Help |
-| P | properties panel (right) |
 | ⌘+\\ (Ctrl+\\) or \\ | hide / show both panels |
 | drag a panel's inner edge | resize it (double-click the edge to reset) |
 | X | select object at crosshair |
