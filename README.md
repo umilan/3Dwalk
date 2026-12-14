@@ -49,7 +49,8 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | + / − / home (top right) | zoom in / out (field of view while walking) · reset view to everything visible |
 | bottom bar | one tool at a time: select, walk, fly, measure · ⋯ menu for the panels |
 | R | back to start point |
-| T | left panel: open button + file name on top, Info tab (units, scale, up axis) and Layers tab (object tree) |
+| T | left panel: open button + file name on top, then Layers (object tree) |
+| P | right panel: Design tab (selection, model units/scale/up axis, scene: background colour, ground grid, perspective) · Settings · Help |
 | P | properties panel (right) |
 | ⌘+\\ (Ctrl+\\) or \\ | hide / show both panels |
 | drag a panel's inner edge | resize it (double-click the edge to reset) |
@@ -58,7 +59,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | A | select mode only (Select tool or 3D view): fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left |
 | trackpad pinch | while walking or flying: person scale, so you become a giant or an ant (eye height, body, step, jump and speed scale together) |
 | M | measure tool |
-| G | grid |
+| G · ⌘+' (Ctrl+') | ground grid on/off |
 | H | help |
 
 ## Hosting

@@ -38,6 +38,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', 'togglePanels');
         return;
       }
+      // Cmd+' (Ctrl+') shows/hides the ground grid
+      if (e.code === 'Quote' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', 'grid');
+        return;
+      }
       if (isTyping(e) || e.ctrlKey && e.code !== 'ControlLeft' || e.metaKey) return;
       const code = e.code;
       // Shift+1 / 2 / 3: orbit (3D view) / walk / fly

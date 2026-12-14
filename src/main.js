@@ -67,6 +67,8 @@ class App {
     onSettingChange((k) => {
       if (k === 'groundPlane' || k === 'collisions') this.updateHud();
       if (k === 'eyeHeight') this.setPersonScale(this.personScale, true);
+      if (k === 'fov') this.applyFov(settings.fov);
+      if (k === 'grid' && this.rightOpen && this.rightTab === 'design') this.renderScene();
       if (k === 'showFps') $('#fps').hidden = !settings.showFps;
     });
     $('#fps').hidden = !settings.showFps;
@@ -224,7 +226,7 @@ class App {
   resetView() {
     if (!this.models.entries.length) return;
     const cam = this.viewer.camera;
-    if (cam.fov !== 70) { cam.fov = 70; cam.updateProjectionMatrix(); }
+    if (cam.fov !== settings.fov) this.applyFov(settings.fov);
     this.fitView(null);
   }
 
@@ -257,7 +259,6 @@ class App {
     $('#left-close').onclick = () => this.setLeft(false);
     $('#right-close').onclick = () => this.setRight(false);
     for (const b of document.querySelectorAll('#panel-tabs button')) b.onclick = () => this.setRight(true, b.dataset.tab);
-    for (const b of document.querySelectorAll('#left-tabs button')) b.onclick = () => this.setLeft(true, b.dataset.tab);
 
     // Drag & drop anywhere
     let depth = 0;
@@ -330,15 +331,12 @@ class App {
     }
   }
 
+  /** Left panel: file bar + layers. (`tab` is accepted for older callers and ignored.) */
   setLeft(open, tab = null, remember = true) {
     if (typeof tab === 'boolean') { remember = tab; tab = null; }
     this.leftOpen = open;
-    if (tab) { this.leftTab = tab; if (remember) setSetting('leftTab', tab); }
-    this.leftTab ||= settings.leftTab === 'layers' ? 'layers' : 'models';
     $('#left-panel').hidden = !open;
-    for (const b of document.querySelectorAll('#left-tabs button')) b.classList.toggle('active', b.dataset.tab === this.leftTab);
-    for (const sct of document.querySelectorAll('#left-panel .tab')) sct.classList.toggle('active', sct.id === `tab-${this.leftTab}`);
-    if (open) { if (this.leftTab === 'layers') this.tree.render(); else this.renderModels(); if (this.narrow) this.setRight(false, null, false); this.input.exitLock(); }
+    if (open) { this.tree.render(); if (this.narrow) this.setRight(false, null, false); this.input.exitLock(); }
     if (remember && !this.narrow) setSetting('leftPanel', open);
     this.updateToolbarState();
   }
@@ -409,7 +407,7 @@ class App {
     const hint = $('#hint');
     if (!hasContent) hint.hidden = true;
     else if (this.pegman?.armed) { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} on the model where you want to stand · <b>Esc</b> to cancel`; }
-    else if (this.mode.orbit) { hint.hidden = false; hint.innerHTML = 'Orbit: drag the <b>figure</b> from the tool bar onto the model to walk there · drag to rotate · right-drag / two fingers to pan · scroll / pinch to zoom · <b>O</b> to walk'; }
+    else if (this.mode.orbit) { hint.hidden = false; hint.innerHTML = isTouch ? 'Drag the <b>figure</b> (top right) onto the model to walk there · drag to rotate · two fingers to pan / zoom' : 'Click to select · drag to rotate · <b>Space</b>+drag or right-drag to pan · scroll to zoom · drag the <b>figure</b> (top right) onto the model to walk there'; }
     else if (this.tool === 'pick') { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} an object to select it`; }
     else if (isTouch) { hint.hidden = this.hintDismissed; hint.innerHTML = 'Left stick: move · drag: look · buttons: jump / fly / run'; }
     else if (!this.input.locked) { hint.hidden = false; hint.innerHTML = '<b>WASD</b> move · <b>arrows</b> or <b>click</b> + mouse to look · <b>Space</b> jump · <b>F</b> fly · <b>Shift</b> run · <b>H</b> help'; }
@@ -448,7 +446,6 @@ class App {
     rows.push(check('groundPlane', 'Virtual ground under model'));
     rows.push('<div class="section-title">Display</div>');
     rows.push(select('envPreset', 'Lighting', ENV_NAMES.map((n) => [n, n[0].toUpperCase() + n.slice(1)])));
-    rows.push(check('grid', 'Ground grid'));
     rows.push(check('doubleSided', 'Show back faces'));
     rows.push(slider('pointSize', 'Point size', 0.2, 5, 0.1, fmts.pointSize));
     rows.push(check('playAnimations', 'Play animations'));
@@ -526,6 +523,45 @@ class App {
   renderDesign() {
     this.renderSelection();
     this.renderModels();
+    this.renderScene();
+  }
+
+  /** Design tab, Scene section: background colour, ground grid, perspective (field of view). */
+  renderScene() {
+    const el = $('#design-scene');
+    if (!this.models.entries.length) { el.innerHTML = ''; return; }
+    const bg = '#' + this.viewer.scene.background.getHexString();
+    const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+    el.innerHTML = `<div class="divider"></div><div class="section-title">Scene</div>
+      <div class="row"><label for="sc-bg">Background</label>
+        <span class="bg-ctrl">${settings.bgColor ? '<button class="btn small" id="sc-bg-auto" title="Use the lighting preset colour">Auto</button>' : '<span class="muted">auto</span>'}
+        <input id="sc-bg" type="color" value="${bg}" aria-label="Background colour"></span></div>
+      <div class="row"><label for="sc-grid">Ground grid <kbd>${mod}'</kbd></label><input id="sc-grid" type="checkbox" ${settings.grid ? 'checked' : ''}></div>
+      <div class="row"><label for="sc-fov" title="Field of view: low = flat, almost orthographic; high = strong perspective">Perspective</label>
+        <input id="sc-fov" type="range" min="10" max="110" step="1" value="${settings.fov}"><span class="val" id="sc-fov-val">${settings.fov}°</span></div>`;
+    el.querySelector('#sc-bg').oninput = (e) => setSetting('bgColor', e.target.value);
+    el.querySelector('#sc-bg').onchange = () => this.renderScene();
+    el.querySelector('#sc-bg-auto')?.addEventListener('click', () => { setSetting('bgColor', ''); this.renderScene(); });
+    el.querySelector('#sc-grid').onchange = (e) => setSetting('grid', e.target.checked);
+    el.querySelector('#sc-fov').oninput = (e) => { setSetting('fov', +e.target.value); el.querySelector('#sc-fov-val').textContent = `${settings.fov}°`; };
+  }
+
+  /**
+   * Change the field of view. In the 3D view the camera moves to keep the target the same size on screen
+   * (a dolly zoom), so only the strength of the perspective changes.
+   */
+  applyFov(fov) {
+    const cam = this.viewer.camera;
+    if (this.mode.orbit && cam.fov !== fov) {
+      const t = this.orbit.target;
+      const k = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / Math.tan(THREE.MathUtils.degToRad(fov) / 2);
+      const off = cam.position.clone().sub(t).multiplyScalar(k);
+      cam.position.copy(t).add(off);
+      this.orbit.update();
+    }
+    cam.fov = fov;
+    cam.far = Math.max(cam.far, cam.position.distanceTo(this.orbit.target) * 4);
+    cam.updateProjectionMatrix();
   }
 
   renderSelection() {
@@ -533,7 +569,7 @@ class App {
     const o = this.tree?.selected;
     if (!o || !this.models.entries.length) {
       el.innerHTML = this.models.entries.length
-        ? '<div class="section-title">Selection</div><p class="muted">Select an object in the Layers tab (left), or with the select tool / <kbd>X</kbd> in the view. <kbd>A</kbd> fits everything visible in view.</p><div class="divider"></div>'
+        ? '<div class="section-title">Selection</div><p class="muted">Click an object in the view or in Layers (left); <kbd>X</kbd> picks what is under the crosshair. <kbd>A</kbd> fits everything visible in view.</p><div class="divider"></div>'
         : '';
       return;
     }
@@ -613,7 +649,7 @@ class App {
       if (!UNITS.some((u) => Math.abs(u.mpu - e.mpu) < 1e-9)) opts.unshift(`<option value="${e.mpu}" selected>${unitLabel(e.mpu)}</option>`);
       return opts.join('');
     };
-    el.innerHTML = this.models.entries.map((e) => {
+    el.innerHTML = `<div class="section-title">${single ? 'Model' : 'Models'}</div>` + this.models.entries.map((e) => {
       const s = this.models.scaleOf(e);
       const size = e.rawSize.clone().multiplyScalar(s);
       const stats = this.modelStats(e);
@@ -939,7 +975,11 @@ class App {
       const c = b.isEmpty() ? new THREE.Vector3() : b.getCenter(new THREE.Vector3());
       const r = b.isEmpty() ? 5 : b.getSize(new THREE.Vector3()).length() / 2;
       this.orbit.target.copy(c);
-      cam.position.copy(c).add(new THREE.Vector3(r * 0.9, r * 0.8, r * 1.3));
+      // same framing at any field of view (narrow FOV = further away)
+      const kf = Math.tan(THREE.MathUtils.degToRad(35)) / Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
+      cam.position.copy(c).add(new THREE.Vector3(r * 0.9, r * 0.8, r * 1.3).multiplyScalar(kf));
+      cam.far = Math.max(cam.far, r * kf * 8);
+      cam.updateProjectionMatrix();
       cam.lookAt(c);
       this.orbit.update();
     } else {

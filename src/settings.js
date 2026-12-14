@@ -26,7 +26,8 @@ export const DEFAULTS = {
   restoreLast: true,
   leftPanel: true,
   rightPanel: true,
-  leftTab: 'models',
+  bgColor: '',
+  fov: 70,
   leftWidth: 256,
   rightWidth: 296,
 };

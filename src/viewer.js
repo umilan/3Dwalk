@@ -23,7 +23,7 @@ export class Viewer {
     this.renderer = renderer;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(70, container.clientWidth / container.clientHeight, 0.05, 5000);
+    this.camera = new THREE.PerspectiveCamera(settings.fov || 70, container.clientWidth / container.clientHeight, 0.05, 5000);
     this.camera.rotation.order = 'YXZ';
     this.camera.position.set(0, 1.65, 5);
     this.scene.add(this.camera);
@@ -53,7 +53,7 @@ export class Viewer {
 
     this.applyEnv();
     onSettingChange((k) => {
-      if (k === 'envPreset') this.applyEnv();
+      if (k === 'envPreset' || k === 'bgColor') this.applyEnv();
       if (k === 'grid' && this.grid) this.grid.visible = settings.grid;
     });
 
@@ -63,7 +63,7 @@ export class Viewer {
 
   applyEnv() {
     const p = ENV_PRESETS[settings.envPreset] || ENV_PRESETS.day;
-    this.scene.background = new THREE.Color(p.bg);
+    this.scene.background = new THREE.Color(settings.bgColor || p.bg);
     this.scene.environmentIntensity = p.env;
     this.hemi.color.set(p.sky);
     this.hemi.groundColor.set(p.groundCol);
