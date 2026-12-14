@@ -11,6 +11,7 @@ Walk through 3D models and point clouds in the browser — desktop and phone. Dr
 - **Loading:** drag & drop files, several files at once, whole folders or ZIP archives (e.g. OBJ + MTL + textures). Also the open button, or `?model=URL`.
 - **Walking:** capsule collision against the real geometry (BVH), gravity, jumping, stairs and ramps. For point clouds the ground is estimated from the points. Optional virtual ground plane under the model.
 - **Fly mode and no-clip, orbit overview, respawn.**
+- **Drop-in figure:** drag the little figure from the toolbar onto the model (like Street View in Google Maps) to start walking there.
 - **Size detection:** units are read from file metadata (glTF, FBX `UnitScaleFactor`, USD `metersPerUnit`, Collada `<unit>`, 3MF `unit`, LAS GeoTIFF/WKT units). Without metadata the app guesses from:
   - floor-to-ceiling heights (≈ 2.6 m),
   - named objects (door, chair, table, car, person, wall…),
@@ -38,6 +39,7 @@ Files are read locally in the browser; nothing is uploaded.
 | mouse wheel, + / − | change speed |
 | N | no-clip |
 | O | orbit overview |
+| figure icon (toolbar) | drag onto the model to walk from that spot (or click it, then click the model) |
 | R | back to start point |
 | T | object tree |
 | X | select object at crosshair |

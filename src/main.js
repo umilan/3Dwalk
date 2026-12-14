@@ -9,6 +9,7 @@ import { loadLocalFiles, loadURL, filesFromDataTransfer, filesFromInput, MODEL_E
 import { UNITS, unitLabel, formatLen } from './scale.js';
 import { TreePanel } from './tree.js';
 import { MeasureTool } from './measure.js';
+import { Pegman } from './pegman.js';
 import { buildDemoHouse } from './demo.js';
 import { icon } from './icons.js';
 import { settings, setSetting, onSettingChange, resetSettings, isTouch } from './settings.js';
@@ -41,6 +42,7 @@ class App {
     this.measure = new MeasureTool(this);
 
     this.buildToolbar();
+    this.pegman = new Pegman(this, $('#toolbar [data-id="pegman"]'));
     this.bindUI();
     this.bindInput();
     this.renderSettings();
@@ -78,6 +80,7 @@ class App {
       ['pick', 'pick', 'Pick object in view (X)'],
       ['measure', 'measure', 'Measure / rescale (M)'],
       ['sep'],
+      ['pegman', 'pegman', 'Drag onto the model to walk there (or click, then click the model)'],
       ['orbit', 'orbit', 'Orbit overview (O)'],
       ['fly', 'fly', 'Fly mode (F)', 'desk'],
       ['settings', 'settings', 'Settings'],
@@ -91,7 +94,7 @@ class App {
       const b = document.createElement('button');
       b.className = 'icon-btn'; b.dataset.id = id; b.title = title; b.setAttribute('aria-label', title);
       b.innerHTML = icon(ic);
-      b.onclick = () => this.toolbarAction(id);
+      if (id !== 'pegman') b.onclick = () => this.toolbarAction(id);
       tb.appendChild(b);
     }
     $('#panel-close').innerHTML = icon('close');
@@ -161,7 +164,8 @@ class App {
       if (['models', 'tree', 'settings', 'help'].includes(id)) on = panelOpen && this.panelTab === id;
       if (id === 'pick' || id === 'measure') on = this.tool === id;
       if (id === 'orbit') on = this.mode.orbit;
-      if (id === 'fly') on = this.mode.fly;
+      if (id === 'fly') on = this.mode.fly && !this.mode.orbit;
+      if (id === 'pegman') on = !!this.pegman?.armed;
       b.classList.toggle('on', on);
     }
   }
@@ -197,7 +201,8 @@ class App {
     $('#crosshair').hidden = !this.input.locked || this.mode.orbit;
     const hint = $('#hint');
     if (!hasContent) hint.hidden = true;
-    else if (this.mode.orbit) { hint.hidden = false; hint.innerHTML = 'Orbit: drag to rotate · right-drag / two fingers to pan · scroll / pinch to zoom · <b>O</b> to walk'; }
+    else if (this.pegman?.armed) { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} on the model where you want to stand · <b>Esc</b> to cancel`; }
+    else if (this.mode.orbit) { hint.hidden = false; hint.innerHTML = 'Orbit: drag the <b>figure</b> from the toolbar onto the model to walk there · drag to rotate · right-drag / two fingers to pan · scroll / pinch to zoom · <b>O</b> to walk'; }
     else if (this.tool === 'pick') { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} an object to select it in the tree`; }
     else if (isTouch) { hint.hidden = this.hintDismissed; hint.innerHTML = 'Left stick: move · drag: look · buttons: jump / fly / run'; }
     else if (!this.input.locked) { hint.hidden = false; hint.innerHTML = '<b>WASD</b> move · <b>arrows</b> or <b>click</b> + mouse to look · <b>Space</b> jump · <b>F</b> fly · <b>Shift</b> run · <b>H</b> help'; }
@@ -285,6 +290,7 @@ class App {
         <tr><td>Wheel · ${k('+')} ${k('-')}</td><td>Change speed</td></tr>
         <tr><td>${k('N')}</td><td>No-clip (fly through walls)</td></tr>
         <tr><td>${k('O')}</td><td>Orbit overview</td></tr>
+        <tr><td>Figure icon</td><td>Drag it from the toolbar onto the model to start walking there (or click it, then click the model)</td></tr>
         <tr><td>${k('R')}</td><td>Back to start point</td></tr>
         <tr><td>${k('T')} · ${k('X')}</td><td>Object tree · select object at crosshair</td></tr>
         <tr><td>${k('M')}</td><td>Measure tool</td></tr>
@@ -582,7 +588,8 @@ class App {
         case 'speedUp': this.changeSpeed(1); break;
         case 'speedDown': this.changeSpeed(-1); break;
         case 'escape':
-          if (this.tool) this.setTool(null);
+          if (this.pegman.armed) this.pegman.setArmed(false);
+          else if (this.tool) this.setTool(null);
           else if (!$('#panel').hidden) this.closePanel();
           break;
       }
@@ -594,6 +601,7 @@ class App {
     });
     inp.addEventListener('click', (e) => {
       const info = e.detail;
+      if (this.pegman.armed) { this.pegman.dropAt(info.center ? null : info); return; }
       if (this.mode.orbit && !this.tool) return;
       if (this.tool) {
         const hit = this.pick(info.center ? null : info);
@@ -629,7 +637,7 @@ class App {
       const hit = this.collider.geometry.boundsTree.raycastFirst(rc.ray, THREE.DoubleSide);
       if (hit) {
         const obj = objectForFace(this.collider, hit.faceIndex);
-        if (obj) best = { point: hit.point.clone(), object: obj, distance: hit.distance };
+        if (obj) best = { point: hit.point.clone(), object: obj, distance: hit.distance, normal: hit.face?.normal?.clone() };
       }
     }
     // points

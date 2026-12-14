@@ -90,7 +90,16 @@ export class Input extends EventTarget {
     c.addEventListener('pointerup', end);
     c.addEventListener('pointercancel', end);
     c.addEventListener('contextmenu', (e) => e.preventDefault());
-    c.addEventListener('wheel', (e) => { e.preventDefault(); this.emit('wheel', Math.sign(e.deltaY)); }, { passive: false });
+    // Trackpads send many small wheel events: accumulate and emit one step per ~100 px of scrolling.
+    let wheelAcc = 0, wheelTime = 0;
+    c.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const now = performance.now();
+      if (now - wheelTime > 400) wheelAcc = 0;
+      wheelTime = now;
+      wheelAcc += e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+      if (Math.abs(wheelAcc) >= 100) { this.emit('wheel', Math.sign(wheelAcc)); wheelAcc = 0; }
+    }, { passive: false });
 
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === c;

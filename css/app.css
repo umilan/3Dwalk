@@ -294,3 +294,15 @@ kbd { display: inline-block; min-width: 16px; padding: 0 4px; border: var(--bord
 
 /* Touch devices: keep the hint clear of the joystick and buttons */
 body.touch .hint { bottom: calc(200px + var(--safe-bottom)); }
+
+/* Pegman (drag-to-walk figure) */
+#toolbar [data-id="pegman"] svg { width: 32px; height: 32px; }
+#toolbar [data-id="pegman"] { cursor: grab; touch-action: none; }
+#toolbar [data-id="pegman"]:active { cursor: grabbing; }
+.pegman-ghost {
+  position: absolute; width: 48px; height: 48px; transform: translate(-50%, -88%) rotate(-8deg);
+  pointer-events: none; z-index: 70; opacity: 0.7; transition: opacity 0.1s, transform 0.1s;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
+}
+.pegman-ghost.ok { opacity: 0.5; transform: translate(-50%, -88%) rotate(0deg) scale(1.1); }
+.pegman-ghost svg { width: 48px; height: 48px; }
