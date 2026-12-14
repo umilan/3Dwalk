@@ -46,7 +46,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | N | no-clip |
 | Shift+1 · Shift+2 · Shift+3 | select / 3D view (orbit / pan / zoom, starts from where you are) · walk (WASD) · fly |
 | Esc · double-click the sky (while walking/flying) | back to Select, camera stays where it is |
-| walking / flying | the right panel shows a **Walk** tab: walk ↔ fly switch, speed, no-clip and all walking shortcuts |
+| walking / flying | the right panel shows a **Walk** tab: walk ↔ fly switch, no-clip, speed and run, eye height, jump height, person scale, collisions, virtual ground, look sensitivity, invert look and all walking shortcuts |
 | hold Space + drag (3D view) | pan, like Figma's hand tool (right-drag also pans) |
 | O | orbit overview |
 | figure icon (top right) | drag onto the model to walk from that spot (or click it, then click the model) |

@@ -373,6 +373,7 @@ class App {
     for (const sct of document.querySelectorAll('#right-panel .tab')) sct.classList.toggle('active', sct.id === `tab-${this.rightTab}`);
     if (tab === 'design') this.renderDesign();
     if (tab === 'walk') this.renderWalk();
+    if (tab === 'settings') this.renderSettings();
   }
 
   /** The Walk tab exists only while walking or flying; it comes to the front when you start walking. */
@@ -392,6 +393,9 @@ class App {
     const k = (s) => s.split(' ').map((x) => `<kbd>${x}</kbd>`).join(' ');
     const fly = this.mode.fly || this.mode.noclip;
     const base = fly ? settings.flySpeed : settings.walkSpeed;
+    // settings shared with the Settings tab (same keys, same defaults)
+    const sset = (key, label, min, max, step, unit) => `<div class="row"><label for="w-${key}">${label}</label>${this.sliderField(`w-${key}`, { min, max, step, value: settings[key], def: DEFAULTS[key], unit, attrs: `data-wset="${key}"` })}</div>`;
+    const scheck = (key, label) => `<div class="row"><label for="w-${key}">${label}</label><input id="w-${key}" type="checkbox" data-wcheck="${key}" data-default="${DEFAULTS[key]}" ${settings[key] ? 'checked' : ''}></div>`;
     el.innerHTML = `<div class="section-title">Mode</div>
       <div class="segmented" role="radiogroup" aria-label="Walk or fly">
         <button data-w="walk" role="radio" aria-checked="${!fly}" class="${fly ? '' : 'active'}">${icon('walk')}Walk</button>
@@ -401,7 +405,22 @@ class App {
       <div class="section-title">Speed</div>
       <div class="row"><label for="w-speed">${fly ? 'Fly' : 'Walk'} speed</label>
         ${this.sliderField('w-speed', fly ? { min: 1, max: 200, step: 1, value: Math.round(base * this.speedMult), def: base, unit: 'm/s' } : { min: 0.2, max: 20, step: 0.1, value: +(base * this.speedMult).toFixed(1), def: base, unit: 'm/s' })}</div>
-      <p class="muted">Scroll or ${k('+')} ${k('−')} also change it. Hold ${k('Shift')} to run ×${settings.sprintMult}.</p>
+      <p class="muted">Scroll or ${k('+')} ${k('−')} over the view also change it.</p>
+      ${sset('sprintMult', `Run ${k('Shift')}`, 1, 5, 0.1, '×')}
+      <div class="divider"></div>
+      <div class="section-title">Body</div>
+      ${sset('eyeHeight', 'Eye height', 0.3, 2.5, 0.05, 'm')}
+      ${sset('jumpHeight', 'Jump height', 0.2, 3, 0.1, 'm')}
+      <div class="row"><label for="w-person" title="Scales eye height, body, steps, jump and speed together — become a giant or an ant">Person scale <span class="muted">(pinch)</span></label>
+        ${this.sliderField('w-person', { min: 0.1, max: 10, step: 0.05, value: +this.personScale.toPrecision(3), def: 1, unit: '×' })}</div>
+      <div class="divider"></div>
+      <div class="section-title">Physics</div>
+      ${scheck('collisions', 'Collide with model')}
+      ${scheck('groundPlane', 'Virtual ground under model')}
+      <div class="divider"></div>
+      <div class="section-title">Looking</div>
+      ${isTouch ? sset('touchSens', 'Touch sensitivity', 0.2, 3, 0.1, '') : sset('mouseSens', 'Mouse sensitivity', 0.2, 3, 0.1, '')}
+      ${scheck('invertY', 'Invert vertical look')}
       <div class="divider"></div>
       <div class="section-title">Shortcuts</div>
       <table class="keys">
@@ -420,6 +439,9 @@ class App {
     el.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => { this.setTool(null); this.setMode(b.dataset.w); }; });
     el.querySelector('#w-noclip').onchange = (e) => { this.mode.noclip = e.target.checked; if (this.mode.noclip) this.mode.fly = true; this.updateHud(); this.renderWalk(); };
     this.bindSliderField(el, 'w-speed', (v) => { this.speedMult = Math.max(0.01, v / base); this.updateHud(); });
+    this.bindSliderField(el, 'w-person', (v) => { if (v > 0) this.setPersonScale(v, true); });
+    el.querySelectorAll('input[type=range][data-wset]').forEach((r) => { const key = r.dataset.wset; this.bindSliderField(el, `w-${key}`, (v) => setSetting(key, v)); });
+    el.querySelectorAll('[data-wcheck]').forEach((c) => { c.onchange = () => setSetting(c.dataset.wcheck, c.checked); });
     this._walkTabState = `${fly}|${this.mode.noclip}`;
   }
 
@@ -431,6 +453,8 @@ class App {
     if (!r || document.activeElement === n || document.activeElement === r) return;
     const v = (fly ? settings.flySpeed : settings.walkSpeed) * this.speedMult;
     r.value = n.value = fly ? Math.round(v) : +v.toFixed(1);
+    const pr = $('#w-person'), pn = $('#w-person-num');
+    if (pr && document.activeElement !== pn && document.activeElement !== pr) pr.value = pn.value = +this.personScale.toPrecision(3);
   }
 
   setRight(open, tab = null, remember = true) {
@@ -442,6 +466,7 @@ class App {
     if (open) {
       if (this.rightTab === 'design') this.renderDesign();
       if (this.rightTab === 'walk') this.renderWalk();
+      if (this.rightTab === 'settings') this.renderSettings();
       if (this.narrow) this.setLeft(false, false);
       this.input.exitLock();
     }
