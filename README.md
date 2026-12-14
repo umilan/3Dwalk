@@ -23,7 +23,7 @@ Walk through 3D models and point clouds in the browser — desktop and phone. Dr
 - **Manual scale:** unit dropdown, extra scale factor, up-axis switch. The **measure tool** lets you click two points and type the real length to rescale the model.
 - **Figma-style layout:** layers (object tree) on the left, properties on the right (Design: selected object and models · Settings · Help), tools in a bar at the bottom. On phones the panels slide over the view and the tool bar sits at the top.
 - **Object tree:** the model's hierarchy with show/hide, search, isolate, fly-to, and picking objects in the view. Hidden parts also stop colliding.
-- **Mobile:** joystick + drag look, Jump / Fly / Run buttons, optional gyroscope look, fullscreen, can be installed to the home screen (PWA manifest).
+- **Mobile:** joystick + drag look, Jump / Fly / Run buttons, optional gyroscope look, can be installed to the home screen (PWA manifest).
 - **Remembers your last session:** the last loaded model(s), including dropped local files (kept in the browser's IndexedDB), their units / scale / up axis / hidden parts, and your viewpoint come back when you reopen the page. Can be switched off in Settings.
 - **Settings** are saved in the browser: speeds, eye height, sensitivity, invert Y, lighting presets, grid, point size…
 
@@ -50,7 +50,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | hold Space + drag (3D view) | pan, like Figma's hand tool (right-drag also pans) |
 | O | orbit overview |
 | figure icon (top right) | drag onto the model to walk from that spot (or click it, then click the model) |
-| + / − / home (top right) | zoom in / out (field of view while walking) · reset view to everything visible |
+| home / + / − / fit (top right) | reset view to everything visible · smooth zoom in / out (field of view while walking) · fit the selection, or everything (A) |
 | bottom bar | one tool at a time: select, walk, fly, measure · ⋯ menu for the panels |
 | R | back to start point |
 | T | left panel: open button + file name on top, then Layers (object tree) |

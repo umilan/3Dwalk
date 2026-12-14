@@ -104,14 +104,14 @@ class App {
       if (only === 'desk' && isTouch) continue;
       mk(tb, id, ic, title);
     }
-    // Top-right view controls (Google-Maps-like): pegman, zoom, reset view, fullscreen
+    // Top-right view controls: home, zoom, fit to view, pegman
     const mc = $('#map-ctrls');
-    mk(mc, 'pegman', 'pegman', 'Drag onto the model to walk there (or click, then click the model)');
+    mk(mc, 'resetView', 'home', 'Reset view — show everything');
     const zoom = document.createElement('div'); zoom.className = 'ctrl-group'; mc.appendChild(zoom);
     mk(zoom, 'zoomIn', 'plus', 'Zoom in');
     mk(zoom, 'zoomOut', 'minus', 'Zoom out');
-    mk(mc, 'resetView', 'home', 'Reset view — fit everything visible (A)');
-    if (document.documentElement.requestFullscreen) mk(mc, 'fullscreen', 'fullscreen', 'Fullscreen');
+    mk(mc, 'fitView', 'fit', 'Fit to view — the selection, or everything (A)');
+    mk(mc, 'pegman', 'pegman', 'Drag onto the model to walk there (or click, then click the model)');
     document.addEventListener('pointerdown', (e) => {
       if (!$('#more-menu').hidden && !e.target.closest('#more-menu, [data-id="more"]')) this.showMoreMenu(false);
     }, true);
@@ -145,10 +145,7 @@ class App {
       case 'zoomIn': this.zoom(1); break;
       case 'zoomOut': this.zoom(-1); break;
       case 'resetView': this.resetView(); break;
-      case 'fullscreen':
-        if (document.fullscreenElement) document.exitFullscreen();
-        else document.documentElement.requestFullscreen?.().catch(() => {});
-        break;
+      case 'fitView': this.setTool(null); this.fitView(); break;
     }
   }
 
@@ -183,15 +180,16 @@ class App {
     if (!this.models.entries.length) return;
     const cam = this.viewer.camera;
     if (this.mode.orbit) {
-      this.camAnim = null;
-      const t = this.orbit.target;
-      const off = cam.position.clone().sub(t).multiplyScalar(dir > 0 ? 0.7 : 1 / 0.7);
-      cam.position.copy(t).add(off);
-      this.orbit.update();
+      // smooth dolly; repeated clicks continue from where the running animation is heading
+      const a = this.camAnim;
+      const pos = a ? a.p1 : cam.position, t = a ? a.t1.clone() : this.orbit.target.clone();
+      const off = pos.clone().sub(t).multiplyScalar(dir > 0 ? 0.7 : 1 / 0.7);
+      this.animateCamera(t.clone().add(off), t, 0.3);
     } else {
-      cam.fov = THREE.MathUtils.clamp(cam.fov * (dir > 0 ? 0.8 : 1.25), 15, 100);
-      cam.updateProjectionMatrix();
-      this.toast(`Field of view ${Math.round(cam.fov)}°`, '', 1000);
+      const from = this.fovAnim ? this.fovAnim.f1 : cam.fov;
+      const f1 = THREE.MathUtils.clamp(from * (dir > 0 ? 0.8 : 1.25), 15, 100);
+      this.fovAnim = { f0: cam.fov, f1, k: 0, duration: 0.3 };
+      this.toast(`Field of view ${Math.round(f1)}°`, '', 1000);
     }
   }
 
@@ -240,6 +238,7 @@ class App {
   resetView() {
     if (!this.models.entries.length) return;
     const cam = this.viewer.camera;
+    this.fovAnim = null;
     if (cam.fov !== settings.fov) this.applyFov(settings.fov);
     this.fitView(null);
   }
@@ -1288,6 +1287,13 @@ class App {
     if (settings.showFps) $('#fps').textContent = `${this.viewer.fps} fps`;
     this.measure.update();
     const cam = this.viewer.camera;
+    const fa = this.fovAnim;
+    if (fa) {
+      fa.k = Math.min(1, fa.k + dt / fa.duration);
+      cam.fov = fa.f0 + (fa.f1 - fa.f0) * (1 - Math.pow(1 - fa.k, 3));
+      cam.updateProjectionMatrix();
+      if (fa.k >= 1 || this.mode.orbit) this.fovAnim = null;
+    }
     if (this.mode.orbit) {
       const a = this.camAnim;
       if (a) {
