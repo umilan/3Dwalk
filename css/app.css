@@ -82,6 +82,11 @@ button { font: inherit; color: inherit; }
 #toolbar .icon-btn { flex: none; }
 #toolbar .icon-btn.on { background: var(--accent); color: #06121f; }
 #toolbar .icon-btn.on:hover { background: var(--accent-hover); }
+/* Panel toggles at both ends of the bottom bar: the panel's strip is filled while it is open */
+#toolbar [data-id^="panel"] { color: var(--text-dim); }
+#toolbar [data-id^="panel"]:hover, #toolbar [data-id^="panel"].open { color: var(--text); }
+#toolbar [data-id^="panel"] .strip { opacity: 0; transition: opacity .12s; }
+#toolbar [data-id^="panel"].open .strip { opacity: .45; }
 #map-ctrls [data-id="pegman"].on { background: var(--accent-soft); }
 
 /* ---------- HUD ---------- */

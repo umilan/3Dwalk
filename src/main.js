@@ -82,14 +82,18 @@ class App {
   // ------------------------------------------------------------------ UI
   buildToolbar() {
     const tb = $('#toolbar');
-    // Bottom bar: open | one exclusive group (select · walk · fly · measure) | ⋯ menu
+    // Bottom bar: left panel | one exclusive group (select · walk · fly · measure) | ⋯ menu | right panel
     const items = [
+      ['panelL', 'panelLeft', 'Show / hide the layers panel (T)'],
+      ['sep'],
       ['pick', 'pick', 'Select (Shift+1) — 3D view from where you are: click objects, drag to orbit, Space/right-drag to pan'],
       ['walk', 'walk', 'Walk — WASD (Shift+2)', 'desk'],
       ['fly', 'fly', 'Fly (Shift+3, F)', 'desk'],
       ['measure', 'measure', 'Measure / rescale (M)'],
       ['sep'],
       ['more', 'more', 'More…'],
+      ['sep'],
+      ['panelR', 'panelRight', 'Show / hide the properties panel (P)'],
     ];
     const mk = (parent, id, ic, title) => {
       const b = document.createElement('button');
@@ -137,6 +141,8 @@ class App {
 
   toolbarAction(id) {
     switch (id) {
+      case 'panelL': this.setLeft(!this.leftOpen); break;
+      case 'panelR': this.setRight(!this.rightOpen); break;
       case 'more': this.showMoreMenu($('#more-menu').hidden); break;
       case 'pick': this.setTool(null); this.setMode('orbit'); break; // Select = the 3D view
       case 'measure': this.setTool('measure'); break;
@@ -499,6 +505,8 @@ class App {
       if (['pick', 'walk', 'fly', 'measure'].includes(id)) on = active === id;
       if (id === 'pegman') on = !!this.pegman?.armed;
       b.classList.toggle('on', on);
+      if (id === 'panelL') b.classList.toggle('open', !!this.leftOpen);
+      if (id === 'panelR') b.classList.toggle('open', !!this.rightOpen);
     }
   }
 
