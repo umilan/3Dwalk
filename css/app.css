@@ -396,3 +396,13 @@ body.touch .menu kbd { display: none; }
 body.space-pan #viewport, body.space-pan #viewport canvas { cursor: grab; }
 body.space-pan.panning #viewport, body.space-pan.panning #viewport canvas { cursor: grabbing; }
 .version { margin-top: 16px; font-size: 12px; }
+
+/* Layers: type icon before the name (file, group, mesh, points…) */
+.ticon { width: 16px; height: 16px; flex: none; display: inline-flex; color: var(--text-dim); margin-right: 4px; }
+.ticon svg { width: 16px; height: 16px; stroke-width: 1.75; }
+.ticon.tFile { color: var(--text); }
+.ticon.tMesh, .ticon.tInstanced, .ticon.tSkinned { color: #8fb8ff; }
+.ticon.tPoints { color: #7ee0b5; }
+.ticon.tLight { color: #ffcf6b; }
+.ticon.tCamera, .ticon.tBone, .ticon.tEmpty { color: var(--text-dim); }
+.tnode.selected .ticon { color: var(--text); }

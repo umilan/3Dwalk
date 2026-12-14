@@ -2,8 +2,24 @@
 import * as THREE from 'three';
 import { icon } from './icons.js';
 
-const typeLabel = (o) => o.isSkinnedMesh ? 'skinned' : o.isInstancedMesh ? `instanced ×${o.count}` : o.isMesh ? 'mesh'
-  : o.isPoints ? `points ${o.geometry.attributes.position.count.toLocaleString()}` : o.isLight ? 'light' : o.isCamera ? 'camera' : '';
+/** Icon + tooltip for an object's kind (file, group/folder, mesh, points…), Figma-layers style. */
+function typeIcon(o, hasKids) {
+  if (o.userData.entry) return ['tFile', 'Model file'];
+  if (o.isSkinnedMesh) return ['tSkinned', 'Skinned mesh'];
+  if (o.isInstancedMesh) return ['tInstanced', `Instanced mesh ×${o.count}`];
+  if (o.isMesh) return ['tMesh', 'Mesh'];
+  if (o.isPoints) return ['tPoints', 'Point cloud'];
+  if (o.isLine || o.isLineSegments) return ['tLine', 'Lines'];
+  if (o.isLight) return ['tLight', `${o.type.replace('Light', '')} light`];
+  if (o.isCamera) return ['tCamera', 'Camera'];
+  if (o.isBone) return ['tBone', 'Bone'];
+  if (hasKids) return ['tFolder', 'Group'];
+  return ['tEmpty', 'Empty'];
+}
+
+// extra text after the name, only where it adds information
+const typeLabel = (o) => o.isInstancedMesh ? `×${o.count}`
+  : o.isPoints ? `${o.geometry.attributes.position.count.toLocaleString()} pts` : '';
 
 export class TreePanel {
   constructor(el, app) {
@@ -105,7 +121,9 @@ export class TreePanel {
     if (!o.visible) cls.push('own-hidden');
     const eye = `<span class="teye" title="${o.visible ? 'Hide' : 'Show'}" role="button" aria-label="${o.visible ? 'Hide' : 'Show'}">${icon(o.visible ? 'eye' : 'eyeOff')}</span>`;
     const t = typeLabel(o);
-    return `<div class="${cls.join(' ')}" data-id="${o.id}" style="padding-left:${depth * 16}px" role="treeitem">${caret}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${kids.length}</span>` : ''}${eye}</div>`;
+    const [ti, tt] = typeIcon(o, kids.length > 0);
+    const tico = `<span class="ticon ${ti}" title="${tt}">${icon(ti)}</span>`;
+    return `<div class="${cls.join(' ')}" data-id="${o.id}" style="padding-left:${depth * 16}px" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${kids.length}</span>` : ''}${eye}</div>`;
   }
 
   setVisible(o, v) {
