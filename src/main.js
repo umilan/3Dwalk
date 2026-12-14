@@ -10,6 +10,7 @@ import { UNITS, unitLabel, formatLen } from './scale.js';
 import { TreePanel } from './tree.js';
 import { MeasureTool } from './measure.js';
 import { Pegman } from './pegman.js';
+import { Session, applyHiddenPaths, newSourceId } from './session.js';
 import { buildDemoHouse } from './demo.js';
 import { icon } from './icons.js';
 import { settings, setSetting, onSettingChange, resetSettings, isTouch } from './settings.js';
@@ -40,6 +41,10 @@ class App {
 
     this.tree = new TreePanel($('#layers'), this);
     this.measure = new MeasureTool(this);
+    this.session = new Session(this);
+    this.panelFocus = false;
+    // remember whether the last click was in a panel / tool bar (then A = fit view) or in the 3D view
+    document.addEventListener('pointerdown', (e) => { this.panelFocus = !e.target.closest('#viewport'); }, true);
 
     this.buildToolbar();
     this.pegman = new Pegman(this, $('#toolbar [data-id="pegman"]'));
@@ -53,6 +58,7 @@ class App {
 
     this.models.addEventListener('change', (e) => {
       if (e.detail.geometry) this.scheduleColliderRebuild();
+      this.session.changed();
       this.renderDesign();
       this.tree.render();
       this.tree.refreshHighlight();
@@ -284,6 +290,7 @@ class App {
     rows.push(check('showFps', 'Show FPS'));
     rows.push('<div class="section-title">Loading</div>');
     rows.push(check('replaceOnLoad', 'New files replace current model'));
+    rows.push(check('restoreLast', 'Reopen last model & view on start'));
     rows.push(select('maxPoints', 'Max points per cloud', [[1e6, '1 M'], [3e6, '3 M'], [5e6, '5 M'], [1e7, '10 M'], [2e7, '20 M'], [5e7, '50 M']]));
     rows.push('<div class="btn-row"><button class="btn small" id="reset-settings">Reset settings</button></div>');
     el.innerHTML = rows.join('');
@@ -331,6 +338,7 @@ class App {
         <tr><td>${k('R')}</td><td>Back to start point</td></tr>
         <tr><td>${k('T')} · ${k('P')} · ${k('\\')}</td><td>Layers panel · properties panel · hide/show both</td></tr>
         <tr><td>${k('X')}</td><td>Select object at crosshair</td></tr>
+        <tr><td>${k('A')} · ${k('Shift')}+${k('A')}</td><td>Fit the selected object (or everything visible) in view and orbit around its centre. Plain A works in orbit view or right after clicking in a panel; otherwise it walks left, so use Shift+A.</td></tr>
         <tr><td>${k('M')}</td><td>Measure tool</td></tr>
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
@@ -354,7 +362,7 @@ class App {
     const o = this.tree?.selected;
     if (!o || !this.models.entries.length) {
       el.innerHTML = this.models.entries.length
-        ? '<div class="section-title">Selection</div><p class="muted">Select an object in Layers, or with the select tool / <kbd>X</kbd> in the view.</p><div class="divider"></div>'
+        ? '<div class="section-title">Selection</div><p class="muted">Select an object in Layers, or with the select tool / <kbd>X</kbd> in the view. <kbd>A</kbd> fits everything visible in view.</p><div class="divider"></div>'
         : '';
       return;
     }
@@ -380,6 +388,7 @@ class App {
       </dl>
       <div class="row"><label for="sel-vis">Visible</label><input id="sel-vis" type="checkbox" ${o.visible ? 'checked' : ''}></div>
       <div class="btn-row">
+        <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>
         <button class="btn small" data-s="fly">Fly to</button>
         <button class="btn small" data-s="isolate">Isolate</button>
         <button class="btn small" data-s="showall">Show all</button>
@@ -387,6 +396,7 @@ class App {
       </div>
       <div class="divider"></div>`;
     el.querySelector('#sel-vis').onchange = (e) => this.tree.setVisible(o, e.target.checked);
+    el.querySelector('[data-s="fit"]').onclick = () => this.fitView(o);
     el.querySelector('[data-s="fly"]').onclick = () => this.flyTo(o);
     el.querySelector('[data-s="isolate"]').onclick = () => this.tree.isolate(o);
     el.querySelector('[data-s="showall"]').onclick = () => this.tree.showAll();
@@ -448,68 +458,170 @@ class App {
   }
 
   // ------------------------------------------------------------------ Loading
-  async loadFiles(files) {
-    if (this.busy) return;
+  async loadFiles(files, opts = {}) {
+    if (this.busy) return false;
     this.busy = true;
     try {
       const results = await loadLocalFiles(files, this.viewer.renderer, (t, p) => this.progress(t, p));
       const top = files[0].path.split('/');
       const name = results.length === 1 ? results[0].name : top.length > 1 ? top[0] : `${results.length} files`;
-      await this.addResults(results, name);
+      const source = opts.source || { kind: 'files', id: newSourceId(), files, name };
+      return await this.addResults(results, name, { ...opts, source });
     } catch (err) {
       console.error(err);
       this.toast(err.message || String(err), 'error', 6000);
+      return false;
     } finally {
       this.busy = false;
       this.doneLoading();
     }
   }
 
-  async loadUrls(urls) {
-    if (this.busy) return;
+  async loadUrls(urls, opts = {}) {
+    if (this.busy) return false;
     this.busy = true;
+    let ok = false;
     try {
       for (let i = 0; i < urls.length; i++) {
         const results = await loadURL(urls[i], this.viewer.renderer, (t, p) => this.progress(t, p));
-        await this.addResults(results, results[0]?.name || 'model', i > 0);
+        const name = results[0]?.name || 'model';
+        const source = opts.source || { kind: 'url', id: newSourceId(), url: new URL(urls[i], location.href).href, name };
+        ok = (await this.addResults(results, name, { ...opts, source, keep: opts.keep || i > 0 })) || ok;
       }
+      return ok;
     } catch (err) {
       console.error(err);
       this.toast(`Could not load: ${err.message || err}`, 'error', 7000);
+      return ok;
     } finally {
       this.busy = false;
       this.doneLoading();
     }
   }
 
-  async addResults(results, name, keepExisting = false) {
+  /**
+   * Add loaded results as one model entry.
+   * opts: keep (don't replace current models), source (to remember it), state (saved adjustments to re-apply), quiet.
+   */
+  async addResults(results, name, opts = {}) {
     for (const r of results) if (r.error) this.toast(`${r.name}: ${r.error.message || r.error}`, 'error', 7000);
-    if (!results.some((r) => r.object)) return;
-    if (settings.replaceOnLoad && !keepExisting) this.models.clear();
+    if (!results.some((r) => r.object)) return false;
+    if (settings.replaceOnLoad && !opts.keep) { this.tree.select(null); this.models.clear(); }
     this.progress('Preparing…', null);
     await nextFrame();
     const entry = this.models.addEntry(results, name);
-    if (!entry) return;
+    if (!entry) return false;
+    entry.source = opts.source || null;
+    const st = opts.state;
+    if (st) {
+      if (st.upAxis && st.upAxis !== entry.upAxis) { entry.upAxis = st.upAxis; this.models.applyOrientation(entry); }
+      if (st.mpu > 0) entry.mpu = st.mpu;
+      if (st.userScale > 0) entry.userScale = st.userScale;
+      if (st.visible === false) entry.wrapper.visible = false;
+      applyHiddenPaths(entry, st.hidden);
+      this.models.layout();
+      this.models.emitChange();
+    }
     await this.rebuildCollider(true);
     clearTimeout(this._colTimer);
     this.respawn(entry);
+    this.session.changed();
+    if (opts.quiet) { this.updateHud(); return true; }
     const d = entry.detected;
     this.toast(`Units: 1 unit = ${unitLabel(d.mpu)} — ${d.source}`, d.confidence === 'low' ? 'warn' : '', 6000);
     if (entry.decimated) this.toast(`Large point cloud: showing ${entry.stats.points.toLocaleString()} of ${entry.totalPoints.toLocaleString()} points (see Settings)`, 'warn', 6000);
     this.updateHud();
+    return true;
   }
 
-  async loadDemo() {
+  async loadDemo(opts = {}) {
     const object = buildDemoHouse();
-    await this.addResults([{ object, name: 'Demo house', format: 'demo', meta: { mpu: 1, mpuSource: 'built-in demo (metres)', mpuConfidence: 'high' } }], 'Demo house');
+    const source = opts.source || { kind: 'demo', id: newSourceId(), name: 'Demo house' };
+    const ok = await this.addResults([{ object, name: 'Demo house', format: 'demo', meta: { mpu: 1, mpuSource: 'built-in demo (metres)', mpuConfidence: 'high' } }], 'Demo house', { ...opts, source });
     this.doneLoading();
+    return ok;
   }
 
-  loadFromQuery() {
+  async loadFromQuery() {
     const params = new URLSearchParams(location.search);
     const urls = params.getAll('model').flatMap((u) => u.split('|')).filter(Boolean);
     if (params.has('demo')) this.loadDemo();
     else if (urls.length) this.loadUrls(urls);
+    else {
+      try { await this.session.restore(); } catch (err) { console.warn('3Dwalk: restore failed', err); }
+      this.doneLoading();
+    }
+  }
+
+  /** Put the camera back where it was (saved view). */
+  applyView(v) {
+    if (!v) return;
+    const V = (a) => new THREE.Vector3().fromArray(a);
+    if (v.mode === 'orbit') {
+      this.setOrbit(true, false);
+      this.viewer.camera.position.copy(V(v.cam));
+      this.orbit.target.copy(V(v.target));
+      this.orbit.update();
+    } else {
+      if (this.mode.orbit) this.setOrbit(false);
+      this.player.place(V(v.feet));
+      this.eyeY = null;
+      this.yaw = v.yaw; this.pitch = v.pitch;
+      this.mode.fly = v.mode === 'fly' || v.mode === 'noclip';
+      this.mode.noclip = v.mode === 'noclip';
+    }
+    if (v.speed > 0) this.speedMult = v.speed;
+    this.updateHud();
+  }
+
+  // ------------------------------------------------------------------ Fit view (A)
+  /** Bounds of what is actually visible under `root` (hidden parts don't count). */
+  visibleBounds(root) {
+    const box = new THREE.Box3();
+    const tmp = new THREE.Box3();
+    root.updateMatrixWorld(true);
+    let hidden = false;
+    for (let p = root.parent; p; p = p.parent) if (!p.visible) hidden = true;
+    if (hidden || !root.visible) return box;
+    root.traverseVisible((o) => {
+      if (!(o.isMesh || o.isPoints) || !o.geometry?.attributes?.position) return;
+      if (o.isInstancedMesh) { o.computeBoundingBox(); tmp.copy(o.boundingBox); } else {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        tmp.copy(o.geometry.boundingBox);
+      }
+      tmp.applyMatrix4(o.matrixWorld);
+      box.union(tmp);
+    });
+    return box;
+  }
+
+  /** Fit the selected object (or all visible content) in view and orbit around its centre. */
+  fitView(obj = this.tree.selected) {
+    let box = this.visibleBounds(obj || this.viewer.content);
+    if (obj && box.isEmpty()) box = new THREE.Box3().setFromObject(obj);
+    if (box.isEmpty()) { this.toast('Nothing visible to fit', '', 1500); return; }
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    const r = Math.max(sphere.radius, 0.01);
+    const cam = this.viewer.camera;
+    const dir = cam.getWorldDirection(new THREE.Vector3());
+    // coming from walking (looking level): look down a little for a nicer overview
+    if (!this.mode.orbit && dir.y > -0.35) { dir.y = -0.35; dir.normalize(); }
+    const vfov = THREE.MathUtils.degToRad(cam.fov);
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * cam.aspect);
+    const dist = (r / Math.sin(Math.min(vfov, hfov) / 2)) * 1.05;
+    if (!this.mode.orbit) this.setOrbit(true, false);
+    // allow getting close to small objects
+    cam.near = Math.min(this.viewer.baseNear ?? cam.near, Math.max(0.001, dist / 200));
+    cam.updateProjectionMatrix();
+    this.animateCamera(sphere.center.clone().addScaledVector(dir, -dist), sphere.center.clone());
+    this.updateHud();
+  }
+
+  animateCamera(toPos, toTarget, duration = 0.35) {
+    this.camAnim = {
+      p0: this.viewer.camera.position.clone(), p1: toPos,
+      t0: this.orbit.target.clone(), t1: toTarget, k: 0, duration,
+    };
   }
 
   // ------------------------------------------------------------------ Collision
@@ -540,7 +652,7 @@ class App {
     console.info(`3Dwalk: collider ${this.collider?.userData.triangles || 0} tris in ${(performance.now() - t0).toFixed(0)} ms`);
   }
 
-  onVisibilityChanged() { this.scheduleColliderRebuild(); }
+  onVisibilityChanged() { this.scheduleColliderRebuild(); this.session.saveState(); }
 
   updateSceneExtents() {
     const b = this.models.bounds();
@@ -616,11 +728,13 @@ class App {
     this.updateHud();
   }
 
-  setOrbit(on) {
+  setOrbit(on, frame = true) {
     const cam = this.viewer.camera;
     this.mode.orbit = on;
     this.orbit.enabled = on;
-    if (on) {
+    this.camAnim = null;
+    if (on && !frame) { this.input.exitLock(); this.orbit.target.copy(cam.position).add(cam.getWorldDirection(new THREE.Vector3())); }
+    else if (on) {
       this.input.exitLock();
       const b = this.models.bounds();
       const c = b.isEmpty() ? new THREE.Vector3() : b.getCenter(new THREE.Vector3());
@@ -630,6 +744,7 @@ class App {
       cam.lookAt(c);
       this.orbit.update();
     } else {
+      if (this.viewer.baseNear) { cam.near = this.viewer.baseNear; cam.updateProjectionMatrix(); }
       // continue from the camera position, flying, so you don't drop from the sky
       const dir = cam.getWorldDirection(new THREE.Vector3());
       this.yaw = Math.atan2(-dir.x, -dir.z);
@@ -662,6 +777,8 @@ class App {
           this.toast(this.mode.noclip ? 'No-clip on: fly through walls' : 'No-clip off', '', 1500);
           this.updateHud(); break;
         case 'toggleOrbit': this.setOrbit(!this.mode.orbit); break;
+        case 'fitKey': if (this.mode.orbit || this.panelFocus) this.fitView(); break;
+        case 'fitForce': this.fitView(); break;
         case 'respawn': this.respawn(); break;
         case 'tree': this.setLeft(!this.leftOpen); break;
         case 'props': this.setRight(!this.rightOpen); break;
@@ -751,7 +868,17 @@ class App {
     if (settings.showFps) $('#fps').textContent = `${this.viewer.fps} fps`;
     this.measure.update();
     const cam = this.viewer.camera;
-    if (this.mode.orbit) { this.orbit.update(); this.input.consumeLook(); return; }
+    if (this.mode.orbit) {
+      const a = this.camAnim;
+      if (a) {
+        a.k = Math.min(1, a.k + dt / a.duration);
+        const e = 1 - Math.pow(1 - a.k, 3);
+        cam.position.lerpVectors(a.p0, a.p1, e);
+        this.orbit.target.lerpVectors(a.t0, a.t1, e);
+        if (a.k >= 1) this.camAnim = null;
+      }
+      this.orbit.update(); this.input.consumeLook(); return;
+    }
 
     // ---- look
     const look = this.input.consumeLook();

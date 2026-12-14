@@ -1,0 +1,191 @@
+// Remembers the last loaded model(s), their adjustments and the viewpoint between visits.
+// Model files go to IndexedDB (they can be large); the small state goes to localStorage.
+import { settings } from './settings.js';
+
+const DB_NAME = '3dwalk';
+const STORE = 'kv';
+const STATE_KEY = '3dwalk.state.v1';
+
+let dbPromise = null;
+function db() {
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) { reject(new Error('IndexedDB not available')); return; }
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  return dbPromise;
+}
+async function tx(mode, fn) {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const t = d.transaction(STORE, mode);
+    const store = t.objectStore(STORE);
+    const req = fn(store);
+    t.oncomplete = () => resolve(req?.result);
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error || new Error('aborted'));
+  });
+}
+const idbGet = (k) => tx('readonly', (s) => s.get(k));
+const idbPut = (k, v) => tx('readwrite', (s) => s.put(v, k));
+const idbDel = (k) => tx('readwrite', (s) => s.delete(k));
+const idbKeys = () => tx('readonly', (s) => s.getAllKeys());
+
+let nextSourceId = Date.now();
+export const newSourceId = () => String(nextSourceId++);
+
+/** Paths (child indices from the entry's inner group) of hidden nodes. */
+function hiddenPaths(entry) {
+  const out = [];
+  const walk = (o, path) => {
+    o.children.forEach((c, i) => {
+      const p = path ? `${path}/${i}` : String(i);
+      if (!c.visible) out.push(p);
+      walk(c, p);
+    });
+  };
+  walk(entry.inner, '');
+  return out;
+}
+
+export function applyHiddenPaths(entry, paths = []) {
+  for (const p of paths) {
+    let o = entry.inner;
+    for (const i of p.split('/')) { o = o?.children[+i]; if (!o) break; }
+    if (o) o.visible = false;
+  }
+}
+
+export class Session {
+  constructor(app) {
+    this.app = app;
+    this.restoring = false;
+    this.lastView = '';
+    // remember the viewpoint now and then, and when the page is hidden/closed
+    setInterval(() => this.saveView(), 1500);
+    const flush = () => { this.saveView(); this.saveStateNow(); };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  }
+
+  // ---------------------------------------------------------------- saving
+  /** Models were added/removed/changed. */
+  changed() {
+    if (this.restoring) return;
+    clearTimeout(this._srcTimer);
+    this._srcTimer = setTimeout(() => this.saveSources(), 400);
+    this.saveState();
+  }
+
+  async saveSources() {
+    if (this.restoring) return;
+    const entries = this.app.models.entries;
+    const sources = entries.map((e) => e.source).filter(Boolean);
+    try {
+      if (!settings.restoreLast) { await this.clearStored(); return; }
+      for (const s of sources) {
+        if (s.kind === 'files' && !s.stored) {
+          try {
+            await idbPut(`src:${s.id}`, s.files.map((f) => ({ path: f.path, file: f.file })));
+            s.stored = true;
+          } catch (err) {
+            console.warn(err);
+            s.tooBig = true;
+            this.app.toast('This model is too large to remember for next time (browser storage full)', 'warn', 5000);
+          }
+        }
+      }
+      const list = sources.filter((s) => !s.tooBig).map((s) => ({ id: s.id, kind: s.kind, url: s.url, name: s.name }));
+      await idbPut('sources', list);
+      // drop stored files that are no longer loaded
+      const keep = new Set(list.map((s) => `src:${s.id}`));
+      for (const k of await idbKeys()) if (String(k).startsWith('src:') && !keep.has(k)) await idbDel(k);
+    } catch (err) {
+      console.warn('3Dwalk: could not save session', err);
+    }
+  }
+
+  async clearStored() {
+    try {
+      for (const k of await idbKeys()) await idbDel(k);
+    } catch { /* ignore */ }
+    try { localStorage.removeItem(STATE_KEY); } catch { /* ignore */ }
+  }
+
+  saveState() {
+    if (this.restoring) return;
+    clearTimeout(this._stTimer);
+    this._stTimer = setTimeout(() => this.saveStateNow(), 300);
+  }
+
+  saveStateNow() {
+    if (this.restoring || !settings.restoreLast) return;
+    const entries = this.app.models.entries.map((e) => ({
+      id: e.source?.id, mpu: e.mpu, userScale: e.userScale, upAxis: e.upAxis,
+      visible: e.wrapper.visible, hidden: hiddenPaths(e),
+    }));
+    const prev = this.readState();
+    try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...prev, entries })); } catch { /* full/private */ }
+  }
+
+  viewState() {
+    const app = this.app;
+    const cam = app.viewer.camera;
+    return {
+      mode: app.mode.orbit ? 'orbit' : app.mode.noclip ? 'noclip' : app.mode.fly ? 'fly' : 'walk',
+      feet: app.player.feet.toArray(), yaw: app.yaw, pitch: app.pitch,
+      cam: cam.position.toArray(), target: app.orbit.target.toArray(), speed: app.speedMult,
+    };
+  }
+
+  saveView() {
+    if (this.restoring || !settings.restoreLast || !this.app.models.entries.length) return;
+    const v = this.viewState();
+    const s = JSON.stringify(v);
+    if (s === this.lastView) return;
+    this.lastView = s;
+    const prev = this.readState();
+    try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...prev, view: v })); } catch { /* ignore */ }
+  }
+
+  readState() {
+    try { return JSON.parse(localStorage.getItem(STATE_KEY) || '{}'); } catch { return {}; }
+  }
+
+  // ---------------------------------------------------------------- restoring
+  /** Reload the last session. Returns true if something was restored. */
+  async restore() {
+    if (!settings.restoreLast) return false;
+    let sources;
+    try { sources = await idbGet('sources'); } catch { return false; }
+    if (!sources?.length) return false;
+    const state = this.readState();
+    const states = new Map((state.entries || []).map((e) => [e.id, e]));
+    const app = this.app;
+    this.restoring = true;
+    let ok = 0;
+    try {
+      for (const s of sources) {
+        const opts = { keep: ok > 0, state: states.get(s.id), source: s, quiet: true };
+        if (s.kind === 'demo') { await app.loadDemo(opts); ok++; continue; }
+        if (s.kind === 'url') { if (await app.loadUrls([s.url], opts)) ok++; continue; }
+        if (s.kind === 'files') {
+          const files = await idbGet(`src:${s.id}`);
+          if (!files?.length) continue;
+          if (await app.loadFiles(files, { ...opts, source: { ...s, files, stored: true } })) ok++;
+        }
+      }
+    } finally {
+      this.restoring = false;
+    }
+    if (!ok) return false;
+    if (state.view) app.applyView(state.view);
+    app.toast(`Restored your last session (${sources.map((s) => s.name).join(', ')})`, '', 3500);
+    this.saveSources();
+    return true;
+  }
+}

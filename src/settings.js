@@ -23,6 +23,7 @@ export const DEFAULTS = {
   maxPoints: isTouch ? 3_000_000 : 10_000_000,
   replaceOnLoad: true,
   playAnimations: true,
+  restoreLast: true,
   leftPanel: true,
   rightPanel: true,
 };

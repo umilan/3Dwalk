@@ -94,6 +94,7 @@ export class Viewer {
   setSceneScale(size) {
     this.camera.near = size > 2000 ? 0.2 : 0.03;
     this.camera.far = Math.max(2000, size * 6);
+    this.baseNear = this.camera.near;
     this.camera.updateProjectionMatrix();
   }
 

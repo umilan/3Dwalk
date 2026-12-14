@@ -45,6 +45,7 @@ export class Input extends EventTarget {
           KeyM: 'measure', KeyH: 'help', KeyX: 'pickCenter', KeyG: 'grid', Escape: 'escape', Backquote: 'settings',
           KeyP: 'props', Backslash: 'togglePanels' };
         if (map[code]) this.emit('action', map[code]);
+        if (code === 'KeyA') this.emit('action', e.shiftKey ? 'fitForce' : 'fitKey');
         if (code === 'Equal' || code === 'NumpadAdd') this.emit('action', 'speedUp');
         if (code === 'Minus' || code === 'NumpadSubtract') this.emit('action', 'speedDown');
       }
