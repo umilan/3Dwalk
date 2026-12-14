@@ -244,20 +244,30 @@ class App {
     this.fitView(null);
   }
 
+  /** Walking from the 3D view: stand on whatever is below the camera (floor, roof, ground), facing the same way. */
+  dropToFloor() {
+    const cam = this.viewer.camera.position;
+    const probe = cam.clone();
+    let y = this.player.probeFloor(settings.collisions ? this.collider : null, probe, 0, 1e5);
+    const gy = settings.groundPlane ? this.groundY : null;
+    if (gy != null && (y == null || y < gy) && cam.y > gy) y = gy;
+    if (y == null) return; // nothing below: just fall
+    const feet = new THREE.Vector3(cam.x, y, cam.z);
+    if (this.collider && settings.collisions) this.player.resolve(this.collider, feet, feet);
+    this.player.place(feet);
+    this.player.velocity.set(0, 0, 0);
+    this.pitch = THREE.MathUtils.clamp(this.pitch, -0.35, 0.35);
+    this.eyeY = null;
+  }
+
   setMode(m) {
     if (!this.models.entries.length) return;
     // leaving walk/fly for the 3D view keeps the camera where it is (Home / A frame the model)
     if (m === 'orbit') { if (!this.mode.orbit) this.setOrbit(true, false); return; }
     if (this.mode.orbit) {
-      this.setOrbit(false);
-      // first walk after loading: start at the model's spawn point, not from the overview camera
-      if (this.walkFromSpawn && this.spawnPose) {
-        const sp = this.spawnPose;
-        this.player.place(sp.feet); this.player.velocity.set(0, 0, 0);
-        this.yaw = sp.yaw; this.pitch = sp.pitch; this.eyeY = null;
-      }
+      this.setOrbit(false); // player now stands at the camera, looking the same way
+      if (m === 'walk') this.dropToFloor();
     }
-    this.walkFromSpawn = false;
     this.mode.fly = m === 'fly';
     if (!this.mode.fly) this.mode.noclip = false;
     this.updateHud();
@@ -356,6 +366,73 @@ class App {
     this.updateToolbarState();
   }
 
+  /** Show a tab of the right panel (does not open the panel or release the mouse). */
+  showRightTab(tab) {
+    this.rightTab = tab;
+    for (const b of document.querySelectorAll('#panel-tabs button')) b.classList.toggle('active', b.dataset.tab === this.rightTab);
+    for (const sct of document.querySelectorAll('#right-panel .tab')) sct.classList.toggle('active', sct.id === `tab-${this.rightTab}`);
+    if (tab === 'design') this.renderDesign();
+    if (tab === 'walk') this.renderWalk();
+  }
+
+  /** The Walk tab exists only while walking or flying; it comes to the front when you start walking. */
+  syncWalkTab() {
+    const walking = this.models.entries.length > 0 && !this.mode.orbit;
+    const btn = $('#panel-tabs [data-tab="walk"]');
+    if (walking === this._walkTabOn) { if (walking && this.rightTab === 'walk') this.updateWalkTab(); return; }
+    this._walkTabOn = walking;
+    btn.hidden = !walking;
+    if (walking) this.showRightTab('walk');
+    else if (this.rightTab === 'walk') this.showRightTab('design');
+  }
+
+  /** Walk tab: walk/fly switch, speed, and the keyboard shortcuts (instead of a hint over the view). */
+  renderWalk() {
+    const el = $('#tab-walk');
+    const k = (s) => s.split(' ').map((x) => `<kbd>${x}</kbd>`).join(' ');
+    const fly = this.mode.fly || this.mode.noclip;
+    const base = fly ? settings.flySpeed : settings.walkSpeed;
+    el.innerHTML = `<div class="section-title">Mode</div>
+      <div class="segmented" role="radiogroup" aria-label="Walk or fly">
+        <button data-w="walk" role="radio" aria-checked="${!fly}" class="${fly ? '' : 'active'}">${icon('walk')}Walk</button>
+        <button data-w="fly" role="radio" aria-checked="${fly}" class="${fly ? 'active' : ''}">${icon('fly')}Fly</button>
+      </div>
+      <div class="row"><label for="w-noclip">Through walls (no-clip) ${k('N')}</label><input id="w-noclip" type="checkbox" data-default="false" ${this.mode.noclip ? 'checked' : ''}></div>
+      <div class="section-title">Speed</div>
+      <div class="row"><label for="w-speed">${fly ? 'Fly' : 'Walk'} speed</label>
+        ${this.sliderField('w-speed', fly ? { min: 1, max: 200, step: 1, value: Math.round(base * this.speedMult), def: base, unit: 'm/s' } : { min: 0.2, max: 20, step: 0.1, value: +(base * this.speedMult).toFixed(1), def: base, unit: 'm/s' })}</div>
+      <p class="muted">Scroll or ${k('+')} ${k('−')} also change it. Hold ${k('Shift')} to run ×${settings.sprintMult}.</p>
+      <div class="divider"></div>
+      <div class="section-title">Shortcuts</div>
+      <table class="keys">
+        <tr><td>${k('W A S D')}</td><td>move</td></tr>
+        <tr><td>${k('← → ↑ ↓')}</td><td>look around</td></tr>
+        <tr><td>click</td><td>capture the mouse to look</td></tr>
+        <tr><td>${k('Shift')}</td><td>run</td></tr>
+        <tr><td>${k('Space')}</td><td>${fly ? 'up' : 'jump'} · twice: ${fly ? 'walk' : 'fly'}</td></tr>
+        ${fly ? `<tr><td>${k('E')} / ${k('Q')} ${k('C')}</td><td>up / down</td></tr>` : ''}
+        <tr><td>${k('F')}</td><td>walk ↔ fly</td></tr>
+        <tr><td>${k('N')}</td><td>no-clip</td></tr>
+        <tr><td>${k('R')}</td><td>back to the start point</td></tr>
+        <tr><td>trackpad pinch</td><td>person scale (giant / ant)</td></tr>
+        <tr><td>${k('Esc')} · double-click sky</td><td>back to Select</td></tr>
+      </table>`;
+    el.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => { this.setTool(null); this.setMode(b.dataset.w); }; });
+    el.querySelector('#w-noclip').onchange = (e) => { this.mode.noclip = e.target.checked; if (this.mode.noclip) this.mode.fly = true; this.updateHud(); this.renderWalk(); };
+    this.bindSliderField(el, 'w-speed', (v) => { this.speedMult = Math.max(0.01, v / base); this.updateHud(); });
+    this._walkTabState = `${fly}|${this.mode.noclip}`;
+  }
+
+  /** Refresh the Walk tab when mode or speed changed elsewhere (keys, wheel), without rebuilding while typing. */
+  updateWalkTab() {
+    const fly = this.mode.fly || this.mode.noclip;
+    if (this._walkTabState !== `${fly}|${this.mode.noclip}`) { this.renderWalk(); return; }
+    const r = $('#w-speed'), n = $('#w-speed-num');
+    if (!r || document.activeElement === n || document.activeElement === r) return;
+    const v = (fly ? settings.flySpeed : settings.walkSpeed) * this.speedMult;
+    r.value = n.value = fly ? Math.round(v) : +v.toFixed(1);
+  }
+
   setRight(open, tab = null, remember = true) {
     this.rightOpen = open;
     if (tab) this.rightTab = tab;
@@ -364,6 +441,7 @@ class App {
     for (const sct of document.querySelectorAll('#right-panel .tab')) sct.classList.toggle('active', sct.id === `tab-${this.rightTab}`);
     if (open) {
       if (this.rightTab === 'design') this.renderDesign();
+      if (this.rightTab === 'walk') this.renderWalk();
       if (this.narrow) this.setLeft(false, false);
       this.input.exitLock();
     }
@@ -425,9 +503,9 @@ class App {
     else if (this.mode.orbit) { hint.hidden = false; hint.innerHTML = isTouch ? 'Drag the <b>figure</b> (top right) onto the model to walk there · drag to rotate · two fingers to pan / zoom' : 'Click to select · drag to rotate · <b>Space</b>+drag or right-drag to pan · scroll to zoom · drag the <b>figure</b> (top right) onto the model to walk there'; }
     else if (this.tool === 'pick') { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} an object to select it`; }
     else if (isTouch) { hint.hidden = this.hintDismissed; hint.innerHTML = 'Left stick: move · drag: look · buttons: jump / fly / run'; }
-    else if (!this.input.locked) { hint.hidden = false; hint.innerHTML = '<b>WASD</b> move · <b>arrows</b> or <b>click</b> + mouse to look · <b>Space</b> jump · <b>F</b> fly · <b>Shift</b> run · <b>H</b> help'; }
-    else hint.hidden = true;
+    else hint.hidden = true; // walking on desktop: shortcuts are in the Walk tab of the right panel
     this.updateToolbarState();
+    this.syncWalkTab();
   }
 
   // ------------------------------------------------------------------ Settings / Help / Models panels
@@ -795,7 +873,7 @@ class App {
     clearTimeout(this._colTimer);
     this.respawn(entry);
     // start in select mode (the 3D view, framed on the model); drag the pegman or press Shift+2 to walk
-    if (!opts.quiet) { this.enterSelectMode(true); this.walkFromSpawn = true; }
+    if (!opts.quiet) this.enterSelectMode(true);
     this.session.changed();
     if (opts.quiet) { this.updateHud(); return true; }
     const d = entry.detected;
@@ -1093,6 +1171,7 @@ class App {
           if (!$('#more-menu').hidden) this.showMoreMenu(false);
           else if (this.pegman.armed) this.pegman.setArmed(false);
           else if (this.tool) this.setTool(null);
+          else if (!this.mode.orbit) this.setMode('orbit'); // Esc while walking/flying: back to Select
           else if (this.tree.selected && this.selectMode) this.tree.select(null);
           else if (this.narrow && (this.leftOpen || this.rightOpen)) { this.setLeft(false); this.setRight(false); }
           break;
@@ -1101,6 +1180,8 @@ class App {
     inp.addEventListener('pinch', (e) => { if (!this.mode.orbit && this.models.entries.length) this.setPersonScale(this.personScale * e.detail); });
     inp.addEventListener('wheel', (e) => { if (!this.mode.orbit) this.changeSpeed(-e.detail); });
     inp.addEventListener('lock', () => this.updateHud());
+    // Esc while the mouse is captured: the browser releases it (we never see the key) → back to Select
+    inp.addEventListener('lockLost', () => { if (!this.mode.orbit && this.models.entries.length) { this.setTool(null); this.setMode('orbit'); } });
     inp.addEventListener('drag', () => {
       if (isTouch && !this.hintDismissed && this.models.entries.length) { this.hintDismissed = true; this.updateHud(); }
     });
@@ -1125,9 +1206,18 @@ class App {
         else if (tool === 'pick') { this.setLeft(true, 'layers'); this.tree.select(hit.object, true); }
         return;
       }
-      // walking/flying: a click on the background (sky) also deselects
-      if (!info.center && this.tree.selected && !this.pick(info)) this.tree.select(null);
-      if (info.type === 'mouse' && info.button === 0 && this.models.entries.length) inp.requestLock();
+      // walking/flying: a click on the background (sky) deselects; a double-click there goes back to Select
+      const sky = !this.pick(info.center ? null : info);
+      if (sky && this.tree.selected) this.tree.select(null);
+      const now = performance.now();
+      clearTimeout(this._lockTimer);
+      if (sky && now - (this._skyClickAt || 0) < 400) { this._skyClickAt = 0; this.setMode('orbit'); return; }
+      this._skyClickAt = sky ? now : 0;
+      if (info.type === 'mouse' && info.button === 0 && this.models.entries.length && !info.center) {
+        // on the sky, wait a moment in case it becomes a double-click
+        if (sky) this._lockTimer = setTimeout(() => { if (!this.mode.orbit) inp.requestLock(); }, 400);
+        else inp.requestLock();
+      }
     });
     // Gyro on touch devices needs a user gesture on iOS: retry on first touch if it was enabled before.
     if (settings.gyro) {

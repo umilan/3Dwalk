@@ -141,8 +141,11 @@ export class Input extends EventTarget {
     c.addEventListener('gestureend', (e) => e.preventDefault());
 
     document.addEventListener('pointerlockchange', () => {
+      const was = this.locked;
       this.locked = document.pointerLockElement === c;
       this.emit('lock', this.locked);
+      if (was && !this.locked && !this._selfExit) this.emit('lockLost');
+      this._selfExit = false;
     });
   }
 
@@ -153,7 +156,7 @@ export class Input extends EventTarget {
       if (p && p.catch) p.catch(() => {});
     } catch { /* not allowed (iframe etc.) — drag look still works */ }
   }
-  exitLock() { if (document.pointerLockElement) document.exitPointerLock(); }
+  exitLock() { if (document.pointerLockElement) { this._selfExit = true; document.exitPointerLock(); } }
 
   // ---------------- touch ----------------
   _initTouch(root) {

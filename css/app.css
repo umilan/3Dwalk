@@ -439,3 +439,16 @@ body.touch #version-tag { top: calc(58px + var(--safe-top)); }
 .row:has(.slider-field) > label { flex: 0 0 40%; min-width: 0; }
 .slider-field input.num { width: 56px; }
 .slider-field .unit { flex: 0 0 24px; min-width: 0; }
+
+/* Walk tab: walk / fly segmented switch */
+.segmented { display: flex; gap: 2px; padding: 2px; margin-bottom: 16px; background: var(--surface); border: var(--border); border-radius: var(--radius); }
+.segmented button {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 32px; padding: 4px 8px;
+  background: transparent; border: 0; border-radius: calc(var(--radius) - 2px); color: var(--text-dim); font: inherit; font-weight: 600; cursor: pointer;
+}
+.segmented button svg { width: 16px; height: 16px; }
+.segmented button:hover { background: var(--surface-hover); color: var(--text); }
+.segmented button:active { background: var(--surface-active); }
+.segmented button.active { background: var(--accent); color: #06121f; }
+#tab-walk .keys { width: 100%; table-layout: fixed; }
+#tab-walk .keys td:first-child { width: 45%; padding-right: 8px; }
