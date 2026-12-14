@@ -175,14 +175,14 @@ button { font: inherit; color: inherit; }
 .side {
   flex: none; display: flex; flex-direction: column; min-height: 0;
   background: var(--surface-solid); z-index: 30;
-  transition: background-color .2s ease;
+  transition: background-color 1s linear;
 }
-/* Idle panels: 50 % see-through with a blurred view behind; solid again on hover, focus or while resizing */
-.side:not(:hover):not(:focus-within) {
-  background: color-mix(in srgb, var(--surface-solid) 50%, transparent);
+/* Idle panels: see-through with a blurred view behind. --panel-alpha starts at 0.75 and fades 1 % a second
+   down to 0.1 (set from JS); both panels go solid together on hover, focus or while resizing. */
+body:not(.panels-active):not(.resizing) .side {
+  background: rgb(27 31 38 / var(--panel-alpha, 0.75));
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
 }
-body.resizing .side { background: var(--surface-solid); }
 .side { position: relative; }
 .side.left { width: var(--left-w, 256px); border-right: var(--border); padding-left: var(--safe-left); }
 .side.right { width: var(--right-w, 296px); border-left: var(--border); padding-right: var(--safe-right); }

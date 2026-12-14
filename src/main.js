@@ -312,6 +312,35 @@ class App {
     this.setLeft(wide && settings.leftPanel, false);
     this.setRight(wide && settings.rightPanel, 'design', false);
     this.initPanelResize();
+    this.initPanelFade();
+  }
+
+  /**
+   * See-through panels: 75 % opaque when idle, fading 1 % per second down to 10 %.
+   * Hovering or focusing either panel makes both solid; leaving starts again from 75 %.
+   */
+  initPanelFade() {
+    const panels = [$('#left-panel'), $('#right-panel')];
+    const root = document.documentElement.style;
+    let alpha = 75, hover = new Set();
+    const set = (a) => root.setProperty('--panel-alpha', (a / 100).toFixed(2));
+    const update = () => {
+      const active = hover.size > 0 || panels.some((p) => p.contains(document.activeElement));
+      if (active === document.body.classList.contains('panels-active')) return;
+      document.body.classList.toggle('panels-active', active);
+      if (!active) { alpha = 75; set(alpha); }
+    };
+    for (const p of panels) {
+      p.addEventListener('pointerenter', () => { hover.add(p); update(); });
+      p.addEventListener('pointerleave', () => { hover.delete(p); update(); });
+      p.addEventListener('focusin', update);
+      p.addEventListener('focusout', () => setTimeout(update));
+    }
+    set(alpha);
+    setInterval(() => {
+      if (document.body.classList.contains('panels-active') || alpha <= 10) return;
+      set(--alpha);
+    }, 1000);
   }
 
   /** Panels are resizable by dragging their inner edge; widths are remembered. Double-click resets. */
