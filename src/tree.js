@@ -101,9 +101,10 @@ export class TreePanel {
     if (o === this.selected) cls.push('selected');
     if (!effectiveVisible(o)) cls.push('hidden-obj');
     const caret = `<span class="tcaret ${leaf ? 'leaf' : ''}">${open ? '▾' : '▸'}</span>`;
-    const eye = `<span class="teye" title="${o.visible ? 'Hide' : 'Show'}">${icon(o.visible ? 'eye' : 'eyeOff')}</span>`;
+    if (!o.visible) cls.push('own-hidden');
+    const eye = `<span class="teye" title="${o.visible ? 'Hide' : 'Show'}" role="button" aria-label="${o.visible ? 'Hide' : 'Show'}">${icon(o.visible ? 'eye' : 'eyeOff')}</span>`;
     const t = typeLabel(o);
-    return `<div class="${cls.join(' ')}" data-id="${o.id}" style="padding-left:${depth * 16}px" role="treeitem">${caret}${eye}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${kids.length}</span>` : ''}</div>`;
+    return `<div class="${cls.join(' ')}" data-id="${o.id}" style="padding-left:${depth * 16}px" role="treeitem">${caret}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${kids.length}</span>` : ''}${eye}</div>`;
   }
 
   setVisible(o, v) {

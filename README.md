@@ -51,7 +51,8 @@ Files are read locally in the browser; nothing is uploaded.
 | ⌘+\\ (Ctrl+\\) or \\ | hide / show both panels |
 | drag a panel's inner edge | resize it (double-click the edge to reset) |
 | X | select object at crosshair |
-| A · Shift+A | fit the selected object (or everything visible) in view and orbit around its centre. Plain A works in orbit view or right after clicking in a panel; while walking A strafes left, so use Shift+A |
+| A | select mode only (Select tool or 3D view): fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left |
+| trackpad pinch | while walking or flying: person scale, so you become a giant or an ant (eye height, body, step, jump and speed scale together) |
 | M | measure tool |
 | G | grid |
 | H | help |

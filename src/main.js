@@ -30,6 +30,7 @@ class App {
     this.groundGeoms = [];
     this.mode = { fly: false, noclip: false, orbit: false };
     this.speedMult = 1;
+    this.personScale = 1;
     this.yaw = 0; this.pitch = 0; this.gyroYaw = 0;
     this.eyeY = null;
     this.tool = null;
@@ -42,9 +43,7 @@ class App {
     this.tree = new TreePanel($('#layers'), this);
     this.measure = new MeasureTool(this);
     this.session = new Session(this);
-    this.panelFocus = false;
     // remember whether the last click was in a panel / tool bar (then A = fit view) or in the 3D view
-    document.addEventListener('pointerdown', (e) => { this.panelFocus = !e.target.closest('#viewport'); }, true);
 
     this.buildToolbar();
     this.pegman = new Pegman(this, $('#map-ctrls [data-id="pegman"]'));
@@ -66,6 +65,7 @@ class App {
     });
     onSettingChange((k) => {
       if (k === 'groundPlane' || k === 'collisions') this.updateHud();
+      if (k === 'eyeHeight') this.setPersonScale(this.personScale, true);
       if (k === 'showFps') $('#fps').hidden = !settings.showFps;
     });
     $('#fps').hidden = !settings.showFps;
@@ -177,6 +177,29 @@ class App {
       cam.updateProjectionMatrix();
       this.toast(`Field of view ${Math.round(cam.fov)}°`, '', 1000);
     }
+  }
+
+  get selectMode() { return this.tool === 'pick' || (this.mode.orbit && !this.tool); }
+
+  /** Eye height of the person, in metres (settings eye height × person scale). */
+  get eyeHeight() { return settings.eyeHeight * this.personScale; }
+
+  /**
+   * Person scale: trackpad pinch while walking/flying makes you a giant or an ant.
+   * Scales eye height, body capsule, step height, jump, gravity and speed together.
+   */
+  setPersonScale(s, quiet = false) {
+    s = THREE.MathUtils.clamp(s, 0.01, 100);
+    if (Math.abs(s - 1) < 0.03) s = 1; // snap back to real size
+    this.personScale = s;
+    const p = this.player;
+    p.radius = 0.3 * s; p.height = Math.max(1.8, settings.eyeHeight + 0.1) * s; p.stepHeight = 0.4 * s; p.gravity = 22 * s;
+    this.eyeY = null;
+    const cam = this.viewer.camera;
+    if (!this.mode.orbit && this.viewer.baseNear) { cam.near = this.viewer.baseNear * Math.min(1, s); cam.updateProjectionMatrix(); }
+    this.updateHud();
+    this.session?.saveView?.();
+    if (!quiet) this.toast(`Person ×${s < 1 ? s.toPrecision(2) : s.toFixed(s < 10 ? 2 : 1)} · eye ${formatLen(this.eyeHeight)}`, '', 900);
   }
 
   /** Home button: normal field of view and everything visible in view. */
@@ -346,6 +369,10 @@ class App {
     const sc = $('#speed-chip');
     sc.hidden = Math.abs(this.speedMult - 1) < 0.01;
     sc.textContent = `speed ×${this.speedMult.toFixed(this.speedMult < 1 ? 2 : 1)}`;
+    const pc = $('#person-chip');
+    pc.hidden = this.personScale === 1 || this.mode.orbit;
+    const pv = $('#person-val'); if (pv) pv.textContent = `×${+this.personScale.toPrecision(3)}`;
+    pc.textContent = `person ×${this.personScale < 1 ? this.personScale.toPrecision(2) : this.personScale.toFixed(1)}`;
     $('#touch-ui').classList.toggle('flying', this.mode.fly || this.mode.noclip);
     $('#touch-ui').querySelector('[data-act="fly"]').classList.toggle('on', this.mode.fly);
     const hasContent = this.models.entries.length > 0;
@@ -383,6 +410,7 @@ class App {
     rows.push(slider('flySpeed', 'Fly speed', 1, 100, 1, fmts.flySpeed));
     rows.push(slider('eyeHeight', 'Eye height', 0.3, 2.5, 0.05, fmts.eyeHeight));
     rows.push(slider('jumpHeight', 'Jump height', 0.2, 3, 0.1, fmts.jumpHeight));
+    rows.push(`<div class="row"><label title="Pinch on the trackpad while walking or flying">Person scale <span class="muted">(pinch)</span></label><span class="val" id="person-val">×${+this.personScale.toPrecision(3)}</span><button class="btn small" id="person-reset">Reset</button></div>`);
     rows.push('<div class="section-title">Looking</div>');
     rows.push(slider('mouseSens', 'Mouse sensitivity', 0.2, 3, 0.1, fmts.mouseSens));
     rows.push(slider('touchSens', 'Touch sensitivity', 0.2, 3, 0.1, fmts.touchSens));
@@ -404,6 +432,7 @@ class App {
     rows.push(select('maxPoints', 'Max points per cloud', [[1e6, '1 M'], [3e6, '3 M'], [5e6, '5 M'], [1e7, '10 M'], [2e7, '20 M'], [5e7, '50 M']]));
     rows.push('<div class="btn-row"><button class="btn small" id="reset-settings">Reset settings</button></div>');
     el.innerHTML = rows.join('');
+    el.querySelector('#person-reset').onclick = () => this.setPersonScale(1);
     el.querySelectorAll('[data-key]').forEach((inp) => {
       const key = inp.dataset.key;
       inp.addEventListener('input', async () => {
@@ -450,7 +479,8 @@ class App {
         <tr><td>${k('T')} · ${k('P')}</td><td>Models &amp; layers panel · properties panel (drag their inner edge to resize; also in the ⋯ menu of the bottom bar)</td></tr>
         <tr><td>${k('⌘')}+${k('\\')} (Ctrl+${k('\\')})</td><td>Hide / show both panels</td></tr>
         <tr><td>${k('X')}</td><td>Select object at crosshair</td></tr>
-        <tr><td>${k('A')} · ${k('Shift')}+${k('A')}</td><td>Fit the selected object (or everything visible) in view and orbit around its centre. Plain A works in orbit view or right after clicking in a panel; otherwise it walks left, so use Shift+A.</td></tr>
+        <tr><td>${k('A')}</td><td>Select mode only: fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left.</td></tr>
+        <tr><td>trackpad pinch</td><td>While walking or flying: person scale (spread = bigger, pinch = smaller). Reset in Settings.</td></tr>
         <tr><td>${k('M')}</td><td>Measure tool</td></tr>
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
@@ -683,6 +713,7 @@ class App {
       this.mode.noclip = v.mode === 'noclip';
     }
     if (v.speed > 0) this.speedMult = v.speed;
+    if (v.person > 0 && v.person !== 1) this.setPersonScale(v.person, true);
     this.updateHud();
   }
 
@@ -795,7 +826,7 @@ class App {
     this.eyeY = null;
     if (this.mode.orbit) this.setOrbit(false);
     this.mode.fly = false; this.mode.noclip = false;
-    if (sp.lookAt) this.lookAt(sp.lookAt, sp.feet.clone().setY(sp.feet.y + settings.eyeHeight));
+    if (sp.lookAt) this.lookAt(sp.lookAt, sp.feet.clone().setY(sp.feet.y + this.eyeHeight));
     else { this.pitch = 0; }
     // very large scenes: start faster
     const size = box.getSize(new THREE.Vector3());
@@ -826,7 +857,7 @@ class App {
       this.orbit.target.copy(c); cam.position.copy(pos); return;
     }
     this.mode.fly = true;
-    this.player.place(pos.clone().setY(pos.y - settings.eyeHeight));
+    this.player.place(pos.clone().setY(pos.y - this.eyeHeight));
     this.eyeY = null;
     this.lookAt(c, pos);
     this.updateHud();
@@ -861,7 +892,7 @@ class App {
       const dir = cam.getWorldDirection(new THREE.Vector3());
       this.yaw = Math.atan2(-dir.x, -dir.z);
       this.pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1));
-      this.player.place(cam.position.clone().setY(cam.position.y - settings.eyeHeight));
+      this.player.place(cam.position.clone().setY(cam.position.y - this.eyeHeight));
       this.eyeY = null;
       this.mode.fly = true;
     }
@@ -893,8 +924,8 @@ class App {
         case 'modeOrbit': this.setTool(null); this.setMode('orbit'); break;
         case 'modeWalk': this.setTool(null); this.setMode('walk'); break;
         case 'modeFly': this.setTool(null); this.setMode('fly'); break;
-        case 'fitKey': if (this.mode.orbit || this.panelFocus) this.fitView(); break;
-        case 'fitForce': this.fitView(); break;
+        // A / Shift+A fit only in select mode (Select tool, or the plain 3D view); while walking A strafes
+        case 'fitKey': case 'fitForce': if (this.selectMode) this.fitView(); break;
         case 'respawn': this.respawn(); break;
         case 'tree': this.setLeft(!this.leftOpen); break;
         case 'props': this.setRight(!this.rightOpen); break;
@@ -918,6 +949,7 @@ class App {
           break;
       }
     });
+    inp.addEventListener('pinch', (e) => { if (!this.mode.orbit && this.models.entries.length) this.setPersonScale(this.personScale * e.detail); });
     inp.addEventListener('wheel', (e) => { if (!this.mode.orbit) this.changeSpeed(-e.detail); });
     inp.addEventListener('lock', () => this.updateHud());
     inp.addEventListener('drag', () => {
@@ -1024,7 +1056,7 @@ class App {
     if (!this.models.entries.length) { this._jump = false; return; }
     const intent = this.input.moveIntent();
     const flying = this.mode.fly || this.mode.noclip;
-    let speed = (flying ? settings.flySpeed : settings.walkSpeed) * this.speedMult;
+    let speed = (flying ? settings.flySpeed : settings.walkSpeed) * this.speedMult * this.personScale;
     if (intent.sprint) speed *= settings.sprintMult;
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
@@ -1049,14 +1081,14 @@ class App {
     for (let i = 0; i < steps; i++) {
       this.player.step(dt / steps, sub, {
         collider, fly: flying, noclip: this.mode.noclip, groundY,
-        jump: jump && i === 0, jumpHeight: settings.jumpHeight,
+        jump: jump && i === 0, jumpHeight: settings.jumpHeight * this.personScale,
       });
     }
     // fell out of the world?
     if (this.groundY != null && this.player.feet.y < this.groundY - 200) { this.toast('Fell out of the world — respawning'); this.respawn(); }
 
     // smooth the eye over steps
-    const targetEye = this.player.feet.y + settings.eyeHeight;
+    const targetEye = this.player.feet.y + this.eyeHeight;
     if (this.eyeY == null || flying || Math.abs(targetEye - this.eyeY) > 0.6) this.eyeY = targetEye;
     else this.eyeY += (targetEye - this.eyeY) * (1 - Math.exp(-dt * 18));
     cam.position.set(this.player.feet.x, this.eyeY, this.player.feet.z);

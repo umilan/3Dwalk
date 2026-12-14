@@ -138,7 +138,7 @@ export class Session {
     return {
       mode: app.mode.orbit ? 'orbit' : app.mode.noclip ? 'noclip' : app.mode.fly ? 'fly' : 'walk',
       feet: app.player.feet.toArray(), yaw: app.yaw, pitch: app.pitch,
-      cam: cam.position.toArray(), target: app.orbit.target.toArray(), speed: app.speedMult,
+      cam: cam.position.toArray(), target: app.orbit.target.toArray(), speed: app.speedMult, person: app.personScale,
     };
   }
 

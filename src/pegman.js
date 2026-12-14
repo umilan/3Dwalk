@@ -142,6 +142,6 @@ export class Pegman {
     // a sensible walking speed again (no carry-over from orbit/flying around)
     app.speedMult = 1;
     app.updateHud();
-    app.toast(`Walking — eye height ${settings.eyeHeight.toFixed(2)} m`, '', 1500);
+    app.toast(`Walking — eye height ${app.eyeHeight.toFixed(2)} m`, '', 1500);
   }
 }

@@ -263,10 +263,16 @@ input[type="number"] { width: 96px; }
 .tcaret { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-dim); border-radius: 4px; flex: none; }
 .tcaret:hover { background: var(--surface-active); color: var(--text); }
 .tcaret.leaf { visibility: hidden; }
-.teye { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; flex: none; color: var(--text-dim); }
+.teye { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; flex: none; color: var(--text-dim); margin-left: auto; cursor: pointer; }
+/* Figma-like: the eye sits on the right, shows on hover, and stays visible while the object is hidden */
+.tnode .teye { visibility: hidden; }
+.tnode:hover .teye, .tnode.own-hidden .teye, .tnode .teye:focus-visible { visibility: visible; }
+.tnode.own-hidden .teye { color: var(--text); }
+body.touch .tnode .teye { visibility: visible; }
 .teye:hover { background: var(--surface-active); color: var(--text); }
 .teye svg { width: 16px; height: 16px; }
-.tname { overflow: hidden; text-overflow: ellipsis; }
+.tname { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tnode .ttype { flex: none; }
 .ttype { color: var(--text-dim); font-size: 11px; margin-left: 4px; }
 .tree-actions { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: var(--border); margin-top: 8px; }
 

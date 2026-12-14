@@ -108,12 +108,25 @@ export class Input extends EventTarget {
     let wheelAcc = 0, wheelTime = 0;
     c.addEventListener('wheel', (e) => {
       e.preventDefault();
+      // trackpad pinch arrives as a wheel event with ctrlKey (Chrome, Firefox, Edge)
+      if (e.ctrlKey) { this.emit('pinch', Math.exp(-e.deltaY * 0.01)); return; }
       const now = performance.now();
       if (now - wheelTime > 400) wheelAcc = 0;
       wheelTime = now;
       wheelAcc += e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
       if (Math.abs(wheelAcc) >= 100) { this.emit('wheel', Math.sign(wheelAcc)); wheelAcc = 0; }
     }, { passive: false });
+
+    // Safari sends its own gesture events for trackpad pinch
+    let gestureScale = 1;
+    c.addEventListener('gesturestart', (e) => { e.preventDefault(); gestureScale = e.scale || 1; });
+    c.addEventListener('gesturechange', (e) => {
+      e.preventDefault();
+      const s = e.scale || 1;
+      this.emit('pinch', s / gestureScale);
+      gestureScale = s;
+    });
+    c.addEventListener('gestureend', (e) => e.preventDefault());
 
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === c;
