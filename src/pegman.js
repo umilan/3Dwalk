@@ -18,16 +18,25 @@ export class Pegman {
     this.ghost.hidden = true;
     document.getElementById('app').appendChild(this.ghost);
 
-    // 3D preview of where you'd stand, at real scale (1.8 m capsule + ring)
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffbf47, transparent: true, opacity: 0.45, depthTest: false });
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffbf47, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false });
+    // Drop preview: a beam of light from the sky down to the spot, and a small target circle there.
+    const col = 0xffbf47;
+    const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).translate(0, 0.5, 0);
+    const pos = beamGeo.attributes.position;
+    const rgba = new Float32Array(pos.count * 4);
+    const c = new THREE.Color(col);
+    for (let i = 0; i < pos.count; i++) rgba.set([c.r, c.g, c.b, pos.getY(i) > 0.5 ? 0 : 0.9], i * 4); // fades out upwards
+    beamGeo.setAttribute('color', new THREE.BufferAttribute(rgba, 4));
+    const noDepth = { transparent: true, depthTest: false, depthWrite: false };
+    this.beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ vertexColors: true, ...noDepth }));
+    this.target3d = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 1, 40), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, ...noDepth }));
+    const ringShadow = new THREE.Mesh(new THREE.RingGeometry(0.6, 1.15, 40), new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0.35, side: THREE.DoubleSide, ...noDepth }));
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.22, 20), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, ...noDepth }));
+    ringShadow.renderOrder = 997; ring.renderOrder = 998; dot.renderOrder = 998; this.beam.renderOrder = 996;
+    this.target3d.add(ringShadow, ring, dot);
+    this.target3d.rotation.x = -Math.PI / 2;
     this.marker = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 1.2, 4, 12), mat);
-    body.position.y = 0.9;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.5, 32), ringMat);
-    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02;
-    this.marker.add(body, ring);
-    this.marker.traverse((o) => { o.renderOrder = 997; });
+    this.marker.add(this.beam, this.target3d);
     this.marker.visible = false;
     app.viewer.helpers.add(this.marker);
     this.target = null;
@@ -68,8 +77,21 @@ export class Pegman {
     const overCanvas = document.elementFromPoint(e.clientX, e.clientY) === canvas;
     this.target = overCanvas ? this.findStandPoint(e) : null;
     this.marker.visible = !!this.target;
-    if (this.target) this.marker.position.copy(this.target);
+    if (this.target) this.placeMarker(this.target);
     this.ghost.classList.toggle('ok', !!this.target);
+  }
+
+  /** Put the beam + target at `p`, sized in screen pixels so they look the same at any zoom. */
+  placeMarker(p) {
+    const cam = this.app.viewer.camera;
+    const h = this.app.viewer.renderer.domElement.clientHeight || 1;
+    const dist = cam.position.distanceTo(p);
+    const px = (2 * dist * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2)) / h; // world size of one pixel
+    this.marker.position.copy(p);
+    const height = Math.max(dist * 1.5, 50);
+    this.beam.scale.set(1.5 * px, height, 1.5 * px);
+    this.target3d.position.y = 0.01 * px;
+    this.target3d.scale.setScalar(12 * px);
   }
 
   /** Raycast at the pointer and work out where the player's feet would go. */
