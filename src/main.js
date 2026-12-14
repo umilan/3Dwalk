@@ -1207,4 +1207,5 @@ function hasFiles(e) { return [...(e.dataTransfer?.types || [])].includes('Files
 function isVisible(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
 
 console.info(`3Dwalk v${VERSION}`);
+document.getElementById('version-tag').textContent = `v${VERSION}`;
 window.app = new App();
