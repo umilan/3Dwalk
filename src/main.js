@@ -529,7 +529,7 @@ class App {
     const hint = $('#hint');
     if (!hasContent) hint.hidden = true;
     else if (this.pegman?.armed) { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} on the model where you want to stand · <b>Esc</b> to cancel`; }
-    else if (this.mode.orbit) { hint.hidden = false; hint.innerHTML = isTouch ? 'Drag the <b>figure</b> (top right) onto the model to walk there · drag to rotate · two fingers to pan / zoom' : 'Click to select · drag to rotate · <b>Space</b>+drag or right-drag to pan · scroll to zoom · drag the <b>figure</b> (top right) onto the model to walk there'; }
+    else if (this.mode.orbit) hint.hidden = true; // select mode: no hint over the view (see Help)
     else if (this.tool === 'pick') { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} an object to select it`; }
     else if (isTouch) { hint.hidden = this.hintDismissed; hint.innerHTML = 'Left stick: move · drag: look · buttons: jump / fly / run'; }
     else hint.hidden = true; // walking on desktop: shortcuts are in the Walk tab of the right panel
