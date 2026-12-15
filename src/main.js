@@ -1092,6 +1092,7 @@ class App {
           <button class="btn small" data-s="isolate" title="Show only the selection (Shift+A)">Isolate</button>
           <button class="btn small" data-s="showall" title="Show every layer">Show all</button>
         </div>
+        ${meshes ? `<button class="btn small" data-s="sameMat" title="Select every object that uses the same material as the selection (same material, or same material name)">Select same material</button>` : ''}
         ${meas.length ? `<button class="btn small danger" data-s="delete" title="Delete ${meas.length > 1 ? 'the selected measurements' : 'this measurement'} (Delete)">Delete</button>` : ''}
       </div>`;
     el.querySelector('[data-s="delete"]')?.addEventListener('click', () => this.deleteSelected());
@@ -1102,6 +1103,24 @@ class App {
     el.querySelector('[data-s="fit"]').onclick = () => this.fitView(multi ? sel : o);
     el.querySelector('[data-s="isolate"]').onclick = () => this.tree.isolate(sel);
     el.querySelector('[data-s="showall"]').onclick = () => this.tree.showAll();
+    el.querySelector('[data-s="sameMat"]')?.addEventListener('click', () => this.selectSameMaterial(sel));
+  }
+
+  /** Actions → Select same material: every mesh (in every open file) that shares a material with the selection. */
+  selectSameMaterial(sel) {
+    // the file's own materials (a look swaps them for display; the original is kept in userData)
+    const mats = (m) => { const x = m.userData.origMaterial || m.material; return Array.isArray(x) ? x : [x]; };
+    const isMesh = (m) => m.isMesh && !m.userData.lookPart && !m.userData.measurePart;
+    const want = new Set(), names = new Set();
+    for (const o of sel) o.traverse((m) => { if (isMesh(m)) for (const mt of mats(m)) if (mt) { want.add(mt); if (mt.name) names.add(mt.name); } });
+    if (!want.size) { this.toast('The selection has no materials', 'warn'); return; }
+    const list = [];
+    for (const e of this.models.entries) e.inner.traverse((m) => {
+      if (isMesh(m) && mats(m).some((mt) => mt && (want.has(mt) || (mt.name && names.has(mt.name))))) list.push(m);
+    });
+    this.tree.setSelection(list, list.includes(this.tree.selected) ? this.tree.selected : list[0], true);
+    const label = names.size === 1 ? `“${[...names][0]}”` : want.size === 1 ? 'this material' : `${want.size} materials`;
+    this.toast(`${list.length.toLocaleString()} object${list.length === 1 ? '' : 's'} with ${label}`, '', 1600);
   }
 
   /**
