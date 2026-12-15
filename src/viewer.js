@@ -61,6 +61,7 @@ export class Viewer {
       if (k === 'grid' && this.grid) this.grid.visible = settings.grid;
       if (k === 'groundVisible' && this.ground) this.ground.visible = settings.groundVisible;
       if (k === 'fog') this.applyFog();
+      if (k === 'ambientMix') this.applyLightMix();
       if (k === 'ao') this.setupAO();
     });
 
@@ -74,14 +75,25 @@ export class Viewer {
   applyEnv() {
     const p = ENV_PRESETS[settings.envPreset] || ENV_PRESETS.day;
     this.scene.background = new THREE.Color(settings.bgColor || p.bg);
-    this.scene.environmentIntensity = p.env;
     this.hemi.color.set(p.sky);
     this.hemi.groundColor.set(p.groundCol);
-    this.hemi.intensity = p.hemi;
-    this.sun.intensity = p.sun;
+    this.applyLightMix();
     this.gridColor = p.grid;
     if (this.gridSize) this.setGrid(this.gridSize, this.gridY);
     this.applyFog();
+  }
+
+  /**
+   * Balance between soft ambient light (environment + sky/ground light, no direction) and the preset's sun.
+   * settings.ambientMix 0..100: 50 = the preset as designed, 100 = all ambient, 0 = mostly sun.
+   */
+  applyLightMix() {
+    const p = ENV_PRESETS[settings.envPreset] || ENV_PRESETS.day;
+    const a = THREE.MathUtils.clamp((settings.ambientMix ?? 50) / 100, 0, 1);
+    const amb = Math.max(0.15, a * 2), sun = (1 - a) * 2;
+    this.scene.environmentIntensity = p.env * amb;
+    this.hemi.intensity = p.hemi * amb;
+    this.sun.intensity = p.sun * sun;
   }
 
   /** Fog in the background colour, scaled to the scene, for a sense of depth in large scenes. */

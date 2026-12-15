@@ -18,6 +18,7 @@ export const DEFAULTS = {
   gravity: 22,         // m/s² — a bit stronger than Earth (9.81) feels snappier in games
   doubleSided: true,
   envPreset: 'day',
+  ambientMix: 50,        // % soft ambient light vs directional sun (50 = the preset as designed)
   grid: true,
   groundVisible: false,  // solid ground plane under the model (visual only)
   fog: false,
