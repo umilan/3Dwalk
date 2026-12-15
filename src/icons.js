@@ -12,6 +12,8 @@ const P = {
   fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="8.5" y="8.5" width="7" height="7" rx="1"/>',
   panelLeft: '<rect x="3" y="4" width="18" height="16" rx="2"/><path class="strip" d="M4 5h5v14H4z" fill="currentColor" stroke="none"/><path d="M9 4v16"/>',
   panelRight: '<rect x="3" y="4" width="18" height="16" rx="2"/><path class="strip" d="M15 5h5v14h-5z" fill="currentColor" stroke="none"/><path d="M15 4v16"/>',
+  expandAll: '<path d="m8 9 4-4 4 4M8 15l4 4 4-4"/>',
+  collapseAll: '<path d="m8 5 4 4 4-4M8 19l4-4 4 4"/>',
   fullscreen: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',

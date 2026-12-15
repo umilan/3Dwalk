@@ -31,17 +31,23 @@ export class TreePanel {
     el.innerHTML = `
       <div class="tree-tools">
         <input type="search" placeholder="Search objects…" aria-label="Search objects">
-        <button class="btn small" data-a="expand" title="Expand the top levels">Expand</button>
+        <button class="icon-btn sm" data-a="expand"></button>
       </div>
       <div class="tree" role="tree"></div>`;
     this.list = el.querySelector('.tree');
     this.search = el.querySelector('input');
     this.search.addEventListener('input', () => { this.query = this.search.value.trim().toLowerCase(); this.render(); });
-    el.querySelector('[data-a="expand"]').onclick = () => {
-      const walk = (o, d) => { if (d > 3) return; this.expanded.add(o); for (const c of this.childrenOf(o)) walk(c, d + 1); };
-      for (const e of app.models.entries) walk(e.wrapper, 0);
+    // Expand the top levels, or (when something is open) collapse everything
+    this.expandBtn = el.querySelector('[data-a="expand"]');
+    this.expandBtn.onclick = () => {
+      if (this.anyOpen) this.expanded = new WeakSet();
+      else {
+        const walk = (o, d) => { if (d > 3) return; this.expanded.add(o); for (const c of this.childrenOf(o)) walk(c, d + 1); };
+        for (const e of app.models.entries) walk(e.wrapper, 0);
+      }
       this.render();
     };
+    this.setExpandButton(false);
 
     this.list.addEventListener('click', (ev) => {
       const row = ev.target.closest('.tnode');
@@ -116,15 +122,27 @@ export class TreePanel {
       this.list.innerHTML = out.join('') || '<div class="empty">No matches.</div>';
       return;
     }
-    let budget = 3000;
+    let budget = 3000, anyOpen = false;
     const walk = (o, depth) => {
       if (budget-- <= 0) return;
       out.push(this.row(o, depth, false));
-      if (this.expanded.has(o)) for (const c of this.childrenOf(o)) walk(c, depth + 1);
+      if (this.expanded.has(o)) {
+        const kids = this.childrenOf(o);
+        if (kids.length) anyOpen = true;
+        for (const c of kids) walk(c, depth + 1);
+      }
     };
     for (const e of entries) walk(e.wrapper, 0);
+    this.setExpandButton(anyOpen);
     if (budget <= 0) out.push('<div class="empty">… list truncated, use search</div>');
     this.list.innerHTML = out.join('');
+  }
+
+  setExpandButton(anyOpen) {
+    this.anyOpen = anyOpen;
+    const b = this.expandBtn, t = anyOpen ? 'Collapse all' : 'Expand the top levels';
+    b.innerHTML = icon(anyOpen ? 'collapseAll' : 'expandAll');
+    b.title = t; b.setAttribute('aria-label', t);
   }
 
   row(o, depth, flat) {

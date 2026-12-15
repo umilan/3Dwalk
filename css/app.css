@@ -271,6 +271,11 @@ input[type="number"] { width: 96px; }
 /* Tree */
 .tree-tools { display: flex; gap: 8px; margin-bottom: 8px; }
 .tree-tools input { flex: 1; min-width: 0; }
+/* Expand / collapse sits in the column of the row eye icons (row padding-right 8px, eye 24px) */
+.tree-tools { align-items: center; padding-right: 8px; }
+.tree-tools .icon-btn { width: 24px; height: 24px; border-radius: 4px; color: var(--text-dim); }
+.tree-tools .icon-btn:hover { color: var(--text); }
+.tree-tools .icon-btn svg { width: 16px; height: 16px; }
 .tree { flex: 1; overflow: auto; font-size: 13px; user-select: none; }
 .tnode { display: flex; align-items: center; gap: 4px; height: 32px; padding-right: 8px; border-radius: var(--radius); cursor: pointer; white-space: nowrap; }
 .tnode:hover { background: var(--surface-hover); }
