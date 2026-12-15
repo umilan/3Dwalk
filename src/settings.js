@@ -21,6 +21,11 @@ export const DEFAULTS = {
   presetMix: 100,        // light mix: 0 = pure ambient, 50 = 1:1, 100 = pure preset
   grid: true,
   groundVisible: false,  // solid ground plane under the model (visual only)
+  groundColor: '',       // '' = from the lighting preset
+  groundOpacity: 100,    // %
+  groundSize: 4,         // × the scene size
+  groundDoubleSide: false, // also visible from below
+  groundLit: true,       // shaded by the lights (off: flat colour)
   fog: false,
   fogNear: 80,           // %: fog starts at this share of the scene size
   fogFar: 400,           // %: fully fogged at this share of the scene size

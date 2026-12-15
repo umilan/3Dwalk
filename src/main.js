@@ -975,6 +975,7 @@ class App {
     const el = $('#design-scene');
     if (!this.models.entries.length || this.tree?.selected) { el.innerHTML = ''; return; }
     const bg = '#' + this.viewer.scene.background.getHexString();
+    const groundCol = settings.groundColor || this.viewer.groundAutoColor();
     const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
     el.innerHTML = `<div class="divider"></div><div class="section-title">Scene</div>
       <div class="row"><label for="sc-bg">Background</label>
@@ -983,6 +984,15 @@ class App {
       <div class="cp-pop" data-for="sc-bg" hidden></div>
       <div class="row"><label for="sc-grid">Ground grid <kbd>${mod}'</kbd></label><input id="sc-grid" type="checkbox" data-default="${DEFAULTS.grid}" ${settings.grid ? 'checked' : ''}></div>
       <div class="row"><label for="sc-groundVisible" title="A solid plane at ground level under the model (visual only; walking on it is under Walk → Physics)">Ground plane</label><input id="sc-groundVisible" type="checkbox" data-skey="groundVisible" data-default="${DEFAULTS.groundVisible}" ${settings.groundVisible ? 'checked' : ''}></div>
+      ${settings.groundVisible ? `<div class="subgroup" aria-label="Ground plane settings">
+      <div class="row sub"><label for="sc-groundColor">Colour</label>
+        <span class="bg-ctrl">${settings.groundColor ? '<button class="btn small" id="sc-groundColor-auto" title="Use the lighting preset colour">Auto</button>' : '<span class="muted">auto</span>'}
+        ${this.colorTile('sc-groundColor', groundCol, 'Ground colour')}</span></div>
+      <div class="cp-pop" data-for="sc-groundColor" hidden></div>
+      <div class="row sub"><label for="sc-groundOpacity" title="100 % = solid; lower lets the grid and anything below show through">Opacity</label>${this.sliderField('sc-groundOpacity', { min: 0, max: 100, step: 1, value: settings.groundOpacity, def: DEFAULTS.groundOpacity, unit: '%' })}</div>
+      <div class="row sub"><label for="sc-groundSize" title="Width of the plane, in multiples of the scene size">Size</label>${this.sliderField('sc-groundSize', { min: 1, max: 20, step: 0.5, value: settings.groundSize, def: DEFAULTS.groundSize, unit: '×' })}</div>
+      <div class="row sub"><label for="sc-groundDoubleSide" title="Also draw the plane when seen from below">Double-sided</label><input id="sc-groundDoubleSide" type="checkbox" data-skey="groundDoubleSide" data-default="${DEFAULTS.groundDoubleSide}" ${settings.groundDoubleSide ? 'checked' : ''}></div>
+      <div class="row sub"><label for="sc-groundLit" title="On: shaded by the lights and fog. Off: one flat colour">Lit</label><input id="sc-groundLit" type="checkbox" data-skey="groundLit" data-default="${DEFAULTS.groundLit}" ${settings.groundLit ? 'checked' : ''}></div></div>` : ''}
       <div class="row"><label for="sc-fov" title="Field of view: low = flat, almost orthographic; high = strong perspective">Perspective</label>
         ${this.sliderField('sc-fov', { min: 10, max: 110, step: 1, value: settings.fov, def: DEFAULTS.fov, unit: '°' })}</div>`;
     this.bindColorTile(el, 'sc-bg', { value: bg, def: this.viewer.presetBg(), label: 'Background colour',
@@ -991,6 +1001,13 @@ class App {
     el.querySelector('#sc-grid').onchange = (e) => setSetting('grid', e.target.checked);
     el.querySelectorAll('[data-skey]').forEach((c) => { c.onchange = () => setSetting(c.dataset.skey, c.checked); });
     this.bindSliderField(el, 'sc-fov', (v) => setSetting('fov', THREE.MathUtils.clamp(v, 1, 170)));
+    if (settings.groundVisible) {
+      this.bindColorTile(el, 'sc-groundColor', { value: groundCol, def: this.viewer.groundAutoColor(), label: 'Ground colour',
+        onInput: (hex) => setSetting('groundColor', hex === this.viewer.groundAutoColor() ? '' : hex) });
+      el.querySelector('#sc-groundColor-auto')?.addEventListener('click', () => { setSetting('groundColor', ''); this.renderScene(); });
+      this.bindSliderField(el, 'sc-groundOpacity', (v) => setSetting('groundOpacity', THREE.MathUtils.clamp(v, 0, 100)));
+      this.bindSliderField(el, 'sc-groundSize', (v) => setSetting('groundSize', THREE.MathUtils.clamp(v, 0.5, 100)));
+    }
 
     // Lighting (Display options — back faces, point size, animations, FPS — are in Settings)
     el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Lighting</div>
@@ -1019,7 +1036,7 @@ class App {
       <div class="row sub"><label for="fx-aoQuality" title="More samples: smoother shadows, lower frame rate">Quality</label><select id="fx-aoQuality">${['low', 'medium', 'high'].map((q) => `<option value="${q}" ${settings.aoQuality === q ? 'selected' : ''}>${q[0].toUpperCase() + q.slice(1)}</option>`).join('')}</select></div>
       <div class="row sub"><label for="fx-aoOnly" title="Show only the occlusion as a grey image, to tune radius and strength">Show occlusion only</label><input id="fx-aoOnly" type="checkbox" data-skey="aoOnly" data-default="${DEFAULTS.aoOnly}" ${settings.aoOnly ? 'checked' : ''}></div></div>` : ''}`);
     el.querySelectorAll('[data-skey]').forEach((c) => {
-      c.onchange = () => { setSetting(c.dataset.skey, c.checked); if (c.dataset.skey === 'fog' || c.dataset.skey === 'ao') this.renderScene(); };
+      c.onchange = () => { setSetting(c.dataset.skey, c.checked); if (['fog', 'ao', 'groundVisible'].includes(c.dataset.skey)) this.renderScene(); };
     });
     if (settings.fog) {
       this.bindSliderField(el, 'fx-fogNear', (v) => setSetting('fogNear', THREE.MathUtils.clamp(v, 0, 1000)));

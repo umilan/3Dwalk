@@ -56,9 +56,9 @@ export class Viewer {
 
     this.applyEnv();
     onSettingChange((k) => {
-      if (k === 'envPreset' || k === 'bgColor') this.applyEnv();
+      if (k === 'envPreset' || k === 'bgColor') { this.applyEnv(); this.applyGround(); }
       if (k === 'grid' && this.grid) { this.grid.visible = settings.grid; this.axes.visible = settings.grid; }
-      if (k === 'groundVisible' && this.ground) this.ground.visible = settings.groundVisible;
+      if (k?.startsWith('ground')) this.applyGround();
       if (k === 'fog' || k?.startsWith('fog')) this.applyFog();
       if (k === 'presetMix') this.applyLightMix();
       if (k === 'ao' || k?.startsWith('ao')) this.setupAO();
@@ -186,17 +186,43 @@ export class Viewer {
     this.helpers.add(this.axes);
     // solid ground plane just under the grid (pushed back in depth so the model's own floor wins)
     if (this.ground) { this.helpers.remove(this.ground); this.ground.geometry.dispose(); this.ground.material.dispose(); }
-    const pr = ENV_PRESETS[settings.envPreset] || ENV_PRESETS.day;
-    const col = new THREE.Color(pr.bg).lerp(new THREE.Color(pr.groundCol), 0.55);
-    const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(s * 4, s * 4).rotateX(-Math.PI / 2), mat);
-    plane.visible = settings.groundVisible;
+    this.groundSize = s;
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
     plane.name = 'ground plane';
     this.ground = plane;
     this.helpers.add(plane);
+    this.applyGround();
     this.placeGrid();
     this.applyFog();
     if (settings.ao) this.setupAO();
+  }
+
+  /** Ground plane colour from the lighting preset (used while no colour is set). */
+  groundAutoColor() {
+    const pr = ENV_PRESETS[settings.envPreset] || ENV_PRESETS.day;
+    return '#' + new THREE.Color(pr.bg).lerp(new THREE.Color(pr.groundCol), 0.55).getHexString();
+  }
+
+  /** Ground plane look from the settings: colour, opacity, size, double-sided, lit or flat. */
+  applyGround() {
+    const g = this.ground;
+    if (!g) return;
+    g.visible = settings.groundVisible;
+    const lit = settings.groundLit !== false;
+    if (!g.material || g.material.isMeshStandardMaterial !== lit) {
+      g.material?.dispose?.();
+      // pushed back in depth so the model's own floor wins
+      const common = { polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 };
+      g.material = lit ? new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...common }) : new THREE.MeshBasicMaterial(common);
+    }
+    const m = g.material;
+    m.color.set(settings.groundColor || this.groundAutoColor());
+    const a = THREE.MathUtils.clamp((settings.groundOpacity ?? 100) / 100, 0, 1);
+    m.transparent = a < 1; m.opacity = a; m.depthWrite = a >= 1;
+    m.side = settings.groundDoubleSide ? THREE.DoubleSide : THREE.FrontSide;
+    m.needsUpdate = true;
+    const size = (this.groundSize || 10) * Math.max(0.1, settings.groundSize || 4);
+    g.scale.set(size, 1, size);
   }
 
   /**
