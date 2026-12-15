@@ -334,6 +334,12 @@ class App {
     });
     $('#welcome-open').onclick = () => $('#file-input').click();
     $('#welcome-demo').onclick = () => this.loadDemo();
+    $('#welcome-version').textContent = `v${VERSION}`;
+    $('#welcome-reopen').onclick = async () => {
+      const r = await this.session.reopenable();
+      if (!r || !(await this.session.restore(r.key))) this.toast('Could not reopen the last model', 'warn');
+    };
+    this.updateReopen();
     for (const b of document.querySelectorAll('#panel-tabs button')) b.onclick = () => this.setRight(true, b.dataset.tab);
 
     // Drag & drop anywhere
@@ -701,6 +707,18 @@ class App {
     }
   }
 
+  /** Start screen: offer to reopen the last model (e.g. after closing it, or when it was not restored). */
+  async updateReopen() {
+    const b = $('#welcome-reopen');
+    const r = await this.session?.reopenable();
+    b.hidden = !r;
+    if (r) {
+      const names = r.sources.map((s) => s.name).join(', ');
+      b.innerHTML = `${icon('open')}<span>Reopen <b>${names.replace(/[&<>"]/g, '')}</b></span>`;
+      b.title = `Load ${names} again, as you left it`;
+    }
+  }
+
   toast(msg, kind = '', ms = 3500) {
     const t = document.createElement('div');
     t.className = `toast ${kind}`; t.textContent = msg;
@@ -737,6 +755,7 @@ class App {
     $('#touch-ui').classList.toggle('flying', this.mode.fly || this.mode.noclip);
     $('#touch-ui').querySelector('[data-act="fly"]').classList.toggle('on', this.mode.fly);
     const hasContent = this.models.entries.length > 0;
+    if ($('#welcome').hidden && !hasContent) this.updateReopen();
     $('#welcome').hidden = hasContent;
     $('#app').classList.toggle('has-model', hasContent);
     $('#crosshair').hidden = !this.input.locked || this.mode.orbit;

@@ -5,6 +5,7 @@ import { settings } from './settings.js';
 const DB_NAME = '3dwalk';
 const STORE = 'kv';
 const STATE_KEY = '3dwalk.state.v1';
+const RECENT_KEY = '3dwalk.recent.v1'; // the last models after you closed them, for "Reopen" on the start screen
 
 let dbPromise = null;
 function db() {
@@ -101,9 +102,24 @@ export class Session {
         }
       }
       const list = sources.filter((s) => !s.tooBig).map((s) => ({ id: s.id, kind: s.kind, url: s.url, name: s.name }));
+      // everything closed: keep what was open as "recent", so the start screen can reopen it
+      let recent = (await idbGet('recent')) || [];
+      if (!list.length) {
+        const prev = (await idbGet('sources')) || [];
+        if (prev.length) {
+          recent = prev;
+          await idbPut('recent', prev);
+          try { localStorage.setItem(RECENT_KEY, localStorage.getItem(STATE_KEY) || '{}'); } catch { /* ignore */ }
+        }
+      } else if (recent.length) {
+        recent = [];
+        await idbDel('recent');
+        try { localStorage.removeItem(RECENT_KEY); } catch { /* ignore */ }
+      }
       await idbPut('sources', list);
-      // drop stored files that are no longer loaded
-      const keep = new Set(list.map((s) => `src:${s.id}`));
+      this.app.updateReopen?.();
+      // drop stored files that are no longer loaded (or reopenable)
+      const keep = new Set([...list, ...recent].map((s) => `src:${s.id}`));
       for (const k of await idbKeys()) if (String(k).startsWith('src:') && !keep.has(k)) await idbDel(k);
     } catch (err) {
       console.warn('3Dwalk: could not save session', err);
@@ -114,7 +130,19 @@ export class Session {
     try {
       for (const k of await idbKeys()) await idbDel(k);
     } catch { /* ignore */ }
-    try { localStorage.removeItem(STATE_KEY); } catch { /* ignore */ }
+    try { localStorage.removeItem(STATE_KEY); localStorage.removeItem(RECENT_KEY); } catch { /* ignore */ }
+  }
+
+  /** What "Reopen" on the start screen would load: the open session, else the models closed last. */
+  async reopenable() {
+    if (!settings.restoreLast) return null;
+    try {
+      const cur = await idbGet('sources');
+      if (cur?.length) return { key: 'sources', sources: cur };
+      const rec = await idbGet('recent');
+      if (rec?.length) return { key: 'recent', sources: rec };
+    } catch { /* no storage */ }
+    return null;
   }
 
   saveState() {
@@ -125,6 +153,7 @@ export class Session {
 
   saveStateNow() {
     if (this.restoring || !settings.restoreLast) return;
+    if (!this.app.models.entries.length) return; // keep the last models' adjustments for Reopen
     const entries = this.app.models.entries.map((e) => ({
       id: e.source?.id, mpu: e.mpu, userScale: e.userScale, upAxis: e.upAxis,
       visible: e.wrapper.visible, hidden: hiddenPaths(e), measures: this.app.measure.serialize(e),
@@ -159,12 +188,13 @@ export class Session {
 
   // ---------------------------------------------------------------- restoring
   /** Reload the last session. Returns true if something was restored. */
-  async restore() {
+  async restore(key = 'sources') {
     if (!settings.restoreLast) return false;
     let sources;
-    try { sources = await idbGet('sources'); } catch { return false; }
+    try { sources = await idbGet(key); } catch { return false; }
     if (!sources?.length) return false;
-    const state = this.readState();
+    let state = this.readState();
+    if (key === 'recent') { try { state = JSON.parse(localStorage.getItem(RECENT_KEY) || '{}'); } catch { state = {}; } }
     const states = new Map((state.entries || []).map((e) => [e.id, e]));
     const app = this.app;
     this.restoring = true;
