@@ -73,7 +73,7 @@ export class TreePanel {
     this.list.addEventListener('dblclick', (ev) => {
       const row = ev.target.closest('.tnode');
       const obj = row && this.byId.get(+row.dataset.id);
-      if (obj) app.flyTo(obj);
+      if (obj) app.fitView(obj);
     });
 
     this.highlight = new THREE.Box3Helper(new THREE.Box3(), 0xffcc33);
@@ -81,6 +81,30 @@ export class TreePanel {
     this.highlight.material.depthTest = false;
     this.highlight.renderOrder = 999;
     app.viewer.helpers.add(this.highlight);
+
+    // Hovering a row outlines that layer in the view (thinner, accent colour), like Figma.
+    this.hoverBox = new THREE.Box3Helper(new THREE.Box3(), 0x4da3ff);
+    this.hoverBox.visible = false;
+    this.hoverBox.material.depthTest = false;
+    this.hoverBox.material.transparent = true;
+    this.hoverBox.material.opacity = 0.9;
+    this.hoverBox.renderOrder = 998;
+    app.viewer.helpers.add(this.hoverBox);
+    this.list.addEventListener('pointerover', (ev) => {
+      if (ev.pointerType === 'touch') return;
+      const row = ev.target.closest('.tnode');
+      this.setHover(row ? this.byId.get(+row.dataset.id) : null);
+    });
+    this.list.addEventListener('pointerleave', () => this.setHover(null));
+  }
+
+  /** Outline a layer while its row is hovered (null clears it). */
+  setHover(o) {
+    if (o === this.hovered) return;
+    this.hovered = o || null;
+    if (!o || this.selection.includes(o)) { this.hoverBox.visible = false; return; }
+    this.hoverBox.box.setFromObject(o);
+    this.hoverBox.visible = !this.hoverBox.box.isEmpty();
   }
 
   displayRoots() {
@@ -303,6 +327,7 @@ export class TreePanel {
   }
 
   refreshHighlight(force = false) {
+    const h = this.hovered; this.hovered = 0; this.setHover(h); // re-measure (or hide if now selected)
     if (!this.selection.length) { this.highlight.visible = false; return; }
     if (!force && !this.highlight.visible) return;
     this.highlight.box.copy(this.selectionBox());
