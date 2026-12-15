@@ -83,12 +83,14 @@ class App {
   // ------------------------------------------------------------------ UI
   buildToolbar() {
     const tb = $('#toolbar');
-    // Bottom bar: one exclusive group (select · walk · fly · measure) | ⋯ menu
+    // Bottom bar: tools (select · measure) | modes (edit · walk · fly) | ⋯ menu
     const items = [
-      ['pick', 'pick', 'Select (Shift+1) — 3D view from where you are: click objects, drag to orbit, Space/right-drag to pan'],
+      ['pick', 'pick', 'Select (V) — click objects, drag to orbit, Space/right-drag to pan'],
+      ['measure', 'measure', 'Measure / rescale (M)'],
+      ['sep'],
+      ['edit', 'edit', 'Edit (Shift+1) — the 3D view: orbit around the model and work on it', 'desk'],
       ['walk', 'walk', 'Walk — WASD (Shift+2)', 'desk'],
       ['fly', 'fly', 'Fly (Shift+3, F)', 'desk'],
-      ['measure', 'measure', 'Measure / rescale (M)'],
       ['sep'],
       ['more', 'more', 'More…'],
     ];
@@ -101,8 +103,8 @@ class App {
       return b;
     };
     for (const [id, ic, title, only] of items) {
-      if (id === 'sep') { const s = document.createElement('div'); s.className = 'sep'; tb.appendChild(s); continue; }
       if (only === 'desk' && isTouch) continue;
+      if (id === 'sep') { if (tb.lastChild?.classList.contains('sep')) continue; const s = document.createElement('div'); s.className = 'sep'; tb.appendChild(s); continue; }
       mk(tb, id, ic, title);
     }
     // Walk bar: shown instead of the bottom bar while walking or flying — three small boards:
@@ -164,7 +166,8 @@ class App {
       case 'panelL': this.setLeft(!this.leftOpen); break;
       case 'panelR': this.setRight(!this.rightOpen); break;
       case 'more': this.showMoreMenu($('#more-menu').hidden); break;
-      case 'pick': this.setTool(null); this.setMode('orbit'); break; // Select = the 3D view
+      case 'pick': this.setTool(null); break;
+      case 'edit': this.setMode('orbit'); break; // the 3D view (keeps the tool)
       case 'measure': this.setTool('measure'); break;
       // switching walk ↔ fly keeps the walk-mode tool (select / measure)
       case 'walk': if (this.mode.orbit) this.setTool(null); this.setMode('walk'); break;
@@ -679,13 +682,14 @@ class App {
     const walking = !this.mode.orbit && this.models.entries.length > 0;
     $('#toolbar').hidden = walking;
     $('#walkbar').hidden = !walking;
-    // select · walk · fly · measure are one exclusive group; the plain 3D view counts as "select"
-    const active = this.tool || (this.mode.orbit ? 'pick' : this.mode.fly ? 'fly' : 'walk');
+    // two groups: the tool (select / measure) and the mode (edit = the 3D view / walk / fly)
+    const toolId = this.tool === 'measure' ? 'measure' : 'pick';
+    const modeId = this.mode.orbit ? 'edit' : this.mode.fly ? 'fly' : 'walk';
     for (const b of document.querySelectorAll('#toolbar .icon-btn, #walkbar .icon-btn, #map-ctrls .icon-btn, .side-toggle .icon-btn')) {
       const id = b.dataset.id;
       let on = false;
-      if (['pick', 'walk', 'fly', 'measure'].includes(id)) on = active === id;
-      if (walking && (id === 'walk' || id === 'fly')) on = (id === 'fly') === !!this.mode.fly;
+      if (id === 'pick' || id === 'measure') on = id === toolId;
+      if (id === 'edit' || id === 'walk' || id === 'fly') on = id === modeId;
       if (id === 'walkPick') on = !this.tool;
       if (id === 'walkMeasure') on = this.tool === 'measure';
       if (id === 'pegman') on = !!this.pegman?.armed;

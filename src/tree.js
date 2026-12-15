@@ -240,7 +240,7 @@ export class TreePanel {
     const t = typeLabel(o, this.app);
     const [ti, tt] = typeIcon(o, kids.length > 0);
     const tico = `<span class="ticon ${ti}" title="${tt}">${icon(ti)}</span>`;
-    return `<div class="${cls.join(' ')}" data-id="${o.id}" data-depth="${depth}" style="padding-left:calc(${depth} * var(--tree-indent, 8px))" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${kids.length}</span>` : ''}${eye}</div>`;
+    return `<div class="${cls.join(' ')}" data-id="${o.id}" data-depth="${depth}" style="padding-left:calc(${depth} * var(--tree-indent, 8px))" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${this.view === 'added' ? this.measureCount(o) : kids.length}</span>` : ''}${eye}</div>`;
   }
 
   setVisible(o, v) {
@@ -313,6 +313,13 @@ export class TreePanel {
     const set = new Set();
     for (const m of this.app.measure.items) for (let o = m; o; o = o.parent) { if (set.has(o)) break; set.add(o); }
     return set;
+  }
+
+  /** Number of measurements inside a layer (the folder count in the Added view). */
+  measureCount(o) {
+    let n = 0;
+    for (const m of this.app.measure.items) if (isAncestor(o, m)) n++;
+    return n;
   }
 
   setView(v) {
