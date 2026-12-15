@@ -26,7 +26,8 @@ export const DEFAULTS = {
   groundSize: 4,         // × the scene size
   groundDoubleSide: false, // also visible from below
   groundLit: true,
-  gridAlignModel: true,  // the ground grid turns with the model when its walls are not along the world axes       // shaded by the lights (off: flat colour)
+  gridAlignModel: true,
+  viewSnap: 1,           // ° — the 3D view snaps to front/top/side (orthographic) when you let go this close to one (0 = off)  // the ground grid turns with the model when its walls are not along the world axes       // shaded by the lights (off: flat colour)
   fog: false,
   fogNear: 80,           // %: fog starts at this share of the scene size
   fogFar: 400,           // %: fully fogged at this share of the scene size

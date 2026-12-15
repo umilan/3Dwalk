@@ -86,6 +86,7 @@ class App {
     this.orbit.enableDamping = true;
     // turning the view by hand makes it your own view again (§ comes back to it after the preset views)
     this.orbit.addEventListener('start', () => { if (!this.camAnim) this.viewIdx = -1; });
+    this.orbit.addEventListener('end', () => this.snapToView());
 
     this.tree = new TreePanel($('#layers'), this);
     setLookEntries(() => this.models.entries);
@@ -854,6 +855,7 @@ class App {
     rows.push(slider('pointSize', 'Point size', 0.2, 5, 0.1, '×'));
     rows.push(check('playAnimations', 'Play animations'));
     rows.push(check('showFps', 'Show FPS'));
+    rows.push(slider('viewSnap', 'Snap to front / top / side views within', 0, 10, 0.5, '°'));
     rows.push('<div class="section-title">Panels</div>');
     rows.push(check('panelDim', 'Dim panels when not in use'));
     if (settings.panelDim) {
@@ -938,7 +940,7 @@ class App {
         <tr><td>${k('Delete')}</td><td>Delete the selection (layers or measurements)</td></tr>
         <tr><td>${k('⌘Z')}</td><td>Bring back the last deleted layers</td></tr>
         <tr><td>${k('⌘S')}</td><td>Save as… — the edited model, in the format it came in (visible layers, replaced textures, plain looks)</td></tr>
-        <tr><td>${k('§')} · ${k('Shift')}+${k('§')}</td><td>Next · previous view: front, top, left, right, back, then back to your own angled view. Front, top and side views are orthographic (no perspective; zoom and pan keep it, rotating turns perspective back on)</td></tr>
+        <tr><td>${k('§')} · ${k('Shift')}+${k('§')}</td><td>Next · previous view: front, top, left, right, back, then back to your own angled view. Front, top and side views are orthographic (no perspective; zoom and pan keep it, rotating turns perspective back on). Let go within 1° of one and it snaps to it (Settings → Display)</td></tr>
         <tr><td>${k('⌘')}+${k('F')}</td><td>Search layers (Esc closes the search)</td></tr>
         <tr><td>${k('⌘')}+${k('Shift')}+${k('H')}</td><td>Hide / show the selected object</td></tr>
         <tr><td>Click (walking)</td><td>Select object at crosshair</td></tr>
@@ -1637,11 +1639,39 @@ class App {
    * § / Shift+§: step through the standard views around the current centre, keeping the distance —
    * front · top · left · right · back · and back to your own (angled) view, the one you had before the first press.
    */
-  cycleView(step) {
-    const views = [
+  /** The § views: [name, direction from the target to the camera] (turned with the ground grid). */
+  viewPresets() {
+    const yaw = this.viewer.gridYaw || 0, Y = new THREE.Vector3(0, 1, 0);
+    return [
       ['Front', new THREE.Vector3(0, 0, 1)], ['Top', new THREE.Vector3(0, 1, 0.0005)], ['Left', new THREE.Vector3(-1, 0, 0)],
       ['Right', new THREE.Vector3(1, 0, 0)], ['Back', new THREE.Vector3(0, 0, -1)],
-    ];
+    ].map(([n, d]) => [n, d.normalize().applyAxisAngle(Y, yaw)]);
+  }
+
+  /** Let go of the view close to front / top / a side (Settings → Snap…): snap to it, orthographic. */
+  snapToView() {
+    const deg = settings.viewSnap || 0;
+    if (!deg || !this.mode.orbit || this.camAnim || this.viewer.ortho) return;
+    const cam = this.viewer.camera, target = this.orbit.target;
+    const off = cam.position.clone().sub(target), dist = off.length();
+    if (dist < 1e-6) return;
+    off.normalize();
+    const views = this.viewPresets();
+    const cos = Math.cos(THREE.MathUtils.degToRad(deg));
+    const i = views.findIndex(([, d]) => off.dot(d) >= cos);
+    if (i < 0) return;
+    const [name, d] = views[i];
+    this.customView = { pos: cam.position.clone(), target: target.clone() }; // § can still go back to it
+    this.viewIdx = i;
+    this.orthoDir = null;
+    this.orbit._sphericalDelta?.set(0, 0, 0); this.orbit._panOffset?.set(0, 0, 0); // stop the drag's glide
+    this.animateCamera(target.clone().addScaledVector(d, dist), target.clone(), 0.15);
+    this.orthoNext = d;
+    this.toast(`${name} view`, '', 1200);
+  }
+
+  cycleView(step) {
+    const views = this.viewPresets();
     if (!this.mode.orbit) this.setOrbit(true, false);
     const cam = this.viewer.camera, target = (this.camAnim?.t1 || this.orbit.target).clone();
     const pos = this.camAnim?.p1 || cam.position;
@@ -1657,10 +1687,7 @@ class App {
       this.toast('Your view (angled)', '', 1200);
     } else {
       const dist = Math.max(pos.distanceTo(target), 0.01);
-      const [name, dir] = views[idx];
-      // follow the ground grid: turned with an isolated rotated layer (otherwise yaw 0 = the world axes)
-      const yaw = this.viewer.gridYaw || 0;
-      const d = dir.clone().normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+      const [name, d] = views[idx]; // (turned with the ground grid)
       this.animateCamera(target.clone().addScaledVector(d, dist), target, 0.45);
       this.orthoNext = d; // front / top / sides: orthographic once there (no perspective)
       this.toast(`${name} view`, '', 1200);
