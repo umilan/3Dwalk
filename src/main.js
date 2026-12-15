@@ -1299,6 +1299,13 @@ class App {
     this.gyroYaw = 0;
   }
 
+  /** Something got selected (layers, keyboard…) while walking: selecting belongs to Select mode, so go back there. */
+  onSelect() {
+    if (this.mode.orbit) return;
+    this.setTool(null);
+    this.setMode('orbit');
+  }
+
   toggleFly() {
     if (this.mode.orbit) this.setOrbit(false);
     this.mode.fly = !this.mode.fly;
@@ -1466,12 +1473,8 @@ class App {
         }
         return;
       }
-      // walking/flying: a click on the background (sky) deselects; a double-click there goes back to Select
-      const hitW = this.pick(info.center ? null : info);
-      const sky = !hitW;
-      if (sky && this.tree.selected) this.tree.select(null);
-      // mouse captured: a click selects the object under the crosshair
-      if (info.center && hitW?.object) { this.setLeft(true, 'layers'); this.tree.select(hitW.object, true); }
+      // walking/flying: clicks never select; a double-click on the sky goes back to Select
+      const sky = !this.pick(info.center ? null : info);
       const now = performance.now();
       clearTimeout(this._lockTimer);
       if (sky && now - (this._skyClickAt || 0) < 400) { this._skyClickAt = 0; this.setMode('orbit'); return; }

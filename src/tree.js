@@ -260,6 +260,7 @@ export class TreePanel {
       for (const o of list) for (let p = o.parent; p; p = p.parent) { this.expanded.add(p); if (p.userData.entry) break; }
     }
     this.render();
+    if (this.selected) this.app.onSelect?.();
     this.app.renderDesign?.();
     if (this.selected && reveal) this.list.querySelector('.tnode.selected')?.scrollIntoView({ block: 'center' });
   }
