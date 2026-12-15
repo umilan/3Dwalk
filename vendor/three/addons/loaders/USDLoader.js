@@ -98,6 +98,26 @@ class USDLoader extends Loader {
 	 * @param {onErrorCallback} [onError] - Executed when errors occur.
 	 * @return {Group} The parsed asset as a group.
 	 */
+	/**
+	 * 3Dwalk patch: build the scene from data parsed elsewhere (a worker running the USDA/USDC parsers).
+	 * @param {{data: Object, assets?: Object, basePath?: string}} parsed
+	 */
+	composeParsed( parsed, path = '', onLoad, onError ) {
+
+		const composer = new USDComposer( this.manager );
+		composer.imageLoader.setCrossOrigin( this.crossOrigin );
+		composer.imageLoader.setPriority( this.priority );
+		composer.imageLoader.setCache( this.cache );
+		const group = parsed.assets
+			? composer.compose( parsed.data, parsed.assets, {}, parsed.basePath || '' )
+			: composer.compose( parsed.data, {}, {}, path );
+		Promise.all( composer.texturePromises )
+			.then( () => onLoad( group ) )
+			.catch( ( err ) => onError ? onError( err ) : console.error( err ) );
+		return group;
+
+	}
+
 	parse( buffer, path = '', onLoad, onError ) {
 
 		const usda = new USDAParser();

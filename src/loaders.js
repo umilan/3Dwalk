@@ -171,6 +171,31 @@ async function finishGrow(reader, buf, got, value, onProgress) {
 
 const textOf = (buf) => new TextDecoder().decode(buf);
 
+/**
+ * Unzip + parse a USD file in a worker (src/usd-worker.js), so a huge file does not freeze the page.
+ * onProgress is polled while it runs: it throws once the load is cancelled, which stops the worker at once.
+ * Resolves null when module workers are not available (the caller then parses on the main thread).
+ */
+function parseUsdInWorker(buffer, onProgress) {
+  let worker;
+  try { worker = new Worker(new URL('./usd-worker.js', import.meta.url), { type: 'module' }); } catch { return Promise.resolve(null); }
+  return new Promise((resolve, reject) => {
+    let frac = null, started = false, timer = 0;
+    const end = () => { clearInterval(timer); worker.terminate(); };
+    const tick = () => { try { onProgress?.(frac != null && frac < 0.02 ? null : frac); } catch (err) { end(); reject(err); return false; } return true; };
+    worker.onerror = (e) => { e.preventDefault?.(); end(); if (started) reject(new Error(e.message || 'USD worker failed')); else resolve(null); };
+    worker.onmessage = ({ data: m }) => {
+      if (m.type === 'ready') {
+        started = true;
+        timer = setInterval(tick, 200);
+        worker.postMessage({ buffer }, [buffer]);
+      } else if (m.type === 'progress') { frac = m.frac; tick(); }
+      else if (m.type === 'done') { end(); if (tick()) resolve(m.result); }
+      else if (m.type === 'error') { end(); reject(new Error(m.message)); }
+    };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Per-format parse
 // ---------------------------------------------------------------------------
@@ -194,8 +219,12 @@ async function parseModel({ name, buffer, manager, path, renderer, onProgress, f
     case 'usdz': case 'usda': case 'usdc': case 'usd': {
       const { USDLoader } = await import('three/addons/loaders/USDLoader.js');
       const loader = new USDLoader(manager);
+      const parsed = await parseUsdInWorker(buffer, onProgress);
       const object = await new Promise((res, rej) => {
-        try { loader.parse(buffer, path, res, rej); } catch (err) { rej(err); }
+        try {
+          if (parsed) loader.composeParsed(parsed, path, res, rej);
+          else loader.parse(buffer, path, res, rej); // no module workers: parse here
+        } catch (err) { rej(err); }
       });
       fixResetXformStack(object);
       const s = object.scale.x;
@@ -398,6 +427,7 @@ export async function loadURL(url, renderer, progress) {
     return loadLocalFiles([{ path: name, file: new Blob([buffer]) }], renderer, progress);
   }
   progress(`Parsing ${name}…`, null);
+  const bytes = buffer.byteLength; // the buffer may be handed to a worker (USD)
   const abs = new URL(url, location.href).href;
   const path = abs.slice(0, abs.lastIndexOf('/') + 1);
   const res = await parseModel({
@@ -409,7 +439,7 @@ export async function loadURL(url, renderer, progress) {
       return r.ok ? r.text() : null;
     },
   });
-  res.name = name; res.format = ext(name); res.bytes = buffer.byteLength;
+  res.name = name; res.format = ext(name); res.bytes = bytes;
   return [res];
 }
 

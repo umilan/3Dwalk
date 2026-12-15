@@ -795,8 +795,18 @@ class App {
     while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove();
   }
 
+  /** The progress card: inside the welcome card (in place of its buttons) while that shows, else over the view. */
+  placeLoadingCard(active) {
+    const card = $('.loading-card'), w = $('#welcome');
+    const dock = active && !w.hidden;
+    w.classList.toggle('busy', dock);
+    if (dock) { if (card.parentElement.id === 'loading') w.querySelector('.welcome-actions').before(card); }
+    else if (card.parentElement.id !== 'loading') $('#loading').appendChild(card);
+    $('#loading').hidden = !active || dock;
+  }
+
   progress(text, frac) {
-    $('#loading').hidden = false;
+    this._loadingOn = true; this.placeLoadingCard(true);
     $('#loading-text').textContent = text;
     const bar = $('#loading-bar');
     if (frac == null) { bar.classList.add('indeterminate'); bar.style.width = ''; } else { bar.classList.remove('indeterminate'); bar.style.width = `${Math.round(frac * 100)}%`; }
@@ -804,7 +814,7 @@ class App {
     if (this.loadJob || this._saving) $('#loading-foot').hidden = false;
     if (this.loadJob && frac == null) $('#loading-pct').textContent = '';
   }
-  doneLoading() { $('#loading').hidden = true; $('#loading-foot').hidden = true; }
+  doneLoading() { this._loadingOn = false; this.placeLoadingCard(false); $('#loading-foot').hidden = true; }
 
   /** A load that the progress card can cancel: { cancel, check() } (check throws once cancelled). */
   startLoadJob() {
@@ -855,7 +865,7 @@ class App {
     tui.querySelector('[data-act="gyro"]').classList.toggle('on', this.input.gyro.active);
     const hasContent = this.models.entries.length > 0;
     if ($('#welcome').hidden && !hasContent) this.updateReopen();
-    $('#welcome').hidden = hasContent;
+    if ($('#welcome').hidden !== hasContent) { $('#welcome').hidden = hasContent; if (this._loadingOn) this.placeLoadingCard(true); }
     $('#app').classList.toggle('has-model', hasContent);
     $('#crosshair').hidden = !this.input.locked || this.mode.orbit;
     const hint = $('#hint');

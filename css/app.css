@@ -191,6 +191,11 @@ body.walking #map-ctrls .sep { background: rgba(255, 255, 255, 0.5); }
 #loading-bar.indeterminate { width: 32%; animation: indet 1.2s infinite ease-in-out; }
 .loading-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .loading-foot[hidden] { display: none; }
+/* While the welcome card shows, the progress card replaces its buttons (no overlay on top) */
+.welcome.busy :is(.welcome-actions, .welcome-reopen) { display: none; }
+.welcome .loading-card { width: 100%; margin: 0 0 24px; padding: 0; background: none; border: 0; box-shadow: none; text-align: left; }
+.welcome .loading-foot { margin-top: 16px; }
+.welcome #loading-cancel { min-height: 40px; padding: 0 24px; font-size: 14px; }
 @keyframes indet { from { transform: translateX(-100%); } to { transform: translateX(320%); } }
 
 /* ---------- Toasts ---------- */

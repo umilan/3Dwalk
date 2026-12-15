@@ -31,3 +31,4 @@ To upgrade, `npm i three@x three-mesh-bvh@y laz-perf@z` somewhere else and copy 
 are read (only `prepend references` was, so those components were missing).
 
 Re-apply these when updating three.js.
+- `addons/loaders/USDLoader.js`: added `composeParsed(parsed, path, onLoad, onError)` (3Dwalk patch) — builds the scene from data the USDA/USDC parsers produced in a worker (`src/usd-worker.js`), so big USDZ files do not freeze the page.
