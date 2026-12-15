@@ -316,7 +316,56 @@ class App {
     this.setRight(wide && settings.rightPanel, 'design', false);
     this.initPanelResize();
     this.initPanelFade();
+    this.initCollapsibleSections();
     this.initPanelSwipe();
+  }
+
+  /**
+   * Section headers in the right panel fold their section (everything up to the next header or divider).
+   * Works on any render: a MutationObserver wraps new headers; the folded state is remembered per tab + title.
+   */
+  initCollapsibleSections() {
+    const KEY = '3dwalk.collapsed.v1';
+    let folded;
+    try { folded = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { folded = new Set(); }
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...folded])); } catch { /* private mode */ } };
+    const panel = $('#right-panel');
+    const setFold = (head, body, on) => {
+      head.classList.toggle('folded', on);
+      body.hidden = on;
+      const b = head.querySelector('.sec-toggle'), t = on ? 'Expand section' : 'Collapse section';
+      b.title = t; b.setAttribute('aria-label', t); b.setAttribute('aria-expanded', String(!on));
+    };
+    const wrap = () => {
+      for (const head of panel.querySelectorAll('.section-title:not([data-fold])')) {
+        const tab = head.closest('.tab')?.id || '';
+        const key = `${tab}:${head.textContent.trim().toLowerCase()}`;
+        head.dataset.fold = key;
+        const body = document.createElement('div');
+        body.className = 'section-body';
+        let n = head.nextSibling;
+        while (n && !(n.nodeType === 1 && (n.classList.contains('section-title') || n.classList.contains('divider')))) {
+          const next = n.nextSibling; body.appendChild(n); n = next;
+        }
+        head.after(body);
+        const label = document.createElement('span');
+        label.className = 'sec-label';
+        while (head.firstChild) label.appendChild(head.firstChild);
+        const btn = document.createElement('button');
+        btn.className = 'icon-btn sm sec-toggle';
+        btn.innerHTML = icon('chevron');
+        head.append(label, btn);
+        head.onclick = (e) => {
+          if (e.target.closest('a, input, select, kbd') && !e.target.closest('.sec-toggle')) return;
+          const on = !head.classList.contains('folded');
+          on ? folded.add(key) : folded.delete(key);
+          save(); setFold(head, body, on);
+        };
+        setFold(head, body, folded.has(key));
+      }
+    };
+    new MutationObserver(wrap).observe(panel, { childList: true, subtree: true });
+    wrap();
   }
 
   /** Touch: swipe a panel toward its screen edge to put it away (left panel to the left, right panel to the right). */

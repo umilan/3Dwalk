@@ -239,6 +239,15 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 
 .section-title { margin: 16px 0 8px; font-size: 12px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; }
 .section-title:first-child { margin-top: 0; }
+/* Collapsible sections: the whole header toggles; the chevron button sits on the right */
+.section-title[data-fold] { display: flex; align-items: center; min-height: 24px; cursor: pointer; user-select: none; }
+.section-title[data-fold]:hover { color: var(--text); }
+.section-title .sec-label { flex: 1; min-width: 0; }
+.section-title .sec-toggle { width: 24px; height: 24px; border-radius: 4px; color: var(--text-dim); margin-right: -4px; }
+.section-title .sec-toggle:hover { color: var(--text); }
+.section-title .sec-toggle svg { width: 16px; height: 16px; transform: rotate(90deg); transition: transform .12s; }
+.section-title.folded .sec-toggle svg { transform: rotate(0deg); }
+.section-title.folded { margin-bottom: 0; }
 .empty { color: var(--text-dim); text-align: center; padding: 24px 8px; }
 
 /* Form rows */
