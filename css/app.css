@@ -787,3 +787,59 @@ body.sheets #measure-box > span:first-of-type { flex: 1 0 100%; }
 body.sheets #measure-box label { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; }
 body.sheets #measure-box input { flex: 1; min-height: 40px; }
 body.sheets #measure-box .btn { flex: 1; min-height: 40px; font-size: 14px; }
+
+/* ---------- Landscape phones (body.land, set from JS) ----------
+   Both panels open on the right, beside the view (the view gets narrower). The bar stands upright on the right edge of
+   the view, between the properties button (top) and the layers button (bottom). Walking: the joystick floats bottom-left
+   over the view; the actions sit in a column on the right that the view also makes room for. */
+body.land { --walk-w: calc(176px + var(--safe-right)); }
+body.land .side {
+  order: 1; position: relative; inset: auto; flex: none; height: auto; width: min(340px, 46vw);
+  border: 0; border-left: var(--border); box-shadow: none; padding: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
+  opacity: 1 !important; background: var(--surface-solid) !important;
+}
+body.land .side.left, body.land .side.right { width: min(340px, 46vw); }
+body.land .side-head { padding-top: 0; }
+body.land .resize-handle { display: none; }
+/* the upright bar */
+body.land :is(#toolbar, #walkbar) { top: 50%; bottom: auto; left: auto; right: var(--bar-r, 8px); transform: translateY(-50%); max-width: none; max-height: calc(100% - 16px); }
+body.land #toolbar, body.land #walkbar .mini-bar { flex-direction: column-reverse; overflow-x: visible; overflow-y: auto; }
+body.land #walkbar { flex-direction: column; }
+body.land :is(#toolbar, #walkbar) .sep { width: 24px; height: 1px; margin: 4px 0; }
+body.land #toolbar :is([data-id="more"], .sep:has(+ [data-id="more"])) { display: none; }
+body.land .side-toggle { display: block; left: auto; right: var(--bar-r, 8px); }
+body.land .side-toggle.right { top: calc(8px + var(--safe-top)); bottom: auto; }
+body.land .side-toggle.left { top: auto; bottom: calc(8px + var(--safe-bottom)); }
+body.land.walking .side-toggle { display: none; }
+body.land [data-id^="panel"].open { background: var(--accent-soft); color: var(--accent); }
+body.land #map-ctrls { top: calc(8px + var(--safe-top)); right: auto; left: calc(8px + var(--safe-left)); }
+body.land #status-line { top: calc(4px + var(--safe-top)); }
+body.land #toasts { top: calc(16px + var(--safe-top)); }
+body.land #measure-box { top: calc(8px + var(--safe-top)); }
+body.land .hint { bottom: calc(16px + var(--safe-bottom)); }
+body.land.walking .hint { bottom: calc(16px + var(--safe-bottom)); left: calc(50% - var(--walk-w) / 2 + 72px); }
+/* short screens (e.g. iPhone SE on its side): slimmer buttons so the bar and both panel buttons fit */
+@media (max-height: 360px) {
+  body.land :is(#toolbar, #walkbar) .icon-btn, body.land .side-toggle .icon-btn { height: 34px; }
+  body.land #walkbar .bar-btn { height: 34px; }
+  body.land :is(#toolbar, #walkbar) .sep { margin: 2px 0; }
+}
+/* walking: the view makes room for the actions column */
+body.land.walking #viewport { right: var(--walk-w); }
+body.land:not(.walking) #touch-ui { display: none; }
+body.land #touch-ui::before {
+  content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: var(--walk-w);
+  background: rgba(20, 23, 28, 0.32); border-left: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); pointer-events: auto;
+}
+body.land #joystick { left: calc(16px + var(--safe-left)); bottom: calc(16px + var(--safe-bottom)); }
+body.land #touch-row {
+  left: auto; right: calc(16px + var(--safe-right)); bottom: calc(16px + var(--safe-bottom)); width: 144px;
+  grid-template-columns: 1fr 1fr;
+}
+body.land #touch-buttons {
+  right: calc(16px + var(--safe-right)); bottom: calc(16px + 48px + 8px + 48px + 16px + var(--safe-bottom)); width: 144px;
+  grid-template-columns: 1fr 1fr;
+}
+body.land #touch-buttons .tbtn { width: auto; }
+body.land #touch-buttons .tbtn.big { width: auto; }

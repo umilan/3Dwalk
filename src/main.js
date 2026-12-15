@@ -437,7 +437,10 @@ class App {
     const body = document.body, stage = $('#stage');
     const check = () => {
       const on = isTouch && window.innerHeight > window.innerWidth;
-      if (on !== body.classList.contains('sheets')) { body.classList.toggle('sheets', on); this.updateToolbarState(); }
+      const land = isTouch && !on; // landscape phones: panels on the right, vertical bar, joystick left + actions right
+      if (on !== body.classList.contains('sheets') || land !== body.classList.contains('land')) {
+        body.classList.toggle('sheets', on); body.classList.toggle('land', land); this.updateToolbarState();
+      }
       sync();
     };
     const sync = () => {
@@ -454,6 +457,11 @@ class App {
       const below = walkH + mbH;
       root.setProperty('--bar-b', below ? `${below + 8}px` : panel ? '16px' : 'calc(16px + var(--safe-bottom))');
       body.classList.toggle('sheet-at-bottom', on && !walking && !panel); // the measure sheet reaches the screen edge
+      // landscape: the vertical bar hugs the right edge of the view (next to the panel or the walk actions)
+      const land = body.classList.contains('land');
+      const lWalk = land && body.classList.contains('walking');
+      const lPanel = land && (!$('#left-panel').hidden || !$('#right-panel').hidden);
+      root.setProperty('--bar-r', lWalk ? 'calc(184px + var(--safe-right))' : lPanel ? '8px' : 'calc(8px + var(--safe-right))');
     };
     this.syncSheets = sync;
     const ro = new ResizeObserver(sync);
@@ -566,10 +574,12 @@ class App {
   /** Touch: swipe a panel toward its screen edge to put it away (left panel to the left, right panel to the right). */
   initPanelSwipe() {
     for (const [panel, side] of [[$('#left-panel'), 'left'], [$('#right-panel'), 'right']]) {
-      const dirSign = side === 'left' ? -1 : 1;
+      const sideSign = side === 'left' ? -1 : 1;
+      let dirSign = sideSign;
       let st = null;
       panel.addEventListener('pointerdown', (e) => {
         if (e.pointerType !== 'touch' || this.sheets || e.target.closest('input, select, textarea, .resize-handle, .sheet-grab')) return;
+        dirSign = document.body.classList.contains('land') ? 1 : sideSign; // landscape phones: both panels sit on the right
         st = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), drag: false, w: panel.offsetWidth };
       });
       panel.addEventListener('pointermove', (e) => {
@@ -829,7 +839,7 @@ class App {
     $('#walkbar').hidden = !walking;
     document.body.classList.toggle('walking', walking); // corner buttons: bare white icons over the scene
     // portrait phones: the walk sheet takes the bottom, so a panel sheet closes when walking starts
-    if (walking && this.sheets && (this.leftOpen || this.rightOpen)) queueMicrotask(() => { this.setLeft(false, false); this.setRight(false, null, false); });
+    if (walking && (this.sheets || document.body.classList.contains('land')) && (this.leftOpen || this.rightOpen)) queueMicrotask(() => { this.setLeft(false, false); this.setRight(false, null, false); });
     // two groups: the tool (select / measure) and the mode (edit = the 3D view / walk / fly)
     const toolId = this.tool === 'measure' ? 'measure' : 'pick';
     const modeId = this.mode.orbit ? 'edit' : this.mode.fly ? 'fly' : 'walk';
@@ -1077,7 +1087,7 @@ class App {
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
       <div class="section-title">Phone & tablet</div>
-      <p>Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too.</p>
+      <p>Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking keeps the joystick bottom-left and the actions in a right column.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
