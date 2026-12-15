@@ -889,8 +889,8 @@ class App {
     const chk = (key, label) => `<div class="row"><label for="d-${key}">${label}</label><input id="d-${key}" type="checkbox" data-dkey="${key}" data-default="${DEFAULTS[key]}" ${settings[key] ? 'checked' : ''}></div>`;
     el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Lighting</div>
       <div class="row"><label for="d-envPreset">Preset</label><select id="d-envPreset">${ENV_NAMES.map((n) => `<option value="${n}" ${settings.envPreset === n ? 'selected' : ''}>${n[0].toUpperCase() + n.slice(1)}</option>`).join('')}</select></div>
-      <div class="row"><label for="d-ambientMix" title="Soft light from all around (no direction, no shading) vs the preset's directional sun. 50 % = the preset as designed.">Ambient light</label>${this.sliderField('d-ambientMix', { min: 0, max: 100, step: 1, value: settings.ambientMix, def: DEFAULTS.ambientMix, unit: '%' })}</div>
-      <p class="muted">Left: more sun and shading · right: soft, even light from all around.</p>
+      <div class="row"><label for="d-presetMix" title="Blend between pure ambient light (soft, from all around, no sun) and the lighting preset. 50 % = 1 : 1.">Ambient ↔ preset</label>${this.sliderField('d-presetMix', { min: 0, max: 100, step: 1, value: settings.presetMix, def: DEFAULTS.presetMix, unit: '%' })}</div>
+      <p class="muted">Left: pure ambient light · middle: 1 : 1 · right: pure preset.</p>
       <div class="divider"></div><div class="section-title">Display</div>
       ${chk('doubleSided', 'Show back faces')}
       <div class="row"><label for="d-pointSize">Point size</label>${this.sliderField('d-pointSize', { min: 0.2, max: 5, step: 0.1, value: settings.pointSize, def: DEFAULTS.pointSize, unit: '×' })}</div>
@@ -899,7 +899,7 @@ class App {
     el.querySelector('#d-envPreset').onchange = (e) => { setSetting('envPreset', e.target.value); this.renderScene(); };
     el.querySelectorAll('[data-dkey]').forEach((c) => { c.onchange = () => setSetting(c.dataset.dkey, c.checked); });
     this.bindSliderField(el, 'd-pointSize', (v) => setSetting('pointSize', v));
-    this.bindSliderField(el, 'd-ambientMix', (v) => setSetting('ambientMix', THREE.MathUtils.clamp(v, 0, 100)));
+    this.bindSliderField(el, 'd-presetMix', (v) => setSetting('presetMix', THREE.MathUtils.clamp(v, 0, 100)));
   }
 
   /**

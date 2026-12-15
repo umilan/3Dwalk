@@ -61,7 +61,7 @@ export class Viewer {
       if (k === 'grid' && this.grid) this.grid.visible = settings.grid;
       if (k === 'groundVisible' && this.ground) this.ground.visible = settings.groundVisible;
       if (k === 'fog') this.applyFog();
-      if (k === 'ambientMix') this.applyLightMix();
+      if (k === 'presetMix') this.applyLightMix();
       if (k === 'ao') this.setupAO();
     });
 
@@ -84,16 +84,19 @@ export class Viewer {
   }
 
   /**
-   * Balance between soft ambient light (environment + sky/ground light, no direction) and the preset's sun.
-   * settings.ambientMix 0..100: 50 = the preset as designed, 100 = all ambient, 0 = mostly sun.
+   * Light mix between two complete setups, blended linearly:
+   *  - pure ambient (0): soft light from all around — environment + sky/ground light at double strength, no sun;
+   *  - the preset as designed (100): its environment, sky light and directional sun.
+   * 50 = 1 : 1 of both.
    */
   applyLightMix() {
     const p = ENV_PRESETS[settings.envPreset] || ENV_PRESETS.day;
-    const a = THREE.MathUtils.clamp((settings.ambientMix ?? 50) / 100, 0, 1);
-    const amb = Math.max(0.15, a * 2), sun = (1 - a) * 2;
-    this.scene.environmentIntensity = p.env * amb;
-    this.hemi.intensity = p.hemi * amb;
-    this.sun.intensity = p.sun * sun;
+    const t = THREE.MathUtils.clamp((settings.presetMix ?? 100) / 100, 0, 1);
+    const ambient = { env: p.env * 2, hemi: p.hemi * 2, sun: 0 };
+    const mix = (key) => ambient[key] * (1 - t) + p[key] * t;
+    this.scene.environmentIntensity = mix('env');
+    this.hemi.intensity = mix('hemi');
+    this.sun.intensity = mix('sun');
   }
 
   /** Fog in the background colour, scaled to the scene, for a sense of depth in large scenes. */
