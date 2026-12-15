@@ -52,6 +52,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | hold Space + drag (3D view) | pan, like Figma's hand tool (right-drag also pans) |
 | O | orbit overview |
 | panel icons (bottom corners of the view, next to each panel) | show / hide the layers panel (left) and the properties panel (right) |
+| ˄ on top of the view controls (top right) | collapse home · zoom · fit · walk figure into one button (click it to open them again; remembered) |
 | figure icon (top right) | drag onto the model to walk from that spot (or click it, then click the model) |
 | home / + / − / fit (top right) | reset view to everything visible · smooth zoom in / out (field of view while walking) · fit the selection, or everything (A) |
 | bottom bar | tools: select, measure — then modes: edit (the 3D view), walk, fly — then ⋯ menu for the panels |

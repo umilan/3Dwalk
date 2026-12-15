@@ -42,7 +42,8 @@ export const DEFAULTS = {
   bgColor: '',
   treeIndent: 8,         // px: Layers indent per level
   layersView: 'all',     // Layers panel: 'all' or 'added' (only measurements, in their folders)
-  treeGap: 8,            // px: Layers gap between chevron, icon and name
+  treeGap: 8,
+  viewCtrlsOpen: true,   // top-right view controls: the full bar, or collapsed into one button            // px: Layers gap between chevron, icon and name
   panelDim: true,        // side panels see-through and slowly fading while not in use
   panelIdle: 75,         // % opacity right after leaving a panel
   panelMin: 10,          // % opacity the fade stops at

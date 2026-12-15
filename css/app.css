@@ -454,11 +454,15 @@ body.touch #map-ctrls { top: calc(72px + var(--safe-top)); }
   position: absolute; top: calc(16px + var(--safe-top)); right: calc(16px + var(--safe-right));
   display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 20;
 }
-#map-ctrls > .icon-btn, #map-ctrls .ctrl-group {
+#map-ctrls {
+  padding: 4px; gap: 4px;
   background: var(--surface-solid); border: var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
 }
-#map-ctrls .ctrl-group { display: flex; flex-direction: column; padding: 2px; gap: 2px; }
-#map-ctrls .ctrl-group .icon-btn { border-radius: var(--radius); }
+#map-ctrls .icon-btn { border-radius: var(--radius); }
+#map-ctrls .sep { width: 24px; height: 1px; background: var(--border-color); }
+#map-ctrls [data-id="viewCtrls"] { color: var(--text-dim); }
+#map-ctrls [data-id="viewCtrls"]:hover { color: var(--text); }
+#map-ctrls.collapsed > :not([data-id="viewCtrls"]) { display: none; }
 #map-ctrls [data-id="pegman"].on { background: var(--accent-soft); }
 #app:not(.has-model) #map-ctrls { display: none; }
 

@@ -136,13 +136,16 @@ class App {
       mk(w, id, ic, title);
     }
     // Top-right view controls: home, zoom, fit to view, pegman
+    // One vertical bar; the button on top collapses it into a single floating button (like the panel toggles)
     const mc = $('#map-ctrls');
+    mk(mc, 'viewCtrls', 'collapseUp', 'Hide the view controls');
+    const sep = document.createElement('div'); sep.className = 'sep'; mc.appendChild(sep);
     mk(mc, 'resetView', 'home', 'Reset view — show everything');
-    const zoom = document.createElement('div'); zoom.className = 'ctrl-group'; mc.appendChild(zoom);
-    mk(zoom, 'zoomIn', 'plus', 'Zoom in');
-    mk(zoom, 'zoomOut', 'minus', 'Zoom out');
+    mk(mc, 'zoomIn', 'plus', 'Zoom in');
+    mk(mc, 'zoomOut', 'minus', 'Zoom out');
     mk(mc, 'fitView', 'fit', 'Fit to view — the selection, or everything (A)');
     mk(mc, 'pegman', 'pegman', 'Drag onto the model to walk there (or click, then click the model)');
+    this.setViewCtrls(settings.viewCtrlsOpen);
     document.addEventListener('pointerdown', (e) => {
       if (!$('#more-menu').hidden && !e.target.closest('#more-menu, [data-id="more"]')) this.showMoreMenu(false);
     }, true);
@@ -164,9 +167,21 @@ class App {
     });
   }
 
+  /** Top-right view controls: the full bar, or only the button that opens it again. */
+  setViewCtrls(open) {
+    if (settings.viewCtrlsOpen !== open) setSetting('viewCtrlsOpen', open);
+    const mc = $('#map-ctrls');
+    mc.classList.toggle('collapsed', !open);
+    const b = mc.querySelector('[data-id="viewCtrls"]');
+    const t = open ? 'Hide the view controls' : 'Show the view controls (home, zoom, fit, walk figure)';
+    b.innerHTML = icon(open ? 'collapseUp' : 'viewCtrls'); b.title = t; b.setAttribute('aria-label', t);
+    b.setAttribute('aria-expanded', String(open));
+  }
+
   toolbarAction(id) {
     switch (id) {
       case 'panelL': this.setLeft(!this.leftOpen); break;
+      case 'viewCtrls': this.setViewCtrls(!settings.viewCtrlsOpen); break;
       case 'panelR': this.setRight(!this.rightOpen); break;
       case 'more': this.showMoreMenu($('#more-menu').hidden); break;
       case 'pick': this.setTool(null); break;

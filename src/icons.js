@@ -17,6 +17,8 @@ const P = {
   expandAll: '<path d="m8 9 4-4 4 4M8 15l4 4 4-4"/>',
   collapseAll: '<path d="m8 5 4 4 4-4M8 19l4-4 4 4"/>',
   fullscreen: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  collapseUp: '<path d="m7 14 5-5 5 5"/>',
+  viewCtrls: '<rect x="8" y="3" width="8" height="18" rx="3"/><path d="M12 7v4M10 9h4M10 15h4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
   home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
