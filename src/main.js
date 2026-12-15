@@ -1090,7 +1090,7 @@ class App {
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
       <div class="section-title">Phone & tablet</div>
-      <p>Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
+      <p>Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
@@ -2351,9 +2351,33 @@ class App {
       document.body.classList.add(pan ? 'panning' : e.button === 1 ? 'zooming' : 'rotating');
     });
     window.addEventListener('pointerup', () => document.body.classList.remove('panning', 'rotating', 'zooming'));
+    // Touch: long-press an object in the 3D view = fit it to view (A). An object that is not selected yet is selected first.
+    {
+      let lp = null;
+      const cancel = () => { if (lp) { clearTimeout(lp.timer); lp = null; } };
+      cv.addEventListener('pointerdown', (e) => {
+        cancel();
+        if (e.pointerType === 'mouse' || !e.isPrimary || !this.mode.orbit || this.tool || this.pegman.armed || this.matPick) return;
+        const at = { x: e.clientX, y: e.clientY };
+        lp = { x: at.x, y: at.y, timer: setTimeout(() => {
+          lp = null;
+          const hit = this.pick(at);
+          if (!hit) return;
+          const sel = this.tree.selection.length ? this.tree.selection : this.tree.selected ? [this.tree.selected] : [];
+          const inSel = sel.some((o) => { for (let p = hit.object; p; p = p.parent) if (p === o) return true; return false; });
+          if (!inSel) this.tree.select(this.tree.pickTarget(hit.object, false), true);
+          this._longPressAt = performance.now(); // the tap that ends this press does not select again
+          navigator.vibrate?.(10);
+          this.fitView();
+        }, 550) };
+      });
+      cv.addEventListener('pointermove', (e) => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) cancel(); });
+      for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, cancel);
+    }
     inp.addEventListener('click', (e) => {
       const info = e.detail;
       if (this.spacePan) return; // Space held: the click belongs to panning, not selecting
+      if (performance.now() - (this._longPressAt || 0) < 800) return; // the end of a long press (fit to view)
       if (this.pegman.armed) { this.pegman.dropAt(info.center ? null : info); return; }
       if (this.matPick) { // Pick material: take it from the object under the click (any depth)
         const hit = this.pick(info.center ? null : info);
