@@ -163,7 +163,7 @@ class App {
     const exit = document.createElement('button');
     exit.className = 'bar-btn'; exit.dataset.id = 'exitWalk';
     exit.title = 'Back to Select — the 3D view (Esc)';
-    exit.innerHTML = `${icon('close')}<span>Exit WASD mode</span><kbd>Esc</kbd>`;
+    exit.innerHTML = `${icon('close')}<span>Exit</span><kbd>Esc</kbd>`;
     exit.onclick = (e) => { e.stopPropagation(); this.setTool(null); this.setMode('orbit'); };
     board('Exit').appendChild(exit);
     // same layout as the bottom bar: tools (select · measure) | modes (edit · walk · fly)
@@ -756,6 +756,7 @@ class App {
     const walking = !this.mode.orbit && this.models.entries.length > 0;
     $('#toolbar').hidden = walking;
     $('#walkbar').hidden = !walking;
+    document.body.classList.toggle('walking', walking); // corner buttons: bare white icons over the scene
     // two groups: the tool (select / measure) and the mode (edit = the 3D view / walk / fly)
     const toolId = this.tool === 'measure' ? 'measure' : 'pick';
     const modeId = this.mode.orbit ? 'edit' : this.mode.fly ? 'fly' : 'walk';

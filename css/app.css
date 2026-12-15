@@ -121,6 +121,12 @@ body.touch .side-toggle { top: calc(8px + var(--safe-top)); bottom: auto; }
 body:not(.panels-active):not(.resizing):not(.no-panel-dim) :is(#map-ctrls, .side-toggle) { opacity: var(--panel-alpha, 0.75); }
 body.panels-active :is(#map-ctrls, .side-toggle) { opacity: var(--panel-hover, 0.9); transition: opacity .15s ease; }
 #map-ctrls [data-id="pegman"].on { background: var(--accent-soft); }
+/* Walking: the corner buttons are bare white icons with a soft shadow (readable on light and dark scenes) */
+body.walking :is(.side-toggle, #map-ctrls) { background: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; }
+body.walking :is(.side-toggle, #map-ctrls) .icon-btn { color: #fff; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 6px rgba(0, 0, 0, 0.25)); }
+body.walking :is(.side-toggle, #map-ctrls) .icon-btn:hover { background: rgba(255, 255, 255, 0.14); }
+body.walking :is(.side-toggle, #map-ctrls) .icon-btn:active { background: rgba(255, 255, 255, 0.22); }
+body.walking #map-ctrls .sep { background: rgba(255, 255, 255, 0.5); }
 
 /* ---------- HUD ---------- */
 #crosshair {
