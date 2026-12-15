@@ -4,6 +4,8 @@
 // (or a spacing picked from the model). A collapse is allowed only when the surface stays within the "Keep shape"
 // tolerance (quadric error), no triangle flips or turns into a sliver, and the vertex is not on an open edge or a
 // texture seam. Vertices outside the brush are never touched, so the edit blends into the rest of the mesh.
+// Merge layers (option): a surface hidden right behind the one under the brush (within Depth, any object) is
+// removed first, so doubled scan layers or two sheets lying on each other become one surface.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { settings, setSetting } from './settings.js';
@@ -72,6 +74,10 @@ export class Simplifier {
         <label title="How far the surface may move: flat areas simplify fully, curved ones keep their shape">Keep shape <input type="range" data-k="simpTol" min="0" max="100" step="1" value="${tolToSlider(s.simpTol)}"><output>${fmtLen(s.simpTol)}</output></label>
         <label title="Edge spacing: × the spacing of the mesh around the brush (or the picked one)">Coarser <input type="range" data-k="simpMul" min="0.5" max="6" step="0.1" value="${s.simpMul}"><output>×${(+s.simpMul).toFixed(1)}</output></label>
       </div>
+      <div class="paint-row paint-sliders">
+        <label class="simp-merge" title="Also remove a surface hidden right behind the one you brush (double layers of a scan, two sheets on each other) — any object"><input type="checkbox" data-c="simpMerge"${s.simpMerge ? ' checked' : ''}> Merge layers</label>
+        <label title="How far behind the surface a hidden layer is merged"${s.simpMerge ? '' : ' class="off"'}>Depth <input type="range" data-k="simpDepth" min="0" max="100" step="1" value="${tolToSlider(s.simpDepth)}"${s.simpMerge ? '' : ' disabled'}><output>${fmtLen(s.simpDepth)}</output></label>
+      </div>
       <div class="paint-row">
         <span class="simp-spacing" title="Target edge length">Spacing: ${sp}</span>
         <button class="btn small paint-pick${this.picking ? ' on' : ''}" data-p="pick" title="Take the spacing from an area of the model with the density you want (or Alt+click)">${icon('eyedropper')}<span>Pick spacing</span></button>
@@ -85,14 +91,15 @@ export class Simplifier {
     this.box.querySelector('[data-p="pick"]').onclick = () => { this.picking = !this.picking; this.render(); };
     const auto = this.box.querySelector('[data-p="auto"]');
     if (auto) auto.onclick = () => { setSetting('simpSpacing', 0); this.render(); };
+    this.box.querySelector('[data-c="simpMerge"]').onchange = (e) => { setSetting('simpMerge', e.target.checked); this.render(); };
     this.box.querySelector('[data-p="undo"]').onclick = () => this.app.undoDelete();
     this.box.querySelector('[data-p="close"]').onclick = () => this.app.setTool(null);
     for (const r of this.box.querySelectorAll('input[type=range]')) {
       r.oninput = () => {
         const k = r.dataset.k;
-        const v = k === 'simpTol' ? sliderToTol(+r.value) : +r.value;
+        const v = k === 'simpTol' || k === 'simpDepth' ? sliderToTol(+r.value) : +r.value;
         setSetting(k, v);
-        r.nextElementSibling.textContent = k === 'simpSize' ? r.value : k === 'simpTol' ? fmtLen(v) : `×${v.toFixed(1)}`;
+        r.nextElementSibling.textContent = k === 'simpSize' ? r.value : k === 'simpTol' || k === 'simpDepth' ? fmtLen(v) : `×${v.toFixed(1)}`;
         this.updateRing();
       };
     }
@@ -135,7 +142,7 @@ export class Simplifier {
       const w = this.prepare(hit.mesh);
       if (!w) return;
       if (!locked) { try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ } }
-      this.stroke = { id: e.pointerId, pos, last: pos, locked, mesh: hit.mesh, w, log: new Map(), normals: new Map(), removed: 0, lastDab: 0, target: 0, dirty: false };
+      this.stroke = { id: e.pointerId, pos, last: pos, locked, mesh: hit.mesh, w, log: new Map(), normals: new Map(), removed: 0, lastDab: 0, target: 0, dirty: false, others: new Map() };
       this.beginStroke(this.stroke, hit);
       this.dab(hit);
       this.loop();
@@ -150,7 +157,7 @@ export class Simplifier {
       for (let t = step; t <= dist; t += step) {
         const p = { x: from.x + (to.x - from.x) * (t / dist), y: from.y + (to.y - from.y) * (t / dist) };
         const h = this.hit(p);
-        if (h && h.mesh === s.mesh) this.dab(h);
+        if (h && (h.mesh === s.mesh || settings.simpMerge)) this.dab(h);
         s.last = p;
       }
       s.pos = to;
@@ -166,8 +173,8 @@ export class Simplifier {
       const s = this.stroke;
       if (!s) return;
       const now = performance.now();
-      if (now - s.lastDab > 90) { const h = this.hit(s.locked ? null : s.pos); if (h && h.mesh === s.mesh) this.dab(h); }
-      if (s.dirty && now - (s.shown || 0) > 60) { this.show(s.w); s.dirty = false; s.shown = now; }
+      if (now - s.lastDab > 90) { const h = this.hit(s.locked ? null : s.pos); if (h && (h.mesh === s.mesh || settings.simpMerge)) this.dab(h); }
+      if (now - (s.shown || 0) > 60) { for (const c of [s, ...s.others.values()]) if (c.dirty) { this.show(c.w); c.dirty = false; } s.shown = now; }
       if (s.locked) this.updateRing();
       requestAnimationFrame(tick);
     };
@@ -187,7 +194,7 @@ export class Simplifier {
     const cam = app.viewer.camera, el = app.viewer.renderer.domElement;
     const n = h.point.clone().project(cam);
     const m = new THREE.Vector3(n.x + (2 * settings.simpSize) / el.clientWidth, n.y, n.z).unproject(cam);
-    return { mesh, local, world: h.point, scale, rLocal: m.distanceTo(h.point) / scale };
+    return { mesh, local, world: h.point, normal: h.normal, scale, rLocal: m.distanceTo(h.point) / scale };
   }
 
   // ---------------------------------------------------------------- mesh state
@@ -317,6 +324,8 @@ export class Simplifier {
   dab(h) {
     const s = this.stroke;
     s.lastDab = performance.now();
+    if (settings.simpMerge) this.mergeDab(s, h);
+    if (h.mesh !== s.mesh) return;
     const w = s.w, P = w.P, F = w.F, R = h.rLocal, T = s.target, tol2 = s.tol * s.tol;
     const inR = new Set();
     w.grid.query(P, h.local, R, (v) => { if (this.vf(s, v).length) inR.add(v); });
@@ -354,6 +363,91 @@ export class Simplifier {
       if (!n) break;
     }
     if (done) s.dirty = true;
+  }
+
+  /** Work context of another mesh touched by Merge layers (the stroke itself is the context of its own mesh). */
+  ctxFor(s, mesh) {
+    if (mesh === s.mesh || mesh.geometry === s.w.geom) return s;
+    let c = s.others.get(mesh.geometry);
+    if (c) return c;
+    const w = this.prepare(mesh);
+    if (!w) return null;
+    c = { w, mesh, vf: new Map(), Q: new Map(), log: new Map(), removed: 0, dirty: false };
+    this.beginStrokeCsr(c);
+    s.others.set(mesh.geometry, c);
+    return c;
+  }
+
+  /** Visible model meshes (once per stroke) whose bounds touch the sphere. */
+  meshesNear(s, sphere) {
+    if (!s.meshes) {
+      s.meshes = [];
+      for (const e of this.app.models.entries) e.inner.traverse((o) => {
+        if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.lookPart || o.userData.measure || !o.geometry?.attributes?.position) return;
+        for (let p = o; p; p = p.parent) if (!p.visible) return;
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        o.updateWorldMatrix(true, false);
+        s.meshes.push({ o, bs: o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld) });
+      });
+    }
+    return s.meshes.filter((m) => m.bs.intersectsSphere(sphere)).map((m) => m.o);
+  }
+
+  /** Merge layers: drop triangles in the brush that have another surface right in front of them (towards the eye). */
+  mergeDab(s, h) {
+    const bvh = this.app.collider?.geometry?.boundsTree;
+    if (!bvh) return;
+    const cam = this.app.viewer.camera, ortho = !!this.app.viewer.ortho || cam.isOrthographicCamera;
+    const eye = cam.getWorldPosition(new THREE.Vector3());
+    const fwd = cam.getWorldDirection(new THREE.Vector3());
+    const dir = ortho ? fwd.clone() : h.world.clone().sub(eye).normalize();
+    const nHit = h.normal ? h.normal.clone().normalize() : dir;
+    const Rw = h.rLocal * h.scale, D = settings.simpDepth;
+    const reach = Math.hypot(Rw, D);
+    const eps = Math.max(1e-4, D * 0.01);
+    const ray = new THREE.Ray();
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), cen = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Vector3();
+    for (const mesh of this.meshesNear(s, new THREE.Sphere(h.world, reach))) {
+      const ctx = this.ctxFor(s, mesh);
+      if (!ctx) continue;
+      const w = ctx.w, F = w.F, P = w.P, mw = mesh.matrixWorld;
+      ctx.front ||= new Set(); // triangles found to be in front: not tested again this stroke
+      const minScale = Math.min(...new THREE.Vector3().setFromMatrixScale(mw).toArray().map(Math.abs)) || 1;
+      const faces = new Set();
+      w.grid.query(P, h.world.clone().applyMatrix4(mw.clone().invert()), reach / minScale, (v) => { for (const f of this.vf(ctx, v)) faces.add(f); });
+      for (const f of faces) {
+        if (!w.alive[f] || ctx.front.has(f)) continue;
+        a.fromArray(P, 3 * F[3 * f]).applyMatrix4(mw); b.fromArray(P, 3 * F[3 * f + 1]).applyMatrix4(mw); c.fromArray(P, 3 * F[3 * f + 2]).applyMatrix4(mw);
+        cen.copy(a).add(b).add(c).multiplyScalar(1 / 3);
+        // inside the brush: within the brush radius of the view ray, and within Depth of the surface pointed at
+        // inside the brush: within the brush radius of the view ray (the circle on screen), and within Depth of
+        // the brushed surface's plane (measured along its normal, so an oblique view doesn't shorten it)
+        q.copy(cen).sub(h.world);
+        if (Math.abs(q.dot(nHit)) > D) continue;
+        if (q.addScaledVector(dir, -q.dot(dir)).length() > Rw) continue;
+        n.subVectors(b, a).cross(q.subVectors(c, a));
+        if (n.lengthSq() < 1e-30) continue;
+        n.normalize();
+        // look towards the eye from just off the triangle: another, parallel surface within Depth → this one is hidden
+        const toEye = ortho ? fwd.clone().negate() : eye.clone().sub(cen).normalize();
+        ray.origin.copy(cen).addScaledVector(toEye, eps); ray.direction.copy(toEye);
+        const hit = bvh.raycastFirst(ray, THREE.DoubleSide);
+        // a real layer lies off this triangle's plane (not a bump of the same surface seen at a grazing angle)
+        const sep = hit ? Math.abs(q.subVectors(hit.point, cen).dot(n)) : 0;
+        if (hit && hit.distance + eps <= D && Math.abs(hit.face.normal.dot(n)) > 0.6 && sep >= Math.max(2 * eps, 0.25 * (hit.distance + eps))) this.kill(ctx, f);
+        else ctx.front.add(f);
+      }
+    }
+  }
+
+  kill(ctx, f) {
+    const w = ctx.w, F = w.F;
+    if (!ctx.log.has(f)) ctx.log.set(f, [F[3 * f], F[3 * f + 1], F[3 * f + 2], w.alive[f]]);
+    w.alive[f] = 0;
+    ctx.removed++;
+    ctx.merged = (ctx.merged || 0) + 1;
+    for (let k = 0; k < 3; k++) { const arr = ctx.vf.get(F[3 * f + k]); if (arr) { const i = arr.indexOf(f); if (i >= 0) arr.splice(i, 1); } }
+    ctx.dirty = true;
   }
 
   neighbours(s, u) {
@@ -455,43 +549,56 @@ export class Simplifier {
     const s = this.stroke;
     this.stroke = null;
     if (!s) return;
-    if (!s.log.size) {
+    const ctxs = [s, ...s.others.values()].filter((c) => c.log.size);
+    if (!ctxs.length) {
       // nothing thinner to do: the mesh is already at the target spacing (or curved beyond the tolerance)
-      this.app.toast(`Already at ≈ ${fmtLen(s.target * s.scale)} spacing here — raise Coarser, Pick spacing from a coarser area, or loosen Keep shape`, '', 3500);
+      this.app.toast(settings.simpMerge ? `Nothing to merge or thin here (spacing ≈ ${fmtLen(s.target * s.scale)}, depth ${fmtLen(settings.simpDepth)}) — raise Depth or Coarser` : `Already at ≈ ${fmtLen(s.target * s.scale)} spacing here — raise Coarser, Pick spacing from a coarser area, or loosen Keep shape`, '', 3500);
       return;
     }
-    const w = s.w;
-    // normals of the vertices whose triangles changed
-    const nAttr = w.geom.attributes.normal;
-    const oldN = new Map();
-    if (nAttr && s.normalsTouched) {
-      const P = w.P, F = w.F;
-      const verts = new Set();
-      for (const v of s.normalsTouched) { verts.add(v); for (const x of this.neighbours(s, v)) verts.add(x); }
-      for (const v of verts) {
-        let x = 0, y = 0, z = 0;
-        for (const f of this.vf(s, v)) { const n = faceNormal(P, F[3 * f], F[3 * f + 1], F[3 * f + 2]); x += n[0]; y += n[1]; z += n[2]; }
-        const l = Math.hypot(x, y, z);
-        if (l < 1e-30) continue;
-        oldN.set(v, [nAttr.getX(v), nAttr.getY(v), nAttr.getZ(v)]);
-        nAttr.setXYZ(v, x / l, y / l, z / l);
+    const undos = [];
+    let removed = 0, merged = 0, left = 0;
+    for (const c of ctxs) {
+      const w = c.w;
+      // normals of the vertices whose triangles changed (collapses)
+      const nAttr = w.geom.attributes.normal;
+      const oldN = new Map();
+      if (nAttr && c.normalsTouched) {
+        const P = w.P, F = w.F;
+        const verts = new Set();
+        for (const v of c.normalsTouched) { verts.add(v); for (const x of this.neighbours(c, v)) verts.add(x); }
+        for (const v of verts) {
+          let x = 0, y = 0, z = 0;
+          for (const f of this.vf(c, v)) { const n = faceNormal(P, F[3 * f], F[3 * f + 1], F[3 * f + 2]); x += n[0]; y += n[1]; z += n[2]; }
+          const l = Math.hypot(x, y, z);
+          if (l < 1e-30) continue;
+          oldN.set(v, [nAttr.getX(v), nAttr.getY(v), nAttr.getZ(v)]);
+          nAttr.setXYZ(v, x / l, y / l, z / l);
+        }
+        nAttr.needsUpdate = true;
       }
-      nAttr.needsUpdate = true;
-    }
-    this.show(w);
-    const log = s.log, removed = s.removed, scene = this.app;
-    const undo = () => {
-      for (const [f, [a, b, c, al]] of log) { w.F[3 * f] = a; w.F[3 * f + 1] = b; w.F[3 * f + 2] = c; w.alive[f] = al; }
-      if (nAttr) { for (const [v, [x, y, z]] of oldN) nAttr.setXYZ(v, x, y, z); nAttr.needsUpdate = true; }
       this.show(w);
+      removed += c.removed; merged += c.merged || 0;
+      left += w.alive.reduce((n, a) => n + a, 0);
+      const log = c.log;
+      undos.push(() => {
+        for (const [f, [a, b, cc, al]] of log) { w.F[3 * f] = a; w.F[3 * f + 1] = b; w.F[3 * f + 2] = cc; w.alive[f] = al; }
+        if (nAttr && oldN.size) { for (const [v, [x, y, z]] of oldN) nAttr.setXYZ(v, x, y, z); nAttr.needsUpdate = true; }
+        this.show(w);
+      });
+    }
+    const scene = this.app;
+    const undo = () => {
+      for (const u of undos) u();
       scene.scheduleColliderRebuild();
       scene.toast('Simplify stroke undone', '', 1000);
     };
     (scene.undoStack ||= []).push({ undo });
     if (scene.undoStack.length > 50) scene.undoStack.shift();
     scene.scheduleColliderRebuild();
-    const left = w.alive.reduce((n, a) => n + a, 0);
-    scene.toast(`−${removed.toLocaleString()} triangles · ${left.toLocaleString()} left${this._told ? '' : ' · ⌘Z undoes · ⌘S saves'}`, '', 1800);
+    const parts = [`−${removed.toLocaleString()} triangles`];
+    if (merged) parts.push(`${merged.toLocaleString()} from hidden layers`);
+    parts.push(`${left.toLocaleString()} left${ctxs.length > 1 ? ` in ${ctxs.length} objects` : ''}`);
+    scene.toast(`${parts.join(' · ')}${this._told ? '' : ' · ⌘Z undoes · ⌘S saves'}`, '', 2000);
     this._told = true;
     if (this.box && !this.box.hidden) this.render();
   }

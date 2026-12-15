@@ -36,6 +36,8 @@ export const DEFAULTS = {
   simpSize: 48,          // simplify brush radius, screen px
   simpTol: 0.01,         // simplify: how far the surface may move (m)
   simpMul: 1,            // simplify: × the spacing around the brush
+  simpMerge: false,      // simplify: also remove a surface hidden right behind the brushed one
+  simpDepth: 0.05,       // simplify: how far behind (m) a hidden layer is merged
   simpSpacing: 0,        // simplify: picked spacing (m); 0 = match the mesh around the brush
   viewSnap: 1,           // ° — the 3D view snaps to front/top/side (orthographic) when you let go this close to one (0 = off)  // the ground grid turns with the model when its walls are not along the world axes       // shaded by the lights (off: flat colour)
   fog: false,
