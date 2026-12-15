@@ -105,6 +105,17 @@ class App {
       if (only === 'desk' && isTouch) continue;
       mk(tb, id, ic, title);
     }
+    // Walk bar: shown instead of the bottom bar while walking or flying
+    const wb = $('#walkbar');
+    const exit = document.createElement('button');
+    exit.className = 'bar-btn'; exit.dataset.id = 'exitWalk';
+    exit.title = 'Back to Select — the 3D view (Esc)';
+    exit.innerHTML = `${icon('pick')}<span>Exit WASD mode</span><kbd>Esc</kbd>`;
+    exit.onclick = (e) => { e.stopPropagation(); this.setTool(null); this.setMode('orbit'); };
+    wb.appendChild(exit);
+    const wsep = document.createElement('div'); wsep.className = 'sep'; wb.appendChild(wsep);
+    mk(wb, 'walk', 'walk', 'Walk — WASD (Shift+2)');
+    mk(wb, 'fly', 'fly', 'Fly (Shift+3, F) · hold Shift to go through walls');
     // Panel toggles: floating next to each panel (bottom corners of the view; top corners on touch)
     for (const [id, ic, title, side] of [['panelL', 'panelLeft', 'Show / hide the layers panel (T)', 'left'], ['panelR', 'panelRight', 'Show / hide the properties panel (P)', 'right']]) {
       const w = document.createElement('div');
@@ -209,6 +220,26 @@ class App {
     this.orbit.mouseButtons.LEFT = on ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
     document.body.classList.toggle('space-pan', on);
     if (!on) document.body.classList.remove('panning');
+  }
+
+  /** Walking / flying starts focused: panels out of the way and (desktop) the mouse captured for crosshair look. */
+  enterWalkUI() {
+    this._panelsBeforeWalk = { l: this.leftOpen, r: this.rightOpen };
+    this.setLeft(false, false);
+    this.setRight(false, null, false);
+    if (!isTouch) this.input.requestLock();
+    this.updateToolbarState();
+  }
+
+  /** Back in the 3D view: panels as they were before walking. */
+  leaveWalkUI() {
+    const p = this._panelsBeforeWalk;
+    this._panelsBeforeWalk = null;
+    if (p) {
+      this.setLeft(p.l, false);
+      this.setRight(p.r, this.rightTab === 'walk' ? 'design' : null, false);
+    }
+    this.updateToolbarState();
   }
 
   /** The default tool: Select in the 3D view. `frame` frames all models, otherwise keeps the camera. */
@@ -632,9 +663,12 @@ class App {
   }
 
   updateToolbarState() {
+    const walking = !this.mode.orbit && this.models.entries.length > 0;
+    $('#toolbar').hidden = walking;
+    $('#walkbar').hidden = !walking;
     // select · walk · fly · measure are one exclusive group; the plain 3D view counts as "select"
     const active = this.tool || (this.mode.orbit ? 'pick' : this.mode.fly ? 'fly' : 'walk');
-    for (const b of document.querySelectorAll('#toolbar .icon-btn, #map-ctrls .icon-btn, .side-toggle .icon-btn')) {
+    for (const b of document.querySelectorAll('#toolbar .icon-btn, #walkbar .icon-btn, #map-ctrls .icon-btn, .side-toggle .icon-btn')) {
       const id = b.dataset.id;
       let on = false;
       if (['pick', 'walk', 'fly', 'measure'].includes(id)) on = active === id;
@@ -1279,7 +1313,10 @@ class App {
 
   setOrbit(on, frame = true) {
     const cam = this.viewer.camera;
+    const was = this.mode.orbit;
     this.mode.orbit = on;
+    if (was && !on) this.enterWalkUI();
+    if (!was && on) this.leaveWalkUI();
     this.orbit.enabled = on;
     this.input.orbitView = on;
     if (!on) this.setSpacePan(false);
