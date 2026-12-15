@@ -66,6 +66,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | M | measure tool |
 | G · ⌘+' (Ctrl+') | ground grid on/off |
 | ⌘+Shift+H (Ctrl+Shift+H) | hide / show the selected object |
+| Enter · Shift+Enter | select the first layer inside the selection · select its parent (like Figma) |
 | H | help |
 
 ## Hosting

@@ -73,6 +73,11 @@ export class Input extends EventTarget {
           KeyP: 'props', Backslash: 'togglePanels' };
         if (map[code]) this.emit('action', map[code]);
         if (code === 'KeyA') this.emit('action', e.shiftKey ? 'fitForce' : 'fitKey');
+        // Enter: into the selected group (first child) · Shift+Enter: up to the parent — like Figma
+        if ((code === 'Enter' || code === 'NumpadEnter') && !e.target.closest?.('button, a, [role="button"]')) {
+          e.preventDefault();
+          this.emit('action', e.shiftKey ? 'selectParent' : 'selectChild');
+        }
         if (code === 'Equal' || code === 'NumpadAdd') this.emit('action', 'speedUp');
         if (code === 'Minus' || code === 'NumpadSubtract') this.emit('action', 'speedDown');
       }

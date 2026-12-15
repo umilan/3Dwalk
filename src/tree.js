@@ -204,6 +204,27 @@ export class TreePanel {
     if (o && reveal) this.list.querySelector('.tnode.selected')?.scrollIntoView({ block: 'center' });
   }
 
+  /** Enter: select the first child of the selection (and open it). Returns false if there is none. */
+  selectChild() {
+    const o = this.selected;
+    const kids = o ? this.childrenOf(o) : [];
+    if (!kids.length) return false;
+    this.expanded.add(o);
+    this.select(kids[0], true);
+    return true;
+  }
+
+  /** Shift+Enter: select the parent of the selection in the layer tree (up to the file row). */
+  selectParent() {
+    const o = this.selected;
+    if (!o) return false;
+    let w = o;
+    while (w && !w.userData.entry) w = w.parent;
+    if (!w || w === o) return false;
+    this.select(o.parent === w.userData.entry.inner ? w : o.parent, true);
+    return true;
+  }
+
   refreshHighlight() {
     if (this.selected && this.highlight.visible) this.highlight.box.setFromObject(this.selected);
   }
