@@ -115,8 +115,7 @@ body.touch #walkbar .bar-btn { padding: 0 8px; } /* phones: just the × */
 body.touch .side-toggle { display: none; } /* phones: the panels open from the ⋯ menu (room for the mode switch in the top bar) */
 [data-id^="panel"] { color: var(--text-dim); }
 [data-id^="panel"]:hover, [data-id^="panel"].open { color: var(--text); }
-[data-id^="panel"] .strip { opacity: 0; transition: opacity .12s; }
-[data-id^="panel"].open .strip { opacity: .45; }
+[data-id^="panel"].open { background: var(--accent-soft); color: var(--accent); } /* the panel is open */
 /* The view controls and panel toggles dim with the panels (see .side below) */
 #map-ctrls, .side-toggle { transition: opacity 1s linear; }
 body:not(.panels-active):not(.resizing):not(.no-panel-dim) :is(#map-ctrls, .side-toggle) { opacity: var(--panel-alpha, 0.75); }

@@ -17,8 +17,10 @@ const P = {
   levelUp: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v5"/>',
   cube: '<path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>',
   fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="8.5" y="8.5" width="7" height="7" rx="1"/>',
-  panelLeft: '<rect x="3" y="4" width="18" height="16" rx="2"/><path class="strip" d="M4 5h5v14H4z" fill="currentColor" stroke="none"/><path d="M9 4v16"/>',
-  panelRight: '<rect x="3" y="4" width="18" height="16" rx="2"/><path class="strip" d="M15 5h5v14h-5z" fill="currentColor" stroke="none"/><path d="M15 4v16"/>',
+  // layers panel: a stack of three sheets
+  panelLeft: '<path d="M12 3.5l8.5 4.25L12 12 3.5 7.75z"/><path d="M3.5 12L12 16.25 20.5 12"/><path d="M3.5 16.25L12 20.5l8.5-4.25"/>',
+  // properties panel: three upright sliders
+  panelRight: '<path d="M5.5 3v9.25M5.5 17.75V21M12 3v2.75M12 11.25V21M18.5 3v9.25M18.5 17.75V21"/><circle cx="5.5" cy="15" r="2.75"/><circle cx="12" cy="8.5" r="2.75"/><circle cx="18.5" cy="15" r="2.75"/>',
   expandAll: '<path d="m8 9 4-4 4 4M8 15l4 4 4-4"/>',
   collapseAll: '<path d="m8 5 4 4 4-4M8 19l4-4 4 4"/>',
   fullscreen: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
