@@ -955,19 +955,17 @@ class App {
       <div class="row"><label for="sel-vis">Visible</label><input id="sel-vis" type="checkbox" title="⌘+Shift+H" ${sel.every((x) => x.visible) ? 'checked' : ''}></div>
       <div class="btn-row">
         <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>
-        ${multi ? '' : '<button class="btn small" data-s="fly">Fly to</button>'}
-        <button class="btn small" data-s="isolate" title="Shift+A">Isolate</button>
-        <button class="btn small" data-s="showall">Show all</button>
-        <button class="btn small" data-s="clear">Deselect</button>
+        <div class="btn-group" role="group" aria-label="Visibility">
+          <button class="btn small" data-s="isolate" title="Show only the selection (Shift+A)">Isolate</button>
+          <button class="btn small" data-s="showall" title="Show every layer">Show all</button>
+        </div>
       </div>`;
     const vis = el.querySelector('#sel-vis');
     vis.indeterminate = multi && !sel.every((x) => x.visible) && sel.some((x) => x.visible);
     vis.onchange = (e) => this.tree.setVisible(sel, e.target.checked);
     el.querySelector('[data-s="fit"]').onclick = () => this.fitView(multi ? sel : o);
-    el.querySelector('[data-s="fly"]')?.addEventListener('click', () => this.flyTo(o));
     el.querySelector('[data-s="isolate"]').onclick = () => this.tree.isolate(sel);
     el.querySelector('[data-s="showall"]').onclick = () => this.tree.showAll();
-    el.querySelector('[data-s="clear"]').onclick = () => this.tree.select(null);
   }
 
   modelStats(e) {
@@ -1299,26 +1297,6 @@ class App {
     this.yaw = Math.atan2(-d.x, -d.z);
     this.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
     this.gyroYaw = 0;
-  }
-
-  flyTo(obj) {
-    const box = new THREE.Box3().setFromObject(obj);
-    if (box.isEmpty()) return;
-    const c = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3()).length();
-    const cam = this.viewer.camera;
-    let dir = cam.position.clone().sub(c); dir.y = Math.max(dir.y, 0);
-    if (dir.lengthSq() < 1e-6) dir.set(0, 0.4, 1);
-    dir.normalize();
-    const pos = c.clone().addScaledVector(dir, Math.max(1.5, size * 0.9));
-    if (this.mode.orbit) {
-      this.orbit.target.copy(c); cam.position.copy(pos); return;
-    }
-    this.mode.fly = true;
-    this.player.place(pos.clone().setY(pos.y - this.eyeHeight));
-    this.eyeY = null;
-    this.lookAt(c, pos);
-    this.updateHud();
   }
 
   toggleFly() {

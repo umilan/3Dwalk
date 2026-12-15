@@ -288,6 +288,11 @@ input[type="number"] { width: 96px; }
 .conf.medium { background: rgba(255, 191, 71, 0.2); color: var(--warn); }
 .conf.low { background: rgba(255, 107, 107, 0.2); color: var(--danger); }
 .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.btn-group { display: inline-flex; }
+.btn-group > .btn { border-radius: 0; }
+.btn-group > .btn + .btn { margin-left: -1px; }
+.btn-group > .btn:first-child { border-top-left-radius: var(--radius); border-bottom-left-radius: var(--radius); }
+.btn-group > .btn:last-child { border-top-right-radius: var(--radius); border-bottom-right-radius: var(--radius); }
 .scale-ctrl { display: flex; gap: 4px; align-items: center; min-width: 0; flex: 0 1 auto; }
 .scale-ctrl input { width: 80px; min-width: 48px; flex: 0 1 80px; }
 .scale-ctrl .btn { flex: none; }
