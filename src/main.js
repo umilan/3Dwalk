@@ -105,17 +105,24 @@ class App {
       if (only === 'desk' && isTouch) continue;
       mk(tb, id, ic, title);
     }
-    // Walk bar: shown instead of the bottom bar while walking or flying
+    // Walk bar: shown instead of the bottom bar while walking or flying — three small boards:
+    // [× Exit]  [walk | fly]  [select | measure]
     const wb = $('#walkbar');
+    const board = (label) => { const d = document.createElement('div'); d.className = 'mini-bar'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', label); wb.appendChild(d); return d; };
     const exit = document.createElement('button');
     exit.className = 'bar-btn'; exit.dataset.id = 'exitWalk';
     exit.title = 'Back to Select — the 3D view (Esc)';
-    exit.innerHTML = `${icon('pick')}<span>Exit WASD mode</span><kbd>Esc</kbd>`;
+    exit.innerHTML = `${icon('close')}<span>Exit WASD mode</span><kbd>Esc</kbd>`;
     exit.onclick = (e) => { e.stopPropagation(); this.setTool(null); this.setMode('orbit'); };
-    wb.appendChild(exit);
-    const wsep = document.createElement('div'); wsep.className = 'sep'; wb.appendChild(wsep);
-    mk(wb, 'walk', 'walk', 'Walk — WASD (Shift+2)');
-    mk(wb, 'fly', 'fly', 'Fly (Shift+3, F) · hold Shift to go through walls');
+    board('Exit').appendChild(exit);
+    if (!isTouch) { // phones walk only, so no switch there
+      const move = board('Move');
+      mk(move, 'walk', 'walk', 'Walk — WASD (Shift+2)');
+      mk(move, 'fly', 'fly', 'Fly (Shift+3, F) · hold Shift to go through walls');
+    }
+    const tools = board('Tools');
+    mk(tools, 'walkPick', 'pick', 'Select (V) — click an object to select it and leave walk mode');
+    mk(tools, 'walkMeasure', 'measure', 'Measure (M) — click to place points; every two make a dimension line');
     // Panel toggles: floating next to each panel (bottom corners of the view; top corners on touch)
     for (const [id, ic, title, side] of [['panelL', 'panelLeft', 'Show / hide the layers panel (T)', 'left'], ['panelR', 'panelRight', 'Show / hide the properties panel (P)', 'right']]) {
       const w = document.createElement('div');
@@ -159,8 +166,11 @@ class App {
       case 'more': this.showMoreMenu($('#more-menu').hidden); break;
       case 'pick': this.setTool(null); this.setMode('orbit'); break; // Select = the 3D view
       case 'measure': this.setTool('measure'); break;
-      case 'walk': this.setTool(null); this.setMode('walk'); break;
-      case 'fly': this.setTool(null); this.setMode('fly'); break;
+      // switching walk ↔ fly keeps the walk-mode tool (select / measure)
+      case 'walk': if (this.mode.orbit) this.setTool(null); this.setMode('walk'); break;
+      case 'fly': if (this.mode.orbit) this.setTool(null); this.setMode('fly'); break;
+      case 'walkPick': this.setTool(null); break;
+      case 'walkMeasure': this.setTool(this.tool === 'measure' ? null : 'measure'); break;
       case 'zoomIn': this.zoom(1); break;
       case 'zoomOut': this.zoom(-1); break;
       case 'resetView': this.resetView(); break;
@@ -672,6 +682,9 @@ class App {
       const id = b.dataset.id;
       let on = false;
       if (['pick', 'walk', 'fly', 'measure'].includes(id)) on = active === id;
+      if (walking && (id === 'walk' || id === 'fly')) on = (id === 'fly') === !!this.mode.fly;
+      if (id === 'walkPick') on = !this.tool;
+      if (id === 'walkMeasure') on = this.tool === 'measure';
       if (id === 'pegman') on = !!this.pegman?.armed;
       b.classList.toggle('on', on);
       if (id === 'panelL') b.classList.toggle('open', !!this.leftOpen);
@@ -1425,6 +1438,8 @@ class App {
         }
         case 'speedUp': this.changeSpeed(1); break;
         case 'speedDown': this.changeSpeed(-1); break;
+        case 'selectTool': this.setTool(null); if (!this.mode.orbit) this.toast('Select: click an object', '', 1200); break;
+        case 'measureUndo': if (this.tool === 'measure') this.measure.undo(); break;
         case 'escape':
           if (!$('#more-menu').hidden) this.showMoreMenu(false);
           else if (this.pegman.armed) this.pegman.setArmed(false);
@@ -1439,7 +1454,10 @@ class App {
     inp.addEventListener('wheel', (e) => { if (!this.mode.orbit) this.changeSpeed(-e.detail); });
     inp.addEventListener('lock', () => this.updateHud());
     // Esc while the mouse is captured: the browser releases it (we never see the key) → back to Select
-    inp.addEventListener('lockLost', () => { if (!this.mode.orbit && this.models.entries.length) { this.setTool(null); this.setMode('orbit'); } });
+    // Mouse released (Esc) while walking: stay in walk mode so the walk bar can be used; click the view to look again, Esc again to exit
+    inp.addEventListener('lockLost', () => {
+      if (!this.mode.orbit && this.models.entries.length) { this.toast('Mouse released — click the view to look around · Esc to exit', '', 2200); this.updateHud(); }
+    });
     inp.addEventListener('drag', () => {
       if (isTouch && !this.hintDismissed && this.models.entries.length) { this.hintDismissed = true; this.updateHud(); }
     });
@@ -1456,25 +1474,33 @@ class App {
       if (this.spacePan) return; // Space held: the click belongs to panning, not selecting
       if (this.pegman.armed) { this.pegman.dropAt(info.center ? null : info); return; }
       // in the plain 3D view a click selects (same as the Select tool)
-      const tool = this.tool || (this.mode.orbit ? 'pick' : null);
-      if (tool) {
-        const hit = this.pick(info.center ? null : info);
+      if (this.mode.orbit) {
+        const tool = this.tool || 'pick';
+        const hit = this.pick(info);
         if (!hit) {
           // clicked on the background: deselect (measure also tells you nothing was hit)
           if (this.tree.selected && !info.shift && !info.meta) this.tree.select(null);
           if (tool === 'measure') this.toast('Nothing there', '', 1200);
           return;
         }
-        if (this.tool === 'measure') this.measure.add(hit);
-        else if (tool === 'pick') {
+        if (tool === 'measure') this.measure.add(hit);
+        else {
           this.setLeft(true, 'layers');
           // Shift or Cmd+click in the view adds / removes (like Figma)
           if (info.shift || info.meta) this.tree.toggle(hit.object, true); else this.tree.select(hit.object, true);
         }
         return;
       }
-      // walking/flying: clicks never select; a double-click on the sky goes back to Select
-      const sky = !this.pick(info.center ? null : info);
+      // walking/flying: aim with the crosshair (mouse captured) or tap (touch); a click with a free mouse captures it again
+      const aimed = info.center || info.type !== 'mouse';
+      const hitW = this.pick(info.center ? null : info);
+      if (aimed && hitW) {
+        if (this.tool === 'measure') this.measure.add(hitW);
+        else { this.setLeft(true, 'layers'); this.tree.select(hitW.object, true); } // selecting leaves walk mode
+        return;
+      }
+      if (aimed && this.tool === 'measure') { this.toast('Nothing there', '', 1200); return; }
+      const sky = !hitW;
       const now = performance.now();
       clearTimeout(this._lockTimer);
       if (sky && now - (this._skyClickAt || 0) < 400) { this._skyClickAt = 0; this.setMode('orbit'); return; }

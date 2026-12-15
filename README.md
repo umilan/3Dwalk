@@ -20,7 +20,7 @@ Walk through 3D models and point clouds in the browser — desktop and phone. Dr
   **Real-size check:** even when the file states a unit, the same clues are used to check it. Exporters often get it wrong by exactly ×10, ×100 or ×1000, e.g. a "metres" USDZ that is really in centimetres, which makes a house look 16 cm big. When the clues clearly disagree, the size is corrected by that factor and a warning says why. Reset scale returns to this corrected size.
 
   It shows what it detected and why, with a confidence label.
-- **Manual scale:** unit dropdown, extra scale factor, up-axis switch. The **measure tool** lets you click two points and type the real length to rescale the model.
+- **Manual scale:** unit dropdown, extra scale factor, up-axis switch. The **measure tool** places as many dimension lines as you like (every two clicks make one; works while walking too, at the crosshair) and can rescale the model from the real length of the last line.
 - **Figma-style layout:** layers (object tree) on the left, properties on the right (Design: selected object and models · Settings · Help), tools in a bar at the bottom. On phones the panels slide over the view and the tool bar sits at the top.
 - **Object tree:** the model's hierarchy with show/hide, search, isolate, fly-to, and picking objects in the view. Hidden parts also stop colliding.
 - **Mobile:** joystick + drag look, Jump / Fly / Run buttons, optional gyroscope look, swipe a panel toward its edge to put it away, can be installed to the home screen (PWA manifest).
@@ -45,7 +45,8 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | mouse wheel, + / − | change speed |
 | N | no-clip |
 | Shift+1 · Shift+2 · Shift+3 | select / 3D view (orbit / pan / zoom, starts from where you are) · walk (WASD) · fly |
-| Esc · double-click the sky (while walking/flying) | back to Select, camera stays where it is |
+| Esc (while walking/flying) | first releases the mouse so you can use the walk bar; Esc again (or × Exit) goes back to Select, camera stays where it is |
+| double-click the sky (while walking/flying) | back to Select |
 | walking / flying | the right panel shows a **Walk** tab: walk ↔ fly switch, no-clip, speed and run, eye height, jump height, person scale, collisions, virtual ground, look sensitivity, invert look and all walking shortcuts |
 | hold Space + drag (3D view) | pan, like Figma's hand tool (right-drag also pans) |
 | O | orbit overview |
@@ -53,6 +54,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | figure icon (top right) | drag onto the model to walk from that spot (or click it, then click the model) |
 | home / + / − / fit (top right) | reset view to everything visible · smooth zoom in / out (field of view while walking) · fit the selection, or everything (A) |
 | bottom bar | one tool at a time: select, walk, fly, measure · ⋯ menu for the panels |
+| walk bar (while walking/flying) | × Exit · walk / fly · select (V: click an object to select it and leave walk mode) / measure (M) |
 | R | back to start point |
 | T | left panel: open button + file name on top, then Layers (object tree) |
 | P | right panel: Design tab (selection, model units/scale/up axis, scene: background colour, ground grid, ground plane, fog, ambient occlusion, perspective) · Settings · Help |
@@ -63,7 +65,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | click on background · Esc | deselect (also a click on the empty area of the Layers list) |
 | A | select mode only (Select tool or 3D view): fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left |
 | trackpad pinch | while walking or flying: person scale, so you become a giant or an ant (eye height, body, step, jump and speed scale together) |
-| M | measure tool |
+| M | measure tool · Backspace removes the last point or line |
 | G · ⌘+' (Ctrl+') | ground grid on/off |
 | ⌘+Shift+H (Ctrl+Shift+H) | hide / show the selected object |
 | Enter · Shift+Enter | select the first layer inside the selection · select its parent (like Figma) |

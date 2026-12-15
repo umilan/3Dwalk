@@ -74,15 +74,21 @@ button { font: inherit; color: inherit; }
 /* ---------- Bottom tool bar ---------- */
 :is(#toolbar, #walkbar) {
   position: absolute; left: 50%; bottom: calc(16px + var(--safe-bottom)); transform: translateX(-50%);
+  display: flex; align-items: center; z-index: 20; max-width: calc(100% - 16px);
+}
+/* the bar itself, and each small board of the walk bar */
+:is(#toolbar, #walkbar .mini-bar) {
   display: flex; align-items: center; gap: 2px; padding: 4px;
   background: var(--surface-solid); border: var(--border); border-radius: var(--radius-lg);
-  box-shadow: var(--shadow); z-index: 20; max-width: calc(100% - 16px); overflow-x: auto;
+  box-shadow: var(--shadow); overflow-x: auto;
 }
+#walkbar { gap: 8px; }
+#walkbar .mini-bar { flex: none; }
 :is(#toolbar, #walkbar) .sep { flex: none; width: 1px; height: 24px; margin: 0 4px; background: var(--border-color); }
 :is(#toolbar, #walkbar) .icon-btn { flex: none; }
 :is(#toolbar, #walkbar) .icon-btn.on { background: var(--accent); color: #06121f; }
 :is(#toolbar, #walkbar) .icon-btn.on:hover { background: var(--accent-hover); }
-/* Walk bar (replaces the bottom bar while walking / flying): text button to leave, then walk | fly */
+/* Walk bar (replaces the bottom bar while walking / flying): [× Exit] [walk | fly] [select | measure] */
 #walkbar .bar-btn {
   display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 8px; flex: none;
   background: transparent; border: 0; border-radius: var(--radius); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
