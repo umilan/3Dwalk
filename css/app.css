@@ -1,5 +1,6 @@
 /* 3Dwalk styles. Spacing follows an 8px grid (4/2px only for hairline details). */
 :root {
+  --gs-line: rgba(255, 255, 255, 0.05); /* dashed outline of the selection's parent block in Layers */
   --bg: #14171c;
   --surface: rgba(24, 28, 34, 0.92);
   --surface-solid: #1b1f26;
@@ -341,9 +342,9 @@ input[type="number"] { width: 96px; }
 .tnode.gh { background: rgba(255, 255, 255, 0.035); }  /* the group of the hovered row */
 /* the group of the selection: dashed outline only, no fill (drawn by ::after so rows keep their size) */
 .tnode.gs { position: relative; }
-.tnode.gs::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: 1px dashed var(--gs-line, rgba(77, 163, 255, 0.45)); border-top: 0; border-bottom: 0; border-radius: inherit; }
-.tnode.gs.gs-top::after { border-top: 1px dashed var(--gs-line, rgba(77, 163, 255, 0.45)); }
-.tnode.gs.gs-bot::after { border-bottom: 1px dashed var(--gs-line, rgba(77, 163, 255, 0.45)); }
+.tnode.gs::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: 1px dashed var(--gs-line); border-top: 0; border-bottom: 0; border-radius: inherit; }
+.tnode.gs.gs-top::after { border-top: 1px dashed var(--gs-line); }
+.tnode.gs.gs-bot::after { border-bottom: 1px dashed var(--gs-line); }
 .tnode.gc { background: rgba(77, 163, 255, 0.11); border-radius: 0; }  /* the children of a selected group */
 .tnode.selected.gc-head { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .tnode:is(.gh-top, .gs-top) { border-top-left-radius: var(--radius); border-top-right-radius: var(--radius); }
