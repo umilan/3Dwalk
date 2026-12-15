@@ -304,6 +304,7 @@ export class Input extends EventTarget {
     const l2 = Math.hypot(x, y);
     if (l2 > 1) { x /= l2; y /= l2; }
     const sprint = k.has('ShiftLeft') || k.has('ShiftRight') || this.runToggle;
-    return { x, y, z, sprint };
+    const crouch = k.has('KeyC') || this.touchHeld.down; // walking: crouch (flying: C goes down)
+    return { x, y, z, sprint, crouch };
   }
 }

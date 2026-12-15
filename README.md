@@ -44,6 +44,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | Space | jump · fly up |
 | F | toggle fly mode (Space only jumps, or goes up while flying) |
 | E / Space, Q / C | fly up / down |
+| C (hold, walking) | crouch: lower eye (Walk tab → Crouch eye height, 0.8 m) and a shorter body to get into tight spaces, at half speed; you stand up again only where there is room |
 | Shift | run · while flying: faster and through walls |
 | mouse wheel, + / − | change speed |
 | N | no-clip |

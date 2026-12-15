@@ -8,6 +8,7 @@ export const DEFAULTS = {
   sprintMult: 2.2,
   flySpeed: 6.0,         // m/s
   eyeHeight: 1.65,       // m
+  crouchEye: 0.8,        // m — eye height while crouching (hold C when walking)
   jumpHeight: 1.0,       // m
   mouseSens: 1.0,
   touchSens: 1.0,

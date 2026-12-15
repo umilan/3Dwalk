@@ -202,6 +202,20 @@ export class Player {
     return out;
   }
 
+  /** Is the capsule free of geometry between heights y0 and y1 above `feet`? (room to stand up) */
+  isClear(collider, feet, y0, y1) {
+    if (!collider) return true;
+    const r = this.radius;
+    tmpSeg.start.set(feet.x, feet.y + Math.max(y0, r), feet.z);
+    tmpSeg.end.set(feet.x, feet.y + Math.max(y1 - r, y0, r), feet.z);
+    tmpBox.makeEmpty(); tmpBox.expandByPoint(tmpSeg.start); tmpBox.expandByPoint(tmpSeg.end);
+    tmpBox.min.addScalar(-r); tmpBox.max.addScalar(r);
+    return !collider.geometry.boundsTree.shapecast({
+      intersectsBounds: (box) => box.intersectsBox(tmpBox),
+      intersectsTriangle: (tri) => tri.closestPointToSegment(tmpSeg, triPt, capPt) < r * 0.95,
+    });
+  }
+
   /** Height of the walkable floor under `feet` (searching from `above` metres higher), or null. */
   probeFloor(collider, feet, above, below) {
     if (!collider) return null;

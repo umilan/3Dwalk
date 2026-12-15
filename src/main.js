@@ -682,6 +682,7 @@ class App {
       <div class="divider"></div>
       <div class="section-title">Body</div>
       ${sset('eyeHeight', 'Eye height', 0.3, 2.5, 0.05, 'm')}
+      ${sset('crouchEye', 'Crouch eye height (hold C)', 0.2, 1.5, 0.05, 'm')}
       ${sset('jumpHeight', 'Jump height', 0.2, 3, 0.1, 'm')}
       <div class="row"><label for="w-person" title="Scales eye height, body, steps, jump and speed together — become a giant or an ant">Person scale <span class="muted">(pinch)</span></label>
         ${this.sliderField('w-person', { min: 0.1, max: 10, step: 0.05, value: +this.personScale.toPrecision(3), def: 1, unit: '×' })}</div>
@@ -702,7 +703,7 @@ class App {
         <tr><td>click</td><td>capture the mouse to look · then select what the crosshair points at</td></tr>
         <tr><td>${k('Shift')}</td><td>${fly ? 'faster + through walls' : 'run'}</td></tr>
         <tr><td>${k('Space')}</td><td>${fly ? 'up' : 'jump'}</td></tr>
-        ${fly ? `<tr><td>${k('E')} / ${k('Q')} ${k('C')}</td><td>up / down</td></tr>` : ''}
+        ${fly ? `<tr><td>${k('E')} / ${k('Q')} ${k('C')}</td><td>up / down</td></tr>` : `<tr><td>${k('C')}</td><td>crouch (hold) — for tight spaces</td></tr>`}
         <tr><td>${k('F')}</td><td>walk ↔ fly</td></tr>
         <tr><td>${k('N')}</td><td>no-clip</td></tr>
         <tr><td>${k('R')}</td><td>back to the start point</td></tr>
@@ -947,7 +948,8 @@ class App {
         <tr><td>Mouse</td><td>Look — click the view to capture the mouse, <kbd>Esc</kbd> to release. Dragging also works.</td></tr>
         <tr><td>${k('Space')}</td><td>Jump · fly up</td></tr>
         <tr><td>${k('F')}</td><td>Toggle fly mode</td></tr>
-        <tr><td>${k('C')} / ${k('Q')} · ${k('E')}</td><td>Fly down · up</td></tr>
+        <tr><td>${k('C')}</td><td>Walking: crouch (hold) for tight spaces, at half speed · flying: down</td></tr>
+        <tr><td>${k('Q')} · ${k('E')}</td><td>Fly down · up</td></tr>
         <tr><td>${k('Shift')}</td><td>Run · while flying: faster and through walls</td></tr>
         <tr><td>Wheel · ${k('+')} ${k('-')}</td><td>Change speed</td></tr>
         <tr><td>${k('N')}</td><td>No-clip (fly through walls)</td></tr>
@@ -2403,7 +2405,20 @@ class App {
     const intent = this.input.moveIntent();
     const flying = this.mode.fly || this.mode.noclip;
     let speed = (flying ? settings.flySpeed : settings.walkSpeed) * this.speedMult * this.personScale;
-    if (intent.sprint) speed *= settings.sprintMult;
+    // crouch (hold C while walking): a lower eye and a shorter body for tight spaces; stand up only where there is room
+    const s = this.personScale, p = this.player;
+    const standH = Math.max(1.8, settings.eyeHeight + 0.1) * s;
+    const crouchEye = Math.min(settings.crouchEye ?? 0.8, settings.eyeHeight);
+    const crouchH = Math.max(p.radius * 2 + 0.05 * s, (crouchEye + 0.15) * s);
+    if (!flying && intent.crouch) this.crouched = true;
+    else if (this.crouched) {
+      if (flying || !settings.collisions || !this.collider) this.crouched = false;
+      else if (p.isClear(this.collider, p.feet, crouchH - p.radius, standH)) this.crouched = false; // room above the head to stand
+    }
+    p.height = this.crouched ? crouchH : standH;
+    this.crouchK = (this.crouchK || 0) + ((this.crouched ? 1 : 0) - (this.crouchK || 0)) * (1 - Math.exp(-dt * 14));
+    if (this.crouched) speed *= 0.5;
+    else if (intent.sprint) speed *= settings.sprintMult;
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
     const move = new THREE.Vector3();
@@ -2432,7 +2447,7 @@ class App {
     // sub-step so fast movement doesn't tunnel through thin walls
     const steps = Math.min(12, Math.max(2, Math.ceil(move.length() / (this.player.radius * 0.5))));
     const sub = move.clone().divideScalar(steps);
-    const jump = this._jump && !flying; this._jump = false;
+    const jump = this._jump && !flying && !this.crouched; this._jump = false;
     for (let i = 0; i < steps; i++) {
       this.player.step(dt / steps, sub, {
         collider, fly: flying, noclip: this.mode.noclip || (flying && intent.sprint), groundY, // flying + Shift: through walls
@@ -2443,7 +2458,8 @@ class App {
     if (this.groundY != null && this.player.feet.y < this.groundY - 200) { this.toast('Fell out of the world — respawning'); this.respawn(); }
 
     // smooth the eye over steps
-    const targetEye = this.player.feet.y + this.eyeHeight;
+    const eye = this.eyeHeight + (crouchEye * s - this.eyeHeight) * this.crouchK; // eases down / up
+    const targetEye = this.player.feet.y + eye;
     if (this.eyeY == null || flying || Math.abs(targetEye - this.eyeY) > 0.6) this.eyeY = targetEye;
     else this.eyeY += (targetEye - this.eyeY) * (1 - Math.exp(-dt * 18));
     cam.position.set(this.player.feet.x, this.eyeY, this.player.feet.z);
