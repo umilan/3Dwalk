@@ -1,6 +1,7 @@
 // 3Dwalk — app wiring: loading, walking, UI.
 import * as THREE from 'three';
 import { orientedBox } from './obb.js';
+import { colorPicker } from './colorpicker.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Viewer, ENV_NAMES } from './viewer.js';
 import { Input } from './input.js';
@@ -1080,7 +1081,7 @@ class App {
     const col = same && info.color ? (looks[0].color || info.color) : null;
     return `<div class="row"><label for="sel-look" title="How the selected layers are drawn (everything inside them follows)">Look</label>
         <select id="sel-look">${same ? '' : '<option value="" selected disabled>Mixed</option>'}${opts}</select></div>
-      ${col ? `<div class="subgroup"><div class="row"><label for="sel-look-color">Colour</label><input id="sel-look-color" type="color" value="${col}" data-default="${info.color}" aria-label="Look colour"></div></div>` : ''}`;
+      ${col ? `<div class="subgroup"><div class="row"><label>Colour</label></div><div id="sel-look-color" data-value="${col}" data-default="${info.color}"></div></div>` : ''}`;
   }
 
   bindLookRows(el, sel) {
@@ -1101,11 +1102,9 @@ class App {
     const lk = el.querySelector('#sel-look');
     if (!lk) return;
     lk.onchange = () => { set(lk.value, null); this.renderSelection(); };
+    // colour: picker right in the panel (updates live while dragging)
     const c = el.querySelector('#sel-look-color');
-    if (c) {
-      c.oninput = () => set(lk.value, c.value);
-      c.onchange = () => this.renderSelection();
-    }
+    if (c) colorPicker(c, { value: c.dataset.value, def: c.dataset.default, label: 'Look colour', onInput: (hex) => set(lk.value, hex) });
   }
 
   modelStats(e) {
