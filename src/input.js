@@ -50,6 +50,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', 'toggleSelVisible');
         return;
       }
+      // Cmd+F (Ctrl+F): jump to the layer search (instead of the browser's find) — works even while typing
+      if (e.code === 'KeyF' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', 'findLayer');
+        return;
+      }
       // Cmd+A (Ctrl+A): select all layers on the level of the selection (not the page text)
       if (e.code === 'KeyA' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping(e)) {
         e.preventDefault();

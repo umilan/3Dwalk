@@ -885,6 +885,7 @@ class App {
         <tr><td>${k('Alt')}+${k('L')}</td><td>Collapse the selected folder (nothing selected or not open: collapse all layers)</td></tr>
         <tr><td>${k('Alt')}+${k('Shift')}+${k('L')}</td><td>Expand all layers</td></tr>
         <tr><td>${k('Shift')}+${k('A')}</td><td>Isolate the selection (again: show everything)</td></tr>
+        <tr><td>${k('⌘')}+${k('F')}</td><td>Search layers (Esc closes the search)</td></tr>
         <tr><td>${k('⌘')}+${k('Shift')}+${k('H')}</td><td>Hide / show the selected object</td></tr>
         <tr><td>Click (walking)</td><td>Select object at crosshair</td></tr>
         <tr><td>${k('A')}</td><td>Select mode only: fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left.</td></tr>
@@ -1620,6 +1621,7 @@ class App {
           else if (this.tree.isolated) this.tree.isolateUp();
           break;
         case 'deleteKey': this.deleteSelected(); break;
+        case 'findLayer': this.setLeft(true, 'layers'); this.tree.openSearch(true); break;
         case 'selectAllLayers':
           if (this.mode.orbit) { const n = this.tree.selectAllSiblings(); if (n) { this.setLeft(true, 'layers'); this.toast(`${n} layers selected`, '', 900); } }
           break;

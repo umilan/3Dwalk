@@ -35,9 +35,9 @@ export class TreePanel {
     this.anchor = null;     // start of a Shift+click range
     this.query = '';
     el.innerHTML = `
-      <div class="tree-tools">
-        <input type="search" placeholder="Search objects…" aria-label="Search objects">
-        <button class="icon-btn sm" data-a="expand"></button>
+      <div class="tree-tools" hidden>
+        <input type="search" placeholder="Search layers…" aria-label="Search layers">
+        <button class="icon-btn sm" data-a="searchClose" title="Close search (Esc)" aria-label="Close search"></button>
       </div>
       <div class="tree-iso" hidden></div>
       <div class="tree" role="tree"></div>`;
@@ -50,11 +50,24 @@ export class TreePanel {
     this.filter = parseFilter(settings.layersFilter);
     const head = el.closest('aside')?.querySelector('.side-subhead');
     if (head) {
-      head.innerHTML = `<span>Layers</span><button class="icon-btn sm layer-filter-btn" aria-haspopup="true" aria-expanded="false" title="Filter layers…">${icon('filter')}<span class="filter-count"></span></button>`;
+      // header row: title · search · expand/collapse · filter
+      head.innerHTML = `<span>Layers</span><div class="layer-head-btns">
+        <button class="icon-btn sm" data-a="search" aria-expanded="false" title="Search layers (${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'}F)">${icon('search')}</button>
+        <button class="icon-btn sm" data-a="expand"></button>
+        <button class="icon-btn sm layer-filter-btn" aria-haspopup="true" aria-expanded="false" title="Filter layers…">${icon('filter')}<span class="filter-count"></span></button></div>`;
       this.filterBtn = head.querySelector('.layer-filter-btn');
       this.filterBtn.onclick = (ev) => { ev.stopPropagation(); this.showFilterMenu(!this.filterMenu); };
     }
     this.search = el.querySelector('input');
+    this.searchRow = el.querySelector('.tree-tools');
+    this.searchBtn = head?.querySelector('[data-a="search"]');
+    if (this.searchBtn) this.searchBtn.onclick = () => this.openSearch(this.searchRow.hidden);
+    const close = el.querySelector('[data-a="searchClose"]');
+    close.innerHTML = icon('close');
+    close.onclick = () => this.openSearch(false);
+    this.search.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); this.openSearch(false); }
+    });
     // Isolated (Shift+A): the tree shows only the isolated layers, with a ".." row on top to go up a level
     this.isoBar = el.querySelector('.tree-iso');
     this.isoBar.addEventListener('click', (ev) => {
@@ -63,7 +76,7 @@ export class TreePanel {
     });
     this.search.addEventListener('input', () => { this.query = this.search.value.trim().toLowerCase(); this.render(); });
     // Expand the top levels, or (when something is open) collapse everything
-    this.expandBtn = el.querySelector('[data-a="expand"]');
+    this.expandBtn = (head || el).querySelector('[data-a="expand"]');
     this.expandBtn.onclick = () => {
       if (this.anyOpen) this.expanded = new WeakSet();
       else {
@@ -335,6 +348,16 @@ export class TreePanel {
     let n = 0;
     for (const m of this.matching()) if (isAncestor(o, m)) n++;
     return n;
+  }
+
+  /** Show the search row and focus it (Cmd/Ctrl+F or the magnifier), or hide it and clear the search. */
+  openSearch(open = true) {
+    this.searchRow.hidden = !open;
+    this.searchBtn?.classList.toggle('active', open);
+    this.searchBtn?.setAttribute('aria-expanded', String(open));
+    if (open) { this.search.focus(); this.search.select(); return; }
+    this.search.blur();
+    if (this.search.value) { this.search.value = ''; this.query = ''; this.render(); }
   }
 
   /** null = All; otherwise a Set of kinds. Keeps the folders holding them open. */
