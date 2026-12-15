@@ -102,17 +102,6 @@ body.panels-active :is(#map-ctrls, .side-toggle) { opacity: var(--panel-hover, 0
 #map-ctrls [data-id="pegman"].on { background: var(--accent-soft); }
 
 /* ---------- HUD ---------- */
-#hud-top-left {
-  position: absolute; top: calc(8px + var(--safe-top)); left: calc(8px + var(--safe-left));
-  display: flex; gap: 8px; z-index: 10; pointer-events: none;
-}
-.chip {
-  display: inline-block; padding: 4px 8px;
-  background: var(--surface); border: var(--border); border-radius: var(--radius);
-  font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
-}
-#mode-chip { color: var(--warn); }
-
 #crosshair {
   position: absolute; left: 50%; top: 50%; width: 16px; height: 16px;
   margin: -8px 0 0 -8px; pointer-events: none; z-index: 5;
@@ -382,7 +371,6 @@ body.touch .hint { bottom: calc(200px + var(--safe-bottom)); }
 /* On phones the bottom belongs to the thumbs: tool bar goes to the top */
 body.touch #toolbar { top: calc(8px + var(--safe-top)); bottom: auto; }
 body.touch #toasts { top: calc(80px + var(--safe-top)); }
-body.touch #hud-top-left { top: calc(72px + var(--safe-top)); }
 
 /* Pegman (drag-to-walk figure) */
 #map-ctrls [data-id="pegman"] svg { width: 28px; height: 28px; }
@@ -464,13 +452,14 @@ body.space-pan.panning #viewport, body.space-pan.panning #viewport canvas { curs
 #design-scene input[type=range] { flex: 1; min-width: 0; width: auto; }
 #design-scene .val { min-width: 40px; }
 
-/* Current version, top centre */
-#version-tag {
+/* Status line, top centre: mode · speed · person scale · fps · version, plain text without backgrounds */
+#status-line {
   position: absolute; left: 50%; top: calc(4px + var(--safe-top)); transform: translateX(-50%);
   font-size: 11px; line-height: 16px; color: #999; opacity: 0.6; pointer-events: none; user-select: none; z-index: 15;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-body.touch #version-tag { top: calc(58px + var(--safe-top)); }
+#status-line .stat:not([hidden]) ~ .stat:not([hidden])::before { content: ' · '; }
+body.touch #status-line { top: calc(58px + var(--safe-top)); }
 
 /* Slider + number field; double-click either to reset to the default */
 .slider-field { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; justify-content: flex-end; }

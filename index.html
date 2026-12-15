@@ -43,12 +43,6 @@
     <div id="viewport"></div>
     <div id="crosshair" hidden></div>
 
-    <div id="hud-top-left">
-      <span id="mode-chip" class="chip" hidden>NO-CLIP</span>
-      <span id="speed-chip" class="chip" hidden></span>
-      <span id="person-chip" class="chip" hidden title="Pinch on the trackpad to change; R or reset in Settings"></span>
-      <span id="fps" class="chip" hidden></span>
-    </div>
 
     <div id="hint" class="hint" hidden></div>
 
@@ -91,7 +85,14 @@
     <div id="toolbar" role="toolbar" aria-label="Tools"></div>
     <div id="more-menu" class="menu" role="menu" hidden></div>
     <div id="map-ctrls" aria-label="View controls"></div>
-    <div id="version-tag" aria-hidden="true"></div>
+    <!-- Top centre: one plain line of status (mode, speed, person scale, fps) and the version -->
+    <div id="status-line">
+      <span id="mode-chip" class="stat" hidden>no-clip</span>
+      <span id="speed-chip" class="stat" hidden></span>
+      <span id="person-chip" class="stat" hidden></span>
+      <span id="fps" class="stat" hidden></span>
+      <span id="version-tag" class="stat" aria-hidden="true"></span>
+    </div>
   </main>
 
   <!-- Right: properties -->
