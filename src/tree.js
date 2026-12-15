@@ -160,7 +160,7 @@ export class TreePanel {
     const t = typeLabel(o);
     const [ti, tt] = typeIcon(o, kids.length > 0);
     const tico = `<span class="ticon ${ti}" title="${tt}">${icon(ti)}</span>`;
-    return `<div class="${cls.join(' ')}" data-id="${o.id}" style="padding-left:${depth * 16}px" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${kids.length}</span>` : ''}${eye}</div>`;
+    return `<div class="${cls.join(' ')}" data-id="${o.id}" style="padding-left:calc(${depth} * var(--tree-indent, 8px))" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${kids.length}</span>` : ''}${eye}</div>`;
   }
 
   setVisible(o, v) {

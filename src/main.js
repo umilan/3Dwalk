@@ -318,6 +318,9 @@ class App {
     this.initPanelResize();
     this.initPanelFade();
     this.initCollapsibleSections();
+    const indent = () => document.documentElement.style.setProperty('--tree-indent', `${settings.treeIndent ?? 8}px`);
+    onSettingChange((k) => { if (!k || k === 'treeIndent') indent(); });
+    indent();
     this.initPanelSwipe();
   }
 
@@ -709,6 +712,9 @@ class App {
       rows.push(slider('panelMin', 'Lowest opacity', 0, 100, 1, '%'));
       rows.push(slider('panelHover', 'Opacity on hover', 10, 100, 1, '%'));
     }
+    rows.push('<div class="section-title">Layers</div>');
+    rows.push(slider('treeIndent', 'Indent & spacing', 0, 32, 1, 'px'));
+    rows.push('<p class="muted">Indent per level, also the gap between chevron, icon and name.</p>');
     rows.push('<div class="section-title">Phones</div>');
     rows.push(check('gyro', 'Gyroscope look'));
     rows.push('<div class="section-title">Loading</div>');
