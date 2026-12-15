@@ -799,8 +799,36 @@ class App {
     $('#loading-text').textContent = text;
     const bar = $('#loading-bar');
     if (frac == null) { bar.classList.add('indeterminate'); bar.style.width = ''; } else { bar.classList.remove('indeterminate'); bar.style.width = `${Math.round(frac * 100)}%`; }
+    // Cancel stays on the card through every step of a load (and of a save)
+    if (this.loadJob || this._saving) $('#loading-foot').hidden = false;
+    if (this.loadJob && frac == null) $('#loading-pct').textContent = '';
   }
-  doneLoading() { $('#loading').hidden = true; }
+  doneLoading() { $('#loading').hidden = true; $('#loading-foot').hidden = true; }
+
+  /** A load that the progress card can cancel: { cancel, check() } (check throws once cancelled). */
+  startLoadJob() {
+    const job = { cancel: false };
+    job.check = () => { if (job.cancel) throw Object.assign(new Error('Cancelled'), { name: 'AbortError' }); };
+    this.loadJob = job;
+    $('#loading-pct').textContent = '';
+    $('#loading-cancel').onclick = () => {
+      job.cancel = true;
+      this.busy = false; // free at once: a new file can be opened; the old one is dropped when its reading ends
+      this.doneLoading();
+      this.toast('Loading cancelled', '', 1500);
+    };
+    return job;
+  }
+
+  /** Progress for a cancellable load: the card with Cancel (stops with AbortError once cancelled). */
+  loadProgress(job) {
+    return (t, p) => {
+      job.check();
+      this.progress(t, p);
+      $('#loading-foot').hidden = false;
+      $('#loading-pct').textContent = p == null ? '' : `${Math.floor(p * 100)} %`;
+    };
+  }
 
   updateHud() {
     // cursor state for the 3D view (see the cursor rules in app.css)
@@ -1471,19 +1499,21 @@ class App {
   async loadFiles(files, opts = {}) {
     if (this.busy) return false;
     this.busy = true;
+    const job = this.startLoadJob();
     try {
-      const results = await loadLocalFiles(files, this.viewer.renderer, (t, p) => this.progress(t, p));
+      const results = await loadLocalFiles(files, this.viewer.renderer, this.loadProgress(job));
+      job.check();
       const top = files[0].path.split('/');
       const name = results.length === 1 ? results[0].name : top.length > 1 ? top[0] : `${results.length} files`;
       const source = opts.source || { kind: 'files', id: newSourceId(), files, name };
-      return await this.addResults(results, name, { ...opts, source });
+      return await this.addResults(results, name, { ...opts, source, job });
     } catch (err) {
+      if (err?.name === 'AbortError' || job.cancel) return false;
       console.error(err);
       this.toast(err.message || String(err), 'error', 6000);
       return false;
     } finally {
-      this.busy = false;
-      this.doneLoading();
+      if (this.loadJob === job) { this.busy = false; this.doneLoading(); this.loadJob = null; }
     }
   }
 
@@ -1491,21 +1521,23 @@ class App {
     if (this.busy) return false;
     this.busy = true;
     let ok = false;
+    const job = this.startLoadJob();
     try {
       for (let i = 0; i < urls.length; i++) {
-        const results = await loadURL(urls[i], this.viewer.renderer, (t, p) => this.progress(t, p));
+        const results = await loadURL(urls[i], this.viewer.renderer, this.loadProgress(job));
+        job.check();
         const name = results[0]?.name || 'model';
         const source = opts.source || { kind: 'url', id: newSourceId(), url: new URL(urls[i], location.href).href, name };
-        ok = (await this.addResults(results, name, { ...opts, source, keep: opts.keep || i > 0 })) || ok;
+        ok = (await this.addResults(results, name, { ...opts, source, keep: opts.keep || i > 0, job })) || ok;
       }
       return ok;
     } catch (err) {
+      if (err?.name === 'AbortError' || job.cancel) return ok;
       console.error(err);
       this.toast(`Could not load: ${err.message || err}`, 'error', 7000);
       return ok;
     } finally {
-      this.busy = false;
-      this.doneLoading();
+      if (this.loadJob === job) { this.busy = false; this.doneLoading(); this.loadJob = null; }
     }
   }
 
@@ -1516,37 +1548,71 @@ class App {
   async addResults(results, name, opts = {}) {
     for (const r of results) if (r.error) this.toast(`${r.name}: ${r.error.message || r.error}`, 'error', 7000);
     if (!results.some((r) => r.object)) return false;
-    if (settings.replaceOnLoad && !opts.keep) { this.tree.select(null); this.models.clear(); }
+    opts.job?.check(); // cancelled while reading: drop it before anything changes
     this.progress('Preparing…', null);
     await nextFrame();
-    const entry = this.models.addEntry(results, name);
-    if (!entry) return false;
-    entry.source = opts.source || null;
-    const st = opts.state;
-    if (st) {
-      if (st.upAxis && st.upAxis !== entry.upAxis) { entry.upAxis = st.upAxis; this.models.applyOrientation(entry); }
-      if (st.mpu > 0) entry.mpu = st.mpu;
-      if (st.userScale > 0) entry.userScale = st.userScale;
-      if (st.visible === false) entry.wrapper.visible = false;
-      applyDeletedPaths(entry, st.deleted);
-      applyHiddenPaths(entry, st.hidden);
-      this.measure.restore(entry, st.measures);
-      restoreLooks(entry, st.looks);
+    opts.job?.check();
+    // replacing: the old models step aside (hidden, out of the list) until the new one is ready,
+    // so cancelling while it is prepared brings them back
+    let old = [];
+    if (settings.replaceOnLoad && !opts.keep && this.models.entries.length) {
+      this.tree.select(null);
+      old = this.models.entries.map((e) => ({ e, vis: e.wrapper.visible }));
+      for (const { e } of old) e.wrapper.visible = false;
+      this.models.entries = [];
+    }
+    const restoreOld = () => {
+      if (!old.length) return;
+      this.models.entries = [...old.map((o) => o.e), ...this.models.entries];
+      for (const { e, vis } of old) e.wrapper.visible = vis;
+      old = [];
       this.models.layout();
       this.models.emitChange();
+    };
+    let entry = null;
+    try {
+      entry = this.models.addEntry(results, name);
+      if (!entry) { restoreOld(); return false; }
+      entry.source = opts.source || null;
+      const st = opts.state;
+      if (st) {
+        if (st.upAxis && st.upAxis !== entry.upAxis) { entry.upAxis = st.upAxis; this.models.applyOrientation(entry); }
+        if (st.mpu > 0) entry.mpu = st.mpu;
+        if (st.userScale > 0) entry.userScale = st.userScale;
+        if (st.visible === false) entry.wrapper.visible = false;
+        applyDeletedPaths(entry, st.deleted);
+        applyHiddenPaths(entry, st.hidden);
+        this.measure.restore(entry, st.measures);
+        restoreLooks(entry, st.looks);
+        this.models.layout();
+        this.models.emitChange();
+      }
+      await this.rebuildCollider(true);
+      clearTimeout(this._colTimer);
+      if (opts.job?.cancel) { // cancelled while preparing: drop the new model, the old ones come back
+        this.models.remove(entry);
+        restoreOld();
+        await this.rebuildCollider(false);
+        this.updateHud();
+        return false;
+      }
+      for (const { e } of old) { this.models.entries.push(e); this.models.remove(e); } // replaced for good
+      old = [];
+      this.respawn(entry);
+      // start in select mode (the 3D view, framed on the model); drag the pegman or press Shift+2 to walk
+      if (!opts.quiet) this.enterSelectMode(true);
+      this.session.changed();
+      if (opts.quiet) { this.updateHud(); return true; }
+      const d = entry.detected;
+      this.toast(`Units: 1 unit = ${unitLabel(d.mpu)} — ${d.source}`, d.confidence === 'low' || d.method === 'corrected' ? 'warn' : '', d.method === 'corrected' ? 9000 : 6000);
+      if (entry.decimated) this.toast(`Large point cloud: showing ${entry.stats.points.toLocaleString()} of ${entry.totalPoints.toLocaleString()} points (see Settings)`, 'warn', 6000);
+      this.updateHud();
+      return true;
+    } catch (err) {
+      if (entry && this.models.entries.includes(entry)) this.models.remove(entry);
+      restoreOld(); // a failed load leaves the old models as they were
+      throw err;
     }
-    await this.rebuildCollider(true);
-    clearTimeout(this._colTimer);
-    this.respawn(entry);
-    // start in select mode (the 3D view, framed on the model); drag the pegman or press Shift+2 to walk
-    if (!opts.quiet) this.enterSelectMode(true);
-    this.session.changed();
-    if (opts.quiet) { this.updateHud(); return true; }
-    const d = entry.detected;
-    this.toast(`Units: 1 unit = ${unitLabel(d.mpu)} — ${d.source}`, d.confidence === 'low' || d.method === 'corrected' ? 'warn' : '', d.method === 'corrected' ? 9000 : 6000);
-    if (entry.decimated) this.toast(`Large point cloud: showing ${entry.stats.points.toLocaleString()} of ${entry.totalPoints.toLocaleString()} points (see Settings)`, 'warn', 6000);
-    this.updateHud();
-    return true;
   }
 
   async loadDemo(opts = {}) {
