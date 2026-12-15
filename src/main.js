@@ -362,13 +362,18 @@ class App {
   initPanelFade() {
     const panels = [$('#left-panel'), $('#right-panel')];
     const root = document.documentElement.style;
-    let alpha = 75, hover = new Set(), idleSince = performance.now();
-    const set = (a) => root.setProperty('--panel-alpha', (a / 100).toFixed(2));
+    let alpha = settings.panelIdle, hover = new Set(), idleSince = performance.now();
+    const set = (a) => root.setProperty('--panel-alpha', (a / 100).toFixed(3));
+    const restart = () => { alpha = settings.panelIdle; set(alpha); idleSince = performance.now(); };
+    const apply = () => {
+      document.body.classList.toggle('no-panel-dim', !settings.panelDim);
+      root.setProperty('--panel-hover', (settings.panelHover / 100).toFixed(2));
+    };
     const update = () => {
       const active = hover.size > 0 || panels.some((p) => p.contains(document.activeElement));
       if (active === document.body.classList.contains('panels-active')) return;
       document.body.classList.toggle('panels-active', active);
-      if (!active) { alpha = 75; set(alpha); idleSince = performance.now(); }
+      if (!active) restart();
     };
     for (const p of panels) {
       p.addEventListener('pointerenter', () => { hover.add(p); update(); });
@@ -376,11 +381,16 @@ class App {
       p.addEventListener('focusin', update);
       p.addEventListener('focusout', () => setTimeout(update));
     }
-    set(alpha);
+    onSettingChange((k) => {
+      if (!k || k.startsWith('panel')) { apply(); if (!k || k === 'panelIdle' || k === 'panelDim') restart(); }
+    });
+    apply(); set(alpha);
     setInterval(() => {
-      if (document.body.classList.contains('panels-active') || alpha <= 10) return;
-      if (performance.now() - idleSince < 3000) return; // stay at 75 % for 3 s first
-      set(--alpha);
+      const min = Math.min(settings.panelMin, settings.panelIdle);
+      if (!settings.panelDim || document.body.classList.contains('panels-active') || alpha <= min) return;
+      if (performance.now() - idleSince < settings.panelDelay * 1000) return; // hold before fading
+      alpha = Math.max(min, alpha - settings.panelFadeRate);
+      set(alpha);
     }, 1000);
   }
 
@@ -636,6 +646,15 @@ class App {
     this.settingFmts = fmts;
     // walking settings (speed, run, eye/jump height, person scale, look, physics) live in the Walk tab
     rows.push(`<p class="muted">Walking settings (speed, eye and jump height, person scale, look, gravity, collisions) are in the <b>Walk</b> tab, shown while you walk or fly.</p>`);
+    rows.push('<div class="section-title">Panels</div>');
+    rows.push(check('panelDim', 'Dim panels when not in use'));
+    if (settings.panelDim) {
+      rows.push(slider('panelIdle', 'Opacity when idle', 10, 100, 1, '%'));
+      rows.push(slider('panelDelay', 'Fade starts after', 0, 30, 1, 's'));
+      rows.push(slider('panelFadeRate', 'Fade speed', 0, 10, 0.5, '%/s'));
+      rows.push(slider('panelMin', 'Lowest opacity', 0, 100, 1, '%'));
+      rows.push(slider('panelHover', 'Opacity on hover', 10, 100, 1, '%'));
+    }
     rows.push('<div class="section-title">Phones</div>');
     rows.push(check('gyro', 'Gyroscope look'));
     rows.push('<div class="section-title">Loading</div>');
@@ -659,6 +678,7 @@ class App {
         }
         if (key === 'gyro' && !v) this.disableGyro();
         setSetting(key, v);
+        if (key === 'panelDim') this.renderSettings();
       });
     });
     $('#reset-settings').onclick = () => { resetSettings(); this.renderSettings(); this.toast('Settings reset'); };

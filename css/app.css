@@ -181,11 +181,11 @@ button { font: inherit; color: inherit; }
    (set from JS). The blur stays on all the time so nothing snaps; only background and opacity animate.
    Hovering / focusing either panel (or resizing) brings both back to 90 % quickly. */
 .side { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
-body:not(.panels-active):not(.resizing) .side {
+body:not(.panels-active):not(.resizing):not(.no-panel-dim) .side {
   background: rgb(27 31 38 / 0.6);
   opacity: var(--panel-alpha, 0.75);
 }
-body.panels-active .side, body.resizing .side { opacity: 0.9; transition: background-color .15s ease, opacity .15s ease, transform .18s ease; }
+body.panels-active .side, body.resizing .side { opacity: var(--panel-hover, 0.9); transition: background-color .15s ease, opacity .15s ease, transform .18s ease; }
 .side { position: relative; }
 /* touch: panels swipe off toward their edge; vertical scrolling stays native */
 body.touch .side { touch-action: pan-y; }
@@ -507,3 +507,6 @@ body.touch .tnode .teye { display: inline-flex; }
 .row .val { font-size: inherit; color: var(--text-dim); white-space: nowrap; }
 .row > label .muted { font-size: 12px; margin-left: 4px; }
 .sel-name { font-size: 14px; }
+
+/* Panel dimming switched off in Settings: plain solid panels */
+body.no-panel-dim .side { opacity: 1 !important; background: var(--surface-solid) !important; }

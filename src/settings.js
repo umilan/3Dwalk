@@ -32,6 +32,12 @@ export const DEFAULTS = {
   leftPanel: true,
   rightPanel: true,
   bgColor: '',
+  panelDim: true,        // side panels see-through and slowly fading while not in use
+  panelIdle: 75,         // % opacity right after leaving a panel
+  panelMin: 10,          // % opacity the fade stops at
+  panelDelay: 3,         // s before the fade starts
+  panelFadeRate: 1,      // % per second
+  panelHover: 90,        // % opacity while hovered / focused
   fov: 70,
   leftWidth: 256,
   rightWidth: 296,
