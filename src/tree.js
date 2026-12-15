@@ -39,6 +39,7 @@ export class TreePanel {
         <input type="search" placeholder="Search layers…" aria-label="Search layers">
         <button class="icon-btn sm" data-a="searchClose" title="Close search (Esc)" aria-label="Close search"></button>
       </div>
+      <div class="search-count" aria-live="polite" hidden></div>
       <div class="tree-iso" hidden></div>
       <div class="tree" role="tree"></div>`;
     this.list = el.querySelector('.tree');
@@ -60,6 +61,7 @@ export class TreePanel {
     }
     this.search = el.querySelector('input');
     this.searchRow = el.querySelector('.tree-tools');
+    this.searchCount = el.querySelector('.search-count');
     this.searchBtn = head?.querySelector('[data-a="search"]');
     if (this.searchBtn) this.searchBtn.onclick = () => this.openSearch(this.searchRow.hidden);
     const close = el.querySelector('[data-a="searchClose"]');
@@ -189,6 +191,7 @@ export class TreePanel {
     this.rowOrder = [];
     const out = [];
     const entries = this.app.models.entries;
+    this.showSearchCount(null); // set again below while searching
     if (!entries.length) { this.isolated = null; this.renderIsoBar(null); this.list.innerHTML = '<div class="empty">No model loaded.</div>'; return; }
     this.autoExpanded ||= new WeakSet();
     for (const e of entries) if (!this.autoExpanded.has(e)) { this.autoExpanded.add(e); this.autoExpand(e); }
@@ -200,13 +203,15 @@ export class TreePanel {
       return;
     }
     if (this.query) {
+      // every match is counted; the first 500 are listed
       let count = 0;
       for (const e of entries) {
         e.inner.traverse((o) => {
-          if (count > 500 || o === e.inner || o.userData.measurePart || o.userData.lookPart || (keep && !keep.has(o))) return;
-          if ((o.name || '').toLowerCase().includes(this.query)) { out.push(this.row(o, 0, true)); count++; }
+          if (o === e.inner || o.userData.measurePart || o.userData.lookPart || (keep && !keep.has(o))) return;
+          if ((o.name || '').toLowerCase().includes(this.query)) { if (count < 500) out.push(this.row(o, 0, true)); count++; }
         });
       }
+      this.showSearchCount(count);
       this.list.innerHTML = out.join('') || '<div class="empty">No matches.</div>';
       return;
     }
@@ -350,9 +355,20 @@ export class TreePanel {
     return n;
   }
 
+  /** "12 matches" under the search field (hidden without a search). */
+  showSearchCount(n) {
+    const c = this.searchCount;
+    if (!c) return;
+    c.hidden = n == null || this.searchRow.hidden;
+    if (n == null) return;
+    c.textContent = n ? `${n.toLocaleString()} ${n === 1 ? 'match' : 'matches'}${n > 500 ? ' · first 500 shown' : ''}${this.filter ? ' (filtered)' : ''}` : 'No matches';
+    c.classList.toggle('none', !n);
+  }
+
   /** Show the search row and focus it (Cmd/Ctrl+F or the magnifier), or hide it and clear the search. */
   openSearch(open = true) {
     this.searchRow.hidden = !open;
+    if (!open) this.searchCount.hidden = true;
     this.searchBtn?.classList.toggle('active', open);
     this.searchBtn?.setAttribute('aria-expanded', String(open));
     if (open) { this.search.focus(); this.search.select(); return; }

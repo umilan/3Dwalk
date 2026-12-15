@@ -315,6 +315,10 @@ input[type="number"] { width: 96px; }
 /* Tree: the search row stays hidden until opened (magnifier in the Layers header, or Cmd/Ctrl+F) */
 .tree-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding-right: 8px; }
 .tree-tools[hidden] { display: none; }
+.tree-tools:has(+ .search-count:not([hidden])) { margin-bottom: 4px; }
+.search-count { margin: 0 0 8px 8px; font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.search-count[hidden] { display: none; }
+.search-count.none { color: var(--warn, #e0a050); }
 .tree-tools input { flex: 1; min-width: 0; }
 .tree-tools input::-webkit-search-cancel-button { display: none; } /* the × next to it closes and clears */
 .tree-tools .icon-btn, .layer-head-btns .icon-btn { width: 24px; height: 24px; border-radius: 4px; color: var(--text-dim); }
