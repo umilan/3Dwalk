@@ -2,6 +2,12 @@
 import * as THREE from 'three';
 import { orientedBox } from './obb.js';
 import { colorPicker } from './colorpicker.js';
+
+// Material switch: the looks of each kind (the first is picked when the kind is chosen); the rest sit under "…"
+const LOOK_CATS = { solid: ['solid', 'unlit', 'clay'], texture: ['original', 'uv', 'vcolor'], shader: ['matcap', 'rim', 'toon', 'xray'] };
+const LOOK_SHORT = { solid: 'Lit', unlit: 'Flat', clay: 'Clay', original: 'Original', uv: 'UV grid', vcolor: 'Vertex', matcap: 'Matcap', rim: 'Rim', toon: 'Toon', xray: 'X-ray' };
+const LOOK_CAT_OF = Object.fromEntries(Object.entries(LOOK_CATS).flatMap(([c, ids]) => ids.map((id) => [id, c])));
+const lookCategory = (mode) => LOOK_CAT_OF[mode] || 'more';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Viewer, ENV_NAMES } from './viewer.js';
 import { Input } from './input.js';
@@ -1078,7 +1084,8 @@ class App {
       ${meshes ? `<div class="row"><label>Meshes</label><span class="val">${meshes.toLocaleString()} · ${Math.round(tris).toLocaleString()} tris</span></div>` : ''}
       ${pts ? `<div class="row"><label>Points</label><span class="val">${pts.toLocaleString()}</span></div>` : ''}
       <div class="row"><label for="sel-vis">Visible</label><input id="sel-vis" type="checkbox" title="⌘+Shift+H" ${sel.every((x) => x.visible) ? 'checked' : ''}></div>
-      ${allMeas ? '' : this.lookRows(sel)}
+      ${allMeas ? '' : `<div class="divider"></div><div class="section-title">Material</div>${this.lookRows(sel)}`}
+      <div class="divider"></div><div class="section-title">Actions</div>
       <div class="btn-row">
         <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>
         <div class="btn-group" role="group" aria-label="Visibility">
@@ -1097,18 +1104,31 @@ class App {
     el.querySelector('[data-s="showall"]').onclick = () => this.tree.showAll();
   }
 
-  /** Selection → Look: how the selected layers are drawn, with a colour for looks that use one. */
+  /**
+   * Material section: how the selected layers are drawn. A switch of kinds (Solid · Texture · Shader · …),
+   * the kind's own options below it (a smaller switch, and the colour for looks that use one).
+   */
   lookRows(sel) {
     const looks = sel.map((o) => effectiveLook(o));
     const same = looks.every((l) => l.mode === looks[0].mode);
     const cur = same ? looks[0].mode : '';
+    const cat = cur ? lookCategory(cur) : '';
     const info = lookInfo(cur);
-    const opts = LOOKS.map((g) => `<optgroup label="${g.group}">${g.items.map((i) =>
-      `<option value="${i.id}" ${i.id === cur ? 'selected' : ''} ${i.soon ? 'disabled' : ''}>${i.label}${i.soon ? ' — not yet' : ''}</option>`).join('')}</optgroup>`).join('');
+    const seg = (cls, items, active, attr) => `<div class="segmented ${cls}" role="radiogroup">${items.map(([id, label, title]) =>
+      `<button type="button" role="radio" aria-checked="${id === active}" class="${id === active ? 'active' : ''}" ${attr}="${id}" title="${title || label}">${label}</button>`).join('')}</div>`;
+    const top = seg('look-cats', [
+      ['solid', 'Solid', 'One colour fill (lit, flat or clay)'],
+      ['texture', 'Texture', 'The model’s own materials and textures, or a UV / vertex-colour check'],
+      ['shader', 'Shader', 'Matcap, rim light, toon or x-ray'],
+      ['more', '…', 'More looks: wireframe, normals, face orientation…'],
+    ], cat, 'data-cat');
+    let sub = '';
+    if (!same) sub = '<p class="muted">Mixed — pick a kind to set it on all selected layers.</p>';
+    else if (LOOK_CATS[cat]) sub = seg('look-modes small', LOOK_CATS[cat].map((id) => [id, LOOK_SHORT[id], lookInfo(id).label]), cur, 'data-mode');
+    else if (cat === 'more') sub = `<div class="row"><label>Style</label><button type="button" class="btn small look-more-btn" title="Change the style">${esc(info.label)} …</button></div>`;
     const col = same && info.color ? (looks[0].color || info.color) : null;
-    return `<div class="row"><label for="sel-look" title="How the selected layers are drawn (everything inside them follows)">Look</label>
-        <select id="sel-look">${same ? '' : '<option value="" selected disabled>Mixed</option>'}${opts}</select></div>
-      ${col ? `<div class="subgroup"><div class="row"><label>Colour</label></div><div id="sel-look-color" data-value="${col}" data-default="${info.color}"></div></div>` : ''}`;
+    return `${top}${sub ? `<div class="subgroup look-sub">${sub}
+      ${col ? `<div class="row"><label>Colour</label></div><div id="sel-look-color" data-value="${col}" data-default="${info.color}"></div>` : ''}</div>` : ''}`;
   }
 
   bindLookRows(el, sel) {
@@ -1126,12 +1146,42 @@ class App {
       for (const e of entries) applyLooks(e);
       this.session.saveState();
     };
-    const lk = el.querySelector('#sel-look');
-    if (!lk) return;
-    lk.onchange = () => { set(lk.value, null); this.renderSelection(); };
+    const cats = el.querySelector('.look-cats');
+    if (!cats) return;
+    const cur = () => effectiveLook(sel[0]).mode;
+    const pick = (mode) => { set(mode, null); this.renderSelection(); };
+    cats.onclick = (e) => {
+      const b = e.target.closest('[data-cat]');
+      if (!b) return;
+      const c = b.dataset.cat;
+      if (c === 'more') { this.showLookMenu(b, pick); return; }
+      if (!b.classList.contains('active')) pick(LOOK_CATS[c][0]); // a new kind starts with its first look
+    };
+    el.querySelector('.look-modes')?.addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) pick(b.dataset.mode); });
+    el.querySelector('.look-more-btn')?.addEventListener('click', (e) => this.showLookMenu(e.currentTarget, pick));
     // colour: picker right in the panel (updates live while dragging)
     const c = el.querySelector('#sel-look-color');
-    if (c) colorPicker(c, { value: c.dataset.value, def: c.dataset.default, label: 'Look colour', onInput: (hex) => set(lk.value, hex) });
+    if (c) colorPicker(c, { value: c.dataset.value, def: c.dataset.default, label: 'Look colour', onInput: (hex) => set(cur(), hex) });
+  }
+
+  /** "…" menu of the Material switch: the looks that are not Solid, Texture or Shader (and the planned ones, disabled). */
+  showLookMenu(anchor, pick) {
+    document.querySelector('.look-menu')?.remove();
+    const cur = effectiveLook(this.tree.selected).mode;
+    const m = document.createElement('div');
+    m.className = 'menu look-menu'; m.setAttribute('role', 'menu');
+    m.innerHTML = LOOKS.filter((g) => g.items.some((i) => !LOOK_CAT_OF[i.id])).map((g) => `<div class="menu-head">${g.group}</div>${g.items.filter((i) => !LOOK_CAT_OF[i.id]).map((i) =>
+      `<button role="menuitemradio" aria-checked="${i.id === cur}" data-mode="${i.id}" ${i.soon ? 'disabled title="Not built yet"' : ''}><span class="mi-check">${i.id === cur ? icon('check') : ''}</span><span class="mi-label">${i.label}</span>${i.soon ? '<span class="mi-soon">soon</span>' : ''}</button>`).join('')}`).join('<div class="menu-sep"></div>');
+    document.body.appendChild(m);
+    const r = anchor.getBoundingClientRect();
+    m.style.top = `${Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8)}px`;
+    m.style.left = `${Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8))}px`;
+    const close = () => { m.remove(); document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', key, true); };
+    const away = (e) => { if (!m.contains(e.target)) close(); };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    document.addEventListener('pointerdown', away, true);
+    document.addEventListener('keydown', key, true);
+    m.onclick = (e) => { const b = e.target.closest('[data-mode]:not([disabled])'); if (b) { close(); pick(b.dataset.mode); } };
   }
 
   modelStats(e) {
