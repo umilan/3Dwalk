@@ -182,6 +182,8 @@ body.panels-active :is(#map-ctrls, .side-toggle) { opacity: var(--panel-hover, 0
 .bar { height: 8px; border-radius: 4px; background: var(--surface-hover); overflow: hidden; }
 #loading-bar { height: 100%; width: 0; background: var(--accent); transition: width 0.15s; }
 #loading-bar.indeterminate { width: 32%; animation: indet 1.2s infinite ease-in-out; }
+.loading-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.loading-foot[hidden] { display: none; }
 @keyframes indet { from { transform: translateX(-100%); } to { transform: translateX(320%); } }
 
 /* ---------- Toasts ---------- */

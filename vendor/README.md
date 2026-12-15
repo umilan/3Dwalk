@@ -12,7 +12,7 @@ To upgrade, `npm i three@x three-mesh-bvh@y laz-perf@z` somewhere else and copy 
 
 ## Exporters
 
-`three/addons/exporters/` — GLTF, OBJ, STL, PLY and USDZ exporters copied unchanged from three 0.187.0 (`examples/jsm/exporters`), used by Save as….
+`three/addons/exporters/` — GLTF, OBJ, STL, PLY and USDZ exporters copied unchanged from three 0.187.0 (`examples/jsm/exporters`), used by Save as…. One local patch in `USDZExporter.js` (marked `3Dwalk patch`): geometry files built beforehand in pieces (`options.geometryFiles`, a Map geometry → bytes) are used as they are, and `buildHeader` is exported — big meshes no longer overflow a single string.
 
 ## Local patches
 

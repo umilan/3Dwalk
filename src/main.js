@@ -53,7 +53,7 @@ import { MeasureTool } from './measure.js';
 import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks, setLookEntries, copyLook, copySource } from './looks.js';
 import { Pegman } from './pegman.js';
 import { Session, applyHiddenPaths, applyDeletedPaths, newSourceId } from './session.js';
-import { exportEntry, saveBlob, saveFormat } from './exporter.js';
+import { planSave, chooseFile, saveEntry, saveFormat } from './exporter.js';
 import { buildDemoHouse } from './demo.js';
 import { icon } from './icons.js';
 import { VERSION } from './version.js';
@@ -1881,27 +1881,43 @@ class App {
     this.toast(batch.length > 1 ? `${batch.length} layers back` : `${batch[0].o.name || 'Layer'} back`, '', 1200);
   }
 
-  /** ⌘S: save the edited model(s) as files, in the format each came in where possible. */
+  /**
+   * ⌘S: save the edited model as a file — the Save dialog first (a "-edited" name, never the original's),
+   * then the file is built in pieces with a % and Cancel. Several models: the one of the selection (else the first).
+   */
   async saveModels() {
     const es = this.models.entries;
     if (!es.length) { this.toast('Nothing to save — open a model first', '', 1500); return; }
     if (this._saving) return;
+    const e = (this.tree.selected && this.models.entryOf(this.tree.selected)) || es[0];
+    const plan = planSave(e);
     this._saving = true;
     try {
-      for (const e of es) {
-        this.progress(`Writing ${e.fileName || e.name}…`, null);
-        await nextFrame();
-        const { blob, name, ext, note } = await exportEntry(e);
-        this.doneLoading();
-        const ok = await saveBlob(blob, name, ext);
-        if (!ok) break;
-        const kb = blob.size / 1024;
-        this.toast(`Saved ${name} (${kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.ceil(kb)} kB`})${note ? ` — ${note}` : ''}${this.tree.isolated ? ' · only the isolated part was visible' : ''}`, '', note ? 4500 : 2500);
-      }
+      const target = await chooseFile(plan.name, plan.ext); // straight from the click: the browser shows its dialog only then
+      if (target === false) return; // cancelled in the dialog
+      const name = target?.handle?.name || plan.name;
+      const foot = $('#loading-foot'), pct = $('#loading-pct');
+      const show = (frac, text) => {
+        this.progress(text || `Saving ${name}…`, frac == null ? null : Math.min(1, frac));
+        pct.textContent = frac == null ? '' : `${Math.min(100, Math.floor(frac * 100))} %`;
+      };
+      show(0);
+      foot.hidden = false;
+      const { job, done } = saveEntry(e, plan, target, (f, t) => show(f, t ? `${t}` : null));
+      $('#loading-cancel').onclick = () => { job.cancel = true; $('#loading-text').textContent = 'Cancelling…'; };
+      const { bytes } = await done;
+      const mb = bytes / 1048576;
+      const more = es.length > 1 ? ` · ${es.length} models are open: select a layer of another one to save it` : '';
+      this.toast(`Saved ${name} (${mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} kB`})${plan.note ? ` — ${plan.note}` : ''}${this.tree.isolated ? ' · only the isolated part was visible' : ''}${target ? '' : ' · downloaded (this browser has no Save dialog)'}${more}`, '', plan.note || more ? 5000 : 2500);
     } catch (err) {
-      console.error(err);
-      this.toast(`Could not save: ${err.message || err}`, 'error', 5000);
+      if (err?.name === 'AbortError') this.toast('Saving cancelled — nothing was written', '', 2000);
+      else {
+        console.error(err);
+        const big = err instanceof RangeError || /string length|allocation|memory/i.test(err.message || '');
+        this.toast(big ? `Could not save: the model is too big for the browser's memory in .${plan.ext} — try hiding parts first` : `Could not save: ${err.message || err}`, 'error', 6000);
+      }
     } finally {
+      $('#loading-foot').hidden = true;
       this.doneLoading();
       this._saving = false;
     }

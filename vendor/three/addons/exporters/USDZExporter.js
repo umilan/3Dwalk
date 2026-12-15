@@ -437,7 +437,7 @@ function imageToCanvas( image, flipY, maxTextureSize ) {
 
 const PRECISION = 7;
 
-function buildHeader( timeRange = null ) {
+export function buildHeader( timeRange = null ) {
 
 	const timeMetadata = timeRange
 		? `
@@ -597,8 +597,10 @@ function buildNode( object, parentNode, materials, usedNames, files, options ) {
 
 			if ( ! ( geometryFileName in files ) ) {
 
-				const meshObject = buildMeshObject( geometry );
-				files[ geometryFileName ] = strToU8(
+				// 3Dwalk patch: geometry files built beforehand in chunks (big meshes overflow a single string)
+				const prebuilt = options.geometryFiles && options.geometryFiles.get( geometry );
+				const meshObject = prebuilt ? null : buildMeshObject( geometry );
+				files[ geometryFileName ] = prebuilt || strToU8(
 					buildHeader() + '\n' + meshObject.toString()
 				);
 
