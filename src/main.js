@@ -1318,9 +1318,9 @@ class App {
 
   /** Something got selected (layers, keyboard…) while walking: selecting belongs to Select mode, so go back there. */
   onSelect() {
-    if (this.mode.orbit) return;
-    this.setTool(null);
-    this.setMode('orbit');
+    if (!this.mode.orbit) { this.setTool(null); this.setMode('orbit'); }
+    // the selection's properties live on the Design tab: switch there from Settings / Help (panel stays as it is)
+    if (this.rightTab !== 'design') this.showRightTab('design');
   }
 
   toggleFly() {
