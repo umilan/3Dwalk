@@ -49,7 +49,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | walking / flying | the right panel shows a **Walk** tab: walk ↔ fly switch, no-clip, speed and run, eye height, jump height, person scale, collisions, virtual ground, look sensitivity, invert look and all walking shortcuts |
 | hold Space + drag (3D view) | pan, like Figma's hand tool (right-drag also pans) |
 | O | orbit overview |
-| panel icons (ends of the bottom bar) | show / hide the layers panel (left) and the properties panel (right) |
+| panel icons (bottom corners of the view, next to each panel) | show / hide the layers panel (left) and the properties panel (right) |
 | figure icon (top right) | drag onto the model to walk from that spot (or click it, then click the model) |
 | home / + / − / fit (top right) | reset view to everything visible · smooth zoom in / out (field of view while walking) · fit the selection, or everything (A) |
 | bottom bar | one tool at a time: select, walk, fly, measure · ⋯ menu for the panels |

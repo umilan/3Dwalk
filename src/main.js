@@ -82,18 +82,14 @@ class App {
   // ------------------------------------------------------------------ UI
   buildToolbar() {
     const tb = $('#toolbar');
-    // Bottom bar: left panel | one exclusive group (select · walk · fly · measure) | ⋯ menu | right panel
+    // Bottom bar: one exclusive group (select · walk · fly · measure) | ⋯ menu
     const items = [
-      ['panelL', 'panelLeft', 'Show / hide the layers panel (T)'],
-      ['sep'],
       ['pick', 'pick', 'Select (Shift+1) — 3D view from where you are: click objects, drag to orbit, Space/right-drag to pan'],
       ['walk', 'walk', 'Walk — WASD (Shift+2)', 'desk'],
       ['fly', 'fly', 'Fly (Shift+3, F)', 'desk'],
       ['measure', 'measure', 'Measure / rescale (M)'],
       ['sep'],
       ['more', 'more', 'More…'],
-      ['sep'],
-      ['panelR', 'panelRight', 'Show / hide the properties panel (P)'],
     ];
     const mk = (parent, id, ic, title) => {
       const b = document.createElement('button');
@@ -107,6 +103,13 @@ class App {
       if (id === 'sep') { const s = document.createElement('div'); s.className = 'sep'; tb.appendChild(s); continue; }
       if (only === 'desk' && isTouch) continue;
       mk(tb, id, ic, title);
+    }
+    // Panel toggles: floating next to each panel (bottom corners of the view; top corners on touch)
+    for (const [id, ic, title, side] of [['panelL', 'panelLeft', 'Show / hide the layers panel (T)', 'left'], ['panelR', 'panelRight', 'Show / hide the properties panel (P)', 'right']]) {
+      const w = document.createElement('div');
+      w.className = `side-toggle ${side}`;
+      $('#stage').appendChild(w);
+      mk(w, id, ic, title);
     }
     // Top-right view controls: home, zoom, fit to view, pegman
     const mc = $('#map-ctrls');
@@ -360,7 +363,8 @@ class App {
    * Hovering or focusing either panel makes both solid; leaving starts again from 75 %.
    */
   initPanelFade() {
-    const panels = [$('#left-panel'), $('#right-panel')];
+    // the side panels plus the floating controls next to them dim (and wake) together
+    const panels = [$('#left-panel'), $('#right-panel'), $('#map-ctrls'), ...document.querySelectorAll('.side-toggle')];
     const root = document.documentElement.style;
     let alpha = settings.panelIdle, hover = new Set(), idleSince = performance.now();
     const set = (a) => root.setProperty('--panel-alpha', (a / 100).toFixed(3));
@@ -577,7 +581,7 @@ class App {
   updateToolbarState() {
     // select · walk · fly · measure are one exclusive group; the plain 3D view counts as "select"
     const active = this.tool || (this.mode.orbit ? 'pick' : this.mode.fly ? 'fly' : 'walk');
-    for (const b of document.querySelectorAll('#toolbar .icon-btn, #map-ctrls .icon-btn')) {
+    for (const b of document.querySelectorAll('#toolbar .icon-btn, #map-ctrls .icon-btn, .side-toggle .icon-btn')) {
       const id = b.dataset.id;
       let on = false;
       if (['pick', 'walk', 'fly', 'measure'].includes(id)) on = active === id;
