@@ -339,7 +339,11 @@ input[type="number"] { width: 96px; }
 .tnode { display: flex; align-items: center; gap: var(--tree-gap, 8px); /* Settings → Layers → Gap */ height: 32px; padding-right: 8px; border-radius: var(--radius); cursor: pointer; white-space: nowrap; }
 .tnode:is(.gh, .gs) { border-radius: 0; }
 .tnode.gh { background: rgba(255, 255, 255, 0.035); }  /* the group of the hovered row */
-.tnode.gs { background: rgba(77, 163, 255, 0.07); }    /* the group of the selection */
+/* the group of the selection: dashed outline only, no fill (drawn by ::after so rows keep their size) */
+.tnode.gs { position: relative; }
+.tnode.gs::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: 1px dashed var(--gs-line, rgba(77, 163, 255, 0.45)); border-top: 0; border-bottom: 0; border-radius: inherit; }
+.tnode.gs.gs-top::after { border-top: 1px dashed var(--gs-line, rgba(77, 163, 255, 0.45)); }
+.tnode.gs.gs-bot::after { border-bottom: 1px dashed var(--gs-line, rgba(77, 163, 255, 0.45)); }
 .tnode.gc { background: rgba(77, 163, 255, 0.11); border-radius: 0; }  /* the children of a selected group */
 .tnode.selected.gc-head { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .tnode:is(.gh-top, .gs-top) { border-top-left-radius: var(--radius); border-top-right-radius: var(--radius); }
