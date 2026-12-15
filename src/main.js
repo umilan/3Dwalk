@@ -988,16 +988,19 @@ class App {
     const c = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
     let tris = 0, pts = 0, meshes = 0;
     for (const s of sel) s.traverse((x) => {
+      if (x.userData.measurePart) return;
       if (x.isMesh) { meshes++; const g = x.geometry; tris += (g.index ? g.index.count : g.attributes.position?.count || 0) / 3; }
       if (x.isPoints) pts += x.geometry.attributes.position.count;
     });
+    const meas = sel.filter((x) => x.userData.measure);
+    const allMeas = meas.length === sel.length;
     const name = o.userData.entry ? o.userData.entry.name : (o.name || o.type);
     const f = (v) => v.toFixed(2);
     el.innerHTML = `<div class="section-title">Selection</div>
       ${multi ? `<div class="row"><label>Layers</label><span class="val sel-name-val" title="${esc(sel.map((x) => x.name || x.type).join(', '))}">${sel.length} selected</span></div>`
-        : `<div class="row"><label>${o.userData.entry ? 'File' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>`}
-      <div class="row"><label title="Width × depth × height">Size</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>
-      <div class="row"><label title="Centre of the bounding box (x, y, z)">Centre</label><span class="val">${f(c.x)}, ${f(c.y)}, ${f(c.z)} m</span></div>
+        : `<div class="row"><label>${o.userData.entry ? 'File' : o.userData.measure ? 'Measurement' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>`}
+      ${allMeas ? `<div class="row"><label>Length</label><span class="val">${meas.map((m) => formatLen(this.measure.lengthOf(m))).join(' · ')}</span></div>` : `<div class="row"><label title="Width × depth × height">Size</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>
+      <div class="row"><label title="Centre of the bounding box (x, y, z)">Centre</label><span class="val">${f(c.x)}, ${f(c.y)}, ${f(c.z)} m</span></div>`}
       ${meshes ? `<div class="row"><label>Meshes</label><span class="val">${meshes.toLocaleString()} · ${Math.round(tris).toLocaleString()} tris</span></div>` : ''}
       ${pts ? `<div class="row"><label>Points</label><span class="val">${pts.toLocaleString()}</span></div>` : ''}
       <div class="row"><label for="sel-vis">Visible</label><input id="sel-vis" type="checkbox" title="⌘+Shift+H" ${sel.every((x) => x.visible) ? 'checked' : ''}></div>
@@ -1007,7 +1010,9 @@ class App {
           <button class="btn small" data-s="isolate" title="Show only the selection (Shift+A)">Isolate</button>
           <button class="btn small" data-s="showall" title="Show every layer">Show all</button>
         </div>
+        ${meas.length ? `<button class="btn small danger" data-s="delete" title="Delete ${meas.length > 1 ? 'the selected measurements' : 'this measurement'} (Delete)">Delete</button>` : ''}
       </div>`;
+    el.querySelector('[data-s="delete"]')?.addEventListener('click', () => this.deleteSelected());
     const vis = el.querySelector('#sel-vis');
     vis.indeterminate = multi && !sel.every((x) => x.visible) && sel.some((x) => x.visible);
     vis.onchange = (e) => this.tree.setVisible(sel, e.target.checked);
@@ -1354,6 +1359,18 @@ class App {
     if (this.rightTab !== 'design') this.showRightTab('design');
   }
 
+  /** Delete / Backspace: delete the selected measurements (model parts can only be hidden). */
+  deleteSelected() {
+    const sel = this.tree.selection;
+    const meas = sel.filter((o) => o.userData.measure);
+    if (!meas.length) { if (sel.length) this.toast('Only measurements can be deleted — hide parts with ⌘+Shift+H', '', 2000); return; }
+    this.tree.setSelection(sel.filter((o) => !o.userData.measure), null);
+    this.measure.remove(meas);
+    this.tree.render();
+    this.renderDesign();
+    this.toast(meas.length > 1 ? `${meas.length} measurements deleted` : 'Measurement deleted', '', 1000);
+  }
+
   toggleFly() {
     if (this.mode.orbit) this.setOrbit(false);
     this.mode.fly = !this.mode.fly;
@@ -1476,9 +1493,11 @@ class App {
         case 'selectTool': this.setTool(null); if (!this.mode.orbit) this.toast('Select: click an object', '', 1200); break;
         // Backspace: undo the last measure point / line; otherwise go up a level in the isolated tree
         case 'backspace':
-          if (this.tool === 'measure') this.measure.undo();
+          if (this.tool === 'measure' && (this.measure.points.length || this.measure.recent.length)) this.measure.undo();
+          else if (this.tree.selection.some((o) => o.userData.measure)) this.deleteSelected();
           else if (this.tree.isolated) this.tree.isolateUp();
           break;
+        case 'deleteKey': this.deleteSelected(); break;
         case 'selectAllLayers':
           if (this.mode.orbit) { const n = this.tree.selectAllSiblings(); if (n) { this.setLeft(true, 'layers'); this.toast(`${n} layers selected`, '', 900); } }
           break;

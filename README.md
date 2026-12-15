@@ -20,7 +20,7 @@ Walk through 3D models and point clouds in the browser — desktop and phone. Dr
   **Real-size check:** even when the file states a unit, the same clues are used to check it. Exporters often get it wrong by exactly ×10, ×100 or ×1000, e.g. a "metres" USDZ that is really in centimetres, which makes a house look 16 cm big. When the clues clearly disagree, the size is corrected by that factor and a warning says why. Reset scale returns to this corrected size.
 
   It shows what it detected and why, with a confidence label.
-- **Manual scale:** unit dropdown, extra scale factor, up-axis switch. The **measure tool** places as many dimension lines as you like (every two clicks make one; works while walking too, at the crosshair) and can rescale the model from the real length of the last line.
+- **Manual scale:** unit dropdown, extra scale factor, up-axis switch. The **measure tool** places as many dimension lines as you like (every two clicks make one; works while walking too, at the crosshair) and can rescale the model from the real length of the last line. Lines stay in the scene as layers, under the object the first point was on: select them (in Layers or by clicking the length label), hide them, or delete them with Delete / Backspace.
 - **Figma-style layout:** layers (object tree) on the left, properties on the right (Design: selected object and models · Settings · Help), tools in a bar at the bottom. On phones the panels slide over the view and the tool bar sits at the top.
 - **Object tree:** the model's hierarchy with show/hide, search, isolate, fly-to, and picking objects in the view. Hidden parts also stop colliding.
 - **Mobile:** joystick + drag look, Jump / Fly / Run buttons, optional gyroscope look, swipe a panel toward its edge to put it away, can be installed to the home screen (PWA manifest).
@@ -66,6 +66,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | A | select mode only (Select tool or 3D view): fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left |
 | trackpad pinch | while walking or flying: person scale, so you become a giant or an ant (eye height, body, step, jump and speed scale together) |
 | M | measure tool · Backspace removes the last point or line |
+| Delete · Backspace | delete the selected measurements |
 | G · ⌘+' (Ctrl+') | ground grid on/off |
 | ⌘+Shift+H (Ctrl+Shift+H) | hide / show the selected object |
 | Enter · Shift+Enter | select the first layer inside the selection · select its parent (like Figma) |

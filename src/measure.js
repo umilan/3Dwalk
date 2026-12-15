@@ -1,93 +1,143 @@
-// Two-point measuring tool with "set real length" rescaling.
+// Measure tool: every two clicks make a dimension line. Lines stay in the scene as layers
+// (placed under the object the first point was on), can be selected, hidden and deleted,
+// and the last one can rescale the model to a typed real length.
 import * as THREE from 'three';
 import { formatLen } from './scale.js';
+
+/** Round dot texture for the end points (drawn at a fixed size on screen). */
+function dotTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 8; g.strokeStyle = '#1b1f26'; g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const COLOR = 0xffcc33;
 
 export class MeasureTool {
   constructor(app) {
     this.app = app;
     this.active = false;
-    this.points = [];   // {point: Vector3, object}
-    this.group = new THREE.Group();
+    this.points = [];   // the first point of a line being placed: {point: Vector3, object}
+    this.items = [];    // every dimension line in the scene (THREE.Group with userData.measure)
+    this.recent = [];   // lines made since the tool was switched on (Undo, Rescale)
+    this.count = 0;
+    this.group = new THREE.Group(); // the pending first point
     this.group.renderOrder = 998;
     app.viewer.helpers.add(this.group);
     this.box = document.getElementById('measure-box');
-    this.segments = []; // finished dimension lines: [a, b]
-    this.labels = [];
-    this.markerMat = new THREE.MeshBasicMaterial({ color: 0xffcc33, depthTest: false });
-    this.lineMat = new THREE.LineBasicMaterial({ color: 0xffcc33, depthTest: false });
+    this.dot = dotTexture();
+    this.pendingMat = new THREE.PointsMaterial({ color: COLOR, size: 12, sizeAttenuation: false, map: this.dot, transparent: true, alphaTest: 0.3, depthTest: false });
   }
 
   setActive(on) {
     this.active = on;
     this.box.hidden = !on;
-    if (!on) this.clear();
-    else this.renderBox();
-  }
-
-  /** Remove every dimension line (and a half-placed first point). */
-  clear() {
     this.points = [];
-    this.segments = [];
-    this.group.clear();
-    for (const l of this.labels) l.remove();
-    this.labels = [];
-    if (this.active) this.renderBox();
+    this.recent = [];
+    this.rebuildPending();
+    if (on) this.renderBox();
   }
 
-  /** Every two clicks make a dimension line; earlier lines stay until Clear. */
+  /** Every two clicks make a dimension line. */
   add(hit) {
-    this.points.push(hit);
-    if (this.points.length === 2) { this.segments.push(this.points); this.points = []; }
-    this.rebuild();
+    if (!this.points.length) {
+      this.points = [hit];
+    } else {
+      const item = this.create(this.points[0], hit);
+      this.points = [];
+      this.recent.push(item);
+      this.app.tree?.render();
+    }
+    this.rebuildPending();
     this.renderBox();
   }
 
-  /** Remove the last line (or the half-placed point). */
+  /** A dimension line as a layer: a child of the object under its first point (so it moves / hides with it). */
+  create(a, b) {
+    const anchor = a.object;
+    anchor.updateMatrixWorld(true);
+    const local = [a.point, b.point].map((p) => anchor.worldToLocal(p.clone()));
+    const item = new THREE.Group();
+    item.name = `Measure ${++this.count}`;
+    item.userData.measure = true;
+    const geo = new THREE.BufferGeometry().setFromPoints(local);
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: COLOR, depthTest: false, transparent: true }));
+    const dots = new THREE.Points(geo, new THREE.PointsMaterial({ color: COLOR, size: 10, sizeAttenuation: false, map: this.dot, transparent: true, alphaTest: 0.3, depthTest: false }));
+    for (const o of [line, dots]) { o.renderOrder = 998; o.userData.measurePart = true; o.raycast = () => {}; item.add(o); }
+    anchor.add(item);
+    const label = document.createElement('div');
+    label.className = 'measure-label';
+    label.style.position = 'absolute';
+    label.title = `${item.name} — click to select`;
+    label.addEventListener('click', (e) => { e.stopPropagation(); this.app.tree.select(item, true); });
+    document.getElementById('stage').appendChild(label);
+    item.userData.label = label;
+    this.items.push(item);
+    return item;
+  }
+
+  /** World-space end points of a dimension line. */
+  endsOf(item) {
+    const line = item.children.find((c) => c.isLine);
+    const pos = line.geometry.attributes.position;
+    item.updateMatrixWorld(true);
+    return [0, 1].map((i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(line.matrixWorld));
+  }
+
+  lengthOf(item) { const [a, b] = this.endsOf(item); return a.distanceTo(b); }
+
+  /** Delete dimension lines (removes them from the scene and the layers). */
+  remove(list) {
+    for (const item of list) {
+      item.parent?.remove(item);
+      item.userData.label?.remove();
+      for (const c of item.children) { c.material.dispose(); }
+      item.children[0]?.geometry.dispose();
+    }
+    this.items = this.items.filter((i) => !list.includes(i));
+    this.recent = this.recent.filter((i) => !list.includes(i));
+  }
+
+  /** Remove the half-placed point, or else the last line made with the tool. */
   undo() {
     if (this.points.length) this.points = [];
-    else this.segments.pop();
-    this.rebuild();
+    else if (this.recent.length) {
+      const item = this.recent.pop();
+      const tree = this.app.tree;
+      if (tree.selection.includes(item)) tree.select(null);
+      this.remove([item]);
+      tree.render();
+    }
+    this.rebuildPending();
     this.renderBox();
   }
 
-  rebuild() {
+  rebuildPending() {
     this.group.clear();
-    const cam = this.app.viewer.camera;
-    const dot = (p) => {
-      const d = cam.position.distanceTo(p.point);
-      const m = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.01, d * 0.006), 12, 8), this.markerMat);
-      m.position.copy(p.point); m.renderOrder = 998;
-      this.group.add(m);
-    };
-    for (const seg of this.segments) {
-      seg.forEach(dot);
-      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(seg.map((p) => p.point)), this.lineMat);
-      l.renderOrder = 998;
-      this.group.add(l);
-    }
-    this.points.forEach(dot);
-    // one floating length label per line
-    while (this.labels.length < this.segments.length) {
-      const el = document.createElement('div');
-      el.className = 'measure-label';
-      el.style.position = 'absolute';
-      document.getElementById('stage').appendChild(el);
-      this.labels.push(el);
-    }
-    while (this.labels.length > this.segments.length) this.labels.pop().remove();
+    if (!this.points.length) return;
+    const p = new THREE.Points(new THREE.BufferGeometry().setFromPoints([this.points[0].point]), this.pendingMat);
+    p.renderOrder = 999;
+    this.group.add(p);
   }
 
-  /** Length of the latest line (used for rescaling). */
+  /** Length of the latest line made with the tool (used for rescaling). */
   distance() {
-    const s = this.segments[this.segments.length - 1];
-    return s ? s[0].point.distanceTo(s[1].point) : null;
+    const it = this.recent[this.recent.length - 1];
+    return it ? this.lengthOf(it) : null;
   }
 
   renderBox() {
+    if (!this.active) return;
     const d = this.distance();
     const isTouch = this.app.isTouch;
     const how = this.app.input.locked ? 'Click to place a point at the crosshair' : isTouch ? 'Tap' : 'Click';
-    const n = this.segments.length;
+    const n = this.recent.length;
     const step = this.points.length ? `${how} to set the second point` : n ? `${how} to start another line` : `${how} on the model to set the first point`;
     if (d == null) {
       this.box.innerHTML = `<span>${step}</span>
@@ -98,26 +148,26 @@ export class MeasureTool {
         <label>Real length <input type="number" step="any" min="0" placeholder="${d.toFixed(3)}" aria-label="Real length of the last line in metres"> m</label>
         <button class="btn small primary" data-m="apply" title="Rescale so the last line has the real length">Rescale model</button>
         <button class="btn small" data-m="undo" title="Remove the last point or line (Backspace)">Undo</button>
-        <button class="btn small" data-m="clear" title="Remove all lines">Clear</button>
-        <button class="btn small" data-m="close">Done</button>`;
+        <button class="btn small" data-m="close" title="Lines stay in the scene, under Layers">Done</button>`;
     }
+    this.box.querySelector('[data-m="close"]').onclick = () => this.app.setTool(null);
     const undo = this.box.querySelector('[data-m="undo"]');
     if (undo) undo.onclick = () => this.undo();
-    this.box.querySelector('[data-m="close"]').onclick = () => this.app.setTool(null);
-    const clr = this.box.querySelector('[data-m="clear"]');
-    if (clr) clr.onclick = () => this.clear();
     const apply = this.box.querySelector('[data-m="apply"]');
     if (apply) {
       const input = this.box.querySelector('input');
       const go = () => {
         const real = parseFloat(input.value);
         if (!(real > 0)) { this.app.toast('Enter the real length in metres', 'warn'); return; }
-        const entry = this.app.models.entryOf(this.segments[this.segments.length - 1][0].object) || this.app.models.entries[0];
+        const last = this.recent[this.recent.length - 1];
+        const entry = this.app.models.entryOf(last.parent) || this.app.models.entries[0];
         if (!entry) return;
         const factor = real / d;
         this.app.models.rescaleByFactor(entry, factor);
         this.app.toast(`Rescaled "${entry.name}" ×${factor.toPrecision(4)}`);
-        this.clear();
+        this.points = [];
+        this.rebuildPending();
+        this.renderBox();
         this.app.respawn();
       };
       apply.onclick = go;
@@ -125,18 +175,29 @@ export class MeasureTool {
     }
   }
 
+  /** Each frame: place the length labels; drop lines whose model was removed. */
   update() {
     const cam = this.app.viewer.camera;
     const el = this.app.viewer.renderer.domElement;
-    this.segments.forEach((seg, i) => {
-      const lab = this.labels[i];
-      const v = seg[0].point.clone().add(seg[1].point).multiplyScalar(0.5).project(cam);
-      if (v.z > 1) { lab.hidden = true; return; }
+    const root = this.app.viewer.scene;
+    const gone = [];
+    const sel = this.app.tree?.selection || [];
+    for (const item of this.items) {
+      const lab = item.userData.label;
+      let inScene = false, visible = true;
+      for (let p = item; p; p = p.parent) { if (!p.visible) visible = false; if (p === root) inScene = true; }
+      if (!inScene) { gone.push(item); continue; }
+      if (!visible) { lab.hidden = true; continue; }
+      const [a, b] = this.endsOf(item);
+      const v = a.clone().add(b).multiplyScalar(0.5).project(cam);
+      if (v.z > 1) { lab.hidden = true; continue; }
       lab.hidden = false;
-      lab.textContent = formatLen(seg[0].point.distanceTo(seg[1].point));
+      lab.textContent = formatLen(a.distanceTo(b));
+      lab.classList.toggle('selected', sel.includes(item));
       lab.style.left = `${(v.x * 0.5 + 0.5) * el.clientWidth - (this.app.viewer.underL || 0)}px`;
       lab.style.top = `${(-v.y * 0.5 + 0.5) * el.clientHeight - 24}px`;
       lab.style.transform = 'translateX(-50%)';
-    });
+    }
+    if (gone.length) this.remove(gone);
   }
 }

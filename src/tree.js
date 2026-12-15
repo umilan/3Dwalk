@@ -1,9 +1,11 @@
 // Object tree panel: hierarchy with show/hide, search, select, isolate, fly-to.
 import * as THREE from 'three';
 import { icon } from './icons.js';
+import { formatLen } from './scale.js';
 
 /** Icon + tooltip for an object's kind (file, group/folder, mesh, points…), Figma-layers style. */
 function typeIcon(o, hasKids) {
+  if (o.userData.measure) return ['measure', 'Measurement'];
   if (o.userData.entry) return ['tFile', 'Model file'];
   if (o.isSkinnedMesh) return ['tSkinned', 'Skinned mesh'];
   if (o.isInstancedMesh) return ['tInstanced', `Instanced mesh ×${o.count}`];
@@ -18,7 +20,7 @@ function typeIcon(o, hasKids) {
 }
 
 // extra text after the name, only where it adds information
-const typeLabel = (o) => o.isInstancedMesh ? `×${o.count}`
+const typeLabel = (o, app) => o.userData.measure ? formatLen(app.measure.lengthOf(o)) : o.isInstancedMesh ? `×${o.count}`
   : o.isPoints ? `${o.geometry.attributes.position.count.toLocaleString()} pts` : '';
 
 export class TreePanel {
@@ -136,7 +138,7 @@ export class TreePanel {
 
   childrenOf(o) {
     const e = o.userData.entry;
-    return e ? e.inner.children : o.children;
+    return e ? e.inner.children : o.children.filter((c) => !c.userData.measurePart); // a measurement's line / dots are not layers
   }
 
   /**
@@ -216,7 +218,7 @@ export class TreePanel {
     const caret = `<span class="tcaret ${leaf ? 'leaf' : ''} ${open ? 'open' : ''}">${icon('chevron')}</span>`;
     if (!o.visible) cls.push('own-hidden');
     const eye = `<span class="teye" title="${o.visible ? 'Hide' : 'Show'}" role="button" aria-label="${o.visible ? 'Hide' : 'Show'}">${icon(o.visible ? 'eye' : 'eyeOff')}</span>`;
-    const t = typeLabel(o);
+    const t = typeLabel(o, this.app);
     const [ti, tt] = typeIcon(o, kids.length > 0);
     const tico = `<span class="ticon ${ti}" title="${tt}">${icon(ti)}</span>`;
     return `<div class="${cls.join(' ')}" data-id="${o.id}" data-depth="${depth}" style="padding-left:calc(${depth} * var(--tree-indent, 8px))" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${kids.length}</span>` : ''}${eye}</div>`;
