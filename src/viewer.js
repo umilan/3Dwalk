@@ -248,6 +248,7 @@ export class Viewer {
 
   /** Adjust clipping planes for scene size (meters). */
   setSceneScale(size) {
+    this.sceneSize = size;
     this.camera.near = size > 2000 ? 0.2 : 0.03;
     this.camera.far = Math.max(2000, size * 6);
     this.baseNear = this.camera.near;
@@ -282,11 +283,38 @@ export class Viewer {
 
   onUpdate(fn) { this.updaters.push(fn); }
 
+  /**
+   * Orthographic projection (the side views): the same camera, with a flat projection that shows the
+   * orbit target's plane at the size the perspective view had (so zoom = moving the camera, as before).
+   */
+  setOrtho(on, target) {
+    if (target) this.orthoTarget = target;
+    if (this.ortho === !!on) return;
+    this.ortho = !!on;
+    if (on) this.applyOrtho(); else this.camera.updateProjectionMatrix();
+  }
+
+  applyOrtho() {
+    const cam = this.camera;
+    const d = Math.max(this.orthoTarget ? cam.position.distanceTo(this.orthoTarget) : 10, 1e-3);
+    const top = d * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2), right = top * cam.aspect;
+    let l = -right, r = right, t = top, b = -top;
+    const v = cam.view;
+    if (v && v.enabled) { // panels over the view: the same shift as the perspective view
+      const sw = (r - l) / v.fullWidth, sh = (t - b) / v.fullHeight;
+      l += sw * v.offsetX; r = l + sw * v.width; t -= sh * v.offsetY; b = t - sh * v.height;
+    }
+    const far = Math.max(this.sceneSize || 100, d) * 4;
+    cam.projectionMatrix.makeOrthographic(l, r, t, b, -far, far); // negative near: nothing behind the camera is cut
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  }
+
   tick() {
     this.timer.update();
     const dt = Math.min(this.timer.getDelta(), 0.1);
     for (const fn of this.updaters) fn(dt);
-    if (settings.ao && this.composer) this.composer.render(dt);
+    if (this.ortho) this.applyOrtho();
+    if (settings.ao && this.composer && !this.ortho) this.composer.render(dt); // (AO expects perspective)
     else this.renderer.render(this.scene, this.camera);
     this.frames++; this.fpsTime += dt;
     if (this.fpsTime >= 0.5) { this.fps = Math.round(this.frames / this.fpsTime); this.frames = 0; this.fpsTime = 0; }

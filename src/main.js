@@ -938,7 +938,7 @@ class App {
         <tr><td>${k('Delete')}</td><td>Delete the selection (layers or measurements)</td></tr>
         <tr><td>${k('⌘Z')}</td><td>Bring back the last deleted layers</td></tr>
         <tr><td>${k('⌘S')}</td><td>Save as… — the edited model, in the format it came in (visible layers, replaced textures, plain looks)</td></tr>
-        <tr><td>${k('§')} · ${k('Shift')}+${k('§')}</td><td>Next · previous view: front, top, left, right, back, then back to your own angled view</td></tr>
+        <tr><td>${k('§')} · ${k('Shift')}+${k('§')}</td><td>Next · previous view: front, top, left, right, back, then back to your own angled view. Front, top and side views are orthographic (no perspective; zoom and pan keep it, rotating turns perspective back on)</td></tr>
         <tr><td>${k('⌘')}+${k('F')}</td><td>Search layers (Esc closes the search)</td></tr>
         <tr><td>${k('⌘')}+${k('Shift')}+${k('H')}</td><td>Hide / show the selected object</td></tr>
         <tr><td>Click (walking)</td><td>Select object at crosshair</td></tr>
@@ -1650,7 +1650,9 @@ class App {
     const n = views.length + 1; // the presets + your own
     idx = ((idx + 1 + step) % n + n) % n - 1; // -1 = your own
     this.viewIdx = idx;
+    this.orthoDir = null; this.orthoNext = null; // the flat projection waits for the turn to end
     if (idx === -1 && this.customView) {
+      this.viewer.setOrtho(false);
       this.animateCamera(this.customView.pos.clone(), this.customView.target.clone(), 0.45);
       this.toast('Your view (angled)', '', 1200);
     } else {
@@ -1660,6 +1662,7 @@ class App {
       const yaw = this.viewer.gridYaw || 0;
       const d = dir.clone().normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
       this.animateCamera(target.clone().addScaledVector(d, dist), target, 0.45);
+      this.orthoNext = d; // front / top / sides: orthographic once there (no perspective)
       this.toast(`${name} view`, '', 1200);
     }
     this.updateHud();
@@ -1926,6 +1929,7 @@ class App {
   }
 
   setOrbit(on, frame = true) {
+    if (!on) { this.viewer.setOrtho(false); this.orthoDir = this.orthoNext = null; } // walking: always perspective
     const cam = this.viewer.camera;
     const was = this.mode.orbit;
     this.mode.orbit = on;
@@ -2185,6 +2189,10 @@ class App {
     const ndc = pos ? new THREE.Vector2(((pos.x - r.left) / r.width) * 2 - 1, -((pos.y - r.top) / r.height) * 2 + 1) : new THREE.Vector2(this.viewer.centerNdcX || 0, 0);
     const rc = new THREE.Raycaster();
     rc.setFromCamera(ndc, cam);
+    if (this.viewer.ortho) { // flat projection: parallel rays from the pixel, along the view
+      rc.ray.origin.set(ndc.x, ndc.y, -1).unproject(cam);
+      rc.ray.direction.set(0, 0, -1).transformDirection(cam.matrixWorld);
+    }
     let best = null;
     if (this.collider) {
       const hit = this.collider.geometry.boundsTree.raycastFirst(rc.ray, THREE.DoubleSide);
@@ -2231,7 +2239,17 @@ class App {
         const e = 1 - Math.pow(1 - a.k, 3);
         cam.position.lerpVectors(a.p0, a.p1, e);
         this.orbit.target.lerpVectors(a.t0, a.t1, e);
-        if (a.k >= 1) this.camAnim = null;
+        if (a.k >= 1) {
+          this.camAnim = null;
+          if (this.orthoNext) { this.orthoDir = this.orthoNext; this.viewer.setOrtho(true, this.orbit.target); }
+        }
+      }
+      if (a && !this.orthoNext && this.viewer.ortho) this.viewer.setOrtho(false); // another camera move
+      if (!a) this.orthoNext = null;
+      // orthographic while looking along the side view (zoom and pan keep it); turning away = perspective again
+      if (this.viewer.ortho && !this.camAnim && this.orthoDir) {
+        const dir = cam.position.clone().sub(this.orbit.target).normalize();
+        if (dir.dot(this.orthoDir) < 0.99999) { this.viewer.setOrtho(false); this.orthoDir = null; }
       }
       this.moveVel?.set(0, 0, 0);
       this.orbit.update(); this.input.consumeLook(); return;
