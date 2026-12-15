@@ -132,6 +132,12 @@ export class TreePanel {
     this.highlight.material.depthTest = false;
     this.highlight.renderOrder = 999;
     app.viewer.helpers.add(this.highlight);
+    // several selected: a dashed box around all of them, and each one's own box (in the selection colour)
+    this.wrapBox = new OrientedBoxHelper(0xffffff, { dashed: true });
+    Object.assign(this.wrapBox, { visible: false, renderOrder: 999 });
+    Object.assign(this.wrapBox.material, { depthTest: false, transparent: true, opacity: 0.85 });
+    app.viewer.helpers.add(this.wrapBox);
+    this.itemBoxes = [];
 
     // Hovering a row outlines that layer in the view (thinner, accent colour), like Figma.
     this.hoverBox = new OrientedBoxHelper(0x4da3ff);
@@ -665,10 +671,31 @@ export class TreePanel {
 
   refreshHighlight(force = false) {
     const h = this.hovered; this.hovered = 0; this.setHover(h); // re-measure (or hide if now selected)
-    if (!this.selection.length) { this.highlight.visible = false; return; }
-    if (!force && !this.highlight.visible) return;
-    // one layer: its own (possibly turned) box; several: the world box around all of them
-    this.highlight.visible = this.selection.length === 1 ? this.highlight.setObject(this.selection[0]) : this.highlight.setBox(this.selectionBox());
+    const sel = this.selection;
+    const hide = (from = 0) => { for (let i = from; i < this.itemBoxes.length; i++) this.itemBoxes[i].visible = false; };
+    if (!sel.length) { this.highlight.visible = this.wrapBox.visible = false; hide(); this.shown = false; return; }
+    if (!force && !this.shown) return;
+    this.shown = true;
+    if (sel.length === 1) { // one layer: its own (possibly turned) box
+      this.highlight.visible = this.highlight.setObject(sel[0]);
+      this.wrapBox.visible = false; hide();
+      return;
+    }
+    // several: dashed box around all of them + each one's own box (up to 300, to stay fast)
+    this.highlight.visible = false;
+    this.wrapBox.visible = this.wrapBox.setBox(this.selectionBox());
+    const n = Math.min(sel.length, 300);
+    for (let i = 0; i < n; i++) {
+      let b = this.itemBoxes[i];
+      if (!b) {
+        b = this.itemBoxes[i] = new OrientedBoxHelper(0xffcc33);
+        b.renderOrder = 998;
+        Object.assign(b.material, { depthTest: false, transparent: true, opacity: 0.9 });
+        this.app.viewer.helpers.add(b);
+      }
+      b.visible = b.setObject(sel[i]);
+    }
+    hide(n);
   }
 }
 

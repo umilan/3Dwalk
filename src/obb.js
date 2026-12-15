@@ -181,10 +181,11 @@ const EDGES = [0, 1, 1, 3, 3, 2, 2, 0, 4, 5, 5, 7, 7, 6, 6, 4, 0, 4, 1, 5, 2, 6,
 
 /** Box outline that can be turned: shows an object's oriented box (or a plain Box3). */
 export class OrientedBoxHelper extends THREE.LineSegments {
-  constructor(color) {
+  constructor(color, { dashed = false } = {}) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24 * 3), 3));
-    super(g, new THREE.LineBasicMaterial({ color, toneMapped: false }));
+    super(g, dashed ? new THREE.LineDashedMaterial({ color, toneMapped: false, dashSize: 0.2, gapSize: 0.12 }) : new THREE.LineBasicMaterial({ color, toneMapped: false }));
+    this.dashed = dashed;
     this.frustumCulled = false;
     this.matrixAutoUpdate = false;
   }
@@ -194,6 +195,12 @@ export class OrientedBoxHelper extends THREE.LineSegments {
     EDGES.forEach((k, i) => a.setXYZ(i, c[k].x, c[k].y, c[k].z));
     a.needsUpdate = true;
     this.geometry.computeBoundingSphere();
+    if (this.dashed) { // dashes scale with the box, about 40 along its longest edge
+      this.computeLineDistances();
+      let len = 0;
+      for (const [i, j] of [[0, 1], [0, 2], [0, 4]]) len = Math.max(len, c[i].distanceTo(c[j]));
+      this.material.dashSize = len / 40; this.material.gapSize = len / 60;
+    }
   }
 
   /** Axis-aligned box. Returns false when it is empty. */

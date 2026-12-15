@@ -675,3 +675,6 @@ body.no-panel-dim .side { opacity: 1 !important; background: var(--surface-solid
 body.mat-pick #viewport canvas { cursor: crosshair !important; }
 .btn.active[data-s="pickMat"] { border-color: var(--accent); color: var(--accent); }
 [data-s="pickMat"] svg { width: 14px; height: 14px; vertical-align: -2px; }
+
+/* Disabled buttons: dimmed, no hover / press feedback */
+.btn:disabled, .btn[disabled] { opacity: 0.45; cursor: default; pointer-events: none; }
