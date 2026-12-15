@@ -14,11 +14,16 @@ To upgrade, `npm i three@x three-mesh-bvh@y laz-perf@z` somewhere else and copy 
 
 `three/addons/loaders/usd/USDComposer.js` (marked `3Dwalk patch`), fixing objects placed in the wrong spot:
 
-- A prim that references a single mesh (component instances, e.g. doors) **combines** its transform with the
-  mesh's own instead of overwriting it (the mesh lost its offset inside the component, often ~1 m).
+- The referencing prim and the referenced root prim are one composed prim: the referencing prim's transform ops
+  **replace** the root's own (both were applied, so layers whose file repeats the transform were raised/moved twice).
+- Meshes below the referenced root (component instances, e.g. doors) **combine** their own offset with it
+  (a lone referenced mesh used to lose its offset inside the component, often ~1 m).
 - Only a lone mesh child is merged that way (siblings of the mesh were dropped).
 - Transform ops with a suffix (`xformOp:translate:offset`, `xformOp:rotateXYZ:rot`…) and every rotation order
   (`rotateYXZ`, `rotateZXY`…) are applied (they were skipped).
 - `!resetXformStack!` is honoured: the loader marks the prim and `src/loaders.js` gives it a transform relative to the stage.
+
+`three/addons/loaders/usd/USDAParser.js`: plain `references`, `append references` and `prepend`/`append payload`
+are read (only `prepend references` was, so those components were missing).
 
 Re-apply these when updating three.js.

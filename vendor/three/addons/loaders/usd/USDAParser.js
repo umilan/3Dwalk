@@ -587,14 +587,15 @@ class USDAParser {
 			// Skip nested defs (handled by walkTree)
 			if ( key.startsWith( 'def ' ) ) continue;
 
-			if ( key === 'prepend references' ) {
+			// 3Dwalk patch: also plain/append/add references (only "prepend references" was read)
+			if ( key === 'prepend references' || key === 'references' || key === 'append references' || key === 'add references' ) {
 
 				primFields.references = [ data[ key ] ];
 				continue;
 
 			}
 
-			if ( key === 'payload' ) {
+			if ( key === 'payload' || key === 'prepend payload' || key === 'append payload' ) {
 
 				primFields.payload = data[ key ];
 				continue;

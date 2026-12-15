@@ -707,6 +707,24 @@ class USDComposer {
 
 					const attrs = this._getAttributes( path );
 
+					// 3Dwalk patch: the referencing prim and the referenced root prim are one composed prim, so
+					// the referencing prim's xformOps REPLACE the root's own (they used to be applied twice)
+					const refOps = ( { ...spec.fields, ...attrs } )[ 'xformOpOrder' ];
+					if ( refOps && refOps.length > 0 ) {
+
+						for ( const g of resolvedGroups ) {
+
+							if ( g.children.length !== 1 ) continue;
+							const root = g.children[ 0 ];
+							root.position.set( 0, 0, 0 );
+							root.quaternion.identity();
+							root.scale.set( 1, 1, 1 );
+							delete root.userData.usdResetXformStack;
+
+						}
+
+					}
+
 					// Single reference with single mesh: use optimized path
 					// This handles the USDZExporter pattern: Xform references geometry file
 					if ( resolvedGroups.length === 1 ) {
@@ -716,8 +734,8 @@ class USDComposer {
 						if ( singleMesh && ( typeName === 'Xform' || ! typeName ) ) {
 
 							// Merge the mesh into this prim
-							// 3Dwalk patch: combine the referencing prim's transform with the mesh's own
-							// (it used to overwrite it, which moved component instances such as doors)
+							// 3Dwalk patch: combine the referencing prim's transform with the mesh's own. A mesh that is
+							// the referenced root was reset above; one below the root keeps its offset (doors)
 							singleMesh.name = name;
 							const holder = new Object3D();
 							this.applyTransform( holder, spec.fields, attrs );
