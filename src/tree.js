@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { icon } from './icons.js';
 import { formatLen } from './scale.js';
+import { settings, setSetting } from './settings.js';
 
 /** Icon + tooltip for an object's kind (file, group/folder, mesh, points…), Figma-layers style. */
 function typeIcon(o, hasKids) {
@@ -40,6 +41,16 @@ export class TreePanel {
       <div class="tree-iso" hidden></div>
       <div class="tree" role="tree"></div>`;
     this.list = el.querySelector('.tree');
+    // All / Added: everything, or only what you added (measurements) inside their folders
+    this.view = settings.layersView === 'added' ? 'added' : 'all';
+    const head = el.closest('aside')?.querySelector('.side-subhead');
+    if (head) {
+      head.innerHTML = `<span>Layers</span><div class="layer-tabs" role="tablist" aria-label="Layers view">
+        <button role="tab" data-view="all" title="Every layer of the model">All</button>
+        <button role="tab" data-view="added" title="Only what you added (measurements), inside their folders">Added<span class="tab-count"></span></button></div>`;
+      this.tabs = head.querySelector('.layer-tabs');
+      this.tabs.onclick = (ev) => { const b = ev.target.closest('[data-view]'); if (b) this.setView(b.dataset.view); };
+    }
     this.search = el.querySelector('input');
     // Isolated (Shift+A): the tree shows only the isolated layers, with a ".." row on top to go up a level
     this.isoBar = el.querySelector('.tree-iso');
@@ -166,11 +177,18 @@ export class TreePanel {
     if (!entries.length) { this.isolated = null; this.renderIsoBar(null); this.list.innerHTML = '<div class="empty">No model loaded.</div>'; return; }
     this.autoExpanded ||= new WeakSet();
     for (const e of entries) if (!this.autoExpanded.has(e)) { this.autoExpanded.add(e); this.autoExpand(e); }
+    const keep = this.view === 'added' ? this.addedSet() : null;
+    this.updateTabs();
+    if (keep && !keep.size) {
+      this.renderIsoBar(this.isoRoots());
+      this.list.innerHTML = '<div class="empty">Nothing added yet. Measurements you make with the measure tool (M) are listed here.</div>';
+      return;
+    }
     if (this.query) {
       let count = 0;
       for (const e of entries) {
         e.inner.traverse((o) => {
-          if (count > 500 || o === e.inner) return;
+          if (count > 500 || o === e.inner || o.userData.measurePart || (keep && !keep.has(o))) return;
           if ((o.name || '').toLowerCase().includes(this.query)) { out.push(this.row(o, 0, true)); count++; }
         });
       }
@@ -179,6 +197,7 @@ export class TreePanel {
     }
     let budget = 3000, anyOpen = false;
     const walk = (o, depth) => {
+      if (keep && !keep.has(o)) return; // Added: only measurements and the folders that hold them
       if (budget-- <= 0) return;
       out.push(this.row(o, depth, false));
       if (this.expanded.has(o)) {
@@ -287,6 +306,35 @@ export class TreePanel {
       rows[i].classList.add('gc-head');
       rows[j - 1].classList.add('gc-bot');
     }
+  }
+
+  /** Measurements and every layer above them (what the Added view lists). */
+  addedSet() {
+    const set = new Set();
+    for (const m of this.app.measure.items) for (let o = m; o; o = o.parent) { if (set.has(o)) break; set.add(o); }
+    return set;
+  }
+
+  setView(v) {
+    this.view = v;
+    setSetting('layersView', v);
+    if (v === 'added') for (const m of this.app.measure.items) this.revealAdded(m, false);
+    this.render();
+  }
+
+  /** Open the folders above a new measurement so it shows in the Added view. */
+  revealAdded(item, render = true) {
+    for (let p = item.parent; p; p = p.parent) { this.expanded.add(p); if (p.userData.entry) break; }
+    let w = item; while (w && !w.userData.entry) w = w.parent;
+    if (w) this.expanded.add(w);
+    if (render) this.render();
+  }
+
+  updateTabs() {
+    if (!this.tabs) return;
+    for (const b of this.tabs.querySelectorAll('button')) { b.classList.toggle('active', b.dataset.view === this.view); b.setAttribute('aria-selected', b.dataset.view === this.view); }
+    const n = this.app.measure?.items.length || 0;
+    this.tabs.querySelector('.tab-count').textContent = n ? ` ${n}` : '';
   }
 
   /** The isolated layers that are still in the scene (null when not isolated). */

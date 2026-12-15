@@ -1160,6 +1160,7 @@ class App {
       if (st.userScale > 0) entry.userScale = st.userScale;
       if (st.visible === false) entry.wrapper.visible = false;
       applyHiddenPaths(entry, st.hidden);
+      this.measure.restore(entry, st.measures);
       this.models.layout();
       this.models.emitChange();
     }

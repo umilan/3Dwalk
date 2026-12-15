@@ -43,6 +43,7 @@ function hiddenPaths(entry) {
   const out = [];
   const walk = (o, path) => {
     o.children.forEach((c, i) => {
+      if (c.userData.measure) return; // measurements are saved separately (with their own visibility)
       const p = path ? `${path}/${i}` : String(i);
       if (!c.visible) out.push(p);
       walk(c, p);
@@ -126,7 +127,7 @@ export class Session {
     if (this.restoring || !settings.restoreLast) return;
     const entries = this.app.models.entries.map((e) => ({
       id: e.source?.id, mpu: e.mpu, userScale: e.userScale, upAxis: e.upAxis,
-      visible: e.wrapper.visible, hidden: hiddenPaths(e),
+      visible: e.wrapper.visible, hidden: hiddenPaths(e), measures: this.app.measure.serialize(e),
     }));
     const prev = this.readState();
     try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...prev, entries })); } catch { /* full/private */ }

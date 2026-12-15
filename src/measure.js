@@ -62,9 +62,16 @@ export class MeasureTool {
   create(a, b) {
     const anchor = a.object;
     anchor.updateMatrixWorld(true);
-    const local = [a.point, b.point].map((p) => anchor.worldToLocal(p.clone()));
+    const item = this.build(anchor, [a.point, b.point].map((p) => anchor.worldToLocal(p.clone())), `Measure ${++this.count}`);
+    this.app.tree?.revealAdded(item);
+    this.app.session?.saveState();
+    return item;
+  }
+
+  /** Make the line object under `anchor` from two points in the anchor's own coordinates. */
+  build(anchor, local, name) {
     const item = new THREE.Group();
-    item.name = `Measure ${++this.count}`;
+    item.name = name;
     item.userData.measure = true;
     const geo = new THREE.BufferGeometry().setFromPoints(local);
     const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: COLOR, depthTest: false, transparent: true }));
@@ -80,6 +87,33 @@ export class MeasureTool {
     item.userData.label = label;
     this.items.push(item);
     return item;
+  }
+
+  /** Saved form of a model's measurements: anchor as a child-index path from the model root, points in anchor space. */
+  serialize(entry) {
+    const out = [];
+    for (const item of this.items) {
+      if (this.app.models.entryOf(item) !== entry) continue;
+      const path = [];
+      for (let o = item.parent; o && o !== entry.inner; o = o.parent) path.unshift(o.parent?.children.indexOf(o));
+      const pos = item.children.find((c) => c.isLine).geometry.attributes.position;
+      out.push({ path: path.join('/'), name: item.name, visible: item.visible, a: [pos.getX(0), pos.getY(0), pos.getZ(0)], b: [pos.getX(1), pos.getY(1), pos.getZ(1)] });
+    }
+    return out;
+  }
+
+  /** Re-create a model's saved measurements. */
+  restore(entry, list = []) {
+    for (const m of list) {
+      let anchor = entry.inner;
+      if (m.path !== '') for (const i of m.path.split('/')) { anchor = anchor?.children[+i]; if (!anchor) break; }
+      if (!anchor) continue;
+      const item = this.build(anchor, [new THREE.Vector3(...m.a), new THREE.Vector3(...m.b)], m.name);
+      item.visible = m.visible !== false;
+      this.app.tree?.revealAdded(item, false);
+      const n = +(/\d+$/.exec(m.name) || [0])[0];
+      if (n > this.count) this.count = n;
+    }
   }
 
   /** World-space end points of a dimension line. */
@@ -102,6 +136,7 @@ export class MeasureTool {
     }
     this.items = this.items.filter((i) => !list.includes(i));
     this.recent = this.recent.filter((i) => !list.includes(i));
+    this.app.session?.saveState();
   }
 
   /** Remove the half-placed point, or else the last line made with the tool. */

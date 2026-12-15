@@ -41,6 +41,7 @@ export const DEFAULTS = {
   rightPanel: true,
   bgColor: '',
   treeIndent: 8,         // px: Layers indent per level
+  layersView: 'all',     // Layers panel: 'all' or 'added' (only measurements, in their folders)
   treeGap: 8,            // px: Layers gap between chevron, icon and name
   panelDim: true,        // side panels see-through and slowly fading while not in use
   panelIdle: 75,         // % opacity right after leaving a panel
