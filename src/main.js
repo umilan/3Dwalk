@@ -775,6 +775,7 @@ class App {
         <tr><td>${k('⌘')}+${k('\\')} (Ctrl+${k('\\')})</td><td>Hide / show both panels</td></tr>
         <tr><td>${k('Enter')} · ${k('Shift')}+${k('Enter')}</td><td>Select the first layer inside the selection · select its parent</td></tr>
         <tr><td>${k('Tab')} · ${k('Shift')}+${k('Tab')}</td><td>Select the next · previous layer on the same level</td></tr>
+        <tr><td>${k('Alt')}+${k('L')}</td><td>Collapse the selected folder (nothing selected or not open: collapse all layers)</td></tr>
         <tr><td>${k('⌘')}+${k('Shift')}+${k('H')}</td><td>Hide / show the selected object</td></tr>
         <tr><td>Click (walking)</td><td>Select object at crosshair</td></tr>
         <tr><td>${k('A')}</td><td>Select mode only: fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left.</td></tr>
@@ -1357,6 +1358,7 @@ class App {
         case 'grid': setSetting('grid', !settings.grid); break;
         case 'selectChild': if (this.tree.selected && !this.tree.selectChild()) this.toast('No layers inside', '', 1000); break;
         case 'selectParent': this.tree.selectParent(); break;
+        case 'collapseLayers': this.tree.collapse(); break;
         case 'selectNextSibling': this.tree.selectSibling(1); break;
         case 'selectPrevSibling': this.tree.selectSibling(-1); break;
         case 'toggleSelVisible': {

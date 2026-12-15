@@ -225,6 +225,17 @@ export class TreePanel {
     return true;
   }
 
+  /** Alt+L: fold the selected open folder with everything inside it; otherwise fold the whole tree. */
+  collapse() {
+    const o = this.selected;
+    if (o && this.expanded.has(o) && this.childrenOf(o).length) {
+      const fold = (x) => { this.expanded.delete(x); for (const c of this.childrenOf(x)) fold(c); };
+      fold(o);
+    } else this.expanded = new WeakSet();
+    this.render();
+    if (o) this.list.querySelector('.tnode.selected')?.scrollIntoView({ block: 'nearest' });
+  }
+
   /** Tab / Shift+Tab: select the next / previous layer on the same level (wraps around). */
   selectSibling(dir) {
     const o = this.selected;

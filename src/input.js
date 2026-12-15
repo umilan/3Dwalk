@@ -73,6 +73,8 @@ export class Input extends EventTarget {
           KeyP: 'props', Backslash: 'togglePanels' };
         if (map[code]) this.emit('action', map[code]);
         if (code === 'KeyA') this.emit('action', e.shiftKey ? 'fitForce' : 'fitKey');
+        // Alt+L: collapse the selected folder (or the whole tree), like Figma
+        if (code === 'KeyL' && e.altKey) { e.preventDefault(); this.emit('action', 'collapseLayers'); }
         // Tab / Shift+Tab: next / previous sibling layer (only with a selection, so Tab still moves focus otherwise)
         if (code === 'Tab' && !e.altKey && this.hasSelection?.()) {
           e.preventDefault();

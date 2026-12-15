@@ -68,6 +68,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | ⌘+Shift+H (Ctrl+Shift+H) | hide / show the selected object |
 | Enter · Shift+Enter | select the first layer inside the selection · select its parent (like Figma) |
 | Tab · Shift+Tab | select the next · previous layer on the same level |
+| Alt+L | collapse the selected folder (otherwise all layers) |
 | H | help |
 
 ## Hosting
