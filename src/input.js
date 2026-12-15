@@ -91,7 +91,8 @@ export class Input extends EventTarget {
         const map = { KeyF: 'toggleFly', KeyN: 'toggleNoclip', KeyO: 'toggleOrbit', KeyR: 'respawn', KeyT: 'tree',
           KeyM: 'measure', KeyH: 'help', KeyG: 'grid', Escape: 'escape', Backquote: 'settings',
           KeyP: 'props', Backslash: 'togglePanels', KeyV: 'selectTool', KeyI: 'pickMaterial', KeyB: 'paintTool', Backspace: 'backspace', Delete: 'deleteKey' };
-        if (map[code]) this.emit('action', map[code]);
+        if (code === 'KeyB' && e.shiftKey) this.emit('action', 'simplifyTool');
+        else if (map[code]) this.emit('action', map[code]);
         if (code === 'KeyA') this.emit('action', e.shiftKey ? 'isolateKey' : 'fitKey');
         // Alt+L: collapse the selected folder (or the whole tree) · Alt+Shift+L: expand all — like Figma
         if (code === 'KeyL' && e.altKey) { e.preventDefault(); this.emit('action', e.shiftKey ? 'expandLayers' : 'collapseLayers'); }

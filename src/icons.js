@@ -30,6 +30,8 @@ const P = {
   search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
   // paint: a spray can
   brush: '<rect x="6" y="9" width="8" height="12" rx="1.5"/><path d="M8 9V6.5h4V9M10 6.5V4.5h2.5"/><path d="M17 5h.01M19.5 3.5h.01M19.5 6.5h.01M21.5 5h.01" stroke-width="2.4"/>',
+  // simplify: a dense mesh corner thinning out into a big triangle
+  simplify: '<path d="M3 20 12 4l9 16z"/><path d="M7.5 12h3M5.3 16h6M8.2 16 6.5 12.7M9 12l-.8 4"/>',
   eyedropper: '<path d="m14 6 4 4"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L17 9l1 1-1.5 1.5-5-5L13 5l1 1z"/><path d="m12.5 7.5-7 7L4 19l4.5-1.5 7-7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',

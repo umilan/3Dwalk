@@ -1,0 +1,580 @@
+// Simplify brush: thin out a mesh where you brush, keeping its shape.
+// Each dab collapses short edges inside the brush (half-edge collapses: a vertex merges into a neighbour, so no
+// vertex moves and texture coordinates stay valid) until the edges reach the spacing of the mesh around the brush
+// (or a spacing picked from the model). A collapse is allowed only when the surface stays within the "Keep shape"
+// tolerance (quadric error), no triangle flips or turns into a sliver, and the vertex is not on an open edge or a
+// texture seam. Vertices outside the brush are never touched, so the edit blends into the rest of the mesh.
+import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { settings, setSetting } from './settings.js';
+import { icon } from './icons.js';
+
+const state = new WeakMap();      // geometry → persistent work state (see prepare)
+const simplified = new WeakSet(); // geometries with unused vertices (the exporter compacts them)
+const MAX_PER_DAB = 6000;
+
+/** The exporter's copy of a simplified geometry: only the vertices still in use. Others are returned as they are. */
+export function compactGeometry(geom) {
+  if (!geom || !simplified.has(geom) || !geom.index) return geom;
+  const idx = geom.index.array, n = geom.index.count, nv = geom.attributes.position.count;
+  const remap = new Int32Array(nv).fill(-1);
+  let k = 0;
+  for (let i = 0; i < n; i++) if (remap[idx[i]] < 0) remap[idx[i]] = k++;
+  const g = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(geom.attributes)) {
+    const s = a.itemSize, src = a.isInterleavedBufferAttribute ? null : a.array;
+    const arr = new a.array.constructor(k * s);
+    for (let v = 0; v < nv; v++) {
+      const t = remap[v];
+      if (t < 0) continue;
+      if (src) for (let c = 0; c < s; c++) arr[t * s + c] = src[v * s + c];
+      else for (let c = 0; c < s; c++) arr[t * s + c] = a.getComponent(v, c);
+    }
+    g.setAttribute(name, new THREE.BufferAttribute(arr, s, a.normalized));
+  }
+  const out = k > 65535 ? new Uint32Array(n) : new Uint16Array(n);
+  for (let i = 0; i < n; i++) out[i] = remap[idx[i]];
+  g.setIndex(new THREE.BufferAttribute(out, 1));
+  for (const gr of geom.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  g.name = geom.name; g.userData = { ...geom.userData }; delete g.userData.paintBvh;
+  return g;
+}
+
+export class Simplifier {
+  constructor(app) {
+    this.app = app;
+    this.active = false;
+    this.box = document.getElementById('simplify-box');
+    this.ring = document.getElementById('simplify-ring');
+    this.stroke = null;
+    this.picking = false;
+    this.lastSpacing = 0; // world metres used by the last stroke (shown in the box)
+    this.bind();
+    new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.box.offsetHeight}px`); }).observe(this.box);
+  }
+
+  setActive(on) {
+    this.active = on;
+    this.box.hidden = !on;
+    this.picking = false;
+    if (!on) { this.endStroke(); this.ring.hidden = true; }
+    else this.render();
+    document.body.classList.toggle('tool-simplify', on);
+  }
+
+  // ---------------------------------------------------------------- UI
+  render() {
+    const s = settings;
+    const sp = s.simpSpacing > 0 ? `${fmtLen(s.simpSpacing)} picked` : this.lastSpacing ? `auto ≈ ${fmtLen(this.lastSpacing)}` : 'auto';
+    this.box.innerHTML = `
+      <div class="paint-row paint-sliders">
+        <label title="Brush size on screen">Size <input type="range" data-k="simpSize" min="8" max="300" step="1" value="${s.simpSize}"><output>${s.simpSize}</output></label>
+        <label title="How far the surface may move: flat areas simplify fully, curved ones keep their shape">Keep shape <input type="range" data-k="simpTol" min="0" max="100" step="1" value="${tolToSlider(s.simpTol)}"><output>${fmtLen(s.simpTol)}</output></label>
+        <label title="Edge spacing: × the spacing of the mesh around the brush (or the picked one)">Coarser <input type="range" data-k="simpMul" min="0.5" max="6" step="0.1" value="${s.simpMul}"><output>×${(+s.simpMul).toFixed(1)}</output></label>
+      </div>
+      <div class="paint-row">
+        <span class="simp-spacing" title="Target edge length">Spacing: ${sp}</span>
+        <button class="btn small paint-pick${this.picking ? ' on' : ''}" data-p="pick" title="Take the spacing from an area of the model with the density you want (or Alt+click)">${icon('eyedropper')}<span>Pick spacing</span></button>
+        ${s.simpSpacing > 0 ? '<button class="btn small" data-p="auto" title="Match the mesh around the brush again">Auto</button>' : ''}
+      </div>
+      <div class="paint-row">
+        <span class="paint-tip">${this.tip()}</span>
+        <button class="btn small" data-p="undo" title="Undo the last stroke (⌘Z)">Undo</button>
+        <button class="btn small" data-p="close" title="⌘S saves the simplified model">Done</button>
+      </div>`;
+    this.box.querySelector('[data-p="pick"]').onclick = () => { this.picking = !this.picking; this.render(); };
+    const auto = this.box.querySelector('[data-p="auto"]');
+    if (auto) auto.onclick = () => { setSetting('simpSpacing', 0); this.render(); };
+    this.box.querySelector('[data-p="undo"]').onclick = () => this.app.undoDelete();
+    this.box.querySelector('[data-p="close"]').onclick = () => this.app.setTool(null);
+    for (const r of this.box.querySelectorAll('input[type=range]')) {
+      r.oninput = () => {
+        const k = r.dataset.k;
+        const v = k === 'simpTol' ? sliderToTol(+r.value) : +r.value;
+        setSetting(k, v);
+        r.nextElementSibling.textContent = k === 'simpSize' ? r.value : k === 'simpTol' ? fmtLen(v) : `×${v.toFixed(1)}`;
+        this.updateRing();
+      };
+    }
+  }
+
+  tip() {
+    if (this.picking) return `${this.app.isTouch ? 'Tap' : 'Click'} an area whose density you want`;
+    if (!this.app.mode.orbit && this.app.input.locked) return 'Hold the mouse button to simplify at the crosshair';
+    if (this.app.isTouch) return 'Drag over dense areas to thin them out';
+    return `Brush over dense areas to thin them out · Alt+click picks a spacing${this.app.mode.orbit ? ' · right-drag orbits' : ''}`;
+  }
+
+  updateRing(x, y) {
+    const r = this.ring;
+    if (!this.active) { r.hidden = true; return; }
+    if (x != null) { this._rx = x; this._ry = y; }
+    const center = !this.app.mode.orbit && this.app.input.locked;
+    const st = this.app.viewer.renderer.domElement.getBoundingClientRect();
+    const px = center ? st.left + st.width / 2 : this._rx, py = center ? st.top + st.height / 2 : this._ry;
+    if (px == null) { r.hidden = true; return; }
+    const d = settings.simpSize * 2;
+    r.hidden = false;
+    r.style.width = r.style.height = `${d}px`;
+    r.style.left = `${px - d / 2}px`; r.style.top = `${py - d / 2}px`;
+  }
+
+  // ---------------------------------------------------------------- input
+  bind() {
+    const app = this.app;
+    const cv = app.viewer.renderer.domElement;
+    cv.addEventListener('pointerdown', (e) => {
+      if (!this.active || this.stroke) return;
+      const locked = e.pointerType === 'mouse' && app.input.locked;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const pos = locked ? null : { x: e.clientX, y: e.clientY };
+      const hit = this.hit(pos);
+      if (!hit) return; // the sky: orbit / look as usual
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (this.picking || e.altKey) { this.pickSpacing(hit); return; }
+      const w = this.prepare(hit.mesh);
+      if (!w) return;
+      if (!locked) { try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ } }
+      this.stroke = { id: e.pointerId, pos, last: pos, locked, mesh: hit.mesh, w, log: new Map(), normals: new Map(), removed: 0, lastDab: 0, target: 0, dirty: false };
+      this.beginStroke(this.stroke, hit);
+      this.dab(hit);
+      this.loop();
+    }, true);
+    window.addEventListener('pointermove', (e) => {
+      if (this.active && e.target === cv && !(e.pointerType === 'mouse' && app.input.locked)) this.updateRing(e.clientX, e.clientY);
+      const s = this.stroke;
+      if (!s || e.pointerId !== s.id || s.locked) return;
+      const to = { x: e.clientX, y: e.clientY };
+      const from = s.last, step = Math.max(3, settings.simpSize * 0.5);
+      const dist = Math.hypot(to.x - from.x, to.y - from.y);
+      for (let t = step; t <= dist; t += step) {
+        const p = { x: from.x + (to.x - from.x) * (t / dist), y: from.y + (to.y - from.y) * (t / dist) };
+        const h = this.hit(p);
+        if (h && h.mesh === s.mesh) this.dab(h);
+        s.last = p;
+      }
+      s.pos = to;
+    }, true);
+    const end = (e) => { if (this.stroke && e.pointerId === this.stroke.id) this.endStroke(); };
+    window.addEventListener('pointerup', end, true);
+    window.addEventListener('pointercancel', end, true);
+    cv.addEventListener('pointerleave', () => { if (!this.stroke && !app.input.locked) this.ring.hidden = true; });
+  }
+
+  loop() {
+    const tick = () => {
+      const s = this.stroke;
+      if (!s) return;
+      const now = performance.now();
+      if (now - s.lastDab > 90) { const h = this.hit(s.locked ? null : s.pos); if (h && h.mesh === s.mesh) this.dab(h); }
+      if (s.dirty && now - (s.shown || 0) > 60) { this.show(s.w); s.dirty = false; s.shown = now; }
+      if (s.locked) this.updateRing();
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  /** The surface under a screen point (null = the crosshair): { mesh, local, rLocal, scale } or null. */
+  hit(pos) {
+    const app = this.app;
+    const h = app.pick(pos);
+    const mesh = h?.object;
+    if (!mesh?.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh) return null;
+    mesh.updateWorldMatrix(true, false);
+    const scale = mesh.matrixWorld.getMaxScaleOnAxis() || 1;
+    const local = h.point.clone().applyMatrix4(mesh.matrixWorld.clone().invert());
+    // brush radius: screen px → world at that depth → mesh units
+    const cam = app.viewer.camera, el = app.viewer.renderer.domElement;
+    const n = h.point.clone().project(cam);
+    const m = new THREE.Vector3(n.x + (2 * settings.simpSize) / el.clientWidth, n.y, n.z).unproject(cam);
+    return { mesh, local, world: h.point, scale, rLocal: m.distanceTo(h.point) / scale };
+  }
+
+  // ---------------------------------------------------------------- mesh state
+  /** Work state for the mesh's geometry: its triangles (kept here, written to the index when shown), a vertex grid. */
+  prepare(mesh) {
+    const geom = mesh.geometry;
+    if (!geom?.attributes?.position) return null;
+    if (Object.keys(geom.morphAttributes || {}).length) { this.app.toast('Objects with shape keys (morph targets) can\'t be simplified', 'warn', 2500); return null; }
+    let w = state.get(geom);
+    if (w && w.attr === geom.index && w.attr.array === w.full) return w;
+    if (!geom.index) {
+      // a triangle soup: join vertices that share position and texture coordinates (normals are recomputed)
+      const tmp = geom.clone();
+      tmp.deleteAttribute('normal');
+      if (!tmp.boundingSphere) tmp.computeBoundingSphere();
+      const merged = mergeVertices(tmp, Math.max(1e-9, tmp.boundingSphere.radius * 1e-7));
+      for (const k of Object.keys(geom.attributes)) geom.deleteAttribute(k);
+      for (const [k, a] of Object.entries(merged.attributes)) geom.setAttribute(k, a);
+      geom.setIndex(merged.index);
+      geom.computeVertexNormals();
+      tmp.dispose(); merged.dispose();
+    }
+    const attr = geom.index;
+    const nf = Math.floor(attr.count / 3);
+    const F = new Uint32Array(attr.array.subarray(0, nf * 3));
+    const groups = geom.groups.length ? geom.groups.map((g) => ({ f0: Math.floor(g.start / 3), f1: Math.floor(Math.min(attr.count, g.start + g.count) / 3), m: g.materialIndex })) : null;
+    w = { geom, attr, full: attr.array, F, alive: new Uint8Array(nf).fill(1), nf, groups, grid: buildGrid(geom.attributes.position), pos: geom.attributes.position };
+    w.P = w.grid.P;
+    state.set(geom, w);
+    return w;
+  }
+
+  /** Per stroke: vertex → triangles (CSR), quadrics, the target spacing. */
+  beginStroke(s, hit) {
+    this.beginStrokeCsr(s);
+    s.vf = new Map();  // vertex → its triangles, once changed
+    s.Q = new Map();   // vertex → quadric (10 numbers)
+    s.tol = settings.simpTol / hit.scale; // mesh units
+    s.scale = hit.scale;
+    const picked = settings.simpSpacing > 0 ? settings.simpSpacing / hit.scale : 0;
+    // auto: the mesh around the brush, but never denser than the object's typical edge (so a big dense patch thins too)
+    const base = picked || Math.max(this.spacingAround(s, hit.local, hit.rLocal, true), this.typicalEdge(s.w)) || hit.rLocal * 0.5;
+    s.target = base * settings.simpMul;
+    this.lastSpacing = s.target * hit.scale;
+    const el = this.box.querySelector('.simp-spacing');
+    if (el) el.textContent = `Spacing: ${settings.simpSpacing > 0 ? `${fmtLen(settings.simpSpacing)} picked` : `auto ≈ ${fmtLen(this.lastSpacing)}`}${settings.simpMul !== 1 ? ` (×${(+settings.simpMul).toFixed(1)})` : ''}`;
+  }
+
+  vf(s, v) {
+    let a = s.vf.get(v);
+    if (a) return a;
+    const { off, items } = s.csr, F = s.w.F, al = s.w.alive;
+    a = [];
+    for (let i = off[v]; i < off[v + 1]; i++) { const f = items[i]; if (al[f] && (F[3 * f] === v || F[3 * f + 1] === v || F[3 * f + 2] === v)) a.push(f); }
+    s.vf.set(v, a);
+    return a;
+  }
+
+  /** Typical edge length around the brush: edges with a vertex in the ring R..3R (the 60th percentile). */
+  spacingAround(s, c, R, ring) {
+    const w = s.w, P = w.P, F = w.F, lens = [];
+    const seen = new Set();
+    w.grid.query(P, c, ring ? 3 * R : R, (v, d2) => {
+      if (ring && d2 < R * R) return;
+      if (lens.length > 4000) return;
+      for (const f of this.vf(s, v)) {
+        if (seen.has(f)) continue; seen.add(f);
+        const a = F[3 * f], b = F[3 * f + 1], d = F[3 * f + 2];
+        lens.push(dist(P, a, b), dist(P, b, d), dist(P, d, a));
+      }
+    });
+    if (lens.length < 6) return 0;
+    lens.sort((x, y) => x - y);
+    return lens[Math.floor(lens.length * 0.6)];
+  }
+
+  /** Median edge length of the whole object (sampled; once per geometry). */
+  typicalEdge(w) {
+    if (w.typical) return w.typical;
+    const P = w.P, F = w.F, lens = [];
+    const step = Math.max(1, Math.floor(w.nf / 20000));
+    for (let f = 0; f < w.nf; f += step) if (w.alive[f]) lens.push(dist(P, F[3 * f], F[3 * f + 1]), dist(P, F[3 * f + 1], F[3 * f + 2]), dist(P, F[3 * f + 2], F[3 * f]));
+    lens.sort((a, b) => a - b);
+    return (w.typical = lens.length ? lens[Math.floor(lens.length / 2)] : 0);
+  }
+
+  pickSpacing(h) {
+    const w = this.prepare(h.mesh);
+    if (!w) return;
+    const s = { w, vf: new Map() };
+    this.beginStrokeCsr(s);
+    const sp = this.spacingAround(s, h.local, Math.max(h.rLocal, 1e-9), false);
+    this.picking = false;
+    if (!sp) { this.app.toast('No mesh there to take a spacing from', 'warn', 1500); this.render(); return; }
+    setSetting('simpSpacing', sp * h.scale);
+    this.render(); this.updateRing();
+    this.app.toast(`Spacing ${fmtLen(sp * h.scale)}`, '', 1200);
+  }
+
+  beginStrokeCsr(s) {
+    const w = s.w, nv = w.pos.count;
+    const cnt = new Uint32Array(nv + 1);
+    for (let f = 0; f < w.nf; f++) if (w.alive[f]) { cnt[w.F[3 * f] + 1]++; cnt[w.F[3 * f + 1] + 1]++; cnt[w.F[3 * f + 2] + 1]++; }
+    for (let i = 0; i < nv; i++) cnt[i + 1] += cnt[i];
+    const items = new Uint32Array(cnt[nv]), fill = cnt.slice(0, nv);
+    for (let f = 0; f < w.nf; f++) if (w.alive[f]) for (let c = 0; c < 3; c++) items[fill[w.F[3 * f + c]]++] = f;
+    s.csr = { off: cnt, items };
+  }
+
+  quadric(s, v) {
+    let q = s.Q.get(v);
+    if (q) return q;
+    q = new Float64Array(10);
+    const P = s.w.P, F = s.w.F;
+    for (const f of this.vf(s, v)) {
+      const n = faceNormal(P, F[3 * f], F[3 * f + 1], F[3 * f + 2]);
+      const len = Math.hypot(n[0], n[1], n[2]);
+      if (len < 1e-30) continue;
+      const a = n[0] / len, b = n[1] / len, c = n[2] / len, d = -(a * P[3 * v] + b * P[3 * v + 1] + c * P[3 * v + 2]);
+      q[0] += a * a; q[1] += a * b; q[2] += a * c; q[3] += a * d; q[4] += b * b; q[5] += b * c; q[6] += b * d; q[7] += c * c; q[8] += c * d; q[9] += d * d;
+    }
+    s.Q.set(v, q);
+    return q;
+  }
+
+  // ---------------------------------------------------------------- the dab
+  dab(h) {
+    const s = this.stroke;
+    s.lastDab = performance.now();
+    const w = s.w, P = w.P, F = w.F, R = h.rLocal, T = s.target, tol2 = s.tol * s.tol;
+    const inR = new Set();
+    w.grid.query(P, h.local, R, (v) => { if (this.vf(s, v).length) inR.add(v); });
+    if (inR.size < 2) return;
+    let done = 0;
+    for (let pass = 0; pass < 4 && done < MAX_PER_DAB; pass++) {
+      // candidate edges u → v (u merges into v), shortest first
+      const cand = [];
+      const bnd = new Map();
+      for (const u of inR) {
+        if (!this.vf(s, u).length) continue;
+        if (this.boundary(s, u, bnd)) continue;
+        for (const v of this.neighbours(s, u)) {
+          if (!inR.has(v)) continue;
+          const L = dist(P, u, v);
+          if (L < T * 0.75) cand.push([L, u, v]);
+        }
+      }
+      if (!cand.length) break;
+      cand.sort((a, b) => a[0] - b[0]);
+      const touched = new Set();
+      let n = 0;
+      for (const [, u, v] of cand) {
+        if (touched.has(u) || touched.has(v)) continue;
+        if (!this.vf(s, u).length || !this.vf(s, v).length) continue;
+        if (!this.canCollapse(s, u, v, T, tol2)) continue;
+        const nb = this.neighbours(s, u);
+        this.collapse(s, u, v);
+        touched.add(u); touched.add(v); for (const x of nb) touched.add(x);
+        inR.delete(u);
+        n++;
+        if (done + n >= MAX_PER_DAB) break;
+      }
+      done += n;
+      if (!n) break;
+    }
+    if (done) s.dirty = true;
+  }
+
+  neighbours(s, u) {
+    const F = s.w.F, out = new Set();
+    for (const f of this.vf(s, u)) for (let c = 0; c < 3; c++) { const x = F[3 * f + c]; if (x !== u) out.add(x); }
+    return out;
+  }
+
+  /** On an open edge, a seam or a non-manifold edge: such a vertex stays (the border of the mesh keeps its shape). */
+  boundary(s, u, memo) {
+    if (memo.has(u)) return memo.get(u);
+    const F = s.w.F, count = new Map();
+    for (const f of this.vf(s, u)) for (let c = 0; c < 3; c++) { const x = F[3 * f + c]; if (x !== u) count.set(x, (count.get(x) || 0) + 1); }
+    let b = false;
+    for (const k of count.values()) if (k !== 2) { b = true; break; }
+    memo.set(u, b);
+    return b;
+  }
+
+  canCollapse(s, u, v, T, tol2) {
+    const P = s.w.P, F = s.w.F;
+    const Nu = this.neighbours(s, u), Nv = this.neighbours(s, v);
+    // link condition: an interior edge shares exactly two neighbours (else the mesh would pinch)
+    let common = 0;
+    for (const x of Nu) if (Nv.has(x)) common++;
+    if (common !== 2) return false;
+    // new edges no longer than the spacing (a little slack, so the result evens out at ~T)
+    for (const x of Nu) if (x !== v && dist(P, x, v) > T * 1.2) return false;
+    // shape: the distance of v from the planes u stood for (and v already stands for)
+    const qu = this.quadric(s, u), qv = this.quadric(s, v);
+    if (evalQ(qu, P, v) + evalQ(qv, P, v) > tol2) return false;
+    // no flipped triangle and no new sliver
+    for (const f of this.vf(s, u)) {
+      const a = F[3 * f], b = F[3 * f + 1], c = F[3 * f + 2];
+      if (a === v || b === v || c === v) continue;
+      const n0 = faceNormal(P, a, b, c);
+      const a2 = a === u ? v : a, b2 = b === u ? v : b, c2 = c === u ? v : c;
+      const n1 = faceNormal(P, a2, b2, c2);
+      const l0 = Math.hypot(n0[0], n0[1], n0[2]), l1 = Math.hypot(n1[0], n1[1], n1[2]);
+      if (l1 < 1e-20) return false;
+      if (l0 > 1e-20 && (n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2]) / (l0 * l1) < 0.5) return false;
+      const q1 = quality(P, a2, b2, c2, l1), q0 = l0 > 1e-20 ? quality(P, a, b, c, l0) : 0;
+      if (q1 < Math.min(0.2, q0)) return false;
+    }
+    return true;
+  }
+
+  collapse(s, u, v) {
+    const w = s.w, F = w.F;
+    const fu = this.vf(s, u), fv = this.vf(s, v);
+    const q = this.quadric(s, v), qu = this.quadric(s, u);
+    for (let i = 0; i < 10; i++) q[i] += qu[i];
+    for (const f of fu) {
+      if (!s.log.has(f)) s.log.set(f, [F[3 * f], F[3 * f + 1], F[3 * f + 2], w.alive[f]]);
+      const hasV = F[3 * f] === v || F[3 * f + 1] === v || F[3 * f + 2] === v;
+      if (hasV) {
+        w.alive[f] = 0;
+        s.removed++;
+        for (let c = 0; c < 3; c++) {
+          const x = F[3 * f + c];
+          if (x === u) continue;
+          const a = this.vf(s, x), i = a.indexOf(f);
+          if (i >= 0) a.splice(i, 1);
+        }
+      } else {
+        for (let c = 0; c < 3; c++) if (F[3 * f + c] === u) F[3 * f + c] = v;
+        fv.push(f);
+      }
+    }
+    s.vf.set(u, []);
+    s.normalsTouched ||= new Set();
+    s.normalsTouched.add(v);
+  }
+
+  // ---------------------------------------------------------------- show / finish / undo
+  /** Write the live triangles into the geometry's index (same buffer, shorter count), groups kept in order. */
+  show(w) {
+    const out = w.full, F = w.F, al = w.alive;
+    let k = 0;
+    const groups = [];
+    const ranges = w.groups || [{ f0: 0, f1: w.nf, m: 0 }];
+    for (const g of ranges) {
+      const start = k;
+      for (let f = g.f0; f < g.f1; f++) if (al[f]) { out[k++] = F[3 * f]; out[k++] = F[3 * f + 1]; out[k++] = F[3 * f + 2]; }
+      if (w.groups) groups.push({ start, count: k - start, materialIndex: g.m });
+    }
+    // the same buffer (a GPU buffer can't shrink): the count says how much is drawn, the rest is a degenerate tail
+    out.fill(k ? out[0] : 0, k);
+    const attr = w.attr;
+    attr.count = k;
+    attr.needsUpdate = true;
+    if (w.groups) { w.geom.clearGroups(); for (const g of groups) w.geom.addGroup(g.start, g.count, g.materialIndex); }
+    w.geom.computeBoundingSphere();
+    delete w.geom.userData.paintBvh;
+    simplified.add(w.geom);
+  }
+
+  endStroke() {
+    const s = this.stroke;
+    this.stroke = null;
+    if (!s) return;
+    if (!s.log.size) {
+      // nothing thinner to do: the mesh is already at the target spacing (or curved beyond the tolerance)
+      this.app.toast(`Already at ≈ ${fmtLen(s.target * s.scale)} spacing here — raise Coarser, Pick spacing from a coarser area, or loosen Keep shape`, '', 3500);
+      return;
+    }
+    const w = s.w;
+    // normals of the vertices whose triangles changed
+    const nAttr = w.geom.attributes.normal;
+    const oldN = new Map();
+    if (nAttr && s.normalsTouched) {
+      const P = w.P, F = w.F;
+      const verts = new Set();
+      for (const v of s.normalsTouched) { verts.add(v); for (const x of this.neighbours(s, v)) verts.add(x); }
+      for (const v of verts) {
+        let x = 0, y = 0, z = 0;
+        for (const f of this.vf(s, v)) { const n = faceNormal(P, F[3 * f], F[3 * f + 1], F[3 * f + 2]); x += n[0]; y += n[1]; z += n[2]; }
+        const l = Math.hypot(x, y, z);
+        if (l < 1e-30) continue;
+        oldN.set(v, [nAttr.getX(v), nAttr.getY(v), nAttr.getZ(v)]);
+        nAttr.setXYZ(v, x / l, y / l, z / l);
+      }
+      nAttr.needsUpdate = true;
+    }
+    this.show(w);
+    const log = s.log, removed = s.removed, scene = this.app;
+    const undo = () => {
+      for (const [f, [a, b, c, al]] of log) { w.F[3 * f] = a; w.F[3 * f + 1] = b; w.F[3 * f + 2] = c; w.alive[f] = al; }
+      if (nAttr) { for (const [v, [x, y, z]] of oldN) nAttr.setXYZ(v, x, y, z); nAttr.needsUpdate = true; }
+      this.show(w);
+      scene.scheduleColliderRebuild();
+      scene.toast('Simplify stroke undone', '', 1000);
+    };
+    (scene.undoStack ||= []).push({ undo });
+    if (scene.undoStack.length > 50) scene.undoStack.shift();
+    scene.scheduleColliderRebuild();
+    const left = w.alive.reduce((n, a) => n + a, 0);
+    scene.toast(`−${removed.toLocaleString()} triangles · ${left.toLocaleString()} left${this._told ? '' : ' · ⌘Z undoes · ⌘S saves'}`, '', 1800);
+    this._told = true;
+    if (this.box && !this.box.hidden) this.render();
+  }
+}
+
+// ------------------------------------------------------------------ helpers
+
+function dist(P, a, b) { return Math.hypot(P[3 * a] - P[3 * b], P[3 * a + 1] - P[3 * b + 1], P[3 * a + 2] - P[3 * b + 2]); }
+
+function faceNormal(P, a, b, c) {
+  const ux = P[3 * b] - P[3 * a], uy = P[3 * b + 1] - P[3 * a + 1], uz = P[3 * b + 2] - P[3 * a + 2];
+  const vx = P[3 * c] - P[3 * a], vy = P[3 * c + 1] - P[3 * a + 1], vz = P[3 * c + 2] - P[3 * a + 2];
+  return [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+}
+
+/** 1 for an equilateral triangle, → 0 for a sliver (|n| = twice the area). */
+function quality(P, a, b, c, nlen) {
+  const s = dist(P, a, b) ** 2 + dist(P, b, c) ** 2 + dist(P, c, a) ** 2;
+  return s > 0 ? (2 * Math.sqrt(3) * nlen) / s : 0;
+}
+
+function evalQ(q, P, v) {
+  const x = P[3 * v], y = P[3 * v + 1], z = P[3 * v + 2];
+  return q[0] * x * x + 2 * q[1] * x * y + 2 * q[2] * x * z + 2 * q[3] * x + q[4] * y * y + 2 * q[5] * y * z + 2 * q[6] * y + q[7] * z * z + 2 * q[8] * z + q[9];
+}
+
+/** Uniform grid of vertex ids (counting sort), for "vertices within R of a point". */
+function buildGrid(posAttr) {
+  const n = posAttr.count;
+  let P = posAttr.array;
+  if (posAttr.isInterleavedBufferAttribute || posAttr.itemSize !== 3 || !(P instanceof Float32Array)) {
+    P = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { P[3 * i] = posAttr.getX(i); P[3 * i + 1] = posAttr.getY(i); P[3 * i + 2] = posAttr.getZ(i); }
+  }
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { const x = P[3 * i + c]; if (x < min[c]) min[c] = x; if (x > max[c]) max[c] = x; }
+  const ext = [0, 1, 2].map((c) => Math.max(1e-9, max[c] - min[c]));
+  let h = Math.cbrt((ext[0] * ext[1] * ext[2]) / Math.max(1, n / 4)) || 1;
+  let dims;
+  for (;;) {
+    dims = ext.map((e) => Math.max(1, Math.ceil(e / h)));
+    if (dims[0] * dims[1] * dims[2] <= 4_000_000) break;
+    h *= 1.5;
+  }
+  const [nx, ny, nz] = dims;
+  const cellOf = (i) => {
+    const x = Math.min(nx - 1, Math.floor((P[3 * i] - min[0]) / h)), y = Math.min(ny - 1, Math.floor((P[3 * i + 1] - min[1]) / h)), z = Math.min(nz - 1, Math.floor((P[3 * i + 2] - min[2]) / h));
+    return (z * ny + y) * nx + x;
+  };
+  const start = new Uint32Array(nx * ny * nz + 1);
+  const cells = new Uint32Array(n);
+  for (let i = 0; i < n; i++) { cells[i] = cellOf(i); start[cells[i] + 1]++; }
+  for (let i = 0; i < nx * ny * nz; i++) start[i + 1] += start[i];
+  const items = new Uint32Array(n), fill = start.slice(0, nx * ny * nz);
+  for (let i = 0; i < n; i++) items[fill[cells[i]]++] = i;
+  return {
+    P,
+    /** cb(vertex, distance²) for every vertex within r of c (the grid's own copy of positions is used for the test). */
+    query(_P, c, r, cb) {
+      const r2 = r * r;
+      const lo = [0, 1, 2].map((k) => Math.max(0, Math.floor(([c.x, c.y, c.z][k] - r - min[k]) / h)));
+      const hi = [0, 1, 2].map((k) => Math.min(dims[k] - 1, Math.floor(([c.x, c.y, c.z][k] + r - min[k]) / h)));
+      if ((hi[0] - lo[0] + 1) * (hi[1] - lo[1] + 1) * (hi[2] - lo[2] + 1) > 2_000_000) return;
+      for (let z = lo[2]; z <= hi[2]; z++) for (let y = lo[1]; y <= hi[1]; y++) for (let x = lo[0]; x <= hi[0]; x++) {
+        const cell = (z * ny + y) * nx + x;
+        for (let j = start[cell]; j < start[cell + 1]; j++) {
+          const i = items[j];
+          const dx = P[3 * i] - c.x, dy = P[3 * i + 1] - c.y, dz = P[3 * i + 2] - c.z;
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 <= r2) cb(i, d2);
+        }
+      }
+    },
+  };
+}
+
+// "Keep shape" slider: 0..100 → 0.5 mm .. 50 cm, logarithmic
+function sliderToTol(t) { return 0.0005 * Math.pow(1000, t / 100); }
+function tolToSlider(v) { return Math.round((Math.log(Math.max(0.0005, v) / 0.0005) / Math.log(1000)) * 100); }
+
+function fmtLen(m) {
+  if (!(m > 0)) return '0';
+  if (m < 0.01) return `${(m * 1000).toFixed(m < 0.001 ? 2 : 1)} mm`;
+  if (m < 1) return `${(m * 100).toFixed(m < 0.1 ? 1 : 0)} cm`;
+  return `${m.toFixed(2)} m`;
+}

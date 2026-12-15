@@ -33,6 +33,10 @@ export const DEFAULTS = {
   paintSize: 24,         // px on screen (brush radius)
   paintStrength: 0.35,   // opacity of one dab
   paintSoft: 0.6,        // 0 = hard edge, 1 = all feather
+  simpSize: 48,          // simplify brush radius, screen px
+  simpTol: 0.01,         // simplify: how far the surface may move (m)
+  simpMul: 1,            // simplify: × the spacing around the brush
+  simpSpacing: 0,        // simplify: picked spacing (m); 0 = match the mesh around the brush
   viewSnap: 1,           // ° — the 3D view snaps to front/top/side (orthographic) when you let go this close to one (0 = off)  // the ground grid turns with the model when its walls are not along the world axes       // shaded by the lights (off: flat colour)
   fog: false,
   fogNear: 80,           // %: fog starts at this share of the scene size

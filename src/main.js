@@ -51,6 +51,7 @@ import { UNITS, unitLabel, formatLen } from './scale.js';
 import { TreePanel } from './tree.js';
 import { MeasureTool } from './measure.js';
 import { Painter } from './paint.js';
+import { Simplifier } from './simplify.js';
 import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks, setLookEntries, copyLook, copySource } from './looks.js';
 import { Pegman } from './pegman.js';
 import { Session, applyHiddenPaths, applyDeletedPaths, newSourceId } from './session.js';
@@ -93,6 +94,7 @@ class App {
     setLookEntries(() => this.models.entries);
     this.measure = new MeasureTool(this);
     this.painter = new Painter(this);
+    this.simplifier = new Simplifier(this);
     this.session = new Session(this);
     // remember whether the last click was in a panel / tool bar (then A = fit view) or in the 3D view
 
@@ -140,6 +142,7 @@ class App {
       ['pick', 'pick', 'Select (V) — click objects, drag to orbit, Space/right-drag to pan'],
       ['measure', 'measure', 'Measure / rescale (M)'],
       ['paint', 'brush', 'Paint (B) — spray colour onto the texture'],
+      ['simplify', 'simplify', 'Simplify (Shift+B) — brush over dense mesh to thin it out'],
       ['sep'],
       ['edit', 'modeEdit', 'Edit (Shift+1) — the 3D view: orbit around the model and work on it'],
       ['walk', 'modeWalk', 'Walk — WASD (Shift+2)'],
@@ -243,13 +246,14 @@ class App {
       case 'edit': this.setMode('orbit'); break; // the 3D view (keeps the tool)
       case 'measure': this.setTool('measure'); break;
       // switching walk ↔ fly keeps the walk-mode tool (select / measure)
-      // the paint tool carries over into walk / fly (spray while walking); other tools end
-      case 'walk': if (this.mode.orbit && this.tool !== 'paint') this.setTool(null); this.setMode('walk'); break;
-      case 'fly': if (this.mode.orbit && this.tool !== 'paint') this.setTool(null); this.setMode('fly'); break;
+      // the brushes (paint, simplify) carry over into walk / fly; other tools end
+      case 'walk': if (this.mode.orbit && !this.brushTool) this.setTool(null); this.setMode('walk'); break;
+      case 'fly': if (this.mode.orbit && !this.brushTool) this.setTool(null); this.setMode('fly'); break;
       case 'walkPick': this.setTool(null); break;
       case 'walkMeasure': this.setTool(this.tool === 'measure' ? null : 'measure'); break;
       case 'paint': this.setTool('paint'); break;
       case 'walkPaint': this.setTool(this.tool === 'paint' ? null : 'paint'); break;
+      case 'simplify': this.setTool('simplify'); break;
       case 'zoomIn': this.zoom(1); break;
       case 'zoomOut': this.zoom(-1); break;
       case 'resetView': this.resetView(); break;
@@ -848,12 +852,12 @@ class App {
     // portrait phones: the walk sheet takes the bottom, so a panel sheet closes when walking starts
     if (walking && (this.sheets || document.body.classList.contains('land')) && (this.leftOpen || this.rightOpen)) queueMicrotask(() => { this.setLeft(false, false); this.setRight(false, null, false); });
     // two groups: the tool (select / measure) and the mode (edit = the 3D view / walk / fly)
-    const toolId = this.tool === 'measure' || this.tool === 'paint' ? this.tool : 'pick';
+    const toolId = ['measure', 'paint', 'simplify'].includes(this.tool) ? this.tool : 'pick';
     const modeId = this.mode.orbit ? 'edit' : this.mode.fly ? 'fly' : 'walk';
     for (const b of document.querySelectorAll('#toolbar .icon-btn, #walkbar .icon-btn, #map-ctrls .icon-btn, .side-toggle .icon-btn')) {
       const id = b.dataset.id;
       let on = false;
-      if (id === 'pick' || id === 'measure' || id === 'paint') on = id === toolId;
+      if (id === 'pick' || id === 'measure' || id === 'paint' || id === 'simplify') on = id === toolId;
       if (id === 'walkPaint') on = this.tool === 'paint';
       if (id === 'edit' || id === 'walk' || id === 'fly') on = id === modeId;
       if (id === 'walkPick') on = !this.tool;
@@ -937,6 +941,7 @@ class App {
     bc.toggle('orbit-view', !!this.mode.orbit);
     bc.toggle('tool-measure', this.tool === 'measure');
     if (this.painter?.active) this.painter.updateRing();
+    if (this.simplifier?.active) this.simplifier.updateRing();
     bc.toggle('pegman-armed', !!this.pegman?.armed);
     $('#mode-chip').hidden = !this.mode.noclip || this.mode.orbit;
     const sc = $('#speed-chip');
@@ -1099,7 +1104,7 @@ class App {
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
       <div class="section-title">Phone & tablet</div>
-      <p>Paint (B): spray colour onto the texture — drag on the model; Pick / Alt+click takes a colour; works while walking too (hold the mouse button to spray at the crosshair). Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
+      <p>Paint (B): spray colour onto the texture — drag on the model; Pick / Alt+click takes a colour; works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; ⌘Z undoes a stroke. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
@@ -2221,11 +2226,14 @@ class App {
     this.updateHud();
   }
 
+  get brushTool() { return this.tool === 'paint' || this.tool === 'simplify'; }
+
   setTool(t) {
     this.tool = t;
     this.input.toolActive = !!t;
     this.measure.setActive(t === 'measure');
     this.painter.setActive(t === 'paint');
+    this.simplifier.setActive(t === 'simplify');
     this.updateHud();
     this.updateToolbarState();
   }
@@ -2286,6 +2294,7 @@ class App {
         case 'speedUp': this.changeSpeed(1); break;
         case 'speedDown': this.changeSpeed(-1); break;
         case 'paintTool': this.setTool(this.tool === 'paint' ? null : 'paint'); break;
+        case 'simplifyTool': this.setTool(this.tool === 'simplify' ? null : 'simplify'); break;
         case 'selectTool': this.setTool(null); if (!this.mode.orbit) this.toast('Select: click an object', '', 1200); break;
         // Backspace: undo the last measure point / line; otherwise go up a level in the isolated tree
         case 'backspace':
@@ -2389,7 +2398,7 @@ class App {
     inp.addEventListener('click', (e) => {
       const info = e.detail;
       if (this.spacePan) return; // Space held: the click belongs to panning, not selecting
-      if (this.tool === 'paint') return; // the paint tool handles its own presses (src/paint.js)
+      if (this.brushTool) return; // the brushes handle their own presses (src/paint.js, src/simplify.js)
       if (performance.now() - (this._longPressAt || 0) < 800) return; // the end of a long press (fit to view)
       if (this.pegman.armed) { this.pegman.dropAt(info.center ? null : info); return; }
       if (this.matPick) { // Pick material: take it from the object under the click (any depth)

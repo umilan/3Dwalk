@@ -7,6 +7,7 @@
 // is built in pieces with a % progress and can be cancelled; the pieces go to the file as they come
 // (no single giant string or buffer: that is what failed with "Invalid string length").
 import * as THREE from 'three';
+import { compactGeometry } from './simplify.js';
 
 /** Format written for a loaded format (missing = can't write it here: glb instead). */
 const WRITES = { glb: 'glb', gltf: 'gltf', obj: 'obj', stl: 'stl', ply: 'ply', usdz: 'usdz', usda: 'usdz', usdc: 'usdz', usd: 'usdz' };
@@ -65,6 +66,7 @@ function exportCopy(entry, ext) {
     const c = o.clone(false);
     if (o.isMesh || o.isPoints || o.isLine) {
       c.material = materialFor(o);
+      if (o.isMesh) c.geometry = compactGeometry(o.geometry); // simplified: drop the vertices no triangle uses
       if (ext === 'usdz' && o.isMesh) c.material = toStandard(c.material);
       delete c.userData.origMaterial; delete c.userData.look;
     }

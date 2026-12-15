@@ -24,7 +24,7 @@ export class Painter {
     this._tmp = document.createElement('canvas'); this._tmp.width = this._tmp.height = 1;
     this.bind();
     // messages go below the paint box (desktop: it sits where they would)
-    new ResizeObserver(() => document.documentElement.style.setProperty('--toolbox-h', `${this.box.offsetHeight}px`)).observe(this.box);
+    new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.box.offsetHeight}px`); }).observe(this.box);
   }
 
   get color() { return settings.paintColor || '#6aa84f'; }
