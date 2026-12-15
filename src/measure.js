@@ -18,6 +18,25 @@ function dotTexture() {
 }
 
 const COLOR = 0xffcc33;
+const AXIS_COLORS = { x: 0xe06a5f, y: 0x6fbf5f, z: 0x5f8fe0 }; // same as the ground axes (y: green)
+const STEP = THREE.MathUtils.degToRad(15);
+
+/**
+ * Shift: snap the direction a→p to 15° steps of azimuth (around the up axis) and elevation, which includes
+ * the X, Y and Z axes exactly. Returns { point, axis } — the point on that direction, axis 'x' / 'y' / 'z' or null.
+ */
+function snapDirection(a, p) {
+  const d = p.clone().sub(a);
+  const len = d.length();
+  if (len < 1e-9) return { point: p.clone(), axis: null };
+  const az = Math.round(Math.atan2(d.z, d.x) / STEP) * STEP;
+  const el = Math.round(Math.asin(THREE.MathUtils.clamp(d.y / len, -1, 1)) / STEP) * STEP;
+  const dir = new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
+  for (const k of ['x', 'y', 'z']) if (Math.abs(dir[k]) < 1e-9) dir[k] = 0;
+  const t = d.dot(dir); // keep the length along the snapped direction (where the mouse is, projected)
+  const axis = Math.abs(Math.abs(dir.y) - 1) < 1e-6 ? 'y' : dir.y !== 0 ? null : Math.abs(dir.z) < 1e-6 ? 'x' : Math.abs(dir.x) < 1e-6 ? 'z' : null;
+  return { point: a.clone().addScaledVector(dir, t), axis };
+}
 
 export class MeasureTool {
   constructor(app) {
@@ -33,6 +52,66 @@ export class MeasureTool {
     this.box = document.getElementById('measure-box');
     this.dot = dotTexture();
     this.pendingMat = new THREE.PointsMaterial({ color: COLOR, size: 12, sizeAttenuation: false, map: this.dot, transparent: true, alphaTest: 0.3, depthTest: false });
+    // live preview from the first point to where you aim, with its length
+    const pg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    this.previewLine = new THREE.Line(pg, new THREE.LineDashedMaterial({ color: COLOR, depthTest: false, transparent: true, opacity: 0.9, dashSize: 0.1, gapSize: 0.06 }));
+    this.previewDot = new THREE.Points(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3()]), new THREE.PointsMaterial({ color: COLOR, size: 10, sizeAttenuation: false, map: this.dot, transparent: true, alphaTest: 0.3, depthTest: false, opacity: 0.85 }));
+    this.previewG = new THREE.Group();
+    this.previewG.add(this.previewLine, this.previewDot);
+    for (const o of [this.previewLine, this.previewDot]) { o.renderOrder = 999; o.frustumCulled = false; }
+    this.previewG.visible = false;
+    app.viewer.helpers.add(this.previewG);
+    this.previewLabel = document.createElement('div');
+    this.previewLabel.className = 'measure-label preview';
+    this.previewLabel.style.position = 'absolute';
+    this.previewLabel.hidden = true;
+    document.getElementById('stage').appendChild(this.previewLabel);
+    this.preview = null; // { point, object, axis }
+  }
+
+  /** Shift held (snap to axes / 15° steps)? */
+  get snapping() { const k = this.app.input.keys; return k.has('ShiftLeft') || k.has('ShiftRight'); }
+
+  /** Where the second point would go for a hit (snapped while Shift is held). */
+  secondPoint(hit) {
+    if (!this.points.length || !hit || !this.snapping) return hit && { ...hit, axis: null };
+    const s = snapDirection(this.points[0].point, hit.point);
+    return { ...hit, point: s.point, axis: s.axis };
+  }
+
+  /** Each frame while the first point is placed: line + length to the point under the mouse / crosshair. */
+  updatePreview() {
+    const app = this.app;
+    let hit = null;
+    if (this.active && this.points.length === 1) {
+      const walking = !app.mode.orbit;
+      const pos = walking ? (app.input.locked || app.isTouch ? null : undefined) : app._mouse || undefined;
+      if (pos !== undefined) hit = app.pick(pos);
+    }
+    this.preview = hit ? this.secondPoint(hit) : null;
+    const lab = this.previewLabel;
+    if (!this.preview) { this.previewG.visible = false; lab.hidden = true; return; }
+    const a = this.points[0].point, b = this.preview.point;
+    const pos = this.previewLine.geometry.attributes.position;
+    pos.setXYZ(0, a.x, a.y, a.z); pos.setXYZ(1, b.x, b.y, b.z); pos.needsUpdate = true;
+    this.previewLine.computeLineDistances();
+    const len = a.distanceTo(b);
+    Object.assign(this.previewLine.material, { dashSize: Math.max(len / 30, 1e-4), gapSize: Math.max(len / 50, 1e-4) });
+    const dp = this.previewDot.geometry.attributes.position;
+    dp.setXYZ(0, b.x, b.y, b.z); dp.needsUpdate = true;
+    const col = this.preview.axis ? AXIS_COLORS[this.preview.axis] : COLOR;
+    this.previewLine.material.color.setHex(col);
+    this.previewDot.material.color.setHex(col);
+    this.previewG.visible = true;
+    const cam = app.viewer.camera, el = app.viewer.renderer.domElement;
+    const v = a.clone().add(b).multiplyScalar(0.5).project(cam);
+    if (v.z > 1) { lab.hidden = true; return; }
+    lab.hidden = false;
+    lab.textContent = `${formatLen(len)}${this.preview.axis ? ` · ${this.preview.axis.toUpperCase()}` : this.snapping ? ' · 15°' : ''}`;
+    lab.dataset.axis = this.preview.axis || '';
+    lab.style.left = `${(v.x * 0.5 + 0.5) * el.clientWidth - (app.viewer.underL || 0)}px`;
+    lab.style.top = `${(-v.y * 0.5 + 0.5) * el.clientHeight - 24}px`;
+    lab.style.transform = 'translateX(-50%)';
   }
 
   setActive(on) {
@@ -49,7 +128,7 @@ export class MeasureTool {
     if (!this.points.length) {
       this.points = [hit];
     } else {
-      const item = this.create(this.points[0], hit);
+      const item = this.create(this.points[0], this.secondPoint(hit)); // Shift: snapped to an axis / 15° step
       this.points = [];
       this.recent.push(item);
       this.app.tree?.render();
@@ -173,7 +252,7 @@ export class MeasureTool {
     const isTouch = this.app.isTouch;
     const how = this.app.input.locked ? 'Click to place a point at the crosshair' : isTouch ? 'Tap' : 'Click';
     const n = this.recent.length;
-    const step = this.points.length ? `${how} to set the second point` : n ? `${how} to start another line` : `${how} on the model to set the first point`;
+    const step = this.points.length ? `${how} to set the second point${isTouch ? '' : ' · hold <kbd>Shift</kbd> to snap to X / Y / Z (15° steps)'}` : n ? `${how} to start another line` : `${how} on the model to set the first point`;
     if (d == null) {
       this.box.innerHTML = `<span>${step}</span>
         ${this.points.length ? '<button class="btn small" data-m="undo">Undo</button>' : ''}
@@ -212,6 +291,7 @@ export class MeasureTool {
 
   /** Each frame: place the length labels; drop lines whose model was removed. */
   update() {
+    this.updatePreview();
     const cam = this.app.viewer.camera;
     const el = this.app.viewer.renderer.domElement;
     const root = this.app.viewer.scene;

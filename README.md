@@ -70,7 +70,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | click on background · Esc | deselect (also a click on the empty area of the Layers list) |
 | A | select mode only (Select tool or 3D view): fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left |
 | trackpad pinch | while walking or flying: person scale, so you become a giant or an ant (eye height, body, step, jump and speed scale together) |
-| M | measure tool · Backspace removes the last point or line |
+| M | measure tool: after the first point a dashed preview line follows the mouse (or the crosshair) with its length; hold Shift to snap it to the X / Y / Z axes and 15° steps (the line turns red / green / blue on an axis). Backspace removes the last point or line |
 | Delete · Backspace | delete the selected measurements |
 | G · ⌘+' (Ctrl+') | ground grid on/off |
 | ⌘+Shift+H (Ctrl+Shift+H) | hide / show the selected object |

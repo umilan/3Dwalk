@@ -385,6 +385,11 @@ kbd { display: inline-block; min-width: 16px; padding: 0 4px; border: var(--bord
 }
 .measure-label:hover { background: rgba(0, 0, 0, 0.88); }
 .measure-label.selected { background: var(--measure); color: #1b1f26; }
+/* live preview while placing the second point; coloured by the axis it snaps to (Shift) */
+.measure-label.preview { pointer-events: none; opacity: 0.92; border: 1px dashed var(--measure); }
+.measure-label.preview[data-axis="x"] { border-color: #e06a5f; color: #ffb3ab; }
+.measure-label.preview[data-axis="y"] { border-color: #6fbf5f; color: #b9eab0; }
+.measure-label.preview[data-axis="z"] { border-color: #5f8fe0; color: #b3ccff; }
 
 /* ---------- Touch UI ---------- */
 #touch-ui { position: absolute; inset: 0; pointer-events: none; z-index: 12; }
