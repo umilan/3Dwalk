@@ -1141,7 +1141,11 @@ class App {
     if (!ob?.rotated) ob = null;
     const name = o.userData.entry ? o.userData.entry.name : (o.name || o.type);
     const f = (v) => v.toFixed(2);
-    el.innerHTML = `<div class="section-title">Selection</div>
+    // distinct materials by look (the same rule as Select same material)
+    const matKeys = new Set();
+    if (!allMeas) for (const x of sel) x.traverse((m) => { if (m.isMesh && !m.userData.lookPart) for (const k of this.materialKeys(m)) matKeys.add(k); });
+    const nMat = matKeys.size;
+    el.innerHTML = `<div class="section-title">Selection <span class="sec-count" title="${sel.length} object${sel.length === 1 ? '' : 's'} selected">(${sel.length})</span></div>
       ${multi ? `<div class="row"><label>Layers</label><span class="val sel-name-val" title="${esc(sel.map((x) => x.name || x.type).join(', '))}">${sel.length} selected</span></div>`
         : `<div class="row"><label>${o.userData.entry ? 'File' : o.userData.measure ? 'Measurement' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>`}
       ${allMeas ? `<div class="row"><label>Length</label><span class="val">${meas.map((m) => formatLen(this.measure.lengthOf(m))).join(' · ')}</span></div>` : `${ob ? `<div class="row"><label title="${ob.baked ? 'The shape is turned (found from its faces)' : 'The layer is rotated'}: width × depth × height along its own axes, as outlined in the view">Local size</label><span class="val">${formatLen(ob.size.x)} × ${formatLen(ob.size.z)} × ${formatLen(ob.size.y)}</span></div>
@@ -1150,7 +1154,7 @@ class App {
       ${meshes ? `<div class="row"><label>Meshes</label><span class="val">${meshes.toLocaleString()} · ${Math.round(tris).toLocaleString()} tris</span></div>` : ''}
       ${pts ? `<div class="row"><label>Points</label><span class="val">${pts.toLocaleString()}</span></div>` : ''}
       <div class="row"><label for="sel-vis">Visible</label><input id="sel-vis" type="checkbox" title="⌘+Shift+H" ${sel.every((x) => x.visible) ? 'checked' : ''}></div>
-      ${allMeas ? '' : `<div class="divider"></div><div class="section-title">Material</div>${this.lookRows(sel)}`}
+      ${allMeas ? '' : `<div class="divider"></div><div class="section-title">${nMat === 1 ? 'Material' : 'Materials'} <span class="sec-count" title="${nMat} different material${nMat === 1 ? '' : 's'} in the selection (and inside it)">(${nMat})</span></div>${this.lookRows(sel)}`}
       <div class="divider"></div><div class="section-title">Actions</div>
       <div class="btn-row">
         <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>
