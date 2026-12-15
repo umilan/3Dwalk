@@ -5,9 +5,9 @@ import { colorPicker } from './colorpicker.js';
 
 // Material switch: the looks of each kind (the first is picked when the kind is chosen); the rest sit under "…"
 const LOOK_CATS = { solid: ['solid', 'unlit', 'clay'], texture: ['original', 'uv', 'vcolor'], shader: ['matcap', 'rim', 'toon', 'xray'] };
-const LOOK_SHORT = { solid: 'Lit', unlit: 'Flat', clay: 'Clay', original: 'Original', uv: 'UV grid', vcolor: 'Vertex', matcap: 'Matcap', rim: 'Rim', toon: 'Toon', xray: 'X-ray' };
+const LOOK_SHORT = { copy: 'Picked', solid: 'Lit', unlit: 'Flat', clay: 'Clay', original: 'Original', uv: 'UV grid', vcolor: 'Vertex', matcap: 'Matcap', rim: 'Rim', toon: 'Toon', xray: 'X-ray' };
 const LOOK_CAT_OF = Object.fromEntries(Object.entries(LOOK_CATS).flatMap(([c, ids]) => ids.map((id) => [id, c])));
-const lookCategory = (mode) => LOOK_CAT_OF[mode] || 'more';
+const lookCategory = (mode) => mode === 'copy' ? 'texture' : LOOK_CAT_OF[mode] || 'more';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Viewer, ENV_NAMES } from './viewer.js';
 import { Input } from './input.js';
@@ -17,7 +17,7 @@ import { loadLocalFiles, loadURL, filesFromDataTransfer, filesFromInput, MODEL_E
 import { UNITS, unitLabel, formatLen } from './scale.js';
 import { TreePanel } from './tree.js';
 import { MeasureTool } from './measure.js';
-import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks } from './looks.js';
+import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks, setLookEntries, copyLook, copySource } from './looks.js';
 import { Pegman } from './pegman.js';
 import { Session, applyHiddenPaths, newSourceId } from './session.js';
 import { buildDemoHouse } from './demo.js';
@@ -54,6 +54,7 @@ class App {
     this.orbit.addEventListener('start', () => { if (!this.camAnim) this.viewIdx = -1; });
 
     this.tree = new TreePanel($('#layers'), this);
+    setLookEntries(() => this.models.entries);
     this.measure = new MeasureTool(this);
     this.session = new Session(this);
     // remember whether the last click was in a panel / tool bar (then A = fit view) or in the 3D view
@@ -788,6 +789,7 @@ class App {
     const hint = $('#hint');
     if (!hasContent) hint.hidden = true;
     else if (this.pegman?.armed) { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} on the model where you want to stand · <b>Esc</b> to cancel`; }
+    else if (this.matPick) { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} an object to use its material · <b>Esc</b> to cancel`; }
     else if (this.mode.orbit) hint.hidden = true; // select mode: no hint over the view (see Help)
     else if (this.tool === 'pick') { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} an object to select it`; }
     else if (isTouch) { hint.hidden = this.hintDismissed; hint.innerHTML = 'Left stick: move · drag: look · buttons: jump / fly / run'; }
@@ -1112,6 +1114,7 @@ class App {
           <button class="btn small" data-s="isolate" title="Show only the selection (Shift+A)">Isolate</button>
           <button class="btn small" data-s="showall" title="Show every layer">Show all</button>
         </div>
+        ${meshes ? `<button class="btn small${this.matPick ? ' active' : ''}" data-s="pickMat" title="Pick a material in the view: click this, then click any object — the selection gets its material (Esc cancels)">${icon('eyedropper')}Pick material…</button>` : ''}
         ${meshes ? `<button class="btn small" data-s="sameMat" title="Select every object that uses the same material as the selection (same material, or same material name)">Select same material</button>` : ''}
         ${meas.length ? `<button class="btn small danger" data-s="delete" title="Delete ${meas.length > 1 ? 'the selected measurements' : 'this measurement'} (Delete)">Delete</button>` : ''}
       </div>`;
@@ -1124,6 +1127,33 @@ class App {
     el.querySelector('[data-s="isolate"]').onclick = () => this.tree.isolate(sel);
     el.querySelector('[data-s="showall"]').onclick = () => this.tree.showAll();
     el.querySelector('[data-s="sameMat"]')?.addEventListener('click', () => this.selectSameMaterial(sel));
+    el.querySelector('[data-s="pickMat"]')?.addEventListener('click', () => this.setMatPick(!this.matPick));
+  }
+
+  /** Actions → Pick material: the next click in the view takes the material of the object under it. */
+  setMatPick(on) {
+    this.matPick = on;
+    if (on && !this.mode.orbit) this.setMode('orbit');
+    document.body.classList.toggle('mat-pick', on);
+    if (on) this.toast('Click an object to use its material · Esc cancels', '', 2000);
+    this.updateHud();
+    this.renderSelection();
+  }
+
+  /** Give the selection the material of src: its look when it has one, else its own material. */
+  applyPickedMaterial(src) {
+    const sel = this.tree.selection.length ? this.tree.selection : [this.tree.selected].filter(Boolean);
+    if (!sel.length || !src?.isMesh) return;
+    const own = effectiveLook(src);
+    const look = own.mode !== 'original' ? { ...own } : copyLook(src);
+    if (!look) return;
+    const entries = new Set();
+    for (const o of sel) { o.userData.look = { ...look }; const e = this.models.entryOf(o); if (e) entries.add(e); }
+    for (const e of entries) applyLooks(e);
+    this.session.saveState();
+    const mat = src.userData.origMaterial ?? src.material;
+    const name = own.mode !== 'original' ? lookInfo(own.mode).label : (Array.isArray(mat) ? mat[0]?.name : mat?.name) || src.name || 'that object';
+    this.toast(`Material from ${name}`, '', 1500);
   }
 
   /** Actions → Select same material: every mesh (in every open file) that shares a material with the selection. */
@@ -1163,7 +1193,14 @@ class App {
     ], cat, 'data-cat');
     let sub = '';
     if (!same) sub = '<p class="muted">Mixed — pick a kind to set it on all selected layers.</p>';
-    else if (LOOK_CATS[cat]) sub = seg('look-modes small', LOOK_CATS[cat].map((id) => [id, LOOK_SHORT[id], lookInfo(id).label]), cur, 'data-mode');
+    else if (LOOK_CATS[cat]) {
+      const ids = cur === 'copy' ? [...LOOK_CATS[cat], 'copy'] : LOOK_CATS[cat];
+      sub = seg('look-modes small', ids.map((id) => [id, LOOK_SHORT[id], lookInfo(id).label]), cur, 'data-mode');
+      if (cur === 'copy') {
+        const src = copySource(looks[0]);
+        sub += `<div class="row"><label>From</label><span class="val sel-name-val">${src ? esc(src.name || src.type) : '<span class="muted">(gone)</span>'}</span></div>`;
+      }
+    }
     else if (cat === 'more') sub = `<div class="row"><label>Style</label><button type="button" class="btn small look-more-btn" title="Change the style">${esc(info.label)} …</button></div>`;
     const col = same && info.color ? (looks[0].color || info.color) : null;
     return `${top}${sub ? `<div class="subgroup look-sub">${sub}
@@ -1550,7 +1587,7 @@ class App {
       if (pos !== undefined && !this.spacePan) {
         const hit = this.pick(pos);
         if (hit?.object) {
-          const deep = !walking && this._deep;
+          const deep = !walking && (this._deep || this.matPick); // picking a material: the single object
           target = deep ? hit.object : tree.pickTarget(hit.object);
         }
       }
@@ -1773,6 +1810,7 @@ class App {
         case 'escape':
           if (!$('#more-menu').hidden) this.showMoreMenu(false);
           else if (this.pegman.armed) this.pegman.setArmed(false);
+          else if (this.matPick) this.setMatPick(false);
           else if (this.tool) this.setTool(null);
           else if (!this.mode.orbit) this.setMode('orbit'); // Esc while walking/flying: back to Select
           else if (this.tree.selected && this.selectMode) this.tree.select(null);
@@ -1816,6 +1854,11 @@ class App {
       const info = e.detail;
       if (this.spacePan) return; // Space held: the click belongs to panning, not selecting
       if (this.pegman.armed) { this.pegman.dropAt(info.center ? null : info); return; }
+      if (this.matPick) { // Pick material: take it from the object under the click (any depth)
+        const hit = this.pick(info.center ? null : info);
+        if (hit?.object?.isMesh) { this.applyPickedMaterial(hit.object); this.setMatPick(false); }
+        return;
+      }
       // in the plain 3D view a click selects (same as the Select tool)
       if (this.mode.orbit) {
         const tool = this.tool || 'pick';

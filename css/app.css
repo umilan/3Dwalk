@@ -666,3 +666,8 @@ body.no-panel-dim .side { opacity: 1 !important; background: var(--surface-solid
 .menu button[disabled] { color: var(--text-dim); cursor: default; }
 .menu button[disabled]:hover { background: transparent; }
 .menu .mi-soon { font-size: 11px; color: var(--text-dim); }
+
+/* Pick material: crosshair over the view, button stays lit while waiting for the click */
+body.mat-pick #viewport canvas { cursor: crosshair !important; }
+.btn.active[data-s="pickMat"] { border-color: var(--accent); color: var(--accent); }
+[data-s="pickMat"] svg { width: 14px; height: 14px; vertical-align: -2px; }

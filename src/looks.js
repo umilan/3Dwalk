@@ -34,7 +34,23 @@ export const LOOKS = [
     { id: 'section', label: 'Section / clipping plane', soon: true },
   ] },
 ];
-const BY_ID = new Map(LOOKS.flatMap((g) => g.items).map((i) => [i.id, i]));
+// 'copy': the material of another object, picked in the view (Actions → Pick material); not in the menu
+const BY_ID = new Map([...LOOKS.flatMap((g) => g.items), { id: 'copy', label: 'Picked material' }].map((i) => [i.id, i]));
+let entriesFn = () => [];
+/** Tell the looks where the open files are (to find the object a picked material comes from). */
+export function setLookEntries(fn) { entriesFn = fn; }
+/** The object a 'copy' look takes its material from (null when it is gone). */
+export function copySource(look) {
+  const e = entriesFn()[look.file || 0];
+  return e && look.src != null ? fromPath(e, look.src) : null;
+}
+/** Make a 'copy' look for source mesh src (keeps its file and place, so it survives a reload). */
+export function copyLook(src) {
+  const list = entriesFn();
+  const i = list.findIndex((e) => e.wrapper === src || isInside(e.wrapper, src));
+  return i < 0 ? null : { mode: 'copy', src: pathOf(list[i], src), file: i };
+}
+const isInside = (a, b) => { for (let p = b.parent; p; p = p.parent) if (p === a) return true; return false; };
 export const lookInfo = (id) => BY_ID.get(id) || BY_ID.get('original');
 
 // ------------------------------------------------------------------ textures
@@ -136,6 +152,13 @@ function setMeshLook(mesh, look) {
   if (!('origMaterial' in ud)) ud.origMaterial = mesh.material;
   for (const c of [...mesh.children]) if (c.userData.lookPart) mesh.remove(c);
   if (!look) { mesh.material = ud.origMaterial; return; }
+  if (look.mode === 'copy') { // the source's own material (one slot per group when the counts match)
+    const src = copySource(look);
+    const sm = src ? (src.userData.origMaterial ?? src.material) : null;
+    if (!sm) { mesh.material = ud.origMaterial; return; }
+    mesh.material = Array.isArray(sm) ? (sm.length === (mesh.geometry.groups?.length || 0) ? sm : sm[0]) : sm;
+    return;
+  }
   const color = look.color || lookInfo(look.mode).color || '#cccccc';
   const m = material(look.mode, color, mesh);
   if (!m) { mesh.material = ud.origMaterial; return; }
@@ -191,7 +214,7 @@ export function serializeLooks(entry) {
 export function restoreLooks(entry, list = []) {
   for (const l of list) {
     const o = fromPath(entry, l.path);
-    if (o && BY_ID.has(l.mode) && !BY_ID.get(l.mode).soon) o.userData.look = { mode: l.mode, color: l.color };
+    if (o && BY_ID.has(l.mode) && !BY_ID.get(l.mode).soon) o.userData.look = l.mode === 'copy' ? { mode: 'copy', src: l.src, file: l.file } : { mode: l.mode, color: l.color };
   }
   applyLooks(entry);
 }
