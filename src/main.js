@@ -151,9 +151,6 @@ class App {
       parent.appendChild(b);
       return b;
     };
-    // phones: the three modes as one button (shows the current mode) with a small menu — no room for three
-    if (isTouch) items.splice(items.findIndex((i) => i[0] === 'edit'), 3, ['modeMenu', 'modeEdit', 'Mode: edit · walk · fly']);
-    if (isTouch) items.splice(items.findIndex((i, n) => i[0] === 'sep' && items[n + 1]?.[0] === 'more'), 1); // narrow phones: one divider less
     for (const [id, ic, title, only] of items) {
       if (only === 'desk' && isTouch) continue;
       if (id === 'sep') { if (tb.lastChild?.classList.contains('sep')) continue; const s = document.createElement('div'); s.className = 'sep'; tb.appendChild(s); continue; }
@@ -168,19 +165,16 @@ class App {
     exit.title = 'Back to Select — the 3D view (Esc)';
     exit.innerHTML = `${icon('close')}<span>Exit</span><kbd>Esc</kbd>`;
     exit.onclick = (e) => { e.stopPropagation(); this.setTool(null); this.setMode('orbit'); };
-    if (!isTouch) board('Exit').appendChild(exit); // phones: Edit in the mode menu does it (no room)
+    board('Exit').appendChild(exit);
     // same layout as the bottom bar: tools (select · measure) | modes (edit · walk · fly)
     const tools = board('Tools');
     mk(tools, 'walkPick', 'pick', 'Select (V) — click an object to select it and leave walk mode');
     mk(tools, 'walkMeasure', 'measure', 'Measure (M) — click to place points; every two make a dimension line');
-    {
+    { // the mode switch (edit · walk · fly), on phones too
       const sep = document.createElement('div'); sep.className = 'sep'; tools.appendChild(sep);
-      if (isTouch) mk(tools, 'modeMenu', 'modeWalk', 'Mode: edit · walk · fly');
-      else {
-        mk(tools, 'edit', 'modeEdit', 'Edit (Shift+1) — back to the 3D view, keeping the tool');
-        mk(tools, 'walk', 'modeWalk', 'Walk — WASD (Shift+2)');
-        mk(tools, 'fly', 'modeFly', 'Fly (Shift+3, F) · hold Shift to go through walls');
-      }
+      mk(tools, 'edit', 'modeEdit', 'Edit (Shift+1) — back to the 3D view, keeping the tool');
+      mk(tools, 'walk', 'modeWalk', 'Walk — WASD (Shift+2)');
+      mk(tools, 'fly', 'modeFly', 'Fly (Shift+3, F) · hold Shift to go through walls');
     }
     // Panel toggles: floating next to each panel (bottom corners of the view; top corners on touch)
     for (const [id, ic, title, side] of [['panelL', 'panelLeft', 'Show / hide the layers panel (T)', 'left'], ['panelR', 'panelRight', 'Show / hide the properties panel (P)', 'right']]) {
@@ -240,7 +234,6 @@ class App {
       case 'viewCtrls': this.setViewCtrls(!settings.viewCtrlsOpen); break;
       case 'panelR': this.setRight(!this.rightOpen); break;
       case 'more': this.showMoreMenu($('#more-menu').hidden); break;
-      case 'modeMenu': this.showModeMenu(); break;
       case 'pick': this.setTool(null); break;
       case 'edit': this.setMode('orbit'); break; // the 3D view (keeps the tool)
       case 'measure': this.setTool('measure'); break;
@@ -760,37 +753,6 @@ class App {
     if (this.rightOpen && this.rightTab === tab) this.setRight(false); else this.setRight(true, tab);
   }
 
-  /** Phones: the mode menu under the mode button (edit · walk · fly). */
-  showModeMenu() {
-    if (this.modeMenu) { this.closeModeMenu(); return; }
-    const btn = [...document.querySelectorAll('[data-id="modeMenu"]')].find((b) => b.offsetParent);
-    if (!btn) return;
-    const cur = this.mode.orbit ? 'edit' : this.mode.fly ? 'fly' : 'walk';
-    const m = document.createElement('div');
-    m.className = 'menu filter-menu mode-menu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Mode');
-    m.innerHTML = [['edit', 'modeEdit', 'Edit — the 3D view'], ['walk', 'modeWalk', 'Walk'], ['fly', 'modeFly', 'Fly']].map(([id, ic, label]) =>
-      `<button role="menuitemradio" aria-checked="${id === cur}" data-mode="${id}"><span class="mi-check">${id === cur ? icon('check') : ''}</span><span class="mi-ico">${icon(ic)}</span><span class="mi-label">${label}</span></button>`).join('');
-    document.body.appendChild(m);
-    this.modeMenu = m;
-    const r = btn.getBoundingClientRect();
-    m.style.top = `${r.bottom + 8}px`;
-    m.style.left = `${Math.min(innerWidth - m.offsetWidth - 8, Math.max(8, r.left + r.width / 2 - m.offsetWidth / 2))}px`;
-    m.addEventListener('click', (ev) => {
-      const b = ev.target.closest('[data-mode]');
-      if (!b) return;
-      this.closeModeMenu();
-      const id = b.dataset.mode;
-      if (id === 'edit') { this.setTool(null); this.setMode('orbit'); } else this.toolbarAction(id);
-    });
-    this._modeAway = (ev) => { if (!ev.target.closest('.mode-menu, [data-id="modeMenu"]')) this.closeModeMenu(); };
-    document.addEventListener('pointerdown', this._modeAway, true);
-  }
-
-  closeModeMenu() {
-    this.modeMenu?.remove(); this.modeMenu = null;
-    document.removeEventListener('pointerdown', this._modeAway, true);
-  }
-
   updateToolbarState() {
     const walking = !this.mode.orbit && this.models.entries.length > 0;
     $('#toolbar').hidden = walking;
@@ -807,11 +769,6 @@ class App {
       if (id === 'walkPick') on = !this.tool;
       if (id === 'walkMeasure') on = this.tool === 'measure';
       if (id === 'pegman') on = !!this.pegman?.armed;
-      if (id === 'modeMenu') { // shows the current mode
-        const ic = { edit: 'modeEdit', walk: 'modeWalk', fly: 'modeFly' }[modeId];
-        if (b.dataset.ic !== ic) { b.dataset.ic = ic; b.innerHTML = icon(ic) + '<span class="mode-caret">' + icon('chevron') + '</span>'; }
-        b.setAttribute('aria-label', `Mode: ${modeId} — tap to switch`);
-      }
       b.classList.toggle('on', on);
       if (id === 'panelL') b.classList.toggle('open', !!this.leftOpen);
       if (id === 'panelR') b.classList.toggle('open', !!this.rightOpen);
