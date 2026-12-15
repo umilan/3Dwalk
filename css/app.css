@@ -312,6 +312,15 @@ input[type="number"] { width: 96px; }
 .tree-tools .icon-btn:hover { color: var(--text); }
 .tree-tools .icon-btn svg { width: 16px; height: 16px; }
 .tree { flex: 1; overflow: auto; font-size: 13px; user-select: none; }
+/* Isolated: ".." row on top (go up a level, × leaves), then only the isolated layers */
+.tree-iso { font-size: 13px; margin-bottom: 4px; padding-bottom: 4px; border-bottom: var(--border); }
+.tree-iso .iso-up .tcaret { color: var(--accent); }
+.tree-iso .iso-up .tname { flex: none; font-weight: 600; }
+.tree-iso .iso-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); font-size: 12px; }
+.tree-iso .iso-path b { color: var(--text); font-weight: 600; }
+.tree-iso .icon-btn { width: 24px; height: 24px; border-radius: 4px; color: var(--text-dim); flex: none; }
+.tree-iso .icon-btn:hover { color: var(--text); background: var(--surface-active); }
+.tree-iso .icon-btn svg { width: 16px; height: 16px; }
 .tnode { display: flex; align-items: center; gap: var(--tree-indent, 8px); /* same as the level indent (Settings → Layers) */ height: 32px; padding-right: 8px; border-radius: var(--radius); cursor: pointer; white-space: nowrap; }
 .tnode:hover { background: var(--surface-hover); }
 .tnode:active { background: var(--surface-active); }

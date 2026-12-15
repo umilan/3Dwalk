@@ -35,9 +35,16 @@ export class TreePanel {
         <input type="search" placeholder="Search objects…" aria-label="Search objects">
         <button class="icon-btn sm" data-a="expand"></button>
       </div>
+      <div class="tree-iso" hidden></div>
       <div class="tree" role="tree"></div>`;
     this.list = el.querySelector('.tree');
     this.search = el.querySelector('input');
+    // Isolated (Shift+A): the tree shows only the isolated layers, with a ".." row on top to go up a level
+    this.isoBar = el.querySelector('.tree-iso');
+    this.isoBar.addEventListener('click', (ev) => {
+      if (ev.target.closest('[data-a="isoExit"]')) this.showAll();
+      else if (ev.target.closest('[data-a="isoUp"]')) this.isolateUp();
+    });
     this.search.addEventListener('input', () => { this.query = this.search.value.trim().toLowerCase(); this.render(); });
     // Expand the top levels, or (when something is open) collapse everything
     this.expandBtn = el.querySelector('[data-a="expand"]');
@@ -139,7 +146,7 @@ export class TreePanel {
     this.rowOrder = [];
     const out = [];
     const entries = this.app.models.entries;
-    if (!entries.length) { this.list.innerHTML = '<div class="empty">No model loaded.</div>'; return; }
+    if (!entries.length) { this.isolated = null; this.renderIsoBar(null); this.list.innerHTML = '<div class="empty">No model loaded.</div>'; return; }
     this.autoExpanded ||= new WeakSet();
     for (const e of entries) if (!this.autoExpanded.has(e)) { this.autoExpanded.add(e); this.autoExpand(e); }
     if (this.query) {
@@ -163,7 +170,9 @@ export class TreePanel {
         for (const c of kids) walk(c, depth + 1);
       }
     };
-    for (const e of entries) walk(e.wrapper, 0);
+    const roots = this.isoRoots();
+    this.renderIsoBar(roots);
+    for (const r of roots || entries.map((e) => e.wrapper)) walk(r, 0);
     this.setExpandButton(anyOpen);
     if (budget <= 0) out.push('<div class="empty">… list truncated, use search</div>');
     this.list.innerHTML = out.join('');
@@ -213,10 +222,57 @@ export class TreePanel {
     for (const t of targets) {
       t.traverse((o) => { o.visible = true; });
       for (let p = t; p; p = p.parent) p.visible = true;
+      this.expanded.add(t); // entering a layer opens it, like opening a folder
     }
+    this.list.scrollTop = 0;
     this.render();
     this.app.onVisibilityChanged();
     this.app.renderDesign?.();
+  }
+
+  /** The isolated layers that are still in the scene (null when not isolated). */
+  isoRoots() {
+    if (!this.isolated?.length) return null;
+    const alive = this.isolated.filter((o) => this.app.models.entries.some((e) => isAncestor(e.wrapper, o) || e.wrapper === o));
+    if (!alive.length) { this.isolated = null; return null; }
+    return alive;
+  }
+
+  /** Layer one level up in the tree (skips the internal groups of a file); null above a file. */
+  logicalParent(o) {
+    if (o.userData.entry) return null;
+    let w = o;
+    while (w && !w.userData.entry) w = w.parent;
+    if (!w) return null;
+    return o.parent === w.userData.entry.inner ? w : o.parent;
+  }
+
+  /** ".." row: isolate the parent of the isolated layer(s); above the file, show everything. */
+  isolateUp() {
+    const roots = this.isoRoots();
+    if (!roots) return;
+    const parents = [...new Set(roots.map((o) => this.logicalParent(o)))];
+    if (parents.length !== 1 || !parents[0]) { this.showAll(); return; }
+    this.isolate(parents[0]);
+    this.app.toast?.(`Isolated: ${this.nameOf(parents[0])}`, '', 1000);
+  }
+
+  nameOf(o) { return o.userData.entry ? o.userData.entry.name : (o.name || o.type); }
+
+  renderIsoBar(roots) {
+    const bar = this.isoBar;
+    bar.hidden = !roots;
+    this.el.classList.toggle('isolated', !!roots);
+    if (!roots) { bar.innerHTML = ''; return; }
+    // path of the (first) isolated layer, for orientation
+    const path = [];
+    for (let p = this.logicalParent(roots[0]); p; p = this.logicalParent(p)) path.unshift(this.nameOf(p));
+    const label = roots.length > 1 ? `${roots.length} layers` : this.nameOf(roots[0]);
+    bar.innerHTML = `<div class="tnode iso-up" data-a="isoUp" role="button" title="Up one level">
+        <span class="tcaret">${icon('levelUp')}</span><span class="tname">..</span>
+        <span class="iso-path" title="${esc([...path, label].join(' › '))}">${path.length ? `${esc(path[path.length - 1])} › ` : ''}<b>${esc(label)}</b></span>
+        <button class="icon-btn sm" data-a="isoExit" title="Leave isolation — show everything (Shift+A)" aria-label="Leave isolation">${icon('close')}</button>
+      </div>`;
   }
 
   showAll() {
@@ -286,6 +342,7 @@ export class TreePanel {
   selectParent() {
     const o = this.selected;
     if (!o) return false;
+    if (this.isoRoots()?.includes(o)) return false; // top of the isolated tree
     let w = o;
     while (w && !w.userData.entry) w = w.parent;
     if (!w || w === o) return false;
@@ -319,7 +376,8 @@ export class TreePanel {
     let w = o;
     while (w && !w.userData.entry) w = w.parent;
     if (!w) return false;
-    const sibs = o === w ? this.app.models.entries.map((e) => e.wrapper)
+    const iso = this.isoRoots();
+    const sibs = iso?.includes(o) ? iso : o === w ? this.app.models.entries.map((e) => e.wrapper)
       : o.parent === w.userData.entry.inner ? this.childrenOf(w) : o.parent.children;
     if (sibs.length < 2) return false;
     const i = sibs.indexOf(o);
