@@ -328,8 +328,10 @@ input[type="number"] { width: 96px; }
 .tnode:is(.gh, .gs) { border-radius: 0; }
 .tnode.gh { background: rgba(255, 255, 255, 0.035); }  /* the group of the hovered row */
 .tnode.gs { background: rgba(77, 163, 255, 0.07); }    /* the group of the selection */
+.tnode.gc { background: rgba(77, 163, 255, 0.11); border-radius: 0; }  /* the children of a selected group */
+.tnode.selected.gc-head { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .tnode:is(.gh-top, .gs-top) { border-top-left-radius: var(--radius); border-top-right-radius: var(--radius); }
-.tnode:is(.gh-bot, .gs-bot) { border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
+.tnode:is(.gh-bot, .gs-bot, .gc-bot) { border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
 .tnode:hover { background: var(--surface-hover); }
 .tnode:active { background: var(--surface-active); }
 .tnode.selected { background: var(--accent-soft); }

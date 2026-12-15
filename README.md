@@ -72,6 +72,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | Tab · Shift+Tab | select the next · previous layer on the same level |
 | Alt+L · Alt+Shift+L | collapse the selected folder (otherwise all layers) · expand all layers |
 | Shift+A | isolate the selection (again: show everything) — Layers then shows only that branch, with a “..” row on top to go up one level (or Backspace) and × to leave |
+| double-click a layer row | group: open / close it · object: fit it in view |
 | Cmd/Ctrl+A | select all layers on the level of the selection (nothing selected: the top level) |
 | Shift+click · ⌘/Ctrl+click | multi-select: in Layers a range · one more layer; in the view Shift or ⌘ adds / removes (like Figma) |
 | H | help |

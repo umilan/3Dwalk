@@ -64,6 +64,8 @@ export class TreePanel {
       if (!row) { if (this.selected && !ev.target.closest('.empty')) this.select(null); return; }
       const obj = this.byId.get(+row.dataset.id);
       if (!obj) return;
+      // second click of a double-click: leave the selection alone (dblclick opens / fits)
+      if (ev.detail > 1 && !ev.target.closest('.tcaret, .teye')) { clearTimeout(this._deselectTimer); return; }
       if (ev.target.closest('.tcaret')) {
         if (this.expanded.has(obj)) this.expanded.delete(obj); else this.expanded.add(obj);
         this.render();
@@ -74,13 +76,24 @@ export class TreePanel {
       } else if (ev.shiftKey && this.anchor) {
         this.selectRange(obj); // Shift+click: every visible row between the last click and this one
       } else {
-        this.select(obj === this.selected && this.selection.length === 1 ? null : obj);
+        clearTimeout(this._deselectTimer);
+        if (obj === this.selected && this.selection.length === 1) {
+          // clicking the selected row deselects it, unless it turns into a double-click (open / fit)
+          this._deselectTimer = setTimeout(() => { if (this.selected === obj && this.selection.length === 1) this.select(null); }, 300);
+        } else this.select(obj);
       }
     });
     this.list.addEventListener('dblclick', (ev) => {
       const row = ev.target.closest('.tnode');
       const obj = row && this.byId.get(+row.dataset.id);
-      if (obj) app.fitView(obj);
+      if (!obj || ev.target.closest('.tcaret, .teye')) return;
+      clearTimeout(this._deselectTimer);
+      if (!this.selection.includes(obj)) this.select(obj);
+      // group: open / close it · single object: fit it in view
+      if (!this.query && this.childrenOf(obj).length) {
+        if (this.expanded.has(obj)) this.expanded.delete(obj); else this.expanded.add(obj);
+        this.render();
+      } else app.fitView(obj);
     });
 
     this.highlight = new THREE.Box3Helper(new THREE.Box3(), 0xffcc33);
@@ -179,6 +192,7 @@ export class TreePanel {
     if (budget <= 0) out.push('<div class="empty">… list truncated, use search</div>');
     this.list.innerHTML = out.join('');
     this.markGroups('gs', this.selection);
+    this.markChildren(this.selection);
     if (this.hoverRow) this.markGroups('gh', [this.hoverRow]);
   }
 
@@ -252,6 +266,24 @@ export class TreePanel {
       for (let k = i; k < j; k++) rows[k].classList.add(cls);
       rows[i].classList.add(`${cls}-top`);
       rows[j - 1].classList.add(`${cls}-bot`);
+    }
+  }
+
+  /** Tint the rows listed under each selected group ('gc'), a bit stronger than its parent block. */
+  markChildren(objs) {
+    const rows = [...this.list.querySelectorAll('.tnode')];
+    for (const r of rows) r.classList.remove('gc', 'gc-bot', 'gc-head');
+    if (this.query) return;
+    for (const o of objs) {
+      const i = rows.findIndex((r) => +r.dataset.id === o.id);
+      if (i < 0) continue;
+      const d = +rows[i].dataset.depth;
+      let j = i + 1;
+      while (j < rows.length && +rows[j].dataset.depth > d) j++;
+      if (j === i + 1) continue; // closed or empty
+      for (let k = i + 1; k < j; k++) rows[k].classList.add('gc');
+      rows[i].classList.add('gc-head');
+      rows[j - 1].classList.add('gc-bot');
     }
   }
 
