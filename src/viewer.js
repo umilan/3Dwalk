@@ -32,9 +32,8 @@ export class Viewer {
     this.camera.position.set(0, 1.65, 5);
     this.scene.add(this.camera);
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    this.envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environment = this.envMap;
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.buildEnvironment(1);
 
     this.hemi = new THREE.HemisphereLight(0xdfefff, 0x6b6152, 1);
     this.scene.add(this.hemi);
@@ -85,18 +84,47 @@ export class Viewer {
 
   /**
    * Light mix between two complete setups, blended linearly:
-   *  - pure ambient (0): soft light from all around — environment + sky/ground light at double strength, no sun;
+   *  - pure ambient (0): soft light from all around — even (lamp-free) environment + strong sky/ground light, no sun;
    *  - the preset as designed (100): its environment, sky light and directional sun.
    * 50 = 1 : 1 of both.
    */
   applyLightMix() {
     const p = ENV_PRESETS[settings.envPreset] || ENV_PRESETS.day;
     const t = THREE.MathUtils.clamp((settings.presetMix ?? 100) / 100, 0, 1);
-    const ambient = { env: p.env * 2, hemi: p.hemi * 2, sun: 0 };
+    // the environment's bright "studio lamps" fade into an even glow, so ambient shows no highlights on glossy textures
+    if (t !== this.envMix) {
+      clearTimeout(this._envTimer);
+      this._envTimer = setTimeout(() => this.buildEnvironment(t), this.envMix == null ? 0 : 60);
+    }
+    // ambient: mostly soft sky / ground light (diffuse only), a weaker even environment for reflections and metals
+    const ambient = { env: p.env, hemi: p.hemi * 3, sun: 0 };
     const mix = (key) => ambient[key] * (1 - t) + p[key] * t;
     this.scene.environmentIntensity = mix('env');
     this.hemi.intensity = mix('hemi');
     this.sun.intensity = mix('sun');
+  }
+
+  /**
+   * Reflection environment for the light mix t (0 = ambient … 1 = preset): the studio room of three.js, with its
+   * lamps and main light faded by t and an even glow of the same overall strength faded in by 1 − t. At 0 it is a
+   * uniform environment: glossy and metal surfaces are still lit, but there is no hot spot to reflect.
+   */
+  buildEnvironment(t) {
+    this.envMix = t;
+    const GLOW = 1.5; // even radiance: same average brightness as the room (measured on a matte white sphere)
+    const room = new RoomEnvironment();
+    room.traverse((o) => {
+      if (o.isPointLight) o.intensity *= t;
+      const m = o.material;
+      if (!m) return;
+      if (m.isMeshLambertMaterial) m.emissiveIntensity = GLOW * (1 - t) + m.emissiveIntensity * t; // lamp panels
+      else if (m.emissive) m.emissive.setScalar(GLOW * (1 - t)); // walls and boxes
+    });
+    const old = this.envMap;
+    this.envMap = this.pmrem.fromScene(room, 0.04).texture;
+    this.scene.environment = this.envMap;
+    room.dispose();
+    old?.dispose();
   }
 
   /** Fog in the background colour, scaled to the scene, for a sense of depth in large scenes. */
