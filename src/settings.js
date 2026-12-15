@@ -22,7 +22,14 @@ export const DEFAULTS = {
   grid: true,
   groundVisible: false,  // solid ground plane under the model (visual only)
   fog: false,
+  fogNear: 80,           // %: fog starts at this share of the scene size
+  fogFar: 400,           // %: fully fogged at this share of the scene size
+  fogColor: '',          // '' = the background colour
   ao: false,             // ambient occlusion (post-processing; costs some frame rate)
+  aoRadius: 100,         // %: of the automatic radius (follows the scene size)
+  aoIntensity: 120,      // %: how dark the occlusion gets
+  aoQuality: 'medium',   // low / medium / high: samples per pixel
+  aoOnly: false,         // show only the occlusion (grey image), to tune it
   smoothMove: true,      // ease into and out of walking instead of starting / stopping instantly
   showFps: false,
   pointSize: 1.0,        // multiplier on the auto-estimated point size

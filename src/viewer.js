@@ -59,9 +59,9 @@ export class Viewer {
       if (k === 'envPreset' || k === 'bgColor') this.applyEnv();
       if (k === 'grid' && this.grid) this.grid.visible = settings.grid;
       if (k === 'groundVisible' && this.ground) this.ground.visible = settings.groundVisible;
-      if (k === 'fog') this.applyFog();
+      if (k === 'fog' || k?.startsWith('fog')) this.applyFog();
       if (k === 'presetMix') this.applyLightMix();
-      if (k === 'ao') this.setupAO();
+      if (k === 'ao' || k?.startsWith('ao')) this.setupAO();
     });
 
     new ResizeObserver(() => this.resize()).observe(container);
@@ -131,7 +131,10 @@ export class Viewer {
   applyFog() {
     const had = !!this.scene.fog;
     const size = Math.max(this.gridSize || 50, 10);
-    this.scene.fog = settings.fog ? new THREE.Fog(this.scene.background, size * 0.8, size * 4) : null;
+    const near = size * (settings.fogNear ?? 80) / 100;
+    const far = Math.max(near + 0.01, size * (settings.fogFar ?? 400) / 100);
+    const col = settings.fogColor ? new THREE.Color(settings.fogColor) : this.scene.background;
+    this.scene.fog = settings.fog ? new THREE.Fog(col, near, far) : null;
     if (had !== !!this.scene.fog) this.scene.traverse((o) => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; });
   }
 
@@ -149,9 +152,11 @@ export class Viewer {
       c.addPass(new OutputPass());
       this.composer = c;
     }
-    const r = THREE.MathUtils.clamp((this.gridSize || 20) * 0.035, 0.05, 4);
-    this.gtao.updateGtaoMaterial({ radius: r, distanceFallOff: 1, thickness: 1.5, scale: 1.6 });
-    this.gtao.blendIntensity = 1.2;
+    const r = THREE.MathUtils.clamp((this.gridSize || 20) * 0.035, 0.05, 4) * (settings.aoRadius ?? 100) / 100;
+    const samples = { low: 8, medium: 16, high: 32 }[settings.aoQuality] || 16;
+    this.gtao.updateGtaoMaterial({ radius: r, distanceFallOff: 1, thickness: 1.5, scale: 1.6, samples });
+    this.gtao.blendIntensity = (settings.aoIntensity ?? 120) / 100;
+    this.gtao.output = settings.aoOnly ? GTAOPass.OUTPUT.Denoise : GTAOPass.OUTPUT.Default;
   }
 
   /** (Re)build the ground grid to cover `size` meters, at height y. */

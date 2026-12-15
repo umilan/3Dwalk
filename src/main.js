@@ -896,8 +896,6 @@ class App {
         <input id="sc-bg" type="color" value="${bg}" data-default="${this.viewer.presetBg()}" aria-label="Background colour"></span></div>
       <div class="row"><label for="sc-grid">Ground grid <kbd>${mod}'</kbd></label><input id="sc-grid" type="checkbox" data-default="${DEFAULTS.grid}" ${settings.grid ? 'checked' : ''}></div>
       <div class="row"><label for="sc-groundVisible" title="A solid plane at ground level under the model (visual only; walking on it is under Walk → Physics)">Ground plane</label><input id="sc-groundVisible" type="checkbox" data-skey="groundVisible" data-default="${DEFAULTS.groundVisible}" ${settings.groundVisible ? 'checked' : ''}></div>
-      <div class="row"><label for="sc-fog" title="Distant things fade into the background colour, for a sense of depth in large scenes">Fog</label><input id="sc-fog" type="checkbox" data-skey="fog" data-default="${DEFAULTS.fog}" ${settings.fog ? 'checked' : ''}></div>
-      <div class="row"><label for="sc-ao" title="Soft contact shadows in corners and creases (costs some frame rate)">Ambient occlusion</label><input id="sc-ao" type="checkbox" data-skey="ao" data-default="${DEFAULTS.ao}" ${settings.ao ? 'checked' : ''}></div>
       <div class="row"><label for="sc-fov" title="Field of view: low = flat, almost orthographic; high = strong perspective">Perspective</label>
         ${this.sliderField('sc-fov', { min: 10, max: 110, step: 1, value: settings.fov, def: DEFAULTS.fov, unit: '°' })}</div>`;
     el.querySelector('#sc-bg').oninput = (e) => setSetting('bgColor', e.target.value === this.viewer.presetBg() ? '' : e.target.value);
@@ -906,6 +904,39 @@ class App {
     el.querySelector('#sc-grid').onchange = (e) => setSetting('grid', e.target.checked);
     el.querySelectorAll('[data-skey]').forEach((c) => { c.onchange = () => setSetting(c.dataset.skey, c.checked); });
     this.bindSliderField(el, 'sc-fov', (v) => setSetting('fov', THREE.MathUtils.clamp(v, 1, 170)));
+
+    // Effects: fog and ambient occlusion, each with its own settings while on
+    const fx = (id, key, min, max, step, unit) => this.sliderField(id, { min, max, step, value: settings[key], def: DEFAULTS[key], unit });
+    const fogCol = settings.fogColor || bg;
+    el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Effects</div>
+      <div class="row"><label for="fx-fog" title="Distant things fade into the fog colour, for a sense of depth in large scenes">Fog</label><input id="fx-fog" type="checkbox" data-skey="fog" data-default="${DEFAULTS.fog}" ${settings.fog ? 'checked' : ''}></div>
+      ${settings.fog ? `
+      <div class="row sub"><label for="fx-fogNear" title="Distance where the fog begins, as a share of the scene size">Start</label>${fx('fx-fogNear', 'fogNear', 0, 300, 5, '%')}</div>
+      <div class="row sub"><label for="fx-fogFar" title="Distance where everything is fully fogged, as a share of the scene size">End</label>${fx('fx-fogFar', 'fogFar', 20, 1000, 10, '%')}</div>
+      <div class="row sub"><label for="fx-fogColor">Colour</label>
+        <span class="bg-ctrl">${settings.fogColor ? '<button class="btn small" id="fx-fogColor-auto" title="Use the background colour">Auto</button>' : '<span class="muted">background</span>'}
+        <input id="fx-fogColor" type="color" value="${fogCol}" data-default="${bg}" aria-label="Fog colour"></span></div>` : ''}
+      <div class="row"><label for="fx-ao" title="Soft contact shadows in corners and creases (costs some frame rate)">Ambient occlusion</label><input id="fx-ao" type="checkbox" data-skey="ao" data-default="${DEFAULTS.ao}" ${settings.ao ? 'checked' : ''}></div>
+      ${settings.ao ? `
+      <div class="row sub"><label for="fx-aoRadius" title="How far around a corner the shadow reaches (100 % = automatic, from the scene size)">Radius</label>${fx('fx-aoRadius', 'aoRadius', 10, 400, 5, '%')}</div>
+      <div class="row sub"><label for="fx-aoIntensity" title="How dark the contact shadows get">Strength</label>${fx('fx-aoIntensity', 'aoIntensity', 0, 300, 5, '%')}</div>
+      <div class="row sub"><label for="fx-aoQuality" title="More samples: smoother shadows, lower frame rate">Quality</label><select id="fx-aoQuality">${['low', 'medium', 'high'].map((q) => `<option value="${q}" ${settings.aoQuality === q ? 'selected' : ''}>${q[0].toUpperCase() + q.slice(1)}</option>`).join('')}</select></div>
+      <div class="row sub"><label for="fx-aoOnly" title="Show only the occlusion as a grey image, to tune radius and strength">Show occlusion only</label><input id="fx-aoOnly" type="checkbox" data-skey="aoOnly" data-default="${DEFAULTS.aoOnly}" ${settings.aoOnly ? 'checked' : ''}></div>` : ''}`);
+    el.querySelectorAll('[data-skey]').forEach((c) => {
+      c.onchange = () => { setSetting(c.dataset.skey, c.checked); if (c.dataset.skey === 'fog' || c.dataset.skey === 'ao') this.renderScene(); };
+    });
+    if (settings.fog) {
+      this.bindSliderField(el, 'fx-fogNear', (v) => setSetting('fogNear', THREE.MathUtils.clamp(v, 0, 1000)));
+      this.bindSliderField(el, 'fx-fogFar', (v) => setSetting('fogFar', THREE.MathUtils.clamp(v, 1, 5000)));
+      el.querySelector('#fx-fogColor').oninput = (e) => setSetting('fogColor', e.target.value === bg ? '' : e.target.value);
+      el.querySelector('#fx-fogColor').onchange = () => this.renderScene();
+      el.querySelector('#fx-fogColor-auto')?.addEventListener('click', () => { setSetting('fogColor', ''); this.renderScene(); });
+    }
+    if (settings.ao) {
+      this.bindSliderField(el, 'fx-aoRadius', (v) => setSetting('aoRadius', THREE.MathUtils.clamp(v, 1, 2000)));
+      this.bindSliderField(el, 'fx-aoIntensity', (v) => setSetting('aoIntensity', THREE.MathUtils.clamp(v, 0, 1000)));
+      el.querySelector('#fx-aoQuality').onchange = (e) => setSetting('aoQuality', e.target.value);
+    }
 
     // Display: page-level settings, shown when nothing is selected (like Figma's canvas properties)
     if (this.tree?.selected) return;

@@ -571,3 +571,5 @@ body.no-panel-dim .side { opacity: 1 !important; background: var(--surface-solid
 /* Multi-selection: neighbouring selected rows join into one block (like Figma) */
 .tnode.selected:has(+ .tnode.selected) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .tnode.selected + .tnode.selected { border-top-left-radius: 0; border-top-right-radius: 0; }
+/* settings that belong to the checkbox above them (e.g. Effects → Fog → Start) */
+.row.sub > label { padding-left: 16px; }
