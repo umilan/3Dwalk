@@ -227,7 +227,7 @@ export class Viewer {
 
   /**
    * Where the grid sits: normally centred on the origin at ground height; while a layer is isolated,
-   * centred under it and at its bottom (anchor = {x, y, z}, or null for the normal place).
+   * centred under it and at its bottom (anchor = {x, y, z, yaw}, or null for the normal place).
    */
   setGridAnchor(anchor) {
     this.gridAnchor = anchor;
@@ -241,6 +241,8 @@ export class Viewer {
     this.grid.position.set(x, y + 0.001, z);
     this.axes.position.set(x, y + 0.002, z);
     this.ground.position.set(x, y, z);
+    const yaw = a?.yaw || 0; // isolated layer turned about the vertical: the grid follows it
+    this.grid.rotation.y = this.axes.rotation.y = this.ground.rotation.y = yaw;
   }
 
   /** Adjust clipping planes for scene size (meters). */

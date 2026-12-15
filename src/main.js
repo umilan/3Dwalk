@@ -1692,7 +1692,21 @@ class App {
     for (const o of iso) box.union(this.visibleBounds(o));
     if (box.isEmpty()) { this.viewer.setGridAnchor(null); return; }
     const c = box.getCenter(new THREE.Vector3());
-    this.viewer.setGridAnchor({ x: c.x, y: box.min.y, z: c.z });
+    const anchor = { x: c.x, y: box.min.y, z: c.z, yaw: 0 };
+    // one layer turned about the vertical: the grid turns with it (its oriented box gives the angle)
+    const ob = iso.length === 1 ? orientedBox(iso[0]) : null;
+    if (ob?.rotated) {
+      const k = ob.corners, edges = [k[1].clone().sub(k[0]), k[2].clone().sub(k[0]), k[4].clone().sub(k[0])];
+      const up = edges.findIndex((e) => e.lengthSq() > 1e-12 && Math.abs(e.y) / e.length() > 0.999);
+      if (up >= 0) {
+        const e = edges.find((v, i) => i !== up && v.lengthSq() > 1e-12);
+        if (e) {
+          anchor.yaw = Math.atan2(-e.z, e.x);
+          anchor.x = ob.center.x; anchor.z = ob.center.z;
+        }
+      }
+    }
+    this.viewer.setGridAnchor(anchor);
   }
 
   onVisibilityChanged() { this.scheduleColliderRebuild(); this.session.saveState(); }
