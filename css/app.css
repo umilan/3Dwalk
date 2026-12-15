@@ -561,6 +561,8 @@ body.pegman-armed #viewport canvas { cursor: url("data:image/svg+xml,%3Csvg xmln
 .filter-menu .measure .mi-ico { color: var(--measure); }
 .filter-menu .zero { color: var(--text-dim); }
 .filter-menu .zero .mi-ico, .filter-menu .zero .mi-count { opacity: 0.5; }
+.menu button:disabled { color: var(--text-dim); cursor: default; background: transparent; }
+.menu button:disabled .mi-ico { opacity: 0.5; }
 .filter-menu .mi-count { color: var(--text-dim); font-size: 12px; font-variant-numeric: tabular-nums; }
 .bg-ctrl { display: flex; align-items: center; gap: 8px; }
 .color-tile {

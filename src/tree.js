@@ -54,10 +54,12 @@ export class TreePanel {
       // header row: title · search · expand/collapse · filter
       head.innerHTML = `<span>Layers</span><div class="layer-head-btns">
         <button class="icon-btn sm" data-a="search" aria-expanded="false" title="Search layers (${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'}F)">${icon('search')}</button>
-        <button class="icon-btn sm" data-a="expand"></button>
-        <button class="icon-btn sm layer-filter-btn" aria-haspopup="true" aria-expanded="false" title="Filter layers…">${icon('filter')}<span class="filter-count" hidden></span></button></div>`;
+        <button class="icon-btn sm layer-filter-btn" aria-haspopup="true" aria-expanded="false" title="Filter layers…">${icon('filter')}<span class="filter-count" hidden></span></button>
+        <button class="icon-btn sm layer-more-btn" aria-haspopup="true" aria-expanded="false" title="More: expand / collapse all, show all layers" aria-label="More layer actions">${icon('more')}</button></div>`;
       this.filterBtn = head.querySelector('.layer-filter-btn');
       this.filterBtn.onclick = (ev) => { ev.stopPropagation(); this.showFilterMenu(!this.filterMenu); };
+      this.moreBtn = head.querySelector('.layer-more-btn');
+      this.moreBtn.onclick = (ev) => { ev.stopPropagation(); this.showMoreMenu(!this.moreMenu); };
     }
     this.search = el.querySelector('input');
     this.searchRow = el.querySelector('.tree-tools');
@@ -77,17 +79,6 @@ export class TreePanel {
       else if (ev.target.closest('[data-a="isoUp"]')) this.isolateUp();
     });
     this.search.addEventListener('input', () => { this.query = this.search.value.trim().toLowerCase(); this.render(); });
-    // Expand the top levels, or (when something is open) collapse everything
-    this.expandBtn = (head || el).querySelector('[data-a="expand"]');
-    this.expandBtn.onclick = () => {
-      if (this.anyOpen) this.expanded = new WeakSet();
-      else {
-        const walk = (o, d) => { if (d > 3) return; this.expanded.add(o); for (const c of this.childrenOf(o)) walk(c, d + 1); };
-        for (const e of app.models.entries) walk(e.wrapper, 0);
-      }
-      this.render();
-    };
-    this.setExpandButton(false);
 
     this.list.addEventListener('click', (ev) => {
       const row = ev.target.closest('.tnode');
@@ -244,12 +235,7 @@ export class TreePanel {
     if (this.hoverRow) this.markGroups('gh', [this.hoverRow]);
   }
 
-  setExpandButton(anyOpen) {
-    this.anyOpen = anyOpen;
-    const b = this.expandBtn, t = anyOpen ? 'Collapse all' : 'Expand the top levels';
-    b.innerHTML = icon(anyOpen ? 'collapseAll' : 'expandAll');
-    b.title = t; b.setAttribute('aria-label', t);
-  }
+  setExpandButton(anyOpen) { this.anyOpen = anyOpen; } // (the … menu reads it)
 
   row(o, depth, flat) {
     this.byId.set(o.id, o);
@@ -427,6 +413,54 @@ export class TreePanel {
     this.filterBtn.title = this.filter ? `Filtered: ${n.toLocaleString()} ${[...this.filter].map((k) => KINDS[k].plural).join(', ')} — click to change` : 'Filter layers…';
   }
 
+  collapseAll() { this.expanded = new WeakSet(); this.render(); }
+
+  /** Layers hidden by hand (eye off), not counting what isolation hides. */
+  hiddenCount() {
+    let n = 0;
+    for (const e of this.app.models.entries) e.inner.traverse((o) => { if (o !== e.inner && !o.visible && !o.userData.measurePart && !o.userData.lookPart) n++; });
+    return n;
+  }
+
+  /** The … menu in the Layers header: expand / collapse all, show all layers (reset visibility). */
+  showMoreMenu(show) {
+    if (!show) {
+      this.moreMenu?.remove(); this.moreMenu = null;
+      this.moreBtn?.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('pointerdown', this._moreAway, true);
+      document.removeEventListener('keydown', this._moreKey, true);
+      return;
+    }
+    if (this.moreMenu) return;
+    this.showFilterMenu(false);
+    const hidden = this.isolated ? 1 : this.hiddenCount();
+    const m = document.createElement('div');
+    m.className = 'menu filter-menu more-menu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Layer actions');
+    const k = (t) => (document.body.classList.contains('touch') ? '' : `<kbd>${t}</kbd>`);
+    m.innerHTML = `<button role="menuitem" data-m="expand"><span class="mi-ico">${icon('expandAll')}</span><span class="mi-label">Expand all</span>${k('⌥⇧L')}</button>
+      <button role="menuitem" data-m="collapse" ${this.anyOpen ? '' : 'disabled'}><span class="mi-ico">${icon('collapseAll')}</span><span class="mi-label">Collapse all</span></button>
+      <div class="menu-sep"></div>
+      <button role="menuitem" data-m="showAll" ${hidden ? '' : 'disabled title="Every layer is already visible"'}><span class="mi-ico">${icon('eye')}</span><span class="mi-label">Show all layers</span>${this.isolated ? '<span class="mi-count">leaves isolation</span>' : hidden ? `<span class="mi-count">${hidden} hidden</span>` : ''}</button>`;
+    document.body.appendChild(m);
+    this.moreMenu = m;
+    this.moreBtn.setAttribute('aria-expanded', 'true');
+    m.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-m]');
+      if (!b || b.disabled) return;
+      this.showMoreMenu(false);
+      if (b.dataset.m === 'expand') this.expandAll();
+      else if (b.dataset.m === 'collapse') this.collapseAll();
+      else { this.showAll(); this.app.toast?.(`All layers visible${hidden && !this.isolated ? ` (${hidden} shown again)` : ''}`, '', 1500); }
+    });
+    this._moreAway = (ev) => { if (!ev.target.closest('.more-menu, .layer-more-btn')) this.showMoreMenu(false); };
+    this._moreKey = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); this.showMoreMenu(false); } };
+    document.addEventListener('pointerdown', this._moreAway, true);
+    document.addEventListener('keydown', this._moreKey, true);
+    const r = this.moreBtn.getBoundingClientRect();
+    m.style.top = `${r.bottom + 4}px`;
+    m.style.left = `${Math.max(8, r.right - m.offsetWidth)}px`;
+  }
+
   /** The filter dropdown: All on top, then each kind; ticks are multi-select and the menu stays open. */
   showFilterMenu(show) {
     if (!show) {
@@ -437,6 +471,7 @@ export class TreePanel {
       return;
     }
     if (this.filterMenu) return;
+    this.showMoreMenu(false);
     const m = document.createElement('div');
     m.className = 'menu filter-menu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Filter layers');
     document.body.appendChild(m);
