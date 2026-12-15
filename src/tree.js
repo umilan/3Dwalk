@@ -149,7 +149,7 @@ export class TreePanel {
 
   childrenOf(o) {
     const e = o.userData.entry;
-    return e ? e.inner.children : o.children.filter((c) => !c.userData.measurePart); // a measurement's line / dots are not layers
+    return e ? e.inner.children : o.children.filter((c) => !c.userData.measurePart && !c.userData.lookPart); // a measurement's line / dots and look overlays are not layers
   }
 
   /**
@@ -188,7 +188,7 @@ export class TreePanel {
       let count = 0;
       for (const e of entries) {
         e.inner.traverse((o) => {
-          if (count > 500 || o === e.inner || o.userData.measurePart || (keep && !keep.has(o))) return;
+          if (count > 500 || o === e.inner || o.userData.measurePart || o.userData.lookPart || (keep && !keep.has(o))) return;
           if ((o.name || '').toLowerCase().includes(this.query)) { out.push(this.row(o, 0, true)); count++; }
         });
       }

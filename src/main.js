@@ -9,6 +9,7 @@ import { loadLocalFiles, loadURL, filesFromDataTransfer, filesFromInput, MODEL_E
 import { UNITS, unitLabel, formatLen } from './scale.js';
 import { TreePanel } from './tree.js';
 import { MeasureTool } from './measure.js';
+import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks } from './looks.js';
 import { Pegman } from './pegman.js';
 import { Session, applyHiddenPaths, newSourceId } from './session.js';
 import { buildDemoHouse } from './demo.js';
@@ -1015,7 +1016,7 @@ class App {
     const c = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
     let tris = 0, pts = 0, meshes = 0;
     for (const s of sel) s.traverse((x) => {
-      if (x.userData.measurePart) return;
+      if (x.userData.measurePart || x.userData.lookPart) return;
       if (x.isMesh) { meshes++; const g = x.geometry; tris += (g.index ? g.index.count : g.attributes.position?.count || 0) / 3; }
       if (x.isPoints) pts += x.geometry.attributes.position.count;
     });
@@ -1031,6 +1032,7 @@ class App {
       ${meshes ? `<div class="row"><label>Meshes</label><span class="val">${meshes.toLocaleString()} · ${Math.round(tris).toLocaleString()} tris</span></div>` : ''}
       ${pts ? `<div class="row"><label>Points</label><span class="val">${pts.toLocaleString()}</span></div>` : ''}
       <div class="row"><label for="sel-vis">Visible</label><input id="sel-vis" type="checkbox" title="⌘+Shift+H" ${sel.every((x) => x.visible) ? 'checked' : ''}></div>
+      ${allMeas ? '' : this.lookRows(sel)}
       <div class="btn-row">
         <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>
         <div class="btn-group" role="group" aria-label="Visibility">
@@ -1040,12 +1042,52 @@ class App {
         ${meas.length ? `<button class="btn small danger" data-s="delete" title="Delete ${meas.length > 1 ? 'the selected measurements' : 'this measurement'} (Delete)">Delete</button>` : ''}
       </div>`;
     el.querySelector('[data-s="delete"]')?.addEventListener('click', () => this.deleteSelected());
+    this.bindLookRows(el, sel);
     const vis = el.querySelector('#sel-vis');
     vis.indeterminate = multi && !sel.every((x) => x.visible) && sel.some((x) => x.visible);
     vis.onchange = (e) => this.tree.setVisible(sel, e.target.checked);
     el.querySelector('[data-s="fit"]').onclick = () => this.fitView(multi ? sel : o);
     el.querySelector('[data-s="isolate"]').onclick = () => this.tree.isolate(sel);
     el.querySelector('[data-s="showall"]').onclick = () => this.tree.showAll();
+  }
+
+  /** Selection → Look: how the selected layers are drawn, with a colour for looks that use one. */
+  lookRows(sel) {
+    const looks = sel.map((o) => effectiveLook(o));
+    const same = looks.every((l) => l.mode === looks[0].mode);
+    const cur = same ? looks[0].mode : '';
+    const info = lookInfo(cur);
+    const opts = LOOKS.map((g) => `<optgroup label="${g.group}">${g.items.map((i) =>
+      `<option value="${i.id}" ${i.id === cur ? 'selected' : ''} ${i.soon ? 'disabled' : ''}>${i.label}${i.soon ? ' — not yet' : ''}</option>`).join('')}</optgroup>`).join('');
+    const col = same && info.color ? (looks[0].color || info.color) : null;
+    return `<div class="row"><label for="sel-look" title="How the selected layers are drawn (everything inside them follows)">Look</label>
+        <select id="sel-look">${same ? '' : '<option value="" selected disabled>Mixed</option>'}${opts}</select></div>
+      ${col ? `<div class="subgroup"><div class="row"><label for="sel-look-color">Colour</label><input id="sel-look-color" type="color" value="${col}" data-default="${info.color}" aria-label="Look colour"></div></div>` : ''}`;
+  }
+
+  bindLookRows(el, sel) {
+    const set = (mode, color) => {
+      const entries = new Set();
+      for (const o of sel) {
+        // "Original" on a layer inside a styled group must say so explicitly; otherwise just drop the look
+        let inherited = false;
+        for (let p = o.parent; p; p = p.parent) if (p.userData.look) { inherited = p.userData.look.mode !== 'original'; break; }
+        if (mode === 'original' && !inherited) delete o.userData.look;
+        else o.userData.look = { mode, color: color || undefined };
+        const e = this.models.entryOf(o);
+        if (e) entries.add(e);
+      }
+      for (const e of entries) applyLooks(e);
+      this.session.saveState();
+    };
+    const lk = el.querySelector('#sel-look');
+    if (!lk) return;
+    lk.onchange = () => { set(lk.value, null); this.renderSelection(); };
+    const c = el.querySelector('#sel-look-color');
+    if (c) {
+      c.oninput = () => set(lk.value, c.value);
+      c.onchange = () => this.renderSelection();
+    }
   }
 
   modelStats(e) {
@@ -1188,6 +1230,7 @@ class App {
       if (st.visible === false) entry.wrapper.visible = false;
       applyHiddenPaths(entry, st.hidden);
       this.measure.restore(entry, st.measures);
+      restoreLooks(entry, st.looks);
       this.models.layout();
       this.models.emitChange();
     }

@@ -109,8 +109,9 @@ export class ModelManager extends EventTarget {
 
   applyMaterialSide(entry) {
     entry.inner.traverse((o) => {
-      if (!o.isMesh) return;
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      if (!o.isMesh || o.userData.lookPart) return;
+      const own = 'origMaterial' in o.userData ? o.userData.origMaterial : o.material; // not the look's override
+      const mats = Array.isArray(own) ? own : [own];
       for (const m of mats) {
         if (!m) continue;
         if (m.userData.origSide === undefined) m.userData.origSide = m.side;

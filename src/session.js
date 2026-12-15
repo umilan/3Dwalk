@@ -1,6 +1,7 @@
 // Remembers the last loaded model(s), their adjustments and the viewpoint between visits.
 // Model files go to IndexedDB (they can be large); the small state goes to localStorage.
 import { settings } from './settings.js';
+import { serializeLooks } from './looks.js';
 
 const DB_NAME = '3dwalk';
 const STORE = 'kv';
@@ -44,7 +45,7 @@ function hiddenPaths(entry) {
   const out = [];
   const walk = (o, path) => {
     o.children.forEach((c, i) => {
-      if (c.userData.measure) return; // measurements are saved separately (with their own visibility)
+      if (c.userData.measure || c.userData.lookPart) return; // measurements are saved separately (with their own visibility)
       const p = path ? `${path}/${i}` : String(i);
       if (!c.visible) out.push(p);
       walk(c, p);
@@ -156,7 +157,7 @@ export class Session {
     if (!this.app.models.entries.length) return; // keep the last models' adjustments for Reopen
     const entries = this.app.models.entries.map((e) => ({
       id: e.source?.id, mpu: e.mpu, userScale: e.userScale, upAxis: e.upAxis,
-      visible: e.wrapper.visible, hidden: hiddenPaths(e), measures: this.app.measure.serialize(e),
+      visible: e.wrapper.visible, hidden: hiddenPaths(e), measures: this.app.measure.serialize(e), looks: serializeLooks(e),
     }));
     const prev = this.readState();
     try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...prev, entries })); } catch { /* full/private */ }
