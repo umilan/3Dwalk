@@ -512,7 +512,7 @@ class App {
         <tr><td>${k('W A S D')}</td><td>move</td></tr>
         <tr><td>${k('← → ↑ ↓')}</td><td>look around</td></tr>
         <tr><td>click</td><td>capture the mouse to look · then select what the crosshair points at</td></tr>
-        <tr><td>${k('Shift')}</td><td>run</td></tr>
+        <tr><td>${k('Shift')}</td><td>${fly ? 'faster + through walls' : 'run'}</td></tr>
         <tr><td>${k('Space')}</td><td>${fly ? 'up' : 'jump'} · twice: ${fly ? 'walk' : 'fly'}</td></tr>
         ${fly ? `<tr><td>${k('E')} / ${k('Q')} ${k('C')}</td><td>up / down</td></tr>` : ''}
         <tr><td>${k('F')}</td><td>walk ↔ fly</td></tr>
@@ -683,7 +683,7 @@ class App {
         <tr><td>${k('Space')}</td><td>Jump · fly up</td></tr>
         <tr><td>${k('Space')} ×2 or ${k('F')}</td><td>Toggle fly mode</td></tr>
         <tr><td>${k('C')} / ${k('Q')} · ${k('E')}</td><td>Fly down · up</td></tr>
-        <tr><td>${k('Shift')}</td><td>Run / fly faster</td></tr>
+        <tr><td>${k('Shift')}</td><td>Run · while flying: faster and through walls</td></tr>
         <tr><td>Wheel · ${k('+')} ${k('-')}</td><td>Change speed</td></tr>
         <tr><td>${k('N')}</td><td>No-clip (fly through walls)</td></tr>
         <tr><td>${k('O')}</td><td>Orbit overview</td></tr>
@@ -1463,7 +1463,7 @@ class App {
     const jump = this._jump && !flying; this._jump = false;
     for (let i = 0; i < steps; i++) {
       this.player.step(dt / steps, sub, {
-        collider, fly: flying, noclip: this.mode.noclip, groundY,
+        collider, fly: flying, noclip: this.mode.noclip || (flying && intent.sprint), groundY, // flying + Shift: through walls
         jump: jump && i === 0, jumpHeight: settings.jumpHeight * this.personScale,
       });
     }

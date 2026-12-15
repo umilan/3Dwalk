@@ -41,7 +41,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | Space | jump · fly up |
 | Space ×2 or F | toggle fly mode |
 | E / Space, Q / C | fly up / down |
-| Shift | run |
+| Shift | run · while flying: faster and through walls |
 | mouse wheel, + / − | change speed |
 | N | no-clip |
 | Shift+1 · Shift+2 · Shift+3 | select / 3D view (orbit / pan / zoom, starts from where you are) · walk (WASD) · fly |
