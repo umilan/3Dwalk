@@ -88,7 +88,7 @@ class App {
       ['pick', 'pick', 'Select (V) — click objects, drag to orbit, Space/right-drag to pan'],
       ['measure', 'measure', 'Measure / rescale (M)'],
       ['sep'],
-      ['edit', 'edit', 'Edit (Shift+1) — the 3D view: orbit around the model and work on it', 'desk'],
+      ['edit', 'cube', 'Edit (Shift+1) — the 3D view: orbit around the model and work on it', 'desk'],
       ['walk', 'walk', 'Walk — WASD (Shift+2)', 'desk'],
       ['fly', 'fly', 'Fly (Shift+3, F)', 'desk'],
       ['sep'],
@@ -123,7 +123,7 @@ class App {
     mk(tools, 'walkMeasure', 'measure', 'Measure (M) — click to place points; every two make a dimension line');
     if (!isTouch) { // phones walk only, so no mode switch there
       const sep = document.createElement('div'); sep.className = 'sep'; tools.appendChild(sep);
-      mk(tools, 'edit', 'edit', 'Edit (Shift+1) — back to the 3D view, keeping the tool');
+      mk(tools, 'edit', 'cube', 'Edit (Shift+1) — back to the 3D view, keeping the tool');
       mk(tools, 'walk', 'walk', 'Walk — WASD (Shift+2)');
       mk(tools, 'fly', 'fly', 'Fly (Shift+3, F) · hold Shift to go through walls');
     }
