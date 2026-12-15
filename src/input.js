@@ -50,6 +50,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', 'toggleSelVisible');
         return;
       }
+      // Cmd+A (Ctrl+A): select all layers on the level of the selection (not the page text)
+      if (e.code === 'KeyA' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping(e)) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', 'selectAllLayers');
+        return;
+      }
       if (isTyping(e) || e.ctrlKey && e.code !== 'ControlLeft' || e.metaKey) return;
       const code = e.code;
       // Shift+1 / 2 / 3: orbit (3D view) / walk / fly
@@ -70,7 +76,7 @@ export class Input extends EventTarget {
         }
         const map = { KeyF: 'toggleFly', KeyN: 'toggleNoclip', KeyO: 'toggleOrbit', KeyR: 'respawn', KeyT: 'tree',
           KeyM: 'measure', KeyH: 'help', KeyG: 'grid', Escape: 'escape', Backquote: 'settings',
-          KeyP: 'props', Backslash: 'togglePanels', KeyV: 'selectTool', Backspace: 'measureUndo' };
+          KeyP: 'props', Backslash: 'togglePanels', KeyV: 'selectTool', Backspace: 'backspace' };
         if (map[code]) this.emit('action', map[code]);
         if (code === 'KeyA') this.emit('action', e.shiftKey ? 'isolateKey' : 'fitKey');
         // Alt+L: collapse the selected folder (or the whole tree) · Alt+Shift+L: expand all — like Figma

@@ -32,6 +32,8 @@ html, body {
   margin: 0; height: 100%; overflow: hidden;
   background: var(--bg); color: var(--text); font: 14px/1.4 var(--font);
   -webkit-tap-highlight-color: transparent;
+  /* no text selection anywhere in the app, except in text / number fields */
+  user-select: none; -webkit-user-select: none;
   overscroll-behavior: none;
 }
 [hidden] { display: none !important; }
@@ -223,6 +225,7 @@ body.touch .side { touch-action: pan-y; }
 }
 .resize-handle:hover::after { background: var(--accent); opacity: .5; }
 .resize-handle:active::after, .resize-handle.dragging::after { background: var(--accent); opacity: 1; }
+input, textarea, [contenteditable="true"] { user-select: text; -webkit-user-select: text; }
 body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
 .side-head {
   display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 8px 0 16px;

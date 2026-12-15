@@ -369,20 +369,36 @@ export class TreePanel {
     this.list.querySelector('.tnode.selected')?.scrollIntoView({ block: 'nearest' });
   }
 
+  /** Layers on the same level as o (in the isolated tree, the isolated layers are the top level). */
+  siblingsOf(o) {
+    let w = o;
+    while (w && !w.userData.entry) w = w.parent;
+    if (!w) return [o];
+    const iso = this.isoRoots();
+    return iso?.includes(o) ? iso : o === w ? this.app.models.entries.map((e) => e.wrapper)
+      : o.parent === w.userData.entry.inner ? this.childrenOf(w) : o.parent.children;
+  }
+
   /** Tab / Shift+Tab: select the next / previous layer on the same level (wraps around). */
   selectSibling(dir) {
     const o = this.selected;
     if (!o) return false;
-    let w = o;
-    while (w && !w.userData.entry) w = w.parent;
-    if (!w) return false;
-    const iso = this.isoRoots();
-    const sibs = iso?.includes(o) ? iso : o === w ? this.app.models.entries.map((e) => e.wrapper)
-      : o.parent === w.userData.entry.inner ? this.childrenOf(w) : o.parent.children;
+    const sibs = this.siblingsOf(o);
     if (sibs.length < 2) return false;
     const i = sibs.indexOf(o);
     this.select(sibs[(i + dir + sibs.length) % sibs.length], true);
     return true;
+  }
+
+  /** Cmd+A: select every layer on the level of the selection; with nothing selected, the top level. Like Figma. */
+  selectAllSiblings() {
+    const o = this.selected;
+    const list = o ? [...new Set(this.selection.flatMap((x) => this.siblingsOf(x)))]
+      : this.isoRoots() || this.app.models.entries.map((e) => e.wrapper);
+    if (!list.length) return 0;
+    this.setSelection(list, o || list[0], true);
+    this.anchor = o || list[0];
+    return list.length;
   }
 
   refreshHighlight(force = false) {

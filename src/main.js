@@ -1439,7 +1439,14 @@ class App {
         case 'speedUp': this.changeSpeed(1); break;
         case 'speedDown': this.changeSpeed(-1); break;
         case 'selectTool': this.setTool(null); if (!this.mode.orbit) this.toast('Select: click an object', '', 1200); break;
-        case 'measureUndo': if (this.tool === 'measure') this.measure.undo(); break;
+        // Backspace: undo the last measure point / line; otherwise go up a level in the isolated tree
+        case 'backspace':
+          if (this.tool === 'measure') this.measure.undo();
+          else if (this.tree.isolated) this.tree.isolateUp();
+          break;
+        case 'selectAllLayers':
+          if (this.mode.orbit) { const n = this.tree.selectAllSiblings(); if (n) { this.setLeft(true, 'layers'); this.toast(`${n} layers selected`, '', 900); } }
+          break;
         case 'escape':
           if (!$('#more-menu').hidden) this.showMoreMenu(false);
           else if (this.pegman.armed) this.pegman.setArmed(false);
