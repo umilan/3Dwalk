@@ -73,6 +73,11 @@ export class Input extends EventTarget {
           KeyP: 'props', Backslash: 'togglePanels' };
         if (map[code]) this.emit('action', map[code]);
         if (code === 'KeyA') this.emit('action', e.shiftKey ? 'fitForce' : 'fitKey');
+        // Tab / Shift+Tab: next / previous sibling layer (only with a selection, so Tab still moves focus otherwise)
+        if (code === 'Tab' && !e.altKey && this.hasSelection?.()) {
+          e.preventDefault();
+          this.emit('action', e.shiftKey ? 'selectPrevSibling' : 'selectNextSibling');
+        }
         // Enter: into the selected group (first child) · Shift+Enter: up to the parent — like Figma
         if ((code === 'Enter' || code === 'NumpadEnter') && !e.target.closest?.('button, a, [role="button"]')) {
           e.preventDefault();

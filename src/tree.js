@@ -225,6 +225,21 @@ export class TreePanel {
     return true;
   }
 
+  /** Tab / Shift+Tab: select the next / previous layer on the same level (wraps around). */
+  selectSibling(dir) {
+    const o = this.selected;
+    if (!o) return false;
+    let w = o;
+    while (w && !w.userData.entry) w = w.parent;
+    if (!w) return false;
+    const sibs = o === w ? this.app.models.entries.map((e) => e.wrapper)
+      : o.parent === w.userData.entry.inner ? this.childrenOf(w) : o.parent.children;
+    if (sibs.length < 2) return false;
+    const i = sibs.indexOf(o);
+    this.select(sibs[(i + dir + sibs.length) % sibs.length], true);
+    return true;
+  }
+
   refreshHighlight() {
     if (this.selected && this.highlight.visible) this.highlight.box.setFromObject(this.selected);
   }
