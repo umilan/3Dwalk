@@ -1,5 +1,6 @@
 // Small inline SVG icon set (stroke icons, 24×24).
 const P = {
+  save: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 19h14"/>',
   open: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13l3-3 3 3"/>',
   models: '<path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/>',
   tree: '<path d="M4 4h6v4H4zM14 10h6v4h-6zM14 17h6v4h-6z"/><path d="M7 8v11h7M7 12h7"/>',

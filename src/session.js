@@ -55,6 +55,15 @@ function hiddenPaths(entry) {
   return out;
 }
 
+/** Layers deleted in the app (paths taken at the time, replayed in the same order). */
+export function applyDeletedPaths(entry, paths = []) {
+  for (const p of paths) {
+    let o = entry.inner;
+    for (const i of p.split('/')) { o = o?.children[+i]; if (!o) break; }
+    if (o && o !== entry.inner) { o.parent.remove(o); entry.deleted.push(p); }
+  }
+}
+
 export function applyHiddenPaths(entry, paths = []) {
   for (const p of paths) {
     let o = entry.inner;
@@ -157,7 +166,7 @@ export class Session {
     if (!this.app.models.entries.length) return; // keep the last models' adjustments for Reopen
     const entries = this.app.models.entries.map((e) => ({
       id: e.source?.id, mpu: e.mpu, userScale: e.userScale, upAxis: e.upAxis,
-      visible: e.wrapper.visible, hidden: hiddenPaths(e), measures: this.app.measure.serialize(e), looks: serializeLooks(e),
+      visible: e.wrapper.visible, hidden: hiddenPaths(e), deleted: e.deleted || [], measures: this.app.measure.serialize(e), looks: serializeLooks(e),
     }));
     const prev = this.readState();
     try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...prev, entries })); } catch { /* full/private */ }

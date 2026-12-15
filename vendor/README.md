@@ -10,6 +10,10 @@ Copied unchanged from npm so the app needs no CDN and no build step.
 
 To upgrade, `npm i three@x three-mesh-bvh@y laz-perf@z` somewhere else and copy the same files over.
 
+## Exporters
+
+`three/addons/exporters/` — GLTF, OBJ, STL, PLY and USDZ exporters copied unchanged from three 0.187.0 (`examples/jsm/exporters`), used by Save as….
+
 ## Local patches
 
 `three/addons/loaders/usd/USDComposer.js` (marked `3Dwalk patch`), fixing objects placed in the wrong spot:

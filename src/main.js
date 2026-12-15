@@ -52,7 +52,8 @@ import { TreePanel } from './tree.js';
 import { MeasureTool } from './measure.js';
 import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks, setLookEntries, copyLook, copySource } from './looks.js';
 import { Pegman } from './pegman.js';
-import { Session, applyHiddenPaths, newSourceId } from './session.js';
+import { Session, applyHiddenPaths, applyDeletedPaths, newSourceId } from './session.js';
+import { exportEntry, saveBlob, saveFormat } from './exporter.js';
 import { buildDemoHouse } from './demo.js';
 import { icon } from './icons.js';
 import { VERSION } from './version.js';
@@ -197,6 +198,8 @@ class App {
     }, true);
     $('#file-open').innerHTML = icon('open');
     $('#file-open').onclick = () => $('#file-input').click();
+    $('#file-save').innerHTML = icon('save');
+    $('#file-save').onclick = () => this.saveModels();
     // Double-click any input that has a default to reset it (sliders, number fields, colour, checkboxes)
     document.addEventListener('dblclick', (e) => {
       const inp = e.target.closest?.('input[data-default]');
@@ -932,6 +935,9 @@ class App {
         <tr><td>${k('Alt')}+${k('Shift')}+${k('L')}</td><td>Expand all layers</td></tr>
         <tr><td>${k('Shift')}+${k('A')}</td><td>Isolate the selection (again: show everything)</td></tr>
         <tr><td>${k('I')}</td><td>Pick material: then click an object, the selection gets its material (Esc cancels)</td></tr>
+        <tr><td>${k('Delete')}</td><td>Delete the selection (layers or measurements)</td></tr>
+        <tr><td>${k('⌘Z')}</td><td>Bring back the last deleted layers</td></tr>
+        <tr><td>${k('⌘S')}</td><td>Save as… — the edited model, in the format it came in (visible layers, replaced textures, plain looks)</td></tr>
         <tr><td>${k('§')} · ${k('Shift')}+${k('§')}</td><td>Next · previous view: front, top, left, right, back, then back to your own angled view</td></tr>
         <tr><td>${k('⌘')}+${k('F')}</td><td>Search layers (Esc closes the search)</td></tr>
         <tr><td>${k('⌘')}+${k('Shift')}+${k('H')}</td><td>Hide / show the selected object</td></tr>
@@ -1153,7 +1159,8 @@ class App {
         ${meshes ? `<button class="btn small${this.matPick ? ' active' : ''}" data-s="pickMat" title="Pick a material in the view (I): click this, then click any object — the selection gets its material (Esc cancels)">${icon('eyedropper')}Pick material… <kbd>I</kbd></button>` : ''}
         ${meshes ? (() => { const changed = this.materialChanged(sel); return `<button class="btn small" data-s="resetMat" ${changed ? '' : 'disabled'} title="${changed ? 'Back to the material from the file (also for everything inside the selection)' : 'Already the material from the file'}">Reset material</button>`; })() : ''}
         ${meshes ? `<button class="btn small" data-s="sameMat" title="Select every object that uses the same material as the selection (same material, or same material name)">Select same material</button>` : ''}
-        ${meas.length ? `<button class="btn small danger" data-s="delete" title="Delete ${meas.length > 1 ? 'the selected measurements' : 'this measurement'} (Delete)">Delete</button>` : ''}
+        ${meshes ? `<button class="btn small" data-s="replaceTex" title="Choose an image: it becomes the texture of the selection (and everything inside it). ⌘S saves it into the file">Replace texture…</button>` : ''}
+        ${meas.length || sel.some((x) => !x.userData.entry && !x.userData.measure) ? `<button class="btn small danger" data-s="delete" title="Delete ${multi ? 'the selection' : 'this layer'} (Delete) — ⌘Z brings it back">Delete</button>` : ''}
       </div>`;
     el.querySelector('[data-s="delete"]')?.addEventListener('click', () => this.deleteSelected());
     this.bindLookRows(el, sel);
@@ -1166,6 +1173,7 @@ class App {
     el.querySelector('[data-s="sameMat"]')?.addEventListener('click', () => this.selectSameMaterial(sel));
     el.querySelector('[data-s="resetMat"]')?.addEventListener('click', () => this.resetMaterial(sel));
     el.querySelector('[data-s="pickMat"]')?.addEventListener('click', () => this.setMatPick(!this.matPick));
+    el.querySelector('[data-s="replaceTex"]')?.addEventListener('click', () => this.replaceTexture(sel));
   }
 
   /** Does anything in the selection show another material than the file's (a look on it, inside it or above it)? */
@@ -1363,6 +1371,12 @@ class App {
   renderFileBar() {
     const es = this.models.entries;
     const name = $('#file-name'), meta = $('#file-meta');
+    const save = $('#file-save');
+    save.hidden = !es.length;
+    if (es.length) {
+      const f = saveFormat(es[0].formats?.[0] || 'glb');
+      save.title = `Save as… (⌘S) — the edited model as .${f.ext}${es.length > 1 ? ' (each model its own file)' : ''}: visible layers, replaced textures and plain looks`;
+    }
     if (!es.length) { name.textContent = 'No model'; meta.textContent = 'Open or drop a 3D file'; name.title = ''; return; }
     if (es.length === 1) {
       name.textContent = es[0].name; name.title = es[0].name;
@@ -1507,6 +1521,7 @@ class App {
       if (st.mpu > 0) entry.mpu = st.mpu;
       if (st.userScale > 0) entry.userScale = st.userScale;
       if (st.visible === false) entry.wrapper.visible = false;
+      applyDeletedPaths(entry, st.deleted);
       applyHiddenPaths(entry, st.hidden);
       this.measure.restore(entry, st.measures);
       restoreLooks(entry, st.looks);
@@ -1781,16 +1796,125 @@ class App {
     if (this.rightTab !== 'design') this.showRightTab('design');
   }
 
-  /** Delete / Backspace: delete the selected measurements (model parts can only be hidden). */
+  /** Delete / Backspace: delete the selection — measurements, and model layers (⌘Z brings layers back). */
   deleteSelected() {
     const sel = this.tree.selection;
+    if (!sel.length) return;
     const meas = sel.filter((o) => o.userData.measure);
-    if (!meas.length) { if (sel.length) this.toast('Only measurements can be deleted — hide parts with ⌘+Shift+H', '', 2000); return; }
-    this.tree.setSelection(sel.filter((o) => !o.userData.measure), null);
-    this.measure.remove(meas);
+    // model layers: not a whole model (Remove in the Model section), not one inside another selected layer
+    const parts = sel.filter((o) => !o.userData.measure && !o.userData.entry && this.models.entryOf(o) && o !== this.models.entryOf(o).inner
+      && !sel.some((p) => p !== o && p.getObjectById(o.id)));
+    if (!meas.length && !parts.length) { this.toast('Remove a whole model in the Model section', '', 2000); return; }
+    this.tree.setSelection([], null);
+    if (meas.length) this.measure.remove(meas);
+    if (parts.length) {
+      const batch = [];
+      for (const o of parts) {
+        const e = this.models.entryOf(o), parent = o.parent, index = parent.children.indexOf(o);
+        const path = [];
+        for (let x = o; x && x !== e.inner; x = x.parent) path.unshift(x.parent.children.indexOf(x));
+        parent.remove(o);
+        e.deleted.push(path.join('/'));
+        batch.push({ o, parent, index, e });
+      }
+      (this.undoStack ||= []).push(batch);
+      if (this.undoStack.length > 50) this.undoStack.shift();
+      this.scheduleColliderRebuild();
+      this.session.saveState();
+    }
     this.tree.render();
     this.renderDesign();
-    this.toast(meas.length > 1 ? `${meas.length} measurements deleted` : 'Measurement deleted', '', 1000);
+    const n = meas.length + parts.length;
+    const what = parts.length ? (n > 1 ? `${n} layers` : parts[0].name || 'Layer') : (n > 1 ? `${n} measurements` : 'Measurement');
+    this.toast(`${what} deleted${parts.length ? ' — ⌘Z to undo' : ''}`, '', 1600);
+  }
+
+  /** ⌘Z: bring back the last deleted layers. */
+  undoDelete() {
+    const batch = this.undoStack?.pop();
+    if (!batch) { this.toast('Nothing to undo', '', 1000); return; }
+    for (const { o, parent, index, e } of [...batch].reverse()) {
+      parent.add(o);
+      parent.children.splice(parent.children.indexOf(o), 1);
+      parent.children.splice(Math.min(index, parent.children.length), 0, o);
+      e.deleted.pop();
+    }
+    this.scheduleColliderRebuild();
+    this.session.saveState();
+    this.tree.setSelection(batch.map((b) => b.o), batch[0].o);
+    this.tree.render();
+    this.renderDesign();
+    this.toast(batch.length > 1 ? `${batch.length} layers back` : `${batch[0].o.name || 'Layer'} back`, '', 1200);
+  }
+
+  /** ⌘S: save the edited model(s) as files, in the format each came in where possible. */
+  async saveModels() {
+    const es = this.models.entries;
+    if (!es.length) { this.toast('Nothing to save — open a model first', '', 1500); return; }
+    if (this._saving) return;
+    this._saving = true;
+    try {
+      for (const e of es) {
+        this.progress(`Writing ${e.fileName || e.name}…`, null);
+        await nextFrame();
+        const { blob, name, ext, note } = await exportEntry(e);
+        this.doneLoading();
+        const ok = await saveBlob(blob, name, ext);
+        if (!ok) break;
+        const kb = blob.size / 1024;
+        this.toast(`Saved ${name} (${kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.ceil(kb)} kB`})${note ? ` — ${note}` : ''}${this.tree.isolated ? ' · only the isolated part was visible' : ''}`, '', note ? 4500 : 2500);
+      }
+    } catch (err) {
+      console.error(err);
+      this.toast(`Could not save: ${err.message || err}`, 'error', 5000);
+    } finally {
+      this.doneLoading();
+      this._saving = false;
+    }
+  }
+
+  /** Actions → Replace texture…: an image file becomes the texture of the selected objects. */
+  replaceTexture(sel) {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      let tex;
+      try { tex = await new THREE.TextureLoader().loadAsync(URL.createObjectURL(file)); } catch { this.toast('Could not read that image', 'error', 3000); return; }
+      tex.name = file.name;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = this.viewer.renderer.capabilities.getMaxAnisotropy();
+      const made = new Map(), entries = new Set();
+      let n = 0;
+      const swap = (m, e) => {
+        if (!m || !('map' in m)) return m;
+        if (made.has(m)) return made.get(m);
+        const c = m.clone(), t = tex.clone();
+        const old = m.map;
+        // keep how the old texture sat on the model (glTF / USD textures are not flipped)
+        t.flipY = old ? old.flipY : !/^(glb|gltf|usd[azc]?)$/.test(e.formats?.[0] || '');
+        if (old) { t.wrapS = old.wrapS; t.wrapT = old.wrapT; t.repeat.copy(old.repeat); t.offset.copy(old.offset); t.rotation = old.rotation; t.center.copy(old.center); t.channel = old.channel; }
+        else { t.wrapS = t.wrapT = THREE.RepeatWrapping; if (c.color) c.color.set(0xffffff); }
+        t.needsUpdate = true;
+        c.map = t; c.needsUpdate = true;
+        made.set(m, c);
+        return c;
+      };
+      for (const o of sel) o.traverse((x) => {
+        if (!x.isMesh || x.userData.lookPart) return;
+        const e = this.models.entryOf(x);
+        if (!e) return;
+        const base = x.userData.origMaterial ?? x.material;
+        x.userData.origMaterial = Array.isArray(base) ? base.map((m) => swap(m, e)) : swap(base, e);
+        if (!x.userData.look && !('look' in x.userData)) x.material = x.userData.origMaterial;
+        entries.add(e); n++;
+      });
+      for (const e of entries) applyLooks(e);
+      this.toast(`Texture ${file.name} on ${n} object${n === 1 ? '' : 's'} — ⌘S saves it into the file (not kept after a reload)`, '', 3500);
+      this.renderSelection();
+    };
+    input.click();
   }
 
   toggleFly() {
@@ -1916,10 +2040,12 @@ class App {
         // Backspace: undo the last measure point / line; otherwise go up a level in the isolated tree
         case 'backspace':
           if (this.tool === 'measure' && (this.measure.points.length || this.measure.recent.length)) this.measure.undo();
-          else if (this.tree.selection.some((o) => o.userData.measure)) this.deleteSelected();
+          else if (this.tree.selection.length) this.deleteSelected(); // like Figma: Backspace deletes the selection
           else if (this.tree.isolated) this.tree.isolateUp();
           break;
         case 'deleteKey': this.deleteSelected(); break;
+        case 'save': this.saveModels(); break;
+        case 'undo': this.undoDelete(); break;
         case 'findLayer': this.setLeft(true, 'layers'); this.tree.openSearch(true); break;
         case 'pickMaterial': { // I: pick a material in the view for the selection (again: cancel)
           const sel = this.tree.selection.length ? this.tree.selection : [this.tree.selected].filter(Boolean);

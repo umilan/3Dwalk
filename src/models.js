@@ -53,7 +53,7 @@ export class ModelManager extends EventTarget {
       }
     }
     const entry = {
-      id: nextId++, name, wrapper, orient, inner,
+      id: nextId++, name, wrapper, orient, inner, fileName: ok.length === 1 ? ok[0].name : name, deleted: [],
       formats: [...new Set(ok.map((r) => r.format))],
       bytes: ok.reduce((s, r) => s + (r.bytes || 0), 0),
       metas: ok.map((r) => r.meta || {}),

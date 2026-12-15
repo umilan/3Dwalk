@@ -55,6 +55,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', 'findLayer');
         return;
       }
+      // Cmd+S: save the edited model; Cmd+Z: undo the last delete (not while typing)
+      if ((e.code === 'KeyS' || e.code === 'KeyZ') && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping(e)) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', e.code === 'KeyS' ? 'save' : 'undo');
+        return;
+      }
       // Cmd+A (Ctrl+A): select all layers on the level of the selection (not the page text)
       if (e.code === 'KeyA' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping(e)) {
         e.preventDefault();
