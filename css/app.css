@@ -537,6 +537,8 @@ body.pegman-armed #viewport canvas { cursor: url("data:image/svg+xml,%3Csvg xmln
 .filter-menu .mi-ico { display: flex; color: var(--text-dim); }
 .filter-menu .mi-ico svg { width: 16px; height: 16px; }
 .filter-menu .measure .mi-ico { color: var(--measure); }
+.filter-menu .zero { color: var(--text-dim); }
+.filter-menu .zero .mi-ico, .filter-menu .zero .mi-count { opacity: 0.5; }
 .filter-menu .mi-count { color: var(--text-dim); font-size: 12px; font-variant-numeric: tabular-nums; }
 .bg-ctrl { display: flex; align-items: center; gap: 8px; }
 .bg-ctrl input[type=color] { width: 40px; height: 32px; padding: 2px; border: var(--border); border-radius: var(--radius); background: var(--surface); cursor: pointer; }

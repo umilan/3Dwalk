@@ -192,6 +192,7 @@ export class TreePanel {
     const out = [];
     const entries = this.app.models.entries;
     this.showSearchCount(null); // set again below while searching
+    this._scan = null;
     if (!entries.length) { this.isolated = null; this.renderIsoBar(null); this.list.innerHTML = '<div class="empty">No model loaded.</div>'; return; }
     this.autoExpanded ||= new WeakSet();
     for (const e of entries) if (!this.autoExpanded.has(e)) { this.autoExpanded.add(e); this.autoExpand(e); }
@@ -330,15 +331,29 @@ export class TreePanel {
     }
   }
 
-  /** Layers that match the filter (measurements, cameras, lights). */
-  matching(kinds = this.filter) {
-    const out = [];
-    if (!kinds) return out;
+  /** One pass over the scene: layers by kind (cached until the next render). */
+  scan() {
+    if (this._scan) return this._scan;
+    const byKind = Object.fromEntries(Object.keys(KINDS).map((k) => [k, []]));
     for (const e of this.app.models.entries) e.inner.traverse((o) => {
-      if (o.userData.measurePart || o.userData.lookPart) return;
-      for (const k of kinds) if (KINDS[k].test(o)) { out.push(o); break; }
+      if (o === e.inner || o.userData.measurePart || o.userData.lookPart) return;
+      const k = this.kindOf(o);
+      if (k) byKind[k].push(o);
     });
-    return out;
+    return (this._scan = { byKind, counts: null });
+  }
+
+  /** The filter kind of a layer (folders and files have none: they only hold things). */
+  kindOf(o) {
+    const [ti] = typeIcon(o, o.children.some((c) => !c.userData.measurePart && !c.userData.lookPart));
+    return ICON_KIND[ti] || null;
+  }
+
+  /** Layers that match the filter. */
+  matching(kinds = this.filter) {
+    if (!kinds) return [];
+    const sc = this.scan();
+    return [...kinds].flatMap((k) => sc.byKind[k] || []);
   }
 
   /** Matching layers and every layer above them (what a filtered list shows). */
@@ -350,9 +365,12 @@ export class TreePanel {
 
   /** Number of matching layers inside a folder (its count while filtered). */
   measureCount(o) {
-    let n = 0;
-    for (const m of this.matching()) if (isAncestor(o, m)) n++;
-    return n;
+    const sc = this.scan();
+    if (!sc.counts) {
+      sc.counts = new Map();
+      for (const m of this.matching()) for (let p = m.parent; p; p = p.parent) sc.counts.set(p, (sc.counts.get(p) || 0) + 1);
+    }
+    return sc.counts.get(o) || 0;
   }
 
   /** "12 matches" under the search field (hidden without a search). */
@@ -437,12 +455,14 @@ export class TreePanel {
   renderFilterMenu() {
     const m = this.filterMenu;
     const tick = (on) => `<span class="mi-check">${on ? icon('check') : ''}</span>`;
-    const counts = Object.fromEntries(Object.keys(KINDS).map((k) => [k, this.matching(new Set([k])).length]));
+    this._scan = null;
+    const sc = this.scan();
+    const counts = Object.fromEntries(Object.keys(KINDS).map((k) => [k, sc.byKind[k].length]));
     m.innerHTML = `<button role="menuitemcheckbox" aria-checked="${!this.filter}" data-k="all">${tick(!this.filter)}<span class="mi-label">All layers</span></button>
       <div class="menu-sep"></div>
       ${Object.entries(KINDS).map(([k, d]) => {
         const on = !this.filter || this.filter.has(k);
-        return `<button role="menuitemcheckbox" aria-checked="${on}" data-k="${k}" class="${k}">${tick(on)}<span class="mi-ico">${icon(d.icon)}</span><span class="mi-label">${d.label}</span><span class="mi-count">${counts[k]}</span></button>`;
+        return `<button role="menuitemcheckbox" aria-checked="${on}" data-k="${k}" class="${k}${counts[k] ? '' : ' zero'}" title="${counts[k] ? '' : `No ${d.plural} in this model`}">${tick(on)}<span class="mi-ico">${icon(d.icon)}</span><span class="mi-label">${d.label}</span><span class="mi-count">${counts[k]}</span></button>`;
       }).join('')}`;
     const r = this.filterBtn.getBoundingClientRect();
     m.style.top = `${r.bottom + 4}px`;
@@ -652,12 +672,20 @@ export class TreePanel {
   }
 }
 
-/** What the layer filter can list (besides All). */
+/** What the layer filter can list (besides All); folders and files only hold these. */
 const KINDS = {
-  measure: { label: 'Measurements', plural: 'measurements', icon: 'measure', test: (o) => !!o.userData.measure },
-  camera: { label: 'Cameras', plural: 'cameras', icon: 'tCamera', test: (o) => !!o.isCamera },
-  light: { label: 'Lights', plural: 'lights', icon: 'tLight', test: (o) => !!o.isLight },
+  mesh: { label: 'Meshes', plural: 'meshes', icon: 'tMesh' },
+  instanced: { label: 'Instanced meshes', plural: 'instanced meshes', icon: 'tInstanced' },
+  skinned: { label: 'Skinned meshes', plural: 'skinned meshes', icon: 'tSkinned' },
+  points: { label: 'Point clouds', plural: 'point clouds', icon: 'tPoints' },
+  line: { label: 'Lines', plural: 'lines', icon: 'tLine' },
+  measure: { label: 'Measurements', plural: 'measurements', icon: 'measure' },
+  camera: { label: 'Cameras', plural: 'cameras', icon: 'tCamera' },
+  light: { label: 'Lights', plural: 'lights', icon: 'tLight' },
+  bone: { label: 'Bones', plural: 'bones', icon: 'tBone' },
+  empty: { label: 'Empties', plural: 'empties', icon: 'tEmpty' },
 };
+const ICON_KIND = Object.fromEntries(Object.entries(KINDS).map(([k, d]) => [d.icon, k]));
 
 /** Saved filter: 'all' or the listed kinds, e.g. 'measure,light'. */
 function parseFilter(v) {
