@@ -100,9 +100,11 @@ export class TreePanel {
     this.list.addEventListener('pointerover', (ev) => {
       if (ev.pointerType === 'touch') return;
       const row = ev.target.closest('.tnode');
-      this.setHover(row ? this.byId.get(+row.dataset.id) : null);
+      const o = row ? this.byId.get(+row.dataset.id) : null;
+      this.setHover(o);
+      if (o !== this.hoverRow) { this.hoverRow = o; this.markGroups('gh', o ? [o] : []); }
     });
-    this.list.addEventListener('pointerleave', () => this.setHover(null));
+    this.list.addEventListener('pointerleave', () => { this.setHover(null); this.hoverRow = null; this.markGroups('gh', []); });
   }
 
   /** Outline a layer while its row is hovered (null clears it). */
@@ -176,6 +178,8 @@ export class TreePanel {
     this.setExpandButton(anyOpen);
     if (budget <= 0) out.push('<div class="empty">… list truncated, use search</div>');
     this.list.innerHTML = out.join('');
+    this.markGroups('gs', this.selection);
+    if (this.hoverRow) this.markGroups('gh', [this.hoverRow]);
   }
 
   setExpandButton(anyOpen) {
@@ -201,7 +205,7 @@ export class TreePanel {
     const t = typeLabel(o);
     const [ti, tt] = typeIcon(o, kids.length > 0);
     const tico = `<span class="ticon ${ti}" title="${tt}">${icon(ti)}</span>`;
-    return `<div class="${cls.join(' ')}" data-id="${o.id}" style="padding-left:calc(${depth} * var(--tree-indent, 8px))" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${kids.length}</span>` : ''}${eye}</div>`;
+    return `<div class="${cls.join(' ')}" data-id="${o.id}" data-depth="${depth}" style="padding-left:calc(${depth} * var(--tree-indent, 8px))" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${kids.length}</span>` : ''}${eye}</div>`;
   }
 
   setVisible(o, v) {
@@ -228,6 +232,27 @@ export class TreePanel {
     this.render();
     this.app.onVisibilityChanged();
     this.app.renderDesign?.();
+  }
+
+  /**
+   * Tint the whole group (parent row + everything listed under it) of the given layers, like Figma:
+   * cls 'gh' while hovering a row, 'gs' around the selection. -top / -bot round the block's ends.
+   */
+  markGroups(cls, objs) {
+    const rows = [...this.list.querySelectorAll('.tnode')];
+    for (const r of rows) r.classList.remove(cls, `${cls}-top`, `${cls}-bot`);
+    if (this.query) return; // flat search list: no groups
+    const parents = new Set(objs.map((o) => this.logicalParent(o)).filter(Boolean));
+    for (const par of parents) {
+      const i = rows.findIndex((r) => +r.dataset.id === par.id);
+      if (i < 0) continue;
+      const d = +rows[i].dataset.depth;
+      let j = i + 1;
+      while (j < rows.length && +rows[j].dataset.depth > d) j++;
+      for (let k = i; k < j; k++) rows[k].classList.add(cls);
+      rows[i].classList.add(`${cls}-top`);
+      rows[j - 1].classList.add(`${cls}-bot`);
+    }
   }
 
   /** The isolated layers that are still in the scene (null when not isolated). */
