@@ -878,9 +878,7 @@ class App {
     const el = $('#design-selection');
     const o = this.tree?.selected;
     if (!o || !this.models.entries.length) {
-      el.innerHTML = this.models.entries.length
-        ? '<div class="section-title">Selection</div><p class="muted">Click an object in the view or in Layers (left); while walking, a click picks what is under the crosshair. <kbd>A</kbd> fits everything visible in view.</p><div class="divider"></div>'
-        : '';
+      el.innerHTML = ''; // nothing selected: no Selection section (how to select is in Help)
       return;
     }
     const box = new THREE.Box3().setFromObject(o);
