@@ -76,7 +76,8 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | Shift+A | isolate the selection (again: show everything) — the ground grid moves under it (centred, at its bottom), Layers shows only that branch, with a “..” row on top to go up one level (or Backspace) and × to leave |
 | double-click a layer row | group: open / close it · object: fit it in view |
 | Cmd/Ctrl+A | select all layers on the level of the selection (nothing selected: the top level) |
-| Shift+click · ⌘/Ctrl+click | multi-select: in Layers a range · one more layer; in the view Shift or ⌘ adds / removes (like Figma) |
+| Shift+click · ⌘/Ctrl+click | in Layers: select a range · add / remove one layer |
+| click · double-click · ⌘/Ctrl+click (in the view) | select the group (folder) level · one level deeper · the deepest object; Shift adds / removes (like Figma) |
 | H | help |
 
 ## Hosting

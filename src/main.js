@@ -859,7 +859,8 @@ class App {
         <tr><td>${k('⌘')}+${k('\\')} (Ctrl+${k('\\')})</td><td>Hide / show both panels</td></tr>
         <tr><td>${k('Enter')} · ${k('Shift')}+${k('Enter')}</td><td>Select the first layer inside the selection · select its parent</td></tr>
         <tr><td>${k('Tab')} · ${k('Shift')}+${k('Tab')}</td><td>Select the next · previous layer on the same level</td></tr>
-        <tr><td>${k('Shift')}+click · ${k('⌘')}+click</td><td>Layers: select a range · add / remove one layer. In the view: Shift or ⌘+click adds / removes</td></tr>
+        <tr><td>${k('Shift')}+click · ${k('⌘')}+click</td><td>Layers: select a range · add / remove one layer</td></tr>
+        <tr><td>click · double-click · ${k('⌘')}+click</td><td>In the view: select the group (folder) · go one level deeper · select the deepest object. ${k('Shift')} adds / removes</td></tr>
         <tr><td>${k('Alt')}+${k('L')}</td><td>Collapse the selected folder (nothing selected or not open: collapse all layers)</td></tr>
         <tr><td>${k('Alt')}+${k('Shift')}+${k('L')}</td><td>Expand all layers</td></tr>
         <tr><td>${k('Shift')}+${k('A')}</td><td>Isolate the selection (again: show everything)</td></tr>
@@ -1629,8 +1630,13 @@ class App {
         if (tool === 'measure') this.measure.add(hit);
         else {
           this.setLeft(true, 'layers');
-          // Shift or Cmd+click in the view adds / removes (like Figma)
-          if (info.shift || info.meta) this.tree.toggle(hit.object, true); else this.tree.select(hit.object, true);
+          // Like Figma: a click picks the group (folder) level, a double-click goes one level deeper,
+          // Cmd/Ctrl+click picks the deepest object; Shift adds / removes
+          const now = performance.now();
+          const dbl = now - (this._pickAt || 0) < 400 && Math.hypot(info.x - this._pickX, info.y - this._pickY) < 8;
+          this._pickAt = dbl ? 0 : now; this._pickX = info.x; this._pickY = info.y;
+          const target = info.meta ? hit.object : this.tree.pickTarget(hit.object, dbl);
+          if (info.shift) this.tree.toggle(target, true); else this.tree.select(target, true);
         }
         return;
       }

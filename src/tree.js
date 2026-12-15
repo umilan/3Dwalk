@@ -354,6 +354,28 @@ export class TreePanel {
     return alive;
   }
 
+  /**
+   * What a click on `obj` in the view selects (Figma-style): the top group level under the file, or — when
+   * something is selected — the same level as the selection. `deeper` (double-click) goes one level into the selection.
+   */
+  pickTarget(obj, deeper = false) {
+    const chain = []; // file wrapper … obj, as listed in Layers
+    for (let o = obj; o; o = this.logicalParent(o)) chain.unshift(o);
+    const last = chain.length - 1;
+    const sel = this.selected;
+    const si = sel ? chain.indexOf(sel) : -1;
+    if (si >= 0) return deeper && si < last ? chain[si + 1] : sel; // inside the selection: stay, or step in
+    const pi = sel ? chain.indexOf(this.logicalParent(sel)) : -1;
+    if (pi >= 0 && pi < last) return chain[pi + 1]; // a sibling of the selection (same level)
+    const iso = this.isoRoots();
+    const ii = iso ? chain.findIndex((o) => iso.includes(o)) : -1;
+    if (ii >= 0) return chain[Math.min(ii + 1, last)]; // isolated: the level just inside it
+    // top: below the file, skipping wrapper groups that hold just one child
+    let i = 0;
+    while (i < last && this.childrenOf(chain[i]).length === 1) i++;
+    return chain[Math.min(i + 1, last)];
+  }
+
   /** Layer one level up in the tree (skips the internal groups of a file); null above a file. */
   logicalParent(o) {
     if (o.userData.entry) return null;
