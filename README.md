@@ -25,7 +25,7 @@ Walk through 3D models and point clouds in the browser — desktop and phone. Dr
 - **Object tree:** the model's hierarchy with show/hide, search, isolate, fly-to, and picking objects in the view. Hidden parts also stop colliding.
 - **Mobile:** joystick + drag look, Jump / Fly / Run buttons, optional gyroscope look, can be installed to the home screen (PWA manifest).
 - **Remembers your last session:** the last loaded model(s), including dropped local files (kept in the browser's IndexedDB), their units / scale / up axis / hidden parts, and your viewpoint come back when you reopen the page. Can be switched off in Settings.
-- **Settings** are saved in the browser: speeds, eye height, sensitivity, invert Y, lighting presets, grid, point size…
+- **Settings** are saved in the browser: speeds, eye height, sensitivity, invert Y, lighting presets, grid, ground plane, fog, ambient occlusion, smooth or instant stopping, point size…
 
 Files are read locally in the browser; nothing is uploaded.
 
@@ -55,7 +55,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | bottom bar | one tool at a time: select, walk, fly, measure · ⋯ menu for the panels |
 | R | back to start point |
 | T | left panel: open button + file name on top, then Layers (object tree) |
-| P | right panel: Design tab (selection, model units/scale/up axis, scene: background colour, ground grid, perspective) · Settings · Help |
+| P | right panel: Design tab (selection, model units/scale/up axis, scene: background colour, ground grid, ground plane, fog, ambient occlusion, perspective) · Settings · Help |
 | ⌘+\\ (Ctrl+\\) or \\ | hide / show both panels |
 | drag a panel's inner edge | resize it (double-click the edge to reset) |
 | double-click a slider or value field | reset it to its default (also the scale field, background colour and checkboxes) |

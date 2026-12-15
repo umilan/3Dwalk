@@ -19,6 +19,10 @@ export const DEFAULTS = {
   doubleSided: true,
   envPreset: 'day',
   grid: true,
+  groundVisible: false,  // solid ground plane under the model (visual only)
+  fog: false,
+  ao: false,             // ambient occlusion (post-processing; costs some frame rate)
+  smoothMove: true,      // ease into and out of walking instead of starting / stopping instantly
   showFps: false,
   pointSize: 1.0,        // multiplier on the auto-estimated point size
   maxPoints: isTouch ? 3_000_000 : 10_000_000,

@@ -316,19 +316,19 @@ class App {
   }
 
   /**
-   * See-through panels: 75 % opaque when idle, fading 1 % per second down to 10 %.
+   * See-through panels: 75 % opaque when idle; after 3 s it fades 1 % per second down to 10 %.
    * Hovering or focusing either panel makes both solid; leaving starts again from 75 %.
    */
   initPanelFade() {
     const panels = [$('#left-panel'), $('#right-panel')];
     const root = document.documentElement.style;
-    let alpha = 75, hover = new Set();
+    let alpha = 75, hover = new Set(), idleSince = performance.now();
     const set = (a) => root.setProperty('--panel-alpha', (a / 100).toFixed(2));
     const update = () => {
       const active = hover.size > 0 || panels.some((p) => p.contains(document.activeElement));
       if (active === document.body.classList.contains('panels-active')) return;
       document.body.classList.toggle('panels-active', active);
-      if (!active) { alpha = 75; set(alpha); }
+      if (!active) { alpha = 75; set(alpha); idleSince = performance.now(); }
     };
     for (const p of panels) {
       p.addEventListener('pointerenter', () => { hover.add(p); update(); });
@@ -339,6 +339,7 @@ class App {
     set(alpha);
     setInterval(() => {
       if (document.body.classList.contains('panels-active') || alpha <= 10) return;
+      if (performance.now() - idleSince < 3000) return; // stay at 75 % for 3 s first
       set(--alpha);
     }, 1000);
   }
@@ -448,6 +449,8 @@ class App {
         ${this.sliderField('w-speed', fly ? { min: 1, max: 200, step: 1, value: Math.round(base * this.speedMult), def: base, unit: 'm/s' } : { min: 0.2, max: 20, step: 0.1, value: +(base * this.speedMult).toFixed(1), def: base, unit: 'm/s' })}</div>
       <p class="muted">Scroll or ${k('+')} ${k('−')} over the view also change it.</p>
       ${sset('sprintMult', `Run ${k('Shift')}`, 1, 5, 0.1, '×')}
+      ${scheck('smoothMove', 'Smooth start & stop')}
+      <p class="muted">Off: you stop the moment you let go of the keys.</p>
       <div class="divider"></div>
       <div class="section-title">Body</div>
       ${sset('eyeHeight', 'Eye height', 0.3, 2.5, 0.05, 'm')}
@@ -710,12 +713,16 @@ class App {
         <span class="bg-ctrl">${settings.bgColor ? '<button class="btn small" id="sc-bg-auto" title="Use the lighting preset colour">Auto</button>' : '<span class="muted">auto</span>'}
         <input id="sc-bg" type="color" value="${bg}" data-default="${this.viewer.presetBg()}" aria-label="Background colour"></span></div>
       <div class="row"><label for="sc-grid">Ground grid <kbd>${mod}'</kbd></label><input id="sc-grid" type="checkbox" data-default="${DEFAULTS.grid}" ${settings.grid ? 'checked' : ''}></div>
+      <div class="row"><label for="sc-groundVisible" title="A solid plane at ground level under the model (visual only; walking on it is under Walk → Physics)">Ground plane</label><input id="sc-groundVisible" type="checkbox" data-skey="groundVisible" data-default="${DEFAULTS.groundVisible}" ${settings.groundVisible ? 'checked' : ''}></div>
+      <div class="row"><label for="sc-fog" title="Distant things fade into the background colour, for a sense of depth in large scenes">Fog</label><input id="sc-fog" type="checkbox" data-skey="fog" data-default="${DEFAULTS.fog}" ${settings.fog ? 'checked' : ''}></div>
+      <div class="row"><label for="sc-ao" title="Soft contact shadows in corners and creases (costs some frame rate)">Ambient occlusion</label><input id="sc-ao" type="checkbox" data-skey="ao" data-default="${DEFAULTS.ao}" ${settings.ao ? 'checked' : ''}></div>
       <div class="row"><label for="sc-fov" title="Field of view: low = flat, almost orthographic; high = strong perspective">Perspective</label>
         ${this.sliderField('sc-fov', { min: 10, max: 110, step: 1, value: settings.fov, def: DEFAULTS.fov, unit: '°' })}</div>`;
     el.querySelector('#sc-bg').oninput = (e) => setSetting('bgColor', e.target.value === this.viewer.presetBg() ? '' : e.target.value);
     el.querySelector('#sc-bg').onchange = () => this.renderScene();
     el.querySelector('#sc-bg-auto')?.addEventListener('click', () => { setSetting('bgColor', ''); this.renderScene(); });
     el.querySelector('#sc-grid').onchange = (e) => setSetting('grid', e.target.checked);
+    el.querySelectorAll('[data-skey]').forEach((c) => { c.onchange = () => setSetting(c.dataset.skey, c.checked); });
     this.bindSliderField(el, 'sc-fov', (v) => setSetting('fov', THREE.MathUtils.clamp(v, 1, 170)));
 
     // Display: page-level settings, shown when nothing is selected (like Figma's canvas properties)
@@ -1353,6 +1360,7 @@ class App {
         this.orbit.target.lerpVectors(a.t0, a.t1, e);
         if (a.k >= 1) this.camAnim = null;
       }
+      this.moveVel?.set(0, 0, 0);
       this.orbit.update(); this.input.consumeLook(); return;
     }
 
@@ -1395,7 +1403,16 @@ class App {
       move.addScaledVector(fwd, intent.y).addScaledVector(right, intent.x);
     }
     if (move.lengthSq() > 1) move.normalize();
-    move.multiplyScalar(speed * dt);
+    move.multiplyScalar(speed);
+    if (settings.smoothMove) {
+      // ease toward the wanted velocity: quick to start, a little softer to stop
+      const v = this.moveVel || (this.moveVel = new THREE.Vector3());
+      const k = move.lengthSq() > 0 ? 10 : 6;
+      v.lerp(move, 1 - Math.exp(-k * dt));
+      if (move.lengthSq() === 0 && v.lengthSq() < 1e-4 * speed * speed) v.set(0, 0, 0);
+      move.copy(v);
+    } else this.moveVel?.set(0, 0, 0);
+    move.multiplyScalar(dt);
     if (isTouch && !this.hintDismissed && move.lengthSq() > 0) { this.hintDismissed = true; this.updateHud(); }
 
     const collider = settings.collisions ? this.collider : null;

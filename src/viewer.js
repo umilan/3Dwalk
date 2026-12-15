@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { settings, onSettingChange } from './settings.js';
 
 const ENV_PRESETS = {
@@ -55,6 +59,9 @@ export class Viewer {
     onSettingChange((k) => {
       if (k === 'envPreset' || k === 'bgColor') this.applyEnv();
       if (k === 'grid' && this.grid) this.grid.visible = settings.grid;
+      if (k === 'groundVisible' && this.ground) this.ground.visible = settings.groundVisible;
+      if (k === 'fog') this.applyFog();
+      if (k === 'ao') this.setupAO();
     });
 
     new ResizeObserver(() => this.resize()).observe(container);
@@ -74,6 +81,34 @@ export class Viewer {
     this.sun.intensity = p.sun;
     this.gridColor = p.grid;
     if (this.gridSize) this.setGrid(this.gridSize, this.gridY);
+    this.applyFog();
+  }
+
+  /** Fog in the background colour, scaled to the scene, for a sense of depth in large scenes. */
+  applyFog() {
+    const had = !!this.scene.fog;
+    const size = Math.max(this.gridSize || 50, 10);
+    this.scene.fog = settings.fog ? new THREE.Fog(this.scene.background, size * 0.8, size * 4) : null;
+    if (had !== !!this.scene.fog) this.scene.traverse((o) => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; });
+  }
+
+  /** Ambient occlusion (GTAO post-processing), created on first use. Radius follows the scene size. */
+  setupAO() {
+    if (!settings.ao) return;
+    const w = this.container.clientWidth || 1, h = this.container.clientHeight || 1;
+    if (!this.composer) {
+      const c = new EffectComposer(this.renderer);
+      c.setPixelRatio(this.renderer.getPixelRatio());
+      c.setSize(w, h);
+      c.addPass(new RenderPass(this.scene, this.camera));
+      this.gtao = new GTAOPass(this.scene, this.camera, w, h);
+      c.addPass(this.gtao);
+      c.addPass(new OutputPass());
+      this.composer = c;
+    }
+    const r = THREE.MathUtils.clamp((this.gridSize || 20) * 0.035, 0.05, 4);
+    this.gtao.updateGtaoMaterial({ radius: r, distanceFallOff: 1, thickness: 1.5, scale: 1.6 });
+    this.gtao.blendIntensity = 1.2;
   }
 
   /** (Re)build the ground grid to cover `size` meters, at height y. */
@@ -91,6 +126,19 @@ export class Viewer {
     g.renderOrder = -1;
     this.grid = g;
     this.helpers.add(g);
+    // solid ground plane just under the grid (pushed back in depth so the model's own floor wins)
+    if (this.ground) { this.helpers.remove(this.ground); this.ground.geometry.dispose(); this.ground.material.dispose(); }
+    const pr = ENV_PRESETS[settings.envPreset] || ENV_PRESETS.day;
+    const col = new THREE.Color(pr.bg).lerp(new THREE.Color(pr.groundCol), 0.55);
+    const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(s * 4, s * 4).rotateX(-Math.PI / 2), mat);
+    plane.position.y = y;
+    plane.visible = settings.groundVisible;
+    plane.name = 'ground plane';
+    this.ground = plane;
+    this.helpers.add(plane);
+    this.applyFog();
+    if (settings.ao) this.setupAO();
   }
 
   /** Adjust clipping planes for scene size (meters). */
@@ -124,6 +172,7 @@ export class Viewer {
     this.visibleAspect = sw / h;
     this.centerNdcX = ((l + sw / 2) / w) * 2 - 1;
     this.renderer.setSize(w, h);
+    this.composer?.setSize(w, h);
   }
 
   onUpdate(fn) { this.updaters.push(fn); }
@@ -132,7 +181,8 @@ export class Viewer {
     this.timer.update();
     const dt = Math.min(this.timer.getDelta(), 0.1);
     for (const fn of this.updaters) fn(dt);
-    this.renderer.render(this.scene, this.camera);
+    if (settings.ao && this.composer) this.composer.render(dt);
+    else this.renderer.render(this.scene, this.camera);
     this.frames++; this.fpsTime += dt;
     if (this.fpsTime >= 0.5) { this.fps = Math.round(this.frames / this.fpsTime); this.frames = 0; this.fpsTime = 0; }
   }
