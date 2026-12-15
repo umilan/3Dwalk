@@ -74,12 +74,18 @@
 
     <div id="touch-ui" hidden>
       <div id="joystick"><div id="joystick-knob"></div></div>
+      <!-- Above the bottom row, right: jump (walking) or up / down (flying) -->
       <div id="touch-buttons">
-        <button data-act="up" class="tbtn small fly-only" aria-label="Fly up">▲</button>
-        <button data-act="down" class="tbtn small fly-only" aria-label="Fly down">▼</button>
+        <button data-act="up" class="tbtn fly-only" aria-label="Fly up">▲</button>
+        <button data-act="down" class="tbtn fly-only" aria-label="Fly down">▼</button>
         <button data-act="jump" class="tbtn big walk-only" aria-label="Jump">Jump</button>
+      </div>
+      <!-- Bottom row, full width: toggles -->
+      <div id="touch-row">
+        <button data-act="run" class="tbtn" aria-label="Shift: run (flying: faster, through walls)">Shift</button>
         <button data-act="fly" class="tbtn" aria-label="Toggle fly">Fly</button>
-        <button data-act="run" class="tbtn" aria-label="Toggle run">Run</button>
+        <button data-act="noclip" class="tbtn" aria-label="Toggle no-clip (through walls)">No-clip</button>
+        <button data-act="gyro" class="tbtn" aria-label="Toggle gyroscope look">Gyro</button>
       </div>
     </div>
 

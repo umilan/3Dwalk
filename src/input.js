@@ -236,8 +236,11 @@ export class Input extends EventTarget {
         if (act === 'up' || act === 'down') this.touchHeld[act] = true;
         else if (act === 'jump') this.emit('action', 'jump');
         else if (act === 'fly') this.emit('action', 'toggleFly');
+        else if (act === 'noclip') this.emit('action', 'toggleNoclip');
         else if (act === 'run') { this.runToggle = !this.runToggle; b.classList.toggle('on', this.runToggle); }
       });
+      // iOS asks for motion permission only from a click (a full tap), not from pointerdown
+      if (act === 'gyro') b.addEventListener('click', () => this.emit('action', 'toggleGyro'));
       const rel = () => { b.classList.remove('pressed'); if (act === 'up' || act === 'down') this.touchHeld[act] = false; };
       b.addEventListener('pointerup', rel); b.addEventListener('pointercancel', rel); b.addEventListener('pointerleave', rel);
     }

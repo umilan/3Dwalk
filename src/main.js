@@ -849,7 +849,10 @@ class App {
     }
     pc.textContent = `person ×${this.personScale < 1 ? this.personScale.toPrecision(2) : this.personScale.toFixed(1)}`;
     $('#touch-ui').classList.toggle('flying', this.mode.fly || this.mode.noclip);
-    $('#touch-ui').querySelector('[data-act="fly"]').classList.toggle('on', this.mode.fly);
+    const tui = $('#touch-ui');
+    tui.querySelector('[data-act="fly"]').classList.toggle('on', this.mode.fly && !this.mode.noclip);
+    tui.querySelector('[data-act="noclip"]').classList.toggle('on', this.mode.noclip);
+    tui.querySelector('[data-act="gyro"]').classList.toggle('on', this.input.gyro.active);
     const hasContent = this.models.entries.length > 0;
     if ($('#welcome').hidden && !hasContent) this.updateReopen();
     $('#welcome').hidden = hasContent;
@@ -861,7 +864,7 @@ class App {
     else if (this.matPick) { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} an object to use its material · <b>Esc</b> to cancel`; }
     else if (this.mode.orbit) hint.hidden = true; // select mode: no hint over the view (see Help)
     else if (this.tool === 'pick') { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} an object to select it`; }
-    else if (isTouch) { hint.hidden = this.hintDismissed; hint.innerHTML = 'Left stick: move · drag: look · buttons: jump / fly / run'; }
+    else if (isTouch) { hint.hidden = this.hintDismissed; hint.innerHTML = 'Left stick: move · drag: look · buttons: jump · Shift run · fly · no-clip · gyro'; }
     else hint.hidden = true; // walking on desktop: shortcuts are in the Walk tab of the right panel
     this.updateToolbarState();
     this.syncWalkTab();
@@ -930,6 +933,17 @@ class App {
     $('#reset-settings').onclick = () => { resetSettings(); this.renderSettings(); this.toast('Settings reset'); };
   }
 
+  // Gyro button (touch bar): same as the Settings checkbox
+  async toggleGyro() {
+    if (this.input.gyro.active) { this.disableGyro(); setSetting('gyro', false); this.toast('Gyroscope look off', '', 1500); }
+    else {
+      try { await this.input.enableGyro(); } catch (err) { this.toast(err.message, 'warn'); return; }
+      setSetting('gyro', true); this.toast('Gyroscope look on: turn the phone to look', '', 1800);
+    }
+    this.updateHud();
+    if (this.rightTab === 'settings') this.renderSettings();
+  }
+
   disableGyro() {
     this.input.disableGyro();
     // continue from the current view direction
@@ -981,7 +995,7 @@ class App {
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
       <div class="section-title">Phone & tablet</div>
-      <p>Left stick moves, drag anywhere else to look. Buttons: Jump, Fly (then ▲▼), Run. Enable <i>Gyroscope look</i> in Settings to look around by turning the phone.</p>
+      <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
       <p class="small" style="color:var(--text-dim)">Formats: ${MODEL_EXTS.join(', ')}, zip.</p>
@@ -2122,6 +2136,7 @@ class App {
           if (this.mode.noclip) this.mode.fly = true;
           this.toast(this.mode.noclip ? 'No-clip on: fly through walls' : 'No-clip off', '', 1500);
           this.updateHud(); break;
+        case 'toggleGyro': this.toggleGyro(); break;
         case 'toggleOrbit': this.setOrbit(!this.mode.orbit, false); break;
         case 'modeOrbit': this.setTool(null); this.setMode('orbit'); break;
         case 'modeWalk': this.setTool(null); this.setMode('walk'); break;
@@ -2294,7 +2309,7 @@ class App {
     });
     // Gyro on touch devices needs a user gesture on iOS: retry on first touch if it was enabled before.
     if (settings.gyro) {
-      const tryGyro = () => this.input.enableGyro().catch(() => setSetting('gyro', false));
+      const tryGyro = () => this.input.enableGyro().then(() => this.updateHud()).catch(() => setSetting('gyro', false));
       window.addEventListener('pointerdown', tryGyro, { once: true });
     }
   }
