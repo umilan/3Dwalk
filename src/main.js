@@ -919,7 +919,7 @@ class App {
         <tr><td>Figure icon</td><td>Drag it from the bottom tool bar onto the model to start walking there (or click it, then click the model)</td></tr>
         <tr><td>${k('R')}</td><td>Back to start point</td></tr>
         <tr><td>${k('Shift')}+${k('1')} / ${k('2')} / ${k('3')}</td><td>3D view (orbit, pan, zoom) / walk (WASD) / fly</td></tr>
-        <tr><td>hold ${k('Space')} + drag</td><td>3D view: pan (like Figma); right-drag pans too</td></tr>
+        <tr><td>hold ${k('Space')} + drag</td><td>3D view: pan (like Figma); right-drag pans too. Cmd/Ctrl/Shift+drag orbits like a plain drag</td></tr>
         <tr><td>${k('T')} · ${k('P')}</td><td>Model panel (file, Info, Layers) · properties panel (drag their inner edge to resize; also in the ⋯ menu of the bottom bar)</td></tr>
         <tr><td>${k('⌘')}+${k('\\')} (Ctrl+${k('\\')})</td><td>Hide / show both panels</td></tr>
         <tr><td>${k('Enter')} · ${k('Shift')}+${k('Enter')}</td><td>Select the first layer inside the selection · select its parent</td></tr>
@@ -1942,9 +1942,18 @@ class App {
     window.addEventListener('keyup', mod);
     window.addEventListener('blur', () => { this._deep = false; });
     cv.addEventListener('pointerleave', () => { this._mouse = null; });
+    // Panning is Space+drag (or right-drag) only. OrbitControls pans on Cmd/Ctrl/Shift+drag by itself and swaps
+    // rotate/pan while a modifier is held — so for such a press the left button is set to "pan", which it turns into rotate.
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || this.spacePan || !(e.ctrlKey || e.metaKey || e.shiftKey)) return;
+      this.orbit.mouseButtons.LEFT = THREE.MOUSE.PAN;
+      const back = () => { if (!this.spacePan) this.orbit.mouseButtons.LEFT = THREE.MOUSE.ROTATE; window.removeEventListener('pointerup', back, true); window.removeEventListener('pointercancel', back, true); };
+      window.addEventListener('pointerup', back, true);
+      window.addEventListener('pointercancel', back, true);
+    }, true);
     this.viewer.renderer.domElement.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse' || !this.mode.orbit || this.tool) return;
-      const pan = this.spacePan || e.button === 2 || (e.button === 0 && (e.shiftKey || e.ctrlKey || e.metaKey));
+      const pan = this.spacePan || e.button === 2;
       document.body.classList.add(pan ? 'panning' : e.button === 1 ? 'zooming' : 'rotating');
     });
     window.addEventListener('pointerup', () => document.body.classList.remove('panning', 'rotating', 'zooming'));
