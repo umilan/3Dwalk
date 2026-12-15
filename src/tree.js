@@ -55,7 +55,7 @@ export class TreePanel {
       head.innerHTML = `<span>Layers</span><div class="layer-head-btns">
         <button class="icon-btn sm" data-a="search" aria-expanded="false" title="Search layers (${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'}F)">${icon('search')}</button>
         <button class="icon-btn sm" data-a="expand"></button>
-        <button class="icon-btn sm layer-filter-btn" aria-haspopup="true" aria-expanded="false" title="Filter layers…">${icon('filter')}<span class="filter-count"></span></button></div>`;
+        <button class="icon-btn sm layer-filter-btn" aria-haspopup="true" aria-expanded="false" title="Filter layers…">${icon('filter')}<span class="filter-count" hidden></span></button></div>`;
       this.filterBtn = head.querySelector('.layer-filter-btn');
       this.filterBtn.onclick = (ev) => { ev.stopPropagation(); this.showFilterMenu(!this.filterMenu); };
     }
@@ -417,8 +417,8 @@ export class TreePanel {
     if (!this.filterBtn) return;
     const n = this.filter ? this.matching().length : 0;
     this.filterBtn.classList.toggle('active', !!this.filter);
-    this.filterBtn.querySelector('.filter-count').textContent = this.filter ? String(n) : '';
-    this.filterBtn.title = this.filter ? `Filtered: ${[...this.filter].map((k) => KINDS[k].plural).join(', ')} — click to change` : 'Filter layers…';
+    this.filterBtn.querySelector('.filter-count').hidden = !this.filter; // yellow dot on the funnel while filtered
+    this.filterBtn.title = this.filter ? `Filtered: ${n.toLocaleString()} ${[...this.filter].map((k) => KINDS[k].plural).join(', ')} — click to change` : 'Filter layers…';
   }
 
   /** The filter dropdown: All on top, then each kind; ticks are multi-select and the menu stays open. */
