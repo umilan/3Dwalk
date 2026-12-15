@@ -183,6 +183,63 @@ class USDComposer {
 				const isInverse = op.startsWith( '!invert!' );
 				const opName = isInverse ? op.slice( 8 ) : op;
 
+				// 3Dwalk patch: "!resetXformStack!" = ignore the parents' transforms (fixed up after loading)
+				if ( op === '!resetXformStack!' ) {
+
+					matrix.identity();
+					obj.userData.usdResetXformStack = true;
+					continue;
+
+				}
+
+				// 3Dwalk patch: ops with a suffix (xformOp:translate:offset, xformOp:rotateXYZ:rot…) and every
+				// rotation order (rotateYXZ…). The value is stored under the full op name.
+				const parts = opName.split( ':' );
+				const type = parts[ 1 ];
+				const isStd = parts.length === 2 || opName === 'xformOp:translate:pivot';
+				const rotOrder = /^rotate([XYZ]{3})$/.exec( type );
+				if ( ! isStd || ( rotOrder && type !== 'rotateXYZ' ) ) {
+
+					const v = data[ opName ];
+					if ( v === undefined || v === null ) continue;
+					let handled = true;
+					if ( type === 'translate' ) tempMatrix.makeTranslation( v[ 0 ], v[ 1 ], v[ 2 ] );
+					else if ( type === 'scale' ) {
+
+						const sv = Array.isArray( v ) ? v : [ v, v, v ];
+						tempMatrix.makeScale( sv[ 0 ], sv[ 1 ], sv[ 2 ] );
+						scaleValues = sv;
+
+					} else if ( type === 'transform' && v.length === 16 ) {
+
+						tempMatrix.set( v[ 0 ], v[ 4 ], v[ 8 ], v[ 12 ], v[ 1 ], v[ 5 ], v[ 9 ], v[ 13 ], v[ 2 ], v[ 6 ], v[ 10 ], v[ 14 ], v[ 3 ], v[ 7 ], v[ 11 ], v[ 15 ] );
+
+					} else if ( type === 'orient' && v.length === 4 ) tempMatrix.makeRotationFromQuaternion( new Quaternion( v[ 0 ], v[ 1 ], v[ 2 ], v[ 3 ] ) );
+					else if ( /^rotate[XYZ]$/.test( type ) ) {
+
+						const a = ( Array.isArray( v ) ? v[ 0 ] : v ) * Math.PI / 180;
+						if ( type === 'rotateX' ) tempMatrix.makeRotationX( a ); else if ( type === 'rotateY' ) tempMatrix.makeRotationY( a ); else tempMatrix.makeRotationZ( a );
+
+					} else if ( rotOrder ) {
+
+						// USD rotateABC: about A first, then B, then C → Three.js Euler order "CBA"
+						const axes = rotOrder[ 1 ];
+						const ang = { X: 0, Y: 0, Z: 0 };
+						for ( let k = 0; k < 3; k ++ ) ang[ axes[ k ] ] = v[ k ] * Math.PI / 180;
+						tempMatrix.makeRotationFromEuler( new Euler( ang.X, ang.Y, ang.Z, axes.split( '' ).reverse().join( '' ) ) );
+
+					} else handled = false;
+					if ( handled ) {
+
+						if ( isInverse ) tempMatrix.invert();
+						matrix.multiply( tempMatrix );
+
+					}
+
+					continue;
+
+				}
+
 				if ( opName === 'xformOp:transform' ) {
 
 					const m = data[ 'xformOp:transform' ];
@@ -659,8 +716,16 @@ class USDComposer {
 						if ( singleMesh && ( typeName === 'Xform' || ! typeName ) ) {
 
 							// Merge the mesh into this prim
+							// 3Dwalk patch: combine the referencing prim's transform with the mesh's own
+							// (it used to overwrite it, which moved component instances such as doors)
 							singleMesh.name = name;
-							this.applyTransform( singleMesh, spec.fields, attrs );
+							const holder = new Object3D();
+							this.applyTransform( holder, spec.fields, attrs );
+							holder.updateMatrix();
+							singleMesh.updateMatrix();
+							singleMesh.matrix.premultiply( holder.matrix );
+							singleMesh.matrix.decompose( singleMesh.position, singleMesh.quaternion, singleMesh.scale );
+							if ( holder.userData.usdResetXformStack ) singleMesh.userData.usdResetXformStack = true;
 
 							// Apply material binding from the referencing prim if present
 							this._applyMaterialBinding( singleMesh, path );
@@ -959,10 +1024,10 @@ class USDComposer {
 	 */
 	_findSingleMesh( group ) {
 
-		// Check direct children first
+		// Check direct children first (3Dwalk patch: only when it is the only child; siblings were dropped)
 		for ( const child of group.children ) {
 
-			if ( child.isMesh ) {
+			if ( child.isMesh && group.children.length === 1 ) {
 
 				group.remove( child );
 				return child;

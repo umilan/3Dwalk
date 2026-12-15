@@ -197,6 +197,7 @@ async function parseModel({ name, buffer, manager, path, renderer, onProgress, f
       const object = await new Promise((res, rej) => {
         try { loader.parse(buffer, path, res, rej); } catch (err) { rej(err); }
       });
+      fixResetXformStack(object);
       const s = object.scale.x;
       // The loader already applies metersPerUnit / upAxis from the stage.
       return {
@@ -410,4 +411,24 @@ export async function loadURL(url, renderer, progress) {
   });
   res.name = name; res.format = ext(name); res.bytes = buffer.byteLength;
   return [res];
+}
+
+/**
+ * USD "!resetXformStack!": the prim's transform is relative to the stage, not to its parents.
+ * The loader marks such objects; give them a local transform that cancels the parents' (top-down).
+ */
+function fixResetXformStack(root) {
+  const marked = [];
+  root.traverse((o) => { if (o.userData.usdResetXformStack && o !== root) marked.push(o); });
+  if (!marked.length) return;
+  root.updateMatrixWorld(true);
+  const rootInv = root.matrixWorld.clone().invert();
+  for (const o of marked) { // traverse order: parents before children
+    o.parent.updateWorldMatrix(true, false);
+    const parentRel = rootInv.clone().multiply(o.parent.matrixWorld);
+    o.updateMatrix();
+    o.matrix.premultiply(parentRel.invert());
+    o.matrix.decompose(o.position, o.quaternion, o.scale);
+    o.updateMatrixWorld(true);
+  }
 }

@@ -138,4 +138,4 @@ Then open <http://localhost:8000>.
 | `src/measure.js` | measure / rescale tool |
 | `src/demo.js` | procedural demo house |
 
-Vendored library versions are listed in `vendor/README.md`.
+Vendored library versions are listed in `vendor/README.md`, along with small local fixes to the USD loader (objects inside components were placed ~1 m off).
