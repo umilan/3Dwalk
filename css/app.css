@@ -175,14 +175,17 @@ button { font: inherit; color: inherit; }
 .side {
   flex: none; display: flex; flex-direction: column; min-height: 0;
   background: var(--surface-solid); z-index: 30;
-  transition: background-color 1s linear;
+  transition: background-color 1s linear, opacity 1s linear;
 }
-/* Idle panels: see-through with a blurred view behind. --panel-alpha starts at 0.75 and fades 1 % a second
-   down to 0.1 (set from JS); both panels go solid together on hover, focus or while resizing. */
+/* Idle panels fade as a whole (text included): --panel-alpha starts at 0.75 and drops 1 % a second to 0.1
+   (set from JS). The blur stays on all the time so nothing snaps; only background and opacity animate.
+   Hovering / focusing either panel (or resizing) brings both back to solid quickly. */
+.side { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 body:not(.panels-active):not(.resizing) .side {
-  background: rgb(27 31 38 / var(--panel-alpha, 0.75));
-  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  background: rgb(27 31 38 / 0.6);
+  opacity: var(--panel-alpha, 0.75);
 }
+body.panels-active .side, body.resizing .side { transition: background-color .15s ease, opacity .15s ease; }
 .side { position: relative; }
 .side.left { width: var(--left-w, 256px); border-right: var(--border); padding-left: var(--safe-left); }
 .side.right { width: var(--right-w, 296px); border-left: var(--border); padding-right: var(--safe-right); }
