@@ -73,6 +73,8 @@
     <div id="measure-box" hidden></div>
 
     <div id="touch-ui" hidden>
+      <!-- Portrait phones: one semi-transparent bottom sheet; elsewhere its parts float on their own -->
+      <div class="walk-sheet">
       <div id="joystick"><div id="joystick-knob"></div></div>
       <!-- Above the bottom row, right: jump (walking) or up / down (flying) -->
       <div id="touch-buttons">
@@ -86,6 +88,7 @@
         <button data-act="fly" class="tbtn" aria-label="Toggle fly">Fly</button>
         <button data-act="noclip" class="tbtn" aria-label="Toggle no-clip (through walls)">No-clip</button>
         <button data-act="gyro" class="tbtn" aria-label="Toggle gyroscope look">Gyro</button>
+      </div>
       </div>
     </div>
 

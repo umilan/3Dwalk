@@ -722,3 +722,68 @@ body.mat-pick #viewport canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='h
 /* Disabled buttons: dimmed, no hover / press feedback */
 .btn:disabled, .btn[disabled] { opacity: 0.45; cursor: default; pointer-events: none; }
 .btn kbd { margin-left: 4px; font-size: 11px; color: var(--text-dim); }
+
+/* ---------- Portrait phones: bottom sheets (body.sheets, set from JS) ----------
+   The bar sits at the bottom between the two panel buttons. A panel opens as a bottom sheet below the view (the view
+   gets shorter); Measure is a sheet too. Walking shows a semi-transparent sheet with the joystick and the actions.
+   --bar-b, --dock, --mb-b and --walk-dock come from App.initSheets. */
+.sheet-grab { display: none; }
+#touch-ui .walk-sheet { display: contents; }
+body.sheets #app { flex-direction: column; }
+body.sheets #stage { order: 0; flex: 1; min-height: 0; }
+body.sheets #viewport { bottom: var(--dock, 0px); }
+body.sheets .side {
+  order: 1; position: relative; inset: auto; flex: none; width: auto; height: var(--sheet-h, 46vh);
+  border: 0; border-top: var(--border); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.32);
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+  opacity: 1 !important; background: var(--surface-solid) !important; transform: none !important;
+}
+body.sheets .side.right { width: auto; }
+body.sheets .side-head { padding-top: 0; min-height: 40px; }
+body.sheets .resize-handle { display: none; }
+body.sheets .sheet-grab { display: block; position: relative; flex: none; height: 16px; cursor: ns-resize; touch-action: none; }
+body.sheets .sheet-grab::after, body.sheets #measure-box::before {
+  content: ''; position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px;
+  border-radius: 2px; background: rgba(255, 255, 255, 0.28);
+}
+/* bar + panel buttons along the bottom; the panels' ⋯ menu is not needed here */
+body.sheets :is(#toolbar, #walkbar) { top: auto; bottom: var(--bar-b, 16px); }
+body.sheets #toolbar :is([data-id="more"], .sep:has(+ [data-id="more"])) { display: none; }
+body.sheets .side-toggle { display: block; top: auto; bottom: var(--bar-b, 16px); }
+body.sheets .side-toggle.left { left: calc(8px + var(--safe-left)); }
+body.sheets .side-toggle.right { right: calc(8px + var(--safe-right)); }
+body.sheets.walking .side-toggle { display: none; }
+body.sheets [data-id^="panel"].open { background: var(--accent-soft); color: var(--accent); }
+body.sheets #map-ctrls { top: calc(16px + var(--safe-top)); }
+body.sheets #status-line { top: calc(4px + var(--safe-top)); }
+body.sheets #toasts { top: calc(24px + var(--safe-top)); }
+body.sheets .hint { bottom: calc(var(--bar-b, 16px) + 64px); }
+/* small phones: slimmer bar buttons so bar + panel buttons fit in one row */
+@media (max-width: 360px) {
+  body.sheets #toolbar .icon-btn { width: 34px; }
+  body.sheets #toolbar .sep { margin: 0 2px; }
+}
+/* walking: one semi-transparent sheet with the joystick, jump (or up / down) and the toggles */
+body.sheets:not(.walking) #touch-ui { display: none; }
+body.sheets #touch-ui .walk-sheet {
+  display: grid; position: absolute; left: 0; right: 0; bottom: 0;
+  grid-template-columns: auto 1fr; grid-template-areas: "joy btns" "row row"; align-items: center; gap: 16px;
+  padding: 16px calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  background: rgba(20, 23, 28, 0.32); border-top: 1px solid rgba(255, 255, 255, 0.16); border-radius: 16px 16px 0 0;
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); pointer-events: auto;
+}
+body.sheets #touch-ui :is(#joystick, #touch-buttons, #touch-row) { position: static; }
+body.sheets #joystick { grid-area: joy; }
+body.sheets #touch-buttons { grid-area: btns; justify-self: end; }
+body.sheets #touch-row { grid-area: row; }
+/* Measure: a sheet with its controls (step or distance, real length + Rescale, Undo, Done) */
+body.sheets #measure-box {
+  top: auto; left: 0; right: 0; bottom: var(--mb-b, 0px); transform: none; max-width: none;
+  justify-content: flex-start; gap: 8px; padding: 24px calc(16px + var(--safe-right)) 16px calc(16px + var(--safe-left));
+  border-width: 1px 0 0; border-radius: 16px 16px 0 0; font-size: 14px; box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.32);
+}
+body.sheets.sheet-at-bottom #measure-box { padding-bottom: calc(16px + var(--safe-bottom)); }
+body.sheets #measure-box > span:first-of-type { flex: 1 0 100%; }
+body.sheets #measure-box label { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; }
+body.sheets #measure-box input { flex: 1; min-height: 40px; }
+body.sheets #measure-box .btn { flex: 1; min-height: 40px; font-size: 14px; }

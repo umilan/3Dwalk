@@ -127,6 +127,7 @@ class App {
     this.viewer.onUpdate((dt) => this.update(dt));
     this.loadFromQuery();
     if (isTouch) { $('#touch-ui').hidden = false; document.body.classList.add('touch'); }
+    this.initSheets();
   }
 
   // ------------------------------------------------------------------ UI
@@ -425,6 +426,75 @@ class App {
     });
   }
 
+  /**
+   * Portrait phones ("sheets" layout): the bar sits at the bottom between the two panel buttons; a panel opens as a
+   * bottom sheet that shrinks the 3D view; Measure is a sheet too; walking shows a semi-transparent sheet with the
+   * joystick and the action buttons over the view. The sheets' heights go to --dock (view shrinks) / --walk-dock (overlay).
+   */
+  get sheets() { return document.body.classList.contains('sheets'); }
+
+  initSheets() {
+    const body = document.body, stage = $('#stage');
+    const check = () => {
+      const on = isTouch && window.innerHeight > window.innerWidth;
+      if (on !== body.classList.contains('sheets')) { body.classList.toggle('sheets', on); this.updateToolbarState(); }
+      sync();
+    };
+    const sync = () => {
+      const on = body.classList.contains('sheets');
+      const mb = $('#measure-box'), ws = $('#touch-ui .walk-sheet');
+      const walking = on && body.classList.contains('walking');
+      const panel = on && (!$('#left-panel').hidden || !$('#right-panel').hidden);
+      const walkH = walking ? ws.offsetHeight : 0;
+      const mbH = on && !mb.hidden ? mb.offsetHeight : 0;
+      const root = document.documentElement.style;
+      root.setProperty('--walk-dock', `${walkH}px`);
+      root.setProperty('--mb-b', `${walkH}px`); // the measure sheet sits on the walk sheet while walking
+      root.setProperty('--dock', `${walking ? 0 : mbH}px`); // the view shrinks for the measure sheet (not while walking)
+      const below = walkH + mbH;
+      root.setProperty('--bar-b', below ? `${below + 8}px` : panel ? '16px' : 'calc(16px + var(--safe-bottom))');
+      body.classList.toggle('sheet-at-bottom', on && !walking && !panel); // the measure sheet reaches the screen edge
+    };
+    this.syncSheets = sync;
+    const ro = new ResizeObserver(sync);
+    ro.observe($('#measure-box')); ro.observe($('#touch-ui .walk-sheet'));
+    new MutationObserver(sync).observe($('#measure-box'), { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(sync).observe(body, { attributes: true, attributeFilter: ['class'] });
+    for (const id of ['#left-panel', '#right-panel']) new MutationObserver(sync).observe($(id), { attributes: true, attributeFilter: ['hidden'] });
+    window.addEventListener('resize', check);
+    // drag the grab bar of a panel sheet: resize it; pull it most of the way down to close it
+    for (const side of ['left', 'right']) {
+      const panel = $(`#${side}-panel`);
+      const grab = document.createElement('div');
+      grab.className = 'sheet-grab'; grab.title = 'Drag to resize · pull down to close';
+      panel.prepend(grab);
+      let st = null;
+      grab.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        st = { id: e.pointerId, y: e.clientY, h: panel.offsetHeight };
+        try { grab.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+        panel.classList.add('swiping');
+      });
+      grab.addEventListener('pointermove', (e) => {
+        if (!st || e.pointerId !== st.id) return;
+        const max = window.innerHeight - 160;
+        const h = Math.min(max, st.h - (e.clientY - st.y));
+        document.documentElement.style.setProperty('--sheet-h', `${Math.max(80, h)}px`);
+      });
+      const end = (e) => {
+        if (!st || e.pointerId !== st.id) return;
+        const h = panel.offsetHeight; st = null;
+        panel.classList.remove('swiping');
+        if (h < 160) { // pulled down: close, back to the usual height next time
+          side === 'left' ? this.setLeft(false) : this.setRight(false);
+          document.documentElement.style.removeProperty('--sheet-h');
+        }
+      };
+      grab.addEventListener('pointerup', end); grab.addEventListener('pointercancel', end);
+    }
+    check();
+  }
+
   // Panels: layers on the left, properties (design / settings / help) on the right, like Figma.
   get narrow() { return window.innerWidth <= 900; }
 
@@ -499,7 +569,7 @@ class App {
       const dirSign = side === 'left' ? -1 : 1;
       let st = null;
       panel.addEventListener('pointerdown', (e) => {
-        if (e.pointerType !== 'touch' || e.target.closest('input, select, textarea, .resize-handle')) return;
+        if (e.pointerType !== 'touch' || this.sheets || e.target.closest('input, select, textarea, .resize-handle, .sheet-grab')) return;
         st = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), drag: false, w: panel.offsetWidth };
       });
       panel.addEventListener('pointermove', (e) => {
@@ -758,6 +828,8 @@ class App {
     $('#toolbar').hidden = walking;
     $('#walkbar').hidden = !walking;
     document.body.classList.toggle('walking', walking); // corner buttons: bare white icons over the scene
+    // portrait phones: the walk sheet takes the bottom, so a panel sheet closes when walking starts
+    if (walking && this.sheets && (this.leftOpen || this.rightOpen)) queueMicrotask(() => { this.setLeft(false, false); this.setRight(false, null, false); });
     // two groups: the tool (select / measure) and the mode (edit = the 3D view / walk / fly)
     const toolId = this.tool === 'measure' ? 'measure' : 'pick';
     const modeId = this.mode.orbit ? 'edit' : this.mode.fly ? 'fly' : 'walk';
@@ -1005,6 +1077,7 @@ class App {
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
       <div class="section-title">Phone & tablet</div>
+      <p>Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
