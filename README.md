@@ -40,7 +40,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | arrow keys | look around (turn left/right, look up/down) |
 | mouse | look (click to capture, Esc to release; dragging also works) |
 | Space | jump · fly up |
-| Space ×2 or F | toggle fly mode |
+| F | toggle fly mode (Space only jumps, or goes up while flying) |
 | E / Space, Q / C | fly up / down |
 | Shift | run · while flying: faster and through walls |
 | mouse wheel, + / − | change speed |

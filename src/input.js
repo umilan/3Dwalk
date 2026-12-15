@@ -19,7 +19,6 @@ export class Input extends EventTarget {
     this.locked = false;
     this.toolActive = false;             // when true, clicks go to the tool instead of pointer-lock
     this.gyro = { active: false, alpha: 0, beta: 0, gamma: 0, screen: 0, has: false };
-    this._lastSpace = 0;
 
     this._initKeyboard();
     this._initPointer();
@@ -81,10 +80,7 @@ export class Input extends EventTarget {
           // 3D view: hold Space to pan with the left mouse button (like Figma); no jump / fly toggle
           this.emit('spacePan', true);
         } else if (code === 'Space') {
-          const now = performance.now();
-          if (now - this._lastSpace < 300) this.emit('action', 'toggleFly');
-          this._lastSpace = now;
-          this.emit('action', 'jump');
+          this.emit('action', 'jump'); // jump (flying: up). Fly mode is F only — a double Space switched it by accident
         }
         const map = { KeyF: 'toggleFly', KeyN: 'toggleNoclip', KeyO: 'toggleOrbit', KeyR: 'respawn', KeyT: 'tree',
           KeyM: 'measure', KeyH: 'help', KeyG: 'grid', Escape: 'escape', Backquote: 'settings',

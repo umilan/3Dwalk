@@ -695,7 +695,7 @@ class App {
         <tr><td>${k('← → ↑ ↓')}</td><td>look around</td></tr>
         <tr><td>click</td><td>capture the mouse to look · then select what the crosshair points at</td></tr>
         <tr><td>${k('Shift')}</td><td>${fly ? 'faster + through walls' : 'run'}</td></tr>
-        <tr><td>${k('Space')}</td><td>${fly ? 'up' : 'jump'} · twice: ${fly ? 'walk' : 'fly'}</td></tr>
+        <tr><td>${k('Space')}</td><td>${fly ? 'up' : 'jump'}</td></tr>
         ${fly ? `<tr><td>${k('E')} / ${k('Q')} ${k('C')}</td><td>up / down</td></tr>` : ''}
         <tr><td>${k('F')}</td><td>walk ↔ fly</td></tr>
         <tr><td>${k('N')}</td><td>no-clip</td></tr>
@@ -910,7 +910,7 @@ class App {
         <tr><td>${k('← → ↑ ↓')}</td><td>Look around (turn left/right, look up/down)</td></tr>
         <tr><td>Mouse</td><td>Look — click the view to capture the mouse, <kbd>Esc</kbd> to release. Dragging also works.</td></tr>
         <tr><td>${k('Space')}</td><td>Jump · fly up</td></tr>
-        <tr><td>${k('Space')} ×2 or ${k('F')}</td><td>Toggle fly mode</td></tr>
+        <tr><td>${k('F')}</td><td>Toggle fly mode</td></tr>
         <tr><td>${k('C')} / ${k('Q')} · ${k('E')}</td><td>Fly down · up</td></tr>
         <tr><td>${k('Shift')}</td><td>Run · while flying: faster and through walls</td></tr>
         <tr><td>Wheel · ${k('+')} ${k('-')}</td><td>Change speed</td></tr>
