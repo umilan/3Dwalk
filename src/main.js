@@ -137,9 +137,9 @@ class App {
       ['pick', 'pick', 'Select (V) — click objects, drag to orbit, Space/right-drag to pan'],
       ['measure', 'measure', 'Measure / rescale (M)'],
       ['sep'],
-      ['edit', 'cube', 'Edit (Shift+1) — the 3D view: orbit around the model and work on it', 'desk'],
-      ['walk', 'walk', 'Walk — WASD (Shift+2)', 'desk'],
-      ['fly', 'fly', 'Fly (Shift+3, F)', 'desk'],
+      ['edit', 'modeEdit', 'Edit (Shift+1) — the 3D view: orbit around the model and work on it', 'desk'],
+      ['walk', 'modeWalk', 'Walk — WASD (Shift+2)', 'desk'],
+      ['fly', 'modeFly', 'Fly (Shift+3, F)', 'desk'],
       ['sep'],
       ['more', 'more', 'More…'],
     ];
@@ -172,9 +172,9 @@ class App {
     mk(tools, 'walkMeasure', 'measure', 'Measure (M) — click to place points; every two make a dimension line');
     if (!isTouch) { // phones walk only, so no mode switch there
       const sep = document.createElement('div'); sep.className = 'sep'; tools.appendChild(sep);
-      mk(tools, 'edit', 'cube', 'Edit (Shift+1) — back to the 3D view, keeping the tool');
-      mk(tools, 'walk', 'walk', 'Walk — WASD (Shift+2)');
-      mk(tools, 'fly', 'fly', 'Fly (Shift+3, F) · hold Shift to go through walls');
+      mk(tools, 'edit', 'modeEdit', 'Edit (Shift+1) — back to the 3D view, keeping the tool');
+      mk(tools, 'walk', 'modeWalk', 'Walk — WASD (Shift+2)');
+      mk(tools, 'fly', 'modeFly', 'Fly (Shift+3, F) · hold Shift to go through walls');
     }
     // Panel toggles: floating next to each panel (bottom corners of the view; top corners on touch)
     for (const [id, ic, title, side] of [['panelL', 'panelLeft', 'Show / hide the layers panel (T)', 'left'], ['panelR', 'panelRight', 'Show / hide the properties panel (P)', 'right']]) {

@@ -6,6 +6,10 @@ const P = {
   tree: '<path d="M4 4h6v4H4zM14 10h6v4h-6zM14 17h6v4h-6z"/><path d="M7 8v11h7M7 12h7"/>',
   measure: '<path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/>',
   orbit: '<circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4"/>',
+  // filled mode icons (bottom bar): edit = pointing hand, walk = walking person, fly = airplane
+  modeEdit: '<g fill="currentColor" stroke="none"><rect x="7.6" y="1.5" width="3.8" height="13.5" rx="1.9"/><rect x="11" y="7.6" width="3.5" height="7.4" rx="1.75"/><rect x="14.1" y="8.8" width="3.3" height="6.2" rx="1.65"/><rect x="17" y="10.2" width="3.1" height="4.8" rx="1.55"/><path d="M7.6 12.5h12.5v4.7a4.8 4.8 0 0 1-4.8 4.8h-4.2a3.4 3.4 0 0 1-2.7-1.4l-4.6-6.2a1.7 1.7 0 0 1 2.6-2.2l1.2 1.3z"/></g>',
+  modeWalk: '<circle cx="13.2" cy="3.4" r="2.2" fill="currentColor" stroke="none"/><path d="M12.4 8.2 10.6 14.6" stroke-width="3.6"/><path d="M10.6 14.6 8 21M10.6 14.6l2.6 2.6.9 3.8M12.4 8.2 15 11.2l2.4.9M12.4 8.2 9.4 10l-1 3" stroke-width="2.4"/>',
+  modeFly: '<g fill="currentColor" stroke="none" transform="rotate(45 12 12)"><rect x="10.7" y="1.5" width="2.6" height="19.5" rx="1.3"/><path d="M12 8.5 21.5 14v2.2L12 13.2 2.5 16.2V14z"/><path d="M12 17.6 15.8 20v1.4L12 20.4l-3.8 1V20z"/></g>',
   fly: '<path d="M2 16l20-8-6 12-3-5z"/><path d="m13 15-2 5"/>',
   walk: '<circle cx="13" cy="4" r="2"/><path d="m9 21 3-7 3 3v4M7 11l3-4 4 1 3 3M12 14l-2-4"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
