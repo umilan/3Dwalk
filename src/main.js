@@ -786,11 +786,13 @@ class App {
     rows.push('<div class="section-title">Panels</div>');
     rows.push(check('panelDim', 'Dim panels when not in use'));
     if (settings.panelDim) {
+      rows.push('<div class="subgroup" aria-label="Dimming settings">');
       rows.push(slider('panelIdle', 'Opacity when idle', 10, 100, 1, '%'));
       rows.push(slider('panelDelay', 'Fade starts after', 0, 30, 1, 's'));
       rows.push(slider('panelFadeRate', 'Fade speed', 0, 10, 0.5, '%/s'));
       rows.push(slider('panelMin', 'Lowest opacity', 0, 100, 1, '%'));
       rows.push(slider('panelHover', 'Opacity on hover', 10, 100, 1, '%'));
+      rows.push('</div>');
     }
     rows.push('<div class="section-title">Layers</div>');
     rows.push(slider('treeIndent', 'Indent', 0, 32, 1, 'px'));
@@ -935,18 +937,18 @@ class App {
     const fogCol = settings.fogColor || bg;
     el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Effects</div>
       <div class="row"><label for="fx-fog" title="Distant things fade into the fog colour, for a sense of depth in large scenes">Fog</label><input id="fx-fog" type="checkbox" data-skey="fog" data-default="${DEFAULTS.fog}" ${settings.fog ? 'checked' : ''}></div>
-      ${settings.fog ? `
+      ${settings.fog ? `<div class="subgroup" aria-label="Fog settings">
       <div class="row sub"><label for="fx-fogNear" title="Distance where the fog begins, as a share of the scene size">Start</label>${fx('fx-fogNear', 'fogNear', 0, 300, 5, '%')}</div>
       <div class="row sub"><label for="fx-fogFar" title="Distance where everything is fully fogged, as a share of the scene size">End</label>${fx('fx-fogFar', 'fogFar', 20, 1000, 10, '%')}</div>
       <div class="row sub"><label for="fx-fogColor">Colour</label>
         <span class="bg-ctrl">${settings.fogColor ? '<button class="btn small" id="fx-fogColor-auto" title="Use the background colour">Auto</button>' : '<span class="muted">background</span>'}
-        <input id="fx-fogColor" type="color" value="${fogCol}" data-default="${bg}" aria-label="Fog colour"></span></div>` : ''}
+        <input id="fx-fogColor" type="color" value="${fogCol}" data-default="${bg}" aria-label="Fog colour"></span></div></div>` : ''}
       <div class="row"><label for="fx-ao" title="Soft contact shadows in corners and creases (costs some frame rate)">Ambient occlusion</label><input id="fx-ao" type="checkbox" data-skey="ao" data-default="${DEFAULTS.ao}" ${settings.ao ? 'checked' : ''}></div>
-      ${settings.ao ? `
+      ${settings.ao ? `<div class="subgroup" aria-label="Ambient occlusion settings">
       <div class="row sub"><label for="fx-aoRadius" title="How far around a corner the shadow reaches (100 % = automatic, from the scene size)">Radius</label>${fx('fx-aoRadius', 'aoRadius', 10, 400, 5, '%')}</div>
       <div class="row sub"><label for="fx-aoIntensity" title="How dark the contact shadows get">Strength</label>${fx('fx-aoIntensity', 'aoIntensity', 0, 300, 5, '%')}</div>
       <div class="row sub"><label for="fx-aoQuality" title="More samples: smoother shadows, lower frame rate">Quality</label><select id="fx-aoQuality">${['low', 'medium', 'high'].map((q) => `<option value="${q}" ${settings.aoQuality === q ? 'selected' : ''}>${q[0].toUpperCase() + q.slice(1)}</option>`).join('')}</select></div>
-      <div class="row sub"><label for="fx-aoOnly" title="Show only the occlusion as a grey image, to tune radius and strength">Show occlusion only</label><input id="fx-aoOnly" type="checkbox" data-skey="aoOnly" data-default="${DEFAULTS.aoOnly}" ${settings.aoOnly ? 'checked' : ''}></div>` : ''}`);
+      <div class="row sub"><label for="fx-aoOnly" title="Show only the occlusion as a grey image, to tune radius and strength">Show occlusion only</label><input id="fx-aoOnly" type="checkbox" data-skey="aoOnly" data-default="${DEFAULTS.aoOnly}" ${settings.aoOnly ? 'checked' : ''}></div></div>` : ''}`);
     el.querySelectorAll('[data-skey]').forEach((c) => {
       c.onchange = () => { setSetting(c.dataset.skey, c.checked); if (c.dataset.skey === 'fog' || c.dataset.skey === 'ao') this.renderScene(); };
     });

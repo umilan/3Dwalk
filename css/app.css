@@ -591,5 +591,9 @@ body.no-panel-dim .side { opacity: 1 !important; background: var(--surface-solid
 /* Multi-selection: neighbouring selected rows join into one block (like Figma) */
 .tnode.selected:has(+ .tnode.selected) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .tnode.selected + .tnode.selected { border-top-left-radius: 0; border-top-right-radius: 0; }
-/* settings that belong to the checkbox above them (e.g. Effects → Fog → Start) */
-.row.sub > label { padding-left: 16px; }
+/* settings that open under the checkbox above them (e.g. Effects → Fog): a light box */
+.subgroup {
+  margin: -4px 0 8px; padding: 8px 8px 0;
+  background: var(--surface-hover); border: var(--border); border-radius: var(--radius);
+}
+.subgroup .row { margin-bottom: 8px; }
