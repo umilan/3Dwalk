@@ -313,6 +313,46 @@ class App {
     this.setRight(wide && settings.rightPanel, 'design', false);
     this.initPanelResize();
     this.initPanelFade();
+    this.initPanelSwipe();
+  }
+
+  /** Touch: swipe a panel toward its screen edge to put it away (left panel to the left, right panel to the right). */
+  initPanelSwipe() {
+    for (const [panel, side] of [[$('#left-panel'), 'left'], [$('#right-panel'), 'right']]) {
+      const dirSign = side === 'left' ? -1 : 1;
+      let st = null;
+      panel.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'touch' || e.target.closest('input, select, textarea, .resize-handle')) return;
+        st = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), drag: false, w: panel.offsetWidth };
+      });
+      panel.addEventListener('pointermove', (e) => {
+        if (!st || e.pointerId !== st.id) return;
+        const dx = e.clientX - st.x, dy = e.clientY - st.y;
+        if (!st.drag) {
+          if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { st = null; return; } // vertical: let it scroll
+          if (Math.abs(dx) < 12 || Math.sign(dx) !== dirSign) return;
+          st.drag = true;
+          try { panel.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+          panel.classList.add('swiping');
+        }
+        const off = Math.max(0, dx * dirSign);
+        panel.style.transform = `translateX(${dirSign * off}px)`;
+      });
+      const end = (e) => {
+        if (!st || e.pointerId !== st.id) return;
+        const s = st; st = null;
+        if (!s.drag) return;
+        const off = Math.max(0, (e.clientX - s.x) * dirSign);
+        const fast = off / Math.max(1, performance.now() - s.t) > 0.5; // px/ms flick
+        panel.classList.remove('swiping');
+        if (e.type !== 'pointercancel' && (off > s.w * 0.3 || fast)) {
+          panel.style.transform = `translateX(${dirSign * 100}%)`;
+          setTimeout(() => { panel.style.transform = ''; side === 'left' ? this.setLeft(false) : this.setRight(false); }, 180);
+        } else panel.style.transform = '';
+      };
+      panel.addEventListener('pointerup', end);
+      panel.addEventListener('pointercancel', end);
+    }
   }
 
   /**
@@ -1250,7 +1290,7 @@ class App {
           break;
       }
     });
-    inp.addEventListener('pinch', (e) => { if (!this.mode.orbit && this.models.entries.length) this.setPersonScale(this.personScale * e.detail); });
+    inp.addEventListener('pinch', (e) => { if (this.input.joyActive) return; if (!this.mode.orbit && this.models.entries.length) this.setPersonScale(this.personScale * e.detail); });
     inp.addEventListener('wheel', (e) => { if (!this.mode.orbit) this.changeSpeed(-e.detail); });
     inp.addEventListener('lock', () => this.updateHud());
     // Esc while the mouse is captured: the browser releases it (we never see the key) → back to Select

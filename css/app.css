@@ -175,7 +175,7 @@ button { font: inherit; color: inherit; }
 .side {
   flex: none; display: flex; flex-direction: column; min-height: 0;
   background: var(--surface-solid); z-index: 30;
-  transition: background-color 1s linear, opacity 1s linear;
+  transition: background-color 1s linear, opacity 1s linear, transform .18s ease;
 }
 /* Idle panels fade as a whole (text included): --panel-alpha starts at 0.75 and, after 3 s, drops 1 % a second to 0.1
    (set from JS). The blur stays on all the time so nothing snaps; only background and opacity animate.
@@ -185,8 +185,11 @@ body:not(.panels-active):not(.resizing) .side {
   background: rgb(27 31 38 / 0.6);
   opacity: var(--panel-alpha, 0.75);
 }
-body.panels-active .side, body.resizing .side { opacity: 0.9; transition: background-color .15s ease, opacity .15s ease; }
+body.panels-active .side, body.resizing .side { opacity: 0.9; transition: background-color .15s ease, opacity .15s ease, transform .18s ease; }
 .side { position: relative; }
+/* touch: panels swipe off toward their edge; vertical scrolling stays native */
+body.touch .side { touch-action: pan-y; }
+.side.swiping { transition: none !important; }
 .side.left { width: var(--left-w, 256px); border-right: var(--border); padding-left: var(--safe-left); }
 .side.right { width: var(--right-w, 296px); border-left: var(--border); padding-right: var(--safe-right); }
 /* Drag the inner edge of a panel to resize it */

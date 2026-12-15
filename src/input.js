@@ -141,10 +141,14 @@ export class Input extends EventTarget {
     c.addEventListener('gesturechange', (e) => {
       e.preventDefault();
       const s = e.scale || 1;
+      // a second finger while steering with the joystick is not a pinch
+      if (this.joyActive) { gestureScale = s; return; }
       this.emit('pinch', s / gestureScale);
       gestureScale = s;
     });
     c.addEventListener('gestureend', (e) => e.preventDefault());
+    // iOS ignores user-scalable=no: stop two-finger page zoom everywhere (joystick + look finger)
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
 
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
@@ -174,7 +178,7 @@ export class Input extends EventTarget {
     const setKnob = (x, y) => { knob.style.transform = `translate(${x}px, ${y}px)`; };
     joy.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      jid = e.pointerId;
+      jid = e.pointerId; this.joyActive = true;
       try { joy.setPointerCapture(jid); } catch { /* synthetic or already released */ }
       const r = joy.getBoundingClientRect();
       cx = r.left + r.width / 2; cy = r.top + r.height / 2;
@@ -189,7 +193,7 @@ export class Input extends EventTarget {
       this.joy.set(dx / R, -dy / R);
     };
     joy.addEventListener('pointermove', move);
-    const up = (e) => { if (e.pointerId !== jid) return; jid = null; setKnob(0, 0); this.joy.set(0, 0); };
+    const up = (e) => { if (e.pointerId !== jid) return; jid = null; this.joyActive = false; setKnob(0, 0); this.joy.set(0, 0); };
     joy.addEventListener('pointerup', up);
     joy.addEventListener('pointercancel', up);
 
