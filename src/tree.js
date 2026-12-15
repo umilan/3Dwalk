@@ -171,6 +171,7 @@ export class TreePanel {
   }
 
   isolate(target) {
+    this.isolated = target;
     for (const e of this.app.models.entries) {
       e.wrapper.visible = true;
       e.wrapper.traverse((o) => { if (o !== e.wrapper && o !== e.orient && o !== e.inner) o.visible = false; });
@@ -184,6 +185,7 @@ export class TreePanel {
   }
 
   showAll() {
+    this.isolated = null;
     for (const e of this.app.models.entries) e.wrapper.traverse((o) => { o.visible = true; });
     this.render();
     this.app.onVisibilityChanged();
@@ -234,6 +236,14 @@ export class TreePanel {
     } else this.expanded = new WeakSet();
     this.render();
     if (o) this.list.querySelector('.tnode.selected')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Alt+Shift+L: open every folder (the list is still capped for huge files; search finds the rest). */
+  expandAll() {
+    const open = (x) => { const k = this.childrenOf(x); if (k.length) { this.expanded.add(x); for (const c of k) open(c); } };
+    for (const e of this.app.models.entries) open(e.wrapper);
+    this.render();
+    this.list.querySelector('.tnode.selected')?.scrollIntoView({ block: 'nearest' });
   }
 
   /** Tab / Shift+Tab: select the next / previous layer on the same level (wraps around). */

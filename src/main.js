@@ -776,6 +776,8 @@ class App {
         <tr><td>${k('Enter')} · ${k('Shift')}+${k('Enter')}</td><td>Select the first layer inside the selection · select its parent</td></tr>
         <tr><td>${k('Tab')} · ${k('Shift')}+${k('Tab')}</td><td>Select the next · previous layer on the same level</td></tr>
         <tr><td>${k('Alt')}+${k('L')}</td><td>Collapse the selected folder (nothing selected or not open: collapse all layers)</td></tr>
+        <tr><td>${k('Alt')}+${k('Shift')}+${k('L')}</td><td>Expand all layers</td></tr>
+        <tr><td>${k('Shift')}+${k('A')}</td><td>Isolate the selection (again: show everything)</td></tr>
         <tr><td>${k('⌘')}+${k('Shift')}+${k('H')}</td><td>Hide / show the selected object</td></tr>
         <tr><td>Click (walking)</td><td>Select object at crosshair</td></tr>
         <tr><td>${k('A')}</td><td>Select mode only: fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left.</td></tr>
@@ -911,7 +913,7 @@ class App {
       <div class="btn-row">
         <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>
         <button class="btn small" data-s="fly">Fly to</button>
-        <button class="btn small" data-s="isolate">Isolate</button>
+        <button class="btn small" data-s="isolate" title="Shift+A">Isolate</button>
         <button class="btn small" data-s="showall">Show all</button>
         <button class="btn small" data-s="clear">Deselect</button>
       </div>`;
@@ -1346,8 +1348,17 @@ class App {
         case 'modeOrbit': this.setTool(null); this.setMode('orbit'); break;
         case 'modeWalk': this.setTool(null); this.setMode('walk'); break;
         case 'modeFly': this.setTool(null); this.setMode('fly'); break;
-        // A / Shift+A fit only in select mode (Select tool, or the plain 3D view); while walking A strafes
-        case 'fitKey': case 'fitForce': if (this.selectMode) this.fitView(); break;
+        // A (fit) and Shift+A (isolate) only in select mode (Select tool, or the plain 3D view); while walking A strafes
+        case 'fitKey': if (this.selectMode) this.fitView(); break;
+        case 'isolateKey': {
+          if (!this.selectMode) break;
+          const o = this.tree.selected;
+          if (this.tree.isolated && (!o || this.tree.isolated === o)) { this.tree.showAll(); this.toast('Showing everything', '', 1000); }
+          else if (o) { this.tree.isolate(o); this.toast(`Isolated: ${o.name || 'object'} · Shift+A again to show all`, '', 1500); }
+          else this.toast('Select an object to isolate it', '', 1500);
+          break;
+        }
+        case 'expandLayers': this.tree.expandAll(); break;
         case 'respawn': this.respawn(); break;
         case 'tree': this.setLeft(!this.leftOpen); break;
         case 'props': this.setRight(!this.rightOpen); break;
