@@ -3,6 +3,39 @@ import * as THREE from 'three';
 import { orientedBox } from './obb.js';
 import { colorPicker } from './colorpicker.js';
 
+/**
+ * A texture's identity for "same material": its image, not the Texture object (copies with other tiling,
+ * offset or rotation share it). Separately loaded copies of one image match by a tiny pixel fingerprint.
+ */
+const texKeys = new WeakMap();
+let texCanvas;
+function textureKey(t) {
+  const img = t.source?.data ?? t.image;
+  if (!img || typeof img !== 'object') return `src:${t.source?.uuid || t.uuid}`;
+  if (texKeys.has(img)) return texKeys.get(img);
+  let key = `src:${t.source?.uuid || t.uuid}`;
+  try {
+    const w = img.width || img.videoWidth, h = img.height || img.videoHeight;
+    if (w && h && (img instanceof HTMLImageElement || img instanceof HTMLCanvasElement || img instanceof ImageBitmap)) {
+      texCanvas ||= Object.assign(document.createElement('canvas'), { width: 8, height: 8 });
+      const g = texCanvas.getContext('2d', { willReadFrequently: true });
+      g.clearRect(0, 0, 8, 8);
+      g.drawImage(img, 0, 0, 8, 8);
+      const d = g.getImageData(0, 0, 8, 8).data;
+      let fp = '';
+      for (let i = 0; i < d.length; i += 4) fp += ((d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4)).toString(16).padStart(3, '0');
+      key = `img:${w}x${h}:${fp}`;
+    } else if (img.data && w && h) { // raw pixel data (DataTexture, some loaders): sample it
+      const d = img.data, step = Math.max(1, Math.floor(d.length / 64));
+      let fp = '';
+      for (let i = 0; i < d.length; i += step) fp += (d[i] >> 4).toString(16);
+      key = `raw:${w}x${h}:${fp}`;
+    }
+  } catch { /* cross-origin or compressed: fall back to the shared source */ }
+  texKeys.set(img, key);
+  return key;
+}
+
 // Material switch: the looks of each kind (the first is picked when the kind is chosen); the rest sit under "…"
 const LOOK_CATS = { solid: ['solid', 'unlit', 'clay'], texture: ['original', 'uv', 'vcolor'], shader: ['matcap', 'rim', 'toon', 'xray'] };
 const LOOK_SHORT = { copy: 'Picked', solid: 'Lit', unlit: 'Flat', clay: 'Clay', original: 'Original', uv: 'UV grid', vcolor: 'Vertex', matcap: 'Matcap', rim: 'Rim', toon: 'Toon', xray: 'X-ray' };
@@ -1185,21 +1218,46 @@ class App {
     this.toast(`Material from ${name}`, '', 1500);
   }
 
-  /** Actions → Select same material: every mesh (in every open file) that shares a material with the selection. */
+  /**
+   * Actions → Select same material: every mesh (in every open file) that looks the same as the selection —
+   * the same texture image (tiling, offset and rotation ignored), else the same fill colour and kind of shading,
+   * or the same look (style) when one is set. Separate copies of one material in the file match too.
+   */
   selectSameMaterial(sel) {
-    // the file's own materials (a look swaps them for display; the original is kept in userData)
-    const mats = (m) => { const x = m.userData.origMaterial || m.material; return Array.isArray(x) ? x : [x]; };
     const isMesh = (m) => m.isMesh && !m.userData.lookPart && !m.userData.measurePart;
-    const want = new Set(), names = new Set();
-    for (const o of sel) o.traverse((m) => { if (isMesh(m)) for (const mt of mats(m)) if (mt) { want.add(mt); if (mt.name) names.add(mt.name); } });
+    const want = new Set();
+    let sample = null;
+    for (const o of sel) o.traverse((m) => { if (isMesh(m)) for (const k of this.materialKeys(m)) { want.add(k); sample ||= k; } });
     if (!want.size) { this.toast('The selection has no materials', 'warn'); return; }
     const list = [];
     for (const e of this.models.entries) e.inner.traverse((m) => {
-      if (isMesh(m) && mats(m).some((mt) => mt && (want.has(mt) || (mt.name && names.has(mt.name))))) list.push(m);
+      if (isMesh(m) && this.materialKeys(m).some((k) => want.has(k))) list.push(m);
     });
     this.tree.setSelection(list, list.includes(this.tree.selected) ? this.tree.selected : list[0], true);
-    const label = names.size === 1 ? `“${[...names][0]}”` : want.size === 1 ? 'this material' : `${want.size} materials`;
-    this.toast(`${list.length.toLocaleString()} object${list.length === 1 ? '' : 's'} with ${label}`, '', 1600);
+    const what = want.size > 1 ? `${want.size} looks` : sample.startsWith('tex') ? 'the same texture' : sample.startsWith('look') ? 'the same style' : `colour ${this._keyLabel?.get(sample) || ''}`;
+    this.toast(`${list.length.toLocaleString()} object${list.length === 1 ? '' : 's'} with ${what}`, '', 1800);
+  }
+
+  /** How a mesh looks, as comparable keys (one per material slot). */
+  materialKeys(mesh) {
+    const look = effectiveLook(mesh);
+    if (look.mode !== 'original' && look.mode !== 'copy') return [`look|${look.mode}|${look.color || ''}`];
+    let mat = mesh.userData.origMaterial ?? mesh.material;
+    if (look.mode === 'copy') { const src = copySource(look); if (src) mat = src.userData.origMaterial ?? src.material; }
+    return (Array.isArray(mat) ? mat : [mat]).filter(Boolean).map((m) => this.materialKey(m));
+  }
+
+  materialKey(m) {
+    // kind of shading: lit materials count as one (Standard / Physical / Phong / Lambert)
+    const kind = m.isMeshBasicMaterial ? 'flat' : m.isMeshToonMaterial ? 'toon' : m.isMeshMatcapMaterial ? 'matcap' : m.isMeshNormalMaterial ? 'normal' : 'lit';
+    const q = (v) => Math.round(v * 63); // tiny colour differences (rounding in exporters) still match
+    const col = m.color ? `#${m.color.getHexString()}` : '';
+    const colq = m.color ? [m.color.r, m.color.g, m.color.b].map(q).join(',') : '';
+    const alpha = m.transparent ? q(m.opacity ?? 1) : 63;
+    if (m.map) return `tex|${kind}|${textureKey(m.map)}|${colq}|${alpha}`;
+    const key = `col|${kind}|${colq}|${alpha}|${m.vertexColors ? 'v' : ''}`;
+    (this._keyLabel ||= new Map()).set(key, col);
+    return key;
   }
 
   /**
