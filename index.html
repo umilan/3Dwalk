@@ -75,7 +75,9 @@
     <div id="touch-ui" hidden>
       <!-- Portrait phones: one semi-transparent bottom sheet; elsewhere its parts float on their own -->
       <div class="walk-sheet">
-      <div id="joystick"><div id="joystick-knob"></div></div>
+      <div id="joystick"><div id="joystick-knob" class="stick-knob"><span>move</span></div></div>
+      <!-- landscape phones: a second stick turns the view -->
+      <div id="look-stick"><div class="stick-knob"><span>look</span></div></div>
       <!-- Above the bottom row, right: jump (walking) or up / down (flying) -->
       <div id="touch-buttons">
         <button data-act="up" class="tbtn fly-only" aria-label="Fly up">▲</button>

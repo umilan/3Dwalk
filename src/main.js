@@ -1090,7 +1090,7 @@ class App {
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
       <div class="section-title">Phone & tablet</div>
-      <p>Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking keeps the joystick bottom-left and the actions in a right column.</p>
+      <p>Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
@@ -2496,6 +2496,13 @@ class App {
     // arrow keys turn the view at a steady rate (rad/s)
     const arrows = this.input.arrowLook();
     const turn = 2.0 * settings.mouseSens * dt;
+    // look stick (landscape phones): turn rate grows with the push (squared, so small pushes are precise)
+    const ls = this.input.lookJoy;
+    if (ls && (ls.x || ls.y) && turn > 0) {
+      const k = 2.4 * (settings.touchSens ?? 1) * dt / turn;
+      arrows.x += Math.sign(ls.x) * ls.x * ls.x * k;
+      arrows.y += Math.sign(ls.y) * ls.y * ls.y * k * (settings.invertY ? -1 : 1) / 0.75 * 0.6;
+    }
     const gyro = this.input.gyro;
     if (gyro.active && gyro.has) {
       this.gyroYaw -= look.dx * sens + arrows.x * turn;

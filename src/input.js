@@ -203,31 +203,38 @@ export class Input extends EventTarget {
   // ---------------- touch ----------------
   _initTouch(root) {
     if (!root) return;
-    const joy = root.querySelector('#joystick');
-    const knob = root.querySelector('#joystick-knob');
-    let jid = null, cx = 0, cy = 0;
-    const R = 48;
-    const setKnob = (x, y) => { knob.style.transform = `translate(${x}px, ${y}px)`; };
-    joy.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      jid = e.pointerId; this.joyActive = true;
-      try { joy.setPointerCapture(jid); } catch { /* synthetic or already released */ }
-      const r = joy.getBoundingClientRect();
-      cx = r.left + r.width / 2; cy = r.top + r.height / 2;
-      move(e);
-    });
-    const move = (e) => {
-      if (e.pointerId !== jid) return;
-      let dx = e.clientX - cx, dy = e.clientY - cy;
-      const d = Math.hypot(dx, dy);
-      if (d > R) { dx *= R / d; dy *= R / d; }
-      setKnob(dx, dy);
-      this.joy.set(dx / R, -dy / R);
+    // Sticks: #joystick moves (this.joy); #look-stick (landscape phones) turns the view (this.lookJoy)
+    this.lookJoy = new THREE.Vector2();
+    const active = new Set();
+    const stick = (el, vec) => {
+      if (!el) return;
+      const knob = el.querySelector('.stick-knob');
+      let jid = null, cx = 0, cy = 0;
+      const R = 48;
+      const setKnob = (x, y) => { knob.style.transform = `translate(${x}px, ${y}px)`; };
+      const move = (e) => {
+        if (e.pointerId !== jid) return;
+        let dx = e.clientX - cx, dy = e.clientY - cy;
+        const d = Math.hypot(dx, dy);
+        if (d > R) { dx *= R / d; dy *= R / d; }
+        setKnob(dx, dy);
+        vec.set(dx / R, -dy / R);
+      };
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        jid = e.pointerId; active.add(el); this.joyActive = true;
+        try { el.setPointerCapture(jid); } catch { /* synthetic or already released */ }
+        const r = el.getBoundingClientRect();
+        cx = r.left + r.width / 2; cy = r.top + r.height / 2;
+        move(e);
+      });
+      el.addEventListener('pointermove', move);
+      const up = (e) => { if (e.pointerId !== jid) return; jid = null; active.delete(el); this.joyActive = active.size > 0; setKnob(0, 0); vec.set(0, 0); };
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
     };
-    joy.addEventListener('pointermove', move);
-    const up = (e) => { if (e.pointerId !== jid) return; jid = null; this.joyActive = false; setKnob(0, 0); this.joy.set(0, 0); };
-    joy.addEventListener('pointerup', up);
-    joy.addEventListener('pointercancel', up);
+    stick(root.querySelector('#joystick'), this.joy);
+    stick(root.querySelector('#look-stick'), this.lookJoy);
 
     for (const b of root.querySelectorAll('.tbtn')) {
       const act = b.dataset.act;

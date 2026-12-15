@@ -420,14 +420,14 @@ kbd { display: inline-block; min-width: 16px; padding: 0 4px; border: var(--bord
   --tb-row: calc(16px + var(--safe-bottom)); /* bottom of the toggle row */
   --tb-above: calc(16px + 48px + 16px + var(--safe-bottom)); /* bottom of what sits above it */
 }
-#joystick {
+#joystick, #look-stick {
   position: absolute; left: calc(16px + var(--safe-left)); bottom: var(--tb-above);
   width: 128px; height: 128px; border-radius: 50%;
   background: rgba(255, 255, 255, 0.24); border: var(--tb-line);
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   pointer-events: auto; touch-action: none;
 }
-#joystick-knob {
+.stick-knob {
   position: absolute; left: 40px; top: 40px; width: 48px; height: 48px; border-radius: 50%;
   background: rgba(255, 255, 255, 0.7); border: 2px solid rgba(255, 255, 255, 0.9);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
@@ -842,3 +842,22 @@ body.land #touch-buttons {
 }
 body.land #touch-buttons .tbtn { width: auto; }
 body.land #touch-buttons .tbtn.big { width: auto; }
+
+/* stick labels (shown where there are two sticks: landscape phones) */
+.stick-knob { display: flex; align-items: center; justify-content: center; }
+.stick-knob span { display: none; font-size: 12px; font-weight: 700; color: #14171c; pointer-events: none; }
+body.land .stick-knob span { display: block; }
+#look-stick { display: none; }
+/* landscape walking, right column (top → bottom): No-clip · Gyro / Shift · Fly, Jump (or ▲▼), look stick */
+body.land.walking #look-stick { display: block; left: auto; right: calc(16px + 8px + var(--safe-right)); bottom: calc(16px + var(--safe-bottom)); }
+body.land #touch-row { top: calc(16px + var(--safe-top)); bottom: auto; }
+body.land #touch-row [data-act="noclip"] { order: 1; }
+body.land #touch-row [data-act="gyro"] { order: 2; }
+body.land #touch-row [data-act="run"] { order: 3; }
+body.land #touch-row [data-act="fly"] { order: 4; }
+body.land #touch-buttons { top: calc(16px + 104px + 12px + var(--safe-top)); bottom: auto; }
+@media (max-height: 330px) {
+  body.land :is(#joystick, #look-stick) { width: 112px; height: 112px; }
+  body.land :is(#joystick, #look-stick) .stick-knob { left: 32px; top: 32px; }
+  body.land.walking #look-stick { right: calc(16px + 16px + var(--safe-right)); }
+}
