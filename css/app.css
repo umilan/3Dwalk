@@ -94,7 +94,7 @@ button { font: inherit; color: inherit; }
 :is(#toolbar, #walkbar) .icon-btn.on:hover { background: var(--accent-hover); }
 /* Walk bar (replaces the bottom bar while walking / flying): [× Exit] [select · measure | edit · walk · fly] */
 #walkbar .bar-btn {
-  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 8px; flex: none;
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 8px; flex: none;
   background: transparent; border: 0; border-radius: var(--radius); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 #walkbar .bar-btn:hover { background: var(--surface-hover); }
@@ -103,6 +103,7 @@ button { font: inherit; color: inherit; }
 #walkbar .bar-btn kbd { font-size: 11px; }
 :is(#toolbar, #walkbar)[hidden] { display: none; }
 body.touch #walkbar .bar-btn kbd { display: none; }
+body.touch #walkbar .bar-btn { padding: 0 8px; } /* phones: just the × */
 /* Panel toggles float next to their panel (bottom corners, level with the bar); the strip is filled while it is open */
 .side-toggle {
   position: absolute; bottom: calc(16px + var(--safe-bottom)); z-index: 20;

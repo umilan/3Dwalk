@@ -49,17 +49,17 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | mouse wheel, + / − | change speed |
 | N | no-clip |
 | Shift+1 · Shift+2 · Shift+3 | select / 3D view (orbit / pan / zoom, starts from where you are) · walk (WASD) · fly |
-| Esc (while walking/flying) | first releases the mouse so you can use the walk bar; Esc again (or × Exit) goes back to Select, camera stays where it is |
+| Esc (while walking/flying) | first releases the mouse so you can use the walk bar; Esc again (or the × button) goes back to Select, camera stays where it is |
 | double-click the sky (while walking/flying) | back to Select |
 | walking / flying | the right panel shows a **Walk** tab: walk ↔ fly switch, no-clip, speed and run, eye height, jump height, person scale, collisions, virtual ground, look sensitivity, invert look and all walking shortcuts |
 | hold Space + drag (3D view) | pan, like Figma's hand tool (right-drag also pans) |
 | O | orbit overview |
 | panel icons (bottom corners of the view, next to each panel) | show / hide the layers panel (left) and the properties panel (right) |
-| ˄ on top of the view controls (top right) | collapse home · zoom · fit · walk figure into one button (click it to open them again; remembered) |
+| ˄ on top of the view controls (top right) | collapse home · zoom · fit · walk figure into one button — collapsed by default; click it to open them again (remembered) |
 | figure icon (top right) | drag onto the model to walk from that spot (or click it, then click the model) |
 | home / + / − / fit (top right) | reset view to everything visible · smooth zoom in / out (field of view while walking) · fit the selection, or everything (A) |
 | bottom bar | tools: select, measure — then modes: edit (the 3D view), walk, fly — then ⋯ menu for the panels |
-| walk bar (while walking/flying) | × Exit · walk / fly · select (V: click an object to select it and leave walk mode) / measure (M) |
+| walk bar (while walking/flying) | × (Esc) · walk / fly · select (V: click an object to select it and leave walk mode) / measure (M) |
 | R | back to start point |
 | T | left panel: open button + file name on top, then Layers (object tree) |
 | P | right panel: Design tab (selection, model units/scale/up axis, scene: background colour, ground grid, ground plane (colour, opacity, size, double-sided, lit), perspective · lighting · effects: fog, ambient occlusion) · Settings (display: back faces, point size, animations, FPS · panels · layers · phones · loading) · Help |

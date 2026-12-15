@@ -51,7 +51,7 @@ export const DEFAULTS = {
   treeIndent: 8,         // px: Layers indent per level
   layersFilter: 'all',   // Layers filter: 'all', or the kinds listed (in their folders): 'measure,camera,light'
   treeGap: 8,
-  viewCtrlsOpen: true,   // top-right view controls: the full bar, or collapsed into one button            // px: Layers gap between chevron, icon and name
+  zoomCtrlsOpen: false,  // top-right view controls: collapsed into one button by default, or the full bar            // px: Layers gap between chevron, icon and name
   panelDim: true,        // side panels see-through and slowly fading while not in use
   panelIdle: 75,         // % opacity right after leaving a panel
   panelMin: 10,          // % opacity the fade stops at

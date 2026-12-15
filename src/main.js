@@ -157,13 +157,13 @@ class App {
       mk(tb, id, ic, title);
     }
     // Walk bar: shown instead of the bottom bar while walking or flying — two small boards:
-    // [× Exit]  [select · measure | edit · walk · fly]
+    // [× Esc]  [select · measure | edit · walk · fly]
     const wb = $('#walkbar');
     const board = (label) => { const d = document.createElement('div'); d.className = 'mini-bar'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', label); wb.appendChild(d); return d; };
     const exit = document.createElement('button');
     exit.className = 'bar-btn'; exit.dataset.id = 'exitWalk';
     exit.title = 'Back to Select — the 3D view (Esc)';
-    exit.innerHTML = `${icon('close')}<span>Exit</span><kbd>Esc</kbd>`;
+    exit.innerHTML = `${icon('close')}<kbd>Esc</kbd>`; exit.setAttribute('aria-label', 'Exit walk mode');
     exit.onclick = (e) => { e.stopPropagation(); this.setTool(null); this.setMode('orbit'); };
     board('Exit').appendChild(exit);
     // same layout as the bottom bar: tools (select · measure) | modes (edit · walk · fly)
@@ -193,7 +193,7 @@ class App {
     mk(mc, 'zoomOut', 'minus', 'Zoom out');
     mk(mc, 'fitView', 'fit', 'Fit to view — the selection, or everything (A)');
     mk(mc, 'pegman', 'pegman', 'Drag onto the model to walk there (or click, then click the model)');
-    this.setViewCtrls(settings.viewCtrlsOpen);
+    this.setViewCtrls(settings.zoomCtrlsOpen);
     document.addEventListener('pointerdown', (e) => {
       if (!$('#more-menu').hidden && !e.target.closest('#more-menu, [data-id="more"]')) this.showMoreMenu(false);
     }, true);
@@ -219,7 +219,7 @@ class App {
 
   /** Top-right view controls: the full bar, or only the button that opens it again. */
   setViewCtrls(open) {
-    if (settings.viewCtrlsOpen !== open) setSetting('viewCtrlsOpen', open);
+    if (settings.zoomCtrlsOpen !== open) setSetting('zoomCtrlsOpen', open);
     const mc = $('#map-ctrls');
     mc.classList.toggle('collapsed', !open);
     const b = mc.querySelector('[data-id="viewCtrls"]');
@@ -231,7 +231,7 @@ class App {
   toolbarAction(id) {
     switch (id) {
       case 'panelL': this.setLeft(!this.leftOpen); break;
-      case 'viewCtrls': this.setViewCtrls(!settings.viewCtrlsOpen); break;
+      case 'viewCtrls': this.setViewCtrls(!settings.zoomCtrlsOpen); break;
       case 'panelR': this.setRight(!this.rightOpen); break;
       case 'more': this.showMoreMenu($('#more-menu').hidden); break;
       case 'pick': this.setTool(null); break;
