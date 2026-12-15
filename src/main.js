@@ -809,6 +809,7 @@ class App {
         <tr><td>${k('⌘')}+${k('\\')} (Ctrl+${k('\\')})</td><td>Hide / show both panels</td></tr>
         <tr><td>${k('Enter')} · ${k('Shift')}+${k('Enter')}</td><td>Select the first layer inside the selection · select its parent</td></tr>
         <tr><td>${k('Tab')} · ${k('Shift')}+${k('Tab')}</td><td>Select the next · previous layer on the same level</td></tr>
+        <tr><td>${k('Shift')}+click · ${k('⌘')}+click</td><td>Layers: select a range · add / remove one layer. In the view: Shift or ⌘+click adds / removes</td></tr>
         <tr><td>${k('Alt')}+${k('L')}</td><td>Collapse the selected folder (nothing selected or not open: collapse all layers)</td></tr>
         <tr><td>${k('Alt')}+${k('Shift')}+${k('L')}</td><td>Expand all layers</td></tr>
         <tr><td>${k('Shift')}+${k('A')}</td><td>Isolate the selection (again: show everything)</td></tr>
@@ -927,34 +928,39 @@ class App {
       el.innerHTML = ''; // nothing selected: no Selection section (how to select is in Help)
       return;
     }
-    const box = new THREE.Box3().setFromObject(o);
+    const sel = this.tree.selection.length ? this.tree.selection : [o];
+    const multi = sel.length > 1;
+    const box = this.tree.selectionBox();
     const size = box.isEmpty() ? new THREE.Vector3() : box.getSize(new THREE.Vector3());
     const c = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
     let tris = 0, pts = 0, meshes = 0;
-    o.traverse((x) => {
+    for (const s of sel) s.traverse((x) => {
       if (x.isMesh) { meshes++; const g = x.geometry; tris += (g.index ? g.index.count : g.attributes.position?.count || 0) / 3; }
       if (x.isPoints) pts += x.geometry.attributes.position.count;
     });
     const name = o.userData.entry ? o.userData.entry.name : (o.name || o.type);
     const f = (v) => v.toFixed(2);
     el.innerHTML = `<div class="section-title">Selection</div>
-      <div class="row"><label>${o.userData.entry ? 'File' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>
+      ${multi ? `<div class="row"><label>Layers</label><span class="val sel-name-val" title="${esc(sel.map((x) => x.name || x.type).join(', '))}">${sel.length} selected</span></div>`
+        : `<div class="row"><label>${o.userData.entry ? 'File' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>`}
       <div class="row"><label title="Width × depth × height">Size</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>
       <div class="row"><label title="Centre of the bounding box (x, y, z)">Centre</label><span class="val">${f(c.x)}, ${f(c.y)}, ${f(c.z)} m</span></div>
       ${meshes ? `<div class="row"><label>Meshes</label><span class="val">${meshes.toLocaleString()} · ${Math.round(tris).toLocaleString()} tris</span></div>` : ''}
       ${pts ? `<div class="row"><label>Points</label><span class="val">${pts.toLocaleString()}</span></div>` : ''}
-      <div class="row"><label for="sel-vis">Visible</label><input id="sel-vis" type="checkbox" title="⌘+Shift+H" ${o.visible ? 'checked' : ''}></div>
+      <div class="row"><label for="sel-vis">Visible</label><input id="sel-vis" type="checkbox" title="⌘+Shift+H" ${sel.every((x) => x.visible) ? 'checked' : ''}></div>
       <div class="btn-row">
         <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>
-        <button class="btn small" data-s="fly">Fly to</button>
+        ${multi ? '' : '<button class="btn small" data-s="fly">Fly to</button>'}
         <button class="btn small" data-s="isolate" title="Shift+A">Isolate</button>
         <button class="btn small" data-s="showall">Show all</button>
         <button class="btn small" data-s="clear">Deselect</button>
       </div>`;
-    el.querySelector('#sel-vis').onchange = (e) => this.tree.setVisible(o, e.target.checked);
-    el.querySelector('[data-s="fit"]').onclick = () => this.fitView(o);
-    el.querySelector('[data-s="fly"]').onclick = () => this.flyTo(o);
-    el.querySelector('[data-s="isolate"]').onclick = () => this.tree.isolate(o);
+    const vis = el.querySelector('#sel-vis');
+    vis.indeterminate = multi && !sel.every((x) => x.visible) && sel.some((x) => x.visible);
+    vis.onchange = (e) => this.tree.setVisible(sel, e.target.checked);
+    el.querySelector('[data-s="fit"]').onclick = () => this.fitView(multi ? sel : o);
+    el.querySelector('[data-s="fly"]')?.addEventListener('click', () => this.flyTo(o));
+    el.querySelector('[data-s="isolate"]').onclick = () => this.tree.isolate(sel);
     el.querySelector('[data-s="showall"]').onclick = () => this.tree.showAll();
     el.querySelector('[data-s="clear"]').onclick = () => this.tree.select(null);
   }
@@ -1178,9 +1184,16 @@ class App {
   }
 
   /** Fit the selected object (or all visible content) in view and orbit around its centre. */
-  fitView(obj = this.tree.selected) {
-    let box = this.visibleBounds(obj || this.viewer.content);
-    if (obj && box.isEmpty()) box = new THREE.Box3().setFromObject(obj);
+  fitView(obj = this.tree.selection.length > 1 ? this.tree.selection : this.tree.selected) {
+    let box;
+    if (Array.isArray(obj)) {
+      box = new THREE.Box3();
+      for (const o of obj) box.union(this.visibleBounds(o));
+      if (box.isEmpty()) box = this.tree.selectionBox();
+    } else {
+      box = this.visibleBounds(obj || this.viewer.content);
+      if (obj && box.isEmpty()) box = new THREE.Box3().setFromObject(obj);
+    }
     if (box.isEmpty()) { this.toast('Nothing visible to fit', '', 1500); return; }
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     const r = Math.max(sphere.radius, 0.01);
@@ -1389,10 +1402,13 @@ class App {
         case 'fitKey': if (this.selectMode) this.fitView(); break;
         case 'isolateKey': {
           if (!this.selectMode) break;
-          const o = this.tree.selected;
-          if (this.tree.isolated && (!o || this.tree.isolated === o)) { this.tree.showAll(); this.toast('Showing everything', '', 1000); }
-          else if (o) { this.tree.isolate(o); this.toast(`Isolated: ${o.name || 'object'} · Shift+A again to show all`, '', 1500); }
-          else this.toast('Select an object to isolate it', '', 1500);
+          const sel = this.tree.selection, iso = this.tree.isolated;
+          const same = iso && iso.length === sel.length && sel.every((x) => iso.includes(x));
+          if (iso && (!sel.length || same)) { this.tree.showAll(); this.toast('Showing everything', '', 1000); }
+          else if (sel.length) {
+            this.tree.isolate(sel);
+            this.toast(`Isolated: ${sel.length > 1 ? `${sel.length} layers` : sel[0].name || 'object'} · Shift+A again to show all`, '', 1500);
+          } else this.toast('Select an object to isolate it', '', 1500);
           break;
         }
         case 'expandLayers': this.tree.expandAll(); break;
@@ -1410,10 +1426,11 @@ class App {
         case 'selectNextSibling': this.tree.selectSibling(1); break;
         case 'selectPrevSibling': this.tree.selectSibling(-1); break;
         case 'toggleSelVisible': {
-          const o = this.tree.selected;
-          if (!o) { this.toast('Select an object to hide or show it', '', 1500); break; }
-          this.tree.setVisible(o, !o.visible);
-          this.toast(`${o.visible ? 'Shown' : 'Hidden'}: ${o.name || 'object'}`, '', 1200);
+          const sel = this.tree.selection;
+          if (!sel.length) { this.toast('Select an object to hide or show it', '', 1500); break; }
+          const show = !sel.every((x) => x.visible); // like Figma: mixed → show all, else hide all
+          this.tree.setVisible(sel, show);
+          this.toast(`${show ? 'Shown' : 'Hidden'}: ${sel.length > 1 ? `${sel.length} layers` : sel[0].name || 'object'}`, '', 1200);
           break;
         }
         case 'speedUp': this.changeSpeed(1); break;
@@ -1449,12 +1466,16 @@ class App {
         const hit = this.pick(info.center ? null : info);
         if (!hit) {
           // clicked on the background: deselect (measure also tells you nothing was hit)
-          if (this.tree.selected) this.tree.select(null);
+          if (this.tree.selected && !info.shift && !info.meta) this.tree.select(null);
           if (tool === 'measure') this.toast('Nothing there', '', 1200);
           return;
         }
         if (this.tool === 'measure') this.measure.add(hit);
-        else if (tool === 'pick') { this.setLeft(true, 'layers'); this.tree.select(hit.object, true); }
+        else if (tool === 'pick') {
+          this.setLeft(true, 'layers');
+          // Shift or Cmd+click in the view adds / removes (like Figma)
+          if (info.shift || info.meta) this.tree.toggle(hit.object, true); else this.tree.select(hit.object, true);
+        }
         return;
       }
       // walking/flying: a click on the background (sky) deselects; a double-click there goes back to Select

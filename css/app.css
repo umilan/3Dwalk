@@ -529,3 +529,6 @@ body.touch .tnode .teye { display: inline-flex; }
 
 /* Panel dimming switched off in Settings: plain solid panels */
 body.no-panel-dim .side { opacity: 1 !important; background: var(--surface-solid) !important; }
+/* Multi-selection: neighbouring selected rows join into one block (like Figma) */
+.tnode.selected:has(+ .tnode.selected) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.tnode.selected + .tnode.selected { border-top-left-radius: 0; border-top-right-radius: 0; }

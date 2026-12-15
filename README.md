@@ -70,6 +70,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | Tab · Shift+Tab | select the next · previous layer on the same level |
 | Alt+L · Alt+Shift+L | collapse the selected folder (otherwise all layers) · expand all layers |
 | Shift+A | isolate the selection (again: show everything) |
+| Shift+click · ⌘/Ctrl+click | multi-select: in Layers a range · one more layer; in the view Shift or ⌘ adds / removes (like Figma) |
 | H | help |
 
 ## Hosting

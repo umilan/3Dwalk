@@ -26,7 +26,9 @@ export class TreePanel {
     this.el = el;
     this.app = app;
     this.expanded = new WeakSet();
-    this.selected = null;
+    this.selected = null;   // primary selection (last clicked)
+    this.selection = [];    // all selected layers, in the order they were added
+    this.anchor = null;     // start of a Shift+click range
     this.query = '';
     el.innerHTML = `
       <div class="tree-tools">
@@ -60,8 +62,12 @@ export class TreePanel {
         this.render();
       } else if (ev.target.closest('.teye')) {
         this.setVisible(obj, !obj.visible);
+      } else if (ev.metaKey || ev.ctrlKey) {
+        this.toggle(obj); // Cmd+click: add / remove one layer
+      } else if (ev.shiftKey && this.anchor) {
+        this.selectRange(obj); // Shift+click: every visible row between the last click and this one
       } else {
-        this.select(obj === this.selected ? null : obj);
+        this.select(obj === this.selected && this.selection.length === 1 ? null : obj);
       }
     });
     this.list.addEventListener('dblclick', (ev) => {
@@ -106,6 +112,7 @@ export class TreePanel {
 
   render() {
     this.byId = new Map();
+    this.rowOrder = [];
     const out = [];
     const entries = this.app.models.entries;
     if (!entries.length) { this.list.innerHTML = '<div class="empty">No model loaded.</div>'; return; }
@@ -147,12 +154,13 @@ export class TreePanel {
 
   row(o, depth, flat) {
     this.byId.set(o.id, o);
+    this.rowOrder.push(o);
     const kids = this.childrenOf(o);
     const leaf = flat || kids.length === 0;
     const open = this.expanded.has(o);
     const name = o.userData.entry ? o.userData.entry.name : (o.name || `(${o.type})`);
     const cls = ['tnode'];
-    if (o === this.selected) cls.push('selected');
+    if (this.selection.includes(o)) cls.push('selected');
     if (!effectiveVisible(o)) cls.push('hidden-obj');
     const caret = `<span class="tcaret ${leaf ? 'leaf' : ''} ${open ? 'open' : ''}">${icon('chevron')}</span>`;
     if (!o.visible) cls.push('own-hidden');
@@ -164,21 +172,24 @@ export class TreePanel {
   }
 
   setVisible(o, v) {
-    o.visible = v;
+    for (const x of Array.isArray(o) ? o : [o]) x.visible = v;
     this.render();
     this.app.onVisibilityChanged();
     this.app.renderDesign?.();
   }
 
   isolate(target) {
-    this.isolated = target;
+    const targets = Array.isArray(target) ? target : [target];
+    this.isolated = targets;
     for (const e of this.app.models.entries) {
       e.wrapper.visible = true;
       e.wrapper.traverse((o) => { if (o !== e.wrapper && o !== e.orient && o !== e.inner) o.visible = false; });
     }
-    // show the target, its ancestors and its subtree
-    target.traverse((o) => { o.visible = true; });
-    for (let p = target; p; p = p.parent) p.visible = true;
+    // show the targets, their ancestors and their subtrees
+    for (const t of targets) {
+      t.traverse((o) => { o.visible = true; });
+      for (let p = t; p; p = p.parent) p.visible = true;
+    }
     this.render();
     this.app.onVisibilityChanged();
     this.app.renderDesign?.();
@@ -193,17 +204,47 @@ export class TreePanel {
   }
 
   select(o, reveal = false) {
-    this.selected = o;
-    if (o) {
-      this.highlight.box.setFromObject(o);
-      this.highlight.visible = !this.highlight.box.isEmpty();
-      if (reveal) {
-        for (let p = o.parent; p; p = p.parent) { this.expanded.add(p); if (p.userData.entry) break; }
-      }
-    } else this.highlight.visible = false;
+    this.setSelection(o ? [o] : [], o, reveal);
+    this.anchor = o;
+  }
+
+  /** Cmd+click (tree) / Shift or Cmd+click (view): add or remove one layer. */
+  toggle(o, reveal = false) {
+    const list = this.selection.filter((x) => x !== o);
+    if (list.length === this.selection.length) list.push(o);
+    // a layer and its own ancestor or descendant are never selected together (like Figma)
+    const clean = list.filter((x) => x === o || !(isAncestor(x, o) || isAncestor(o, x)));
+    this.setSelection(clean, clean.includes(o) ? o : clean[clean.length - 1] || null, reveal);
+    this.anchor = o;
+  }
+
+  /** Shift+click in Layers: select the rows from the anchor to `o`, as they are listed. */
+  selectRange(o) {
+    const a = this.rowOrder.indexOf(this.anchor), b = this.rowOrder.indexOf(o);
+    if (a < 0 || b < 0) { this.select(o); return; }
+    const range = this.rowOrder.slice(Math.min(a, b), Math.max(a, b) + 1);
+    // drop rows whose ancestor is in the range too (selecting a folder already covers its contents)
+    const clean = range.filter((x) => !range.some((y) => y !== x && isAncestor(y, x)));
+    this.setSelection(clean, o);
+  }
+
+  setSelection(list, primary, reveal = false) {
+    this.selection = list;
+    this.selected = list.length ? (primary && list.includes(primary) ? primary : list[list.length - 1]) : null;
+    this.refreshHighlight(true);
+    if (this.selected && reveal) {
+      for (const o of list) for (let p = o.parent; p; p = p.parent) { this.expanded.add(p); if (p.userData.entry) break; }
+    }
     this.render();
     this.app.renderDesign?.();
-    if (o && reveal) this.list.querySelector('.tnode.selected')?.scrollIntoView({ block: 'center' });
+    if (this.selected && reveal) this.list.querySelector('.tnode.selected')?.scrollIntoView({ block: 'center' });
+  }
+
+  /** Bounding box of the whole selection. */
+  selectionBox() {
+    const box = new THREE.Box3(), tmp = new THREE.Box3();
+    for (const o of this.selection) { tmp.setFromObject(o); if (!tmp.isEmpty()) box.union(tmp); }
+    return box;
   }
 
   /** Enter: select the first child of the selection (and open it). Returns false if there is none. */
@@ -261,10 +302,14 @@ export class TreePanel {
     return true;
   }
 
-  refreshHighlight() {
-    if (this.selected && this.highlight.visible) this.highlight.box.setFromObject(this.selected);
+  refreshHighlight(force = false) {
+    if (!this.selection.length) { this.highlight.visible = false; return; }
+    if (!force && !this.highlight.visible) return;
+    this.highlight.box.copy(this.selectionBox());
+    this.highlight.visible = !this.highlight.box.isEmpty();
   }
 }
 
+function isAncestor(a, b) { for (let p = b.parent; p; p = p.parent) if (p === a) return true; return false; }
 function effectiveVisible(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
