@@ -799,6 +799,11 @@ class App {
     this.settingFmts = fmts;
     // walking settings (speed, run, eye/jump height, person scale, look, physics) live in the Walk tab
     rows.push(`<p class="muted">Walking settings (speed, eye and jump height, person scale, look, gravity, collisions) are in the <b>Walk</b> tab, shown while you walk or fly.</p>`);
+    rows.push('<div class="section-title">Display</div>');
+    rows.push(check('doubleSided', 'Show back faces'));
+    rows.push(slider('pointSize', 'Point size', 0.2, 5, 0.1, '×'));
+    rows.push(check('playAnimations', 'Play animations'));
+    rows.push(check('showFps', 'Show FPS'));
     rows.push('<div class="section-title">Panels</div>');
     rows.push(check('panelDim', 'Dim panels when not in use'));
     if (settings.panelDim) {
@@ -949,7 +954,15 @@ class App {
     el.querySelectorAll('[data-skey]').forEach((c) => { c.onchange = () => setSetting(c.dataset.skey, c.checked); });
     this.bindSliderField(el, 'sc-fov', (v) => setSetting('fov', THREE.MathUtils.clamp(v, 1, 170)));
 
-    // Effects: fog and ambient occlusion, each with its own settings while on
+    // Lighting (Display options — back faces, point size, animations, FPS — are in Settings)
+    el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Lighting</div>
+      <div class="row"><label for="d-envPreset">Preset</label><select id="d-envPreset">${ENV_NAMES.map((n) => `<option value="${n}" ${settings.envPreset === n ? 'selected' : ''}>${n[0].toUpperCase() + n.slice(1)}</option>`).join('')}</select></div>
+      <div class="row"><label for="d-presetMix" title="Blend between pure ambient light (soft, from all around, no sun) and the lighting preset. 50 % = 1 : 1.">Ambient ↔ preset</label>${this.sliderField('d-presetMix', { min: 0, max: 100, step: 1, value: settings.presetMix, def: DEFAULTS.presetMix, unit: '%' })}</div>
+      <p class="muted">Left: pure ambient light · middle: 1 : 1 · right: pure preset.</p>`);
+    el.querySelector('#d-envPreset').onchange = (e) => { setSetting('envPreset', e.target.value); this.renderScene(); };
+    this.bindSliderField(el, 'd-presetMix', (v) => setSetting('presetMix', THREE.MathUtils.clamp(v, 0, 100)));
+
+    // Effects (last section): fog and ambient occlusion, each with its own settings while on
     const fx = (id, key, min, max, step, unit) => this.sliderField(id, { min, max, step, value: settings[key], def: DEFAULTS[key], unit });
     const fogCol = settings.fogColor || bg;
     el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Effects</div>
@@ -981,23 +994,6 @@ class App {
       this.bindSliderField(el, 'fx-aoIntensity', (v) => setSetting('aoIntensity', THREE.MathUtils.clamp(v, 0, 1000)));
       el.querySelector('#fx-aoQuality').onchange = (e) => setSetting('aoQuality', e.target.value);
     }
-
-    // Display: page-level settings, shown when nothing is selected (like Figma's canvas properties)
-    if (this.tree?.selected) return;
-    const chk = (key, label) => `<div class="row"><label for="d-${key}">${label}</label><input id="d-${key}" type="checkbox" data-dkey="${key}" data-default="${DEFAULTS[key]}" ${settings[key] ? 'checked' : ''}></div>`;
-    el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Lighting</div>
-      <div class="row"><label for="d-envPreset">Preset</label><select id="d-envPreset">${ENV_NAMES.map((n) => `<option value="${n}" ${settings.envPreset === n ? 'selected' : ''}>${n[0].toUpperCase() + n.slice(1)}</option>`).join('')}</select></div>
-      <div class="row"><label for="d-presetMix" title="Blend between pure ambient light (soft, from all around, no sun) and the lighting preset. 50 % = 1 : 1.">Ambient ↔ preset</label>${this.sliderField('d-presetMix', { min: 0, max: 100, step: 1, value: settings.presetMix, def: DEFAULTS.presetMix, unit: '%' })}</div>
-      <p class="muted">Left: pure ambient light · middle: 1 : 1 · right: pure preset.</p>
-      <div class="divider"></div><div class="section-title">Display</div>
-      ${chk('doubleSided', 'Show back faces')}
-      <div class="row"><label for="d-pointSize">Point size</label>${this.sliderField('d-pointSize', { min: 0.2, max: 5, step: 0.1, value: settings.pointSize, def: DEFAULTS.pointSize, unit: '×' })}</div>
-      ${chk('playAnimations', 'Play animations')}
-      ${chk('showFps', 'Show FPS')}`);
-    el.querySelector('#d-envPreset').onchange = (e) => { setSetting('envPreset', e.target.value); this.renderScene(); };
-    el.querySelectorAll('[data-dkey]').forEach((c) => { c.onchange = () => setSetting(c.dataset.dkey, c.checked); });
-    this.bindSliderField(el, 'd-pointSize', (v) => setSetting('pointSize', v));
-    this.bindSliderField(el, 'd-presetMix', (v) => setSetting('presetMix', THREE.MathUtils.clamp(v, 0, 100)));
   }
 
   /**

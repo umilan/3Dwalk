@@ -59,7 +59,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | walk bar (while walking/flying) | × Exit · walk / fly · select (V: click an object to select it and leave walk mode) / measure (M) |
 | R | back to start point |
 | T | left panel: open button + file name on top, then Layers (object tree) |
-| P | right panel: Design tab (selection, model units/scale/up axis, scene: background colour, ground grid, ground plane, perspective · effects: fog, ambient occlusion · lighting · display) · Settings · Help |
+| P | right panel: Design tab (selection, model units/scale/up axis, scene: background colour, ground grid, ground plane, perspective · lighting · effects: fog, ambient occlusion) · Settings (display: back faces, point size, animations, FPS · panels · layers · phones · loading) · Help |
 | ⌘+\\ (Ctrl+\\) or \\ | hide / show both panels |
 | drag a panel's inner edge | resize it (double-click the edge to reset) |
 | double-click a slider or value field | reset it to its default (also the scale field, background colour and checkboxes) |
