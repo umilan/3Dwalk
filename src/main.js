@@ -1620,7 +1620,10 @@ class App {
     } else {
       const dist = Math.max(pos.distanceTo(target), 0.01);
       const [name, dir] = views[idx];
-      this.animateCamera(target.clone().addScaledVector(dir.clone().normalize(), dist), target, 0.45);
+      // follow the ground grid: turned with an isolated rotated layer (otherwise yaw 0 = the world axes)
+      const yaw = this.viewer.gridAnchor?.yaw || 0;
+      const d = dir.clone().normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+      this.animateCamera(target.clone().addScaledVector(d, dist), target, 0.45);
       this.toast(`${name} view`, '', 1200);
     }
     this.updateHud();
