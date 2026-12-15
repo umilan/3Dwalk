@@ -1,5 +1,6 @@
 // 3Dwalk — app wiring: loading, walking, UI.
 import * as THREE from 'three';
+import { orientedBox } from './obb.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Viewer, ENV_NAMES } from './viewer.js';
 import { Input } from './input.js';
@@ -1034,12 +1035,16 @@ class App {
     });
     const meas = sel.filter((x) => x.userData.measure);
     const allMeas = meas.length === sel.length;
+    // a single turned layer: its size along its own axes (the box outlined in the view)
+    let ob = !multi && !allMeas ? orientedBox(o) : null;
+    if (!ob?.rotated) ob = null;
     const name = o.userData.entry ? o.userData.entry.name : (o.name || o.type);
     const f = (v) => v.toFixed(2);
     el.innerHTML = `<div class="section-title">Selection</div>
       ${multi ? `<div class="row"><label>Layers</label><span class="val sel-name-val" title="${esc(sel.map((x) => x.name || x.type).join(', '))}">${sel.length} selected</span></div>`
         : `<div class="row"><label>${o.userData.entry ? 'File' : o.userData.measure ? 'Measurement' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>`}
-      ${allMeas ? `<div class="row"><label>Length</label><span class="val">${meas.map((m) => formatLen(this.measure.lengthOf(m))).join(' · ')}</span></div>` : `<div class="row"><label title="Width × depth × height">Size</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>
+      ${allMeas ? `<div class="row"><label>Length</label><span class="val">${meas.map((m) => formatLen(this.measure.lengthOf(m))).join(' · ')}</span></div>` : `${ob ? `<div class="row"><label title="${ob.baked ? 'The shape is turned (found from its faces)' : 'The layer is rotated'}: width × depth × height along its own axes, as outlined in the view">Local size</label><span class="val">${formatLen(ob.size.x)} × ${formatLen(ob.size.z)} × ${formatLen(ob.size.y)}</span></div>
+      <div class="row sub"><label title="Axis-aligned box in the scene: width × depth × height">World box</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>` : `<div class="row"><label title="Width × depth × height">Size</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>`}
       <div class="row"><label title="Centre of the bounding box (x, y, z)">Centre</label><span class="val">${f(c.x)}, ${f(c.y)}, ${f(c.z)} m</span></div>`}
       ${meshes ? `<div class="row"><label>Meshes</label><span class="val">${meshes.toLocaleString()} · ${Math.round(tris).toLocaleString()} tris</span></div>` : ''}
       ${pts ? `<div class="row"><label>Points</label><span class="val">${pts.toLocaleString()}</span></div>` : ''}

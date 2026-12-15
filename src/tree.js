@@ -1,5 +1,6 @@
 // Object tree panel: hierarchy with show/hide, search, select, isolate, fly-to.
 import * as THREE from 'three';
+import { OrientedBoxHelper } from './obb.js';
 import { icon } from './icons.js';
 import { formatLen } from './scale.js';
 import { settings, setSetting } from './settings.js';
@@ -109,14 +110,14 @@ export class TreePanel {
       } else app.fitView(obj);
     });
 
-    this.highlight = new THREE.Box3Helper(new THREE.Box3(), 0xffcc33);
+    this.highlight = new OrientedBoxHelper(0xffcc33);
     this.highlight.visible = false;
     this.highlight.material.depthTest = false;
     this.highlight.renderOrder = 999;
     app.viewer.helpers.add(this.highlight);
 
     // Hovering a row outlines that layer in the view (thinner, accent colour), like Figma.
-    this.hoverBox = new THREE.Box3Helper(new THREE.Box3(), 0x4da3ff);
+    this.hoverBox = new OrientedBoxHelper(0x4da3ff);
     this.hoverBox.visible = false;
     this.hoverBox.material.depthTest = false;
     this.hoverBox.material.transparent = true;
@@ -138,8 +139,7 @@ export class TreePanel {
     if (o === this.hovered) return;
     this.hovered = o || null;
     if (!o || this.selection.includes(o)) { this.hoverBox.visible = false; return; }
-    this.hoverBox.box.setFromObject(o);
-    this.hoverBox.visible = !this.hoverBox.box.isEmpty();
+    this.hoverBox.visible = this.hoverBox.setObject(o); // turned objects get a box in their own axes
   }
 
   displayRoots() {
@@ -544,8 +544,8 @@ export class TreePanel {
     const h = this.hovered; this.hovered = 0; this.setHover(h); // re-measure (or hide if now selected)
     if (!this.selection.length) { this.highlight.visible = false; return; }
     if (!force && !this.highlight.visible) return;
-    this.highlight.box.copy(this.selectionBox());
-    this.highlight.visible = !this.highlight.box.isEmpty();
+    // one layer: its own (possibly turned) box; several: the world box around all of them
+    this.highlight.visible = this.selection.length === 1 ? this.highlight.setObject(this.selection[0]) : this.highlight.setBox(this.selectionBox());
   }
 }
 
