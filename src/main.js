@@ -1374,6 +1374,17 @@ class App {
     console.info(`3Dwalk: collider ${this.collider?.userData.triangles || 0} tris in ${(performance.now() - t0).toFixed(0)} ms`);
   }
 
+  /** Isolated: the grid moves under the isolated layer(s), centred, at their bottom. Otherwise back to the origin. */
+  onIsolationChanged() {
+    const iso = this.tree?.isolated;
+    if (!iso?.length) { this.viewer.setGridAnchor(null); return; }
+    const box = new THREE.Box3();
+    for (const o of iso) box.union(this.visibleBounds(o));
+    if (box.isEmpty()) { this.viewer.setGridAnchor(null); return; }
+    const c = box.getCenter(new THREE.Vector3());
+    this.viewer.setGridAnchor({ x: c.x, y: box.min.y, z: c.z });
+  }
+
   onVisibilityChanged() { this.scheduleColliderRebuild(); this.session.saveState(); }
 
   updateSceneExtents() {

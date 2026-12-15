@@ -57,7 +57,7 @@ export class Viewer {
     this.applyEnv();
     onSettingChange((k) => {
       if (k === 'envPreset' || k === 'bgColor') this.applyEnv();
-      if (k === 'grid' && this.grid) this.grid.visible = settings.grid;
+      if (k === 'grid' && this.grid) { this.grid.visible = settings.grid; this.axes.visible = settings.grid; }
       if (k === 'groundVisible' && this.ground) this.ground.visible = settings.groundVisible;
       if (k === 'fog' || k?.startsWith('fog')) this.applyFog();
       if (k === 'presetMix') this.applyLightMix();
@@ -169,24 +169,52 @@ export class Viewer {
     const div = Math.min(1000, Math.round(s / step));
     const g = new THREE.GridHelper(div * step, div, this.gridColor, this.gridColor);
     g.material.transparent = true; g.material.opacity = 0.35; g.material.depthWrite = false;
-    g.position.y = y + 0.001;
     g.visible = settings.grid;
     g.renderOrder = -1;
     this.grid = g;
     this.helpers.add(g);
+    // centre lines: x axis reddish, z axis bluish (through the grid centre: the origin, or the isolated object)
+    if (this.axes) { this.helpers.remove(this.axes); this.axes.geometry.dispose(); this.axes.material.dispose(); }
+    const h = (div * step) / 2;
+    const ag = new THREE.BufferGeometry();
+    ag.setAttribute('position', new THREE.Float32BufferAttribute([-h, 0, 0, h, 0, 0, 0, 0, -h, 0, 0, h], 3));
+    const cx = new THREE.Color(0xe06a5f), cz = new THREE.Color(0x5f8fe0);
+    ag.setAttribute('color', new THREE.Float32BufferAttribute([cx.r, cx.g, cx.b, cx.r, cx.g, cx.b, cz.r, cz.g, cz.b, cz.r, cz.g, cz.b], 3));
+    this.axes = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false }));
+    this.axes.renderOrder = -1;
+    this.axes.visible = settings.grid;
+    this.helpers.add(this.axes);
     // solid ground plane just under the grid (pushed back in depth so the model's own floor wins)
     if (this.ground) { this.helpers.remove(this.ground); this.ground.geometry.dispose(); this.ground.material.dispose(); }
     const pr = ENV_PRESETS[settings.envPreset] || ENV_PRESETS.day;
     const col = new THREE.Color(pr.bg).lerp(new THREE.Color(pr.groundCol), 0.55);
     const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 });
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(s * 4, s * 4).rotateX(-Math.PI / 2), mat);
-    plane.position.y = y;
     plane.visible = settings.groundVisible;
     plane.name = 'ground plane';
     this.ground = plane;
     this.helpers.add(plane);
+    this.placeGrid();
     this.applyFog();
     if (settings.ao) this.setupAO();
+  }
+
+  /**
+   * Where the grid sits: normally centred on the origin at ground height; while a layer is isolated,
+   * centred under it and at its bottom (anchor = {x, y, z}, or null for the normal place).
+   */
+  setGridAnchor(anchor) {
+    this.gridAnchor = anchor;
+    this.placeGrid();
+  }
+
+  placeGrid() {
+    if (!this.grid) return;
+    const a = this.gridAnchor;
+    const x = a ? a.x : 0, z = a ? a.z : 0, y = a ? a.y : (this.gridY || 0);
+    this.grid.position.set(x, y + 0.001, z);
+    this.axes.position.set(x, y + 0.002, z);
+    this.ground.position.set(x, y, z);
   }
 
   /** Adjust clipping planes for scene size (meters). */

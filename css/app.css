@@ -597,3 +597,5 @@ body.no-panel-dim .side { opacity: 1 !important; background: var(--surface-solid
   border: var(--border); border-radius: var(--radius);
 }
 .subgroup .row { margin-bottom: 8px; }
+/* Selection → Look: long option names must not push the menu out of the panel */
+#sel-look { width: 160px; min-width: 0; text-overflow: ellipsis; }

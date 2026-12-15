@@ -264,6 +264,7 @@ export class TreePanel {
       for (let p = t; p; p = p.parent) p.visible = true;
       this.expanded.add(t); // entering a layer opens it, like opening a folder
     }
+    this.app.onIsolationChanged?.();
     this.list.scrollTop = 0;
     this.render();
     this.app.onVisibilityChanged();
@@ -349,7 +350,7 @@ export class TreePanel {
   isoRoots() {
     if (!this.isolated?.length) return null;
     const alive = this.isolated.filter((o) => this.app.models.entries.some((e) => isAncestor(e.wrapper, o) || e.wrapper === o));
-    if (!alive.length) { this.isolated = null; return null; }
+    if (!alive.length) { this.isolated = null; this.app.onIsolationChanged?.(); return null; }
     return alive;
   }
 
@@ -392,6 +393,7 @@ export class TreePanel {
 
   showAll() {
     this.isolated = null;
+    this.app.onIsolationChanged?.();
     for (const e of this.app.models.entries) e.wrapper.traverse((o) => { o.visible = true; });
     this.render();
     this.app.onVisibilityChanged();
