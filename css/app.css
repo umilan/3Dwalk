@@ -610,6 +610,10 @@ body.touch .tnode .teye { display: inline-flex; }
 /* One style for label / value rows everywhere (selection, model, scene, settings):
    labels = normal text, read-only values = same size, dimmed, tabular numbers */
 .row .val { font-size: inherit; color: var(--text-dim); white-space: nowrap; }
+/* Read-only rows (label + value, no control): tighter, so info blocks read as one list */
+.row:has(> .val):not(:has(input, select, button, textarea)) { min-height: 24px; margin-bottom: 4px; }
+.row:has(> .val):not(:has(input, select, button, textarea)) + :not(.row) { margin-top: 8px; }
+.row:has(> .val):not(:has(input, select, button, textarea)) + .row:has(input, select, button, textarea) { margin-top: 8px; }
 .row > label .muted { font-size: 12px; margin-left: 4px; }
 
 /* Panel dimming switched off in Settings: plain solid panels */
