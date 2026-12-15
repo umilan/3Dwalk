@@ -821,7 +821,7 @@ class App {
   /** Design tab, Scene section: background colour, ground grid, perspective (field of view). */
   renderScene() {
     const el = $('#design-scene');
-    if (!this.models.entries.length) { el.innerHTML = ''; return; }
+    if (!this.models.entries.length || this.tree?.selected) { el.innerHTML = ''; return; }
     const bg = '#' + this.viewer.scene.background.getHexString();
     const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
     el.innerHTML = `<div class="divider"></div><div class="section-title">Scene</div>
@@ -895,7 +895,7 @@ class App {
     const name = o.userData.entry ? o.userData.entry.name : (o.name || o.type);
     const f = (v) => v.toFixed(2);
     el.innerHTML = `<div class="section-title">Selection</div>
-      <div class="sel-name">${esc(name)} <span class="ttype">${esc(o.type)}</span></div>
+      <div class="row"><label>${o.userData.entry ? 'File' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>
       <div class="row"><label title="Width × depth × height">Size</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>
       <div class="row"><label title="Centre of the bounding box (x, y, z)">Centre</label><span class="val">${f(c.x)}, ${f(c.y)}, ${f(c.z)} m</span></div>
       ${meshes ? `<div class="row"><label>Meshes</label><span class="val">${meshes.toLocaleString()} · ${Math.round(tris).toLocaleString()} tris</span></div>` : ''}
@@ -907,8 +907,7 @@ class App {
         <button class="btn small" data-s="isolate">Isolate</button>
         <button class="btn small" data-s="showall">Show all</button>
         <button class="btn small" data-s="clear">Deselect</button>
-      </div>
-      <div class="divider"></div>`;
+      </div>`;
     el.querySelector('#sel-vis').onchange = (e) => this.tree.setVisible(o, e.target.checked);
     el.querySelector('[data-s="fit"]').onclick = () => this.fitView(o);
     el.querySelector('[data-s="fly"]').onclick = () => this.flyTo(o);
@@ -945,6 +944,7 @@ class App {
   renderModels() {
     this.renderFileBar();
     const el = $('#design-models');
+    if (this.tree?.selected) { el.innerHTML = ''; return; } // like Figma: with a selection only its properties show
     const single = this.models.entries.length === 1;
     if (!this.models.entries.length) {
       el.innerHTML = '<div class="empty">No model loaded.<br><br><button class="btn" id="m-open">Open files…</button></div>';

@@ -230,7 +230,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .side .tab.active { display: block; }
 
 /* Selection properties */
-.sel-name { font-weight: 700; margin-bottom: 8px; word-break: break-all; }
+.row .sel-name-val { color: var(--text); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .prop-grid { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin-bottom: 8px; font-size: 12px; }
 .prop-grid dt { color: var(--text-dim); }
 .prop-grid dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -515,7 +515,6 @@ body.touch .tnode .teye { display: inline-flex; }
    labels = normal text, read-only values = same size, dimmed, tabular numbers */
 .row .val { font-size: inherit; color: var(--text-dim); white-space: nowrap; }
 .row > label .muted { font-size: 12px; margin-left: 4px; }
-.sel-name { font-size: 14px; }
 
 /* Panel dimming switched off in Settings: plain solid panels */
 body.no-panel-dim .side { opacity: 1 !important; background: var(--surface-solid) !important; }
