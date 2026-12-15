@@ -1587,7 +1587,8 @@ class App {
       if (pos !== undefined && !this.spacePan) {
         const hit = this.pick(pos);
         if (hit?.object) {
-          const deep = !walking && (this._deep || this.matPick); // picking a material: the single object
+          // the single object (what a click selects there) while walking, with Cmd/Ctrl held, or while picking a material
+          const deep = walking || this._deep || this.matPick;
           target = deep ? hit.object : tree.pickTarget(hit.object);
         }
       }

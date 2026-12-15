@@ -64,7 +64,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | drag a panel's inner edge | resize it (double-click the edge to reset) |
 | double-click a slider or value field | reset it to its default (also the scale field, background colour and checkboxes) |
 | selecting a layer (Layers panel, Enter, Tab…) while walking | goes back to Select mode — clicks in walk mode never select |
-| point at the model | a blue box outlines what a click would select (the group; with ⌘/Ctrl held the single object). While walking or flying it outlines what is under the crosshair |
+| point at the model | a blue box outlines what a click would select (the group; with ⌘/Ctrl held the single object). While walking or flying it outlines the single object under the crosshair (what a click there selects) |
 | rotated objects | the selection and hover outline follow the object's own axes when it is turned, whether by its transform or with the rotation baked into its vertices (found from its flat faces). The Design tab then shows its Local size and the World box |
 | click on background · Esc | deselect (also a click on the empty area of the Layers list) |
 | A | select mode only (Select tool or 3D view): fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left |
