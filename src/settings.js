@@ -11,7 +11,8 @@ export const DEFAULTS = {
   crouchEye: 0.8,        // m — eye height while crouching (hold C when walking)
   jumpHeight: 1.0,       // m
   mouseSens: 1.0,
-  touchSens: 1.0,
+  touchSens: 1.0,       // one-finger drag look speed (phones)
+  joySens: 1.0,         // joystick: deflection × this, capped at full speed
   invertY: false,
   gyro: false,
   collisions: true,

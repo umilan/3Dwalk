@@ -773,7 +773,7 @@ class App {
       ${sset('gravity', '<span title="Earth = 9.81 m/s². Jump height stays the same; lower gravity makes jumps and falls slower.">Gravity</span>', 1, 50, 0.1, 'm/s²')}
       <div class="divider"></div>
       <div class="section-title">Looking</div>
-      ${isTouch ? sset('touchSens', 'Touch sensitivity', 0.2, 3, 0.1, '') : sset('mouseSens', 'Mouse sensitivity', 0.2, 3, 0.1, '')}
+      ${isTouch ? sset('touchSens', 'Look speed (drag)', 0.2, 3, 0.1, '×') + sset('joySens', 'Joystick sensitivity', 0.3, 3, 0.1, '×') : sset('mouseSens', 'Mouse sensitivity', 0.2, 3, 0.1, '')}
       ${scheck('invertY', 'Invert vertical look')}
       <div class="divider"></div>
       <div class="section-title">Shortcuts</div>
@@ -971,7 +971,7 @@ class App {
     const check = (key, label) => `<div class="row"><label for="s-${key}">${label}</label><input id="s-${key}" type="checkbox" data-key="${key}" data-default="${DEFAULTS[key]}" ${settings[key] ? 'checked' : ''}></div>`;
     const select = (key, label, opts) => `<div class="row"><label for="s-${key}">${label}</label><select id="s-${key}" data-key="${key}">${opts.map(([v, t]) => `<option value="${v}" ${String(settings[key]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
     // unit shown after each slider's number field
-    const fmts = { walkSpeed: 'm/s', flySpeed: 'm/s', sprintMult: '×', eyeHeight: 'm', jumpHeight: 'm', mouseSens: '', touchSens: '', pointSize: '×' };
+    const fmts = { walkSpeed: 'm/s', flySpeed: 'm/s', sprintMult: '×', eyeHeight: 'm', jumpHeight: 'm', mouseSens: '', touchSens: '×', joySens: '×', pointSize: '×' };
     this.settingFmts = fmts;
     // walking settings (speed, run, eye/jump height, person scale, look, physics) live in the Walk tab
     rows.push(`<p class="muted">Walking settings (speed, eye and jump height, person scale, look, gravity, collisions) are in the <b>Walk</b> tab, shown while you walk or fly.</p>`);
@@ -997,6 +997,9 @@ class App {
     rows.push(slider('treeGap', 'Gap', 0, 24, 1, 'px'));
     rows.push('<p class="muted">Indent: shift per level. Gap: space between chevron, icon and name.</p>');
     rows.push('<div class="section-title">Phones</div>');
+    rows.push(slider('touchSens', 'Drag look speed', 0.2, 3, 0.1, '×'));
+    rows.push(slider('joySens', 'Joystick sensitivity', 0.3, 3, 0.1, '×'));
+    rows.push('<p class="muted">Joystick: above 1× a smaller push reaches full speed; below 1× the top speed is lower.</p>');
     rows.push(check('gyro', 'Gyroscope look'));
     rows.push('<div class="section-title">Loading</div>');
     rows.push(check('replaceOnLoad', 'New files replace current model'));

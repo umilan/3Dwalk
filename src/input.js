@@ -303,7 +303,10 @@ export class Input extends EventTarget {
     if (k.has('KeyC') || k.has('KeyQ') || k.has('ControlLeft') || this.touchHeld.down) z -= 1;
     const len = Math.hypot(x, y);
     if (len > 1) { x /= len; y /= len; }
-    x += this.joy.x; y += this.joy.y;
+    { // joystick sensitivity: scale the push; capped at full speed
+      const js = settings.joySens ?? 1, jl = Math.hypot(this.joy.x, this.joy.y) * js, k = jl > 1 ? js / jl : js;
+      x += this.joy.x * k; y += this.joy.y * k;
+    }
     const l2 = Math.hypot(x, y);
     if (l2 > 1) { x /= l2; y /= l2; }
     const sprint = k.has('ShiftLeft') || k.has('ShiftRight') || this.runToggle;
