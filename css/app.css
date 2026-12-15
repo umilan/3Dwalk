@@ -393,7 +393,7 @@ body.touch .tnode .teye { visibility: visible; }
 kbd { display: inline-block; min-width: 16px; padding: 0 4px; border: var(--border); border-bottom-width: 2px; border-radius: 4px; font: 12px/18px var(--font); text-align: center; background: var(--surface-hover); }
 
 /* Measure */
-#measure-box {
+:is(#measure-box, #paint-box) {
   position: absolute; left: 50%; top: calc(16px + var(--safe-top)); transform: translateX(-50%);
   padding: 8px 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
   background: var(--surface-solid); border: var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
@@ -489,7 +489,7 @@ body.touch #toasts { top: calc(80px + var(--safe-top)); }
 }
 .pegman-ghost.ok { opacity: 0.95; transform: translate(-50%, -190%) scale(0.75); } /* hangs on the beam above the target */
 .pegman-ghost svg { width: 48px; height: 48px; }
-body.touch #measure-box { top: calc(72px + var(--safe-top)); }
+body.touch :is(#measure-box, #paint-box) { top: calc(72px + var(--safe-top)); }
 body.touch #map-ctrls { top: calc(72px + var(--safe-top)); }
 /* Phones in landscape: the bottom bar at the top centre leaves the right column free */
 @media (max-height: 480px) and (min-width: 600px) {
@@ -744,7 +744,7 @@ body.sheets .side.right { width: auto; }
 body.sheets .side-head { padding-top: 0; min-height: 40px; }
 body.sheets .resize-handle { display: none; }
 body.sheets .sheet-grab { display: block; position: relative; flex: none; height: 16px; cursor: ns-resize; touch-action: none; }
-body.sheets .sheet-grab::after, body.sheets #measure-box::before {
+body.sheets .sheet-grab::after, body.sheets :is(#measure-box, #paint-box)::before {
   content: ''; position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px;
   border-radius: 2px; background: rgba(255, 255, 255, 0.28);
 }
@@ -779,12 +779,12 @@ body.sheets #joystick { grid-area: joy; }
 body.sheets #touch-buttons { grid-area: btns; justify-self: end; }
 body.sheets #touch-row { grid-area: row; }
 /* Measure: a sheet with its controls (step or distance, real length + Rescale, Undo, Done) */
-body.sheets #measure-box {
+body.sheets :is(#measure-box, #paint-box) {
   top: auto; left: 0; right: 0; bottom: var(--mb-b, 0px); transform: none; max-width: none;
   justify-content: flex-start; gap: 8px; padding: 24px calc(16px + var(--safe-right)) 16px calc(16px + var(--safe-left));
   border-width: 1px 0 0; border-radius: 16px 16px 0 0; font-size: 14px; box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.32);
 }
-body.sheets.sheet-at-bottom #measure-box { padding-bottom: calc(16px + var(--safe-bottom)); }
+body.sheets.sheet-at-bottom :is(#measure-box, #paint-box) { padding-bottom: calc(16px + var(--safe-bottom)); }
 body.sheets #measure-box > span:first-of-type { flex: 1 0 100%; }
 body.sheets #measure-box label { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; }
 body.sheets #measure-box input { flex: 1; min-height: 40px; }
@@ -817,7 +817,7 @@ body.land [data-id^="panel"].open { background: var(--accent-soft); color: var(-
 body.land #map-ctrls { top: calc(8px + var(--safe-top)); right: auto; left: calc(8px + var(--safe-left)); }
 body.land #status-line { top: calc(4px + var(--safe-top)); }
 body.land #toasts { top: calc(16px + var(--safe-top)); }
-body.land #measure-box { top: calc(8px + var(--safe-top)); }
+body.land :is(#measure-box, #paint-box) { top: calc(8px + var(--safe-top)); }
 body.land .hint { bottom: calc(16px + var(--safe-bottom)); }
 body.land.walking .hint { bottom: calc(16px + var(--safe-bottom)); left: calc(50% - var(--walk-w) / 2 + 72px); }
 /* short screens (e.g. iPhone SE on its side): slimmer buttons so the bar and both panel buttons fit */
@@ -864,3 +864,49 @@ body.land #touch-buttons { top: calc(16px + 104px + 12px + var(--safe-top)); bot
   body.land :is(#joystick, #look-stick) .stick-knob { left: 32px; top: 32px; }
   body.land.walking #look-stick { right: calc(16px + 16px + var(--safe-right)); }
 }
+
+/* ---------- Paint tool (src/paint.js) ---------- */
+#paint-box { flex-direction: column; align-items: stretch; gap: 8px; width: min(560px, calc(100% - 16px)); }
+.paint-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.paint-color { position: relative; width: 40px; height: 40px; border-radius: var(--radius); overflow: hidden; border: var(--border-strong); cursor: pointer; flex: none; }
+.paint-color input { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); border: 0; padding: 0; cursor: pointer; }
+.paint-swatches { display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; }
+.paint-swatch { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.5); cursor: pointer; padding: 0; }
+.paint-swatch:hover { border-color: #fff; }
+.paint-pick { display: inline-flex; align-items: center; gap: 4px; }
+.paint-pick svg { width: 16px; height: 16px; }
+.paint-pick.on { background: var(--accent); border-color: var(--accent); color: #06121f; }
+.paint-sliders label { flex: 1 1 140px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-dim); }
+.paint-sliders input { flex: 1; min-width: 0; }
+.paint-sliders output { min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+.paint-tip { flex: 1; font-size: 12px; color: var(--text-dim); }
+body.sheets #paint-box { width: auto; }
+body.sheets #paint-box .btn { min-height: 40px; font-size: 14px; }
+/* the brush on the view */
+#paint-ring {
+  position: fixed; z-index: 30; pointer-events: none; border-radius: 50%;
+  border: 2px solid #6aa84f; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+body.tool-paint #viewport canvas { cursor: crosshair !important; }
+/* small phones: one more tool in the bars (select · measure · paint | edit · walk · fly) */
+@media (max-width: 360px) {
+  body.sheets :is(#toolbar, #walkbar) .icon-btn { width: 31px; }
+  body.sheets #toolbar .sep { display: none; }
+  body.sheets #toolbar { gap: 0; }
+  body.sheets .side-toggle { padding: 2px; }
+}
+@media (max-height: 360px) { body.land :is(#toolbar, #walkbar) .icon-btn, body.land .side-toggle .icon-btn { height: 30px; } }
+@media (max-height: 330px) { body.land #toolbar .icon-btn, body.land .side-toggle .icon-btn { height: 28px; } body.land #toolbar .sep { margin: 1px 0; } }
+body.tool-paint:not(.sheets) #toasts { top: calc(var(--toolbox-h, 0px) + 32px + var(--safe-top)); }
+body.land #paint-box { left: calc(8px + var(--safe-left)); right: calc(var(--bar-r, 8px) + 58px); transform: none; width: auto; max-width: 560px; }
+body.land #paint-box .paint-tip { display: none; }
+body.sheets #toolbar .icon-btn { width: 38px; }
+@media (max-width: 360px) { body.sheets :is(#toolbar, #walkbar) .icon-btn { width: 31px; } }
+/* walking on a phone: a compact paint box (colour, Pick, Undo, Done); size / strength / softness are set in the 3D view */
+body.walking:is(.sheets, .land) #paint-box :is(.paint-sliders, .paint-tip) { display: none; }
+body.walking.sheets #paint-box { padding-top: 24px; }
+body.walking:is(.sheets, .land) #paint-box { flex-direction: row; flex-wrap: nowrap; align-items: center; }
+body.walking:is(.sheets, .land) #paint-box .paint-row { display: contents; }
+body.walking:is(.sheets, .land) #paint-box .btn { flex: none; }
+body.walking:is(.sheets, .land) #paint-box .paint-pick span { display: none; }
+body.walking:is(.sheets, .land) #paint-box :is(.paint-row.paint-sliders, .paint-row .paint-tip) { display: none; }

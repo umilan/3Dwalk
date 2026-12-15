@@ -29,6 +29,10 @@ export const DEFAULTS = {
   groundDoubleSide: false, // also visible from below
   groundLit: true,
   gridAlignModel: true,
+  paintColor: '#6aa84f',  // paint tool
+  paintSize: 24,         // px on screen (brush radius)
+  paintStrength: 0.35,   // opacity of one dab
+  paintSoft: 0.6,        // 0 = hard edge, 1 = all feather
   viewSnap: 1,           // ° — the 3D view snaps to front/top/side (orthographic) when you let go this close to one (0 = off)  // the ground grid turns with the model when its walls are not along the world axes       // shaded by the lights (off: flat colour)
   fog: false,
   fogNear: 80,           // %: fog starts at this share of the scene size

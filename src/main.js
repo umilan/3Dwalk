@@ -50,6 +50,7 @@ import { loadLocalFiles, loadURL, filesFromDataTransfer, filesFromInput, MODEL_E
 import { UNITS, unitLabel, formatLen } from './scale.js';
 import { TreePanel } from './tree.js';
 import { MeasureTool } from './measure.js';
+import { Painter } from './paint.js';
 import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks, setLookEntries, copyLook, copySource } from './looks.js';
 import { Pegman } from './pegman.js';
 import { Session, applyHiddenPaths, applyDeletedPaths, newSourceId } from './session.js';
@@ -91,6 +92,7 @@ class App {
     this.tree = new TreePanel($('#layers'), this);
     setLookEntries(() => this.models.entries);
     this.measure = new MeasureTool(this);
+    this.painter = new Painter(this);
     this.session = new Session(this);
     // remember whether the last click was in a panel / tool bar (then A = fit view) or in the 3D view
 
@@ -137,6 +139,7 @@ class App {
     const items = [
       ['pick', 'pick', 'Select (V) — click objects, drag to orbit, Space/right-drag to pan'],
       ['measure', 'measure', 'Measure / rescale (M)'],
+      ['paint', 'brush', 'Paint (B) — spray colour onto the texture'],
       ['sep'],
       ['edit', 'modeEdit', 'Edit (Shift+1) — the 3D view: orbit around the model and work on it'],
       ['walk', 'modeWalk', 'Walk — WASD (Shift+2)'],
@@ -171,6 +174,7 @@ class App {
     const tools = board('Tools');
     mk(tools, 'walkPick', 'pick', 'Select (V) — click an object to select it and leave walk mode');
     mk(tools, 'walkMeasure', 'measure', 'Measure (M) — click to place points; every two make a dimension line');
+    mk(tools, 'walkPaint', 'brush', 'Paint (B) — hold the mouse button to spray at the crosshair');
     { // the mode switch (edit · walk · fly), on phones too
       const sep = document.createElement('div'); sep.className = 'sep'; tools.appendChild(sep);
       mk(tools, 'edit', 'modeEdit', 'Edit (Shift+1) — back to the 3D view, keeping the tool');
@@ -239,10 +243,13 @@ class App {
       case 'edit': this.setMode('orbit'); break; // the 3D view (keeps the tool)
       case 'measure': this.setTool('measure'); break;
       // switching walk ↔ fly keeps the walk-mode tool (select / measure)
-      case 'walk': if (this.mode.orbit) this.setTool(null); this.setMode('walk'); break;
-      case 'fly': if (this.mode.orbit) this.setTool(null); this.setMode('fly'); break;
+      // the paint tool carries over into walk / fly (spray while walking); other tools end
+      case 'walk': if (this.mode.orbit && this.tool !== 'paint') this.setTool(null); this.setMode('walk'); break;
+      case 'fly': if (this.mode.orbit && this.tool !== 'paint') this.setTool(null); this.setMode('fly'); break;
       case 'walkPick': this.setTool(null); break;
       case 'walkMeasure': this.setTool(this.tool === 'measure' ? null : 'measure'); break;
+      case 'paint': this.setTool('paint'); break;
+      case 'walkPaint': this.setTool(this.tool === 'paint' ? null : 'paint'); break;
       case 'zoomIn': this.zoom(1); break;
       case 'zoomOut': this.zoom(-1); break;
       case 'resetView': this.resetView(); break;
@@ -445,7 +452,7 @@ class App {
     };
     const sync = () => {
       const on = body.classList.contains('sheets');
-      const mb = $('#measure-box'), ws = $('#touch-ui .walk-sheet');
+      const mb = [...document.querySelectorAll('.tool-box')].find((x) => !x.hidden) || $('#measure-box'), ws = $('#touch-ui .walk-sheet');
       const walking = on && body.classList.contains('walking');
       const panel = on && (!$('#left-panel').hidden || !$('#right-panel').hidden);
       const walkH = walking ? ws.offsetHeight : 0;
@@ -465,8 +472,8 @@ class App {
     };
     this.syncSheets = sync;
     const ro = new ResizeObserver(sync);
-    ro.observe($('#measure-box')); ro.observe($('#touch-ui .walk-sheet'));
-    new MutationObserver(sync).observe($('#measure-box'), { attributes: true, attributeFilter: ['hidden'] });
+    for (const b of document.querySelectorAll('.tool-box')) { ro.observe(b); new MutationObserver(sync).observe(b, { attributes: true, attributeFilter: ['hidden'] }); }
+    ro.observe($('#touch-ui .walk-sheet'));
     new MutationObserver(sync).observe(body, { attributes: true, attributeFilter: ['class'] });
     for (const id of ['#left-panel', '#right-panel']) new MutationObserver(sync).observe($(id), { attributes: true, attributeFilter: ['hidden'] });
     window.addEventListener('resize', check);
@@ -841,12 +848,13 @@ class App {
     // portrait phones: the walk sheet takes the bottom, so a panel sheet closes when walking starts
     if (walking && (this.sheets || document.body.classList.contains('land')) && (this.leftOpen || this.rightOpen)) queueMicrotask(() => { this.setLeft(false, false); this.setRight(false, null, false); });
     // two groups: the tool (select / measure) and the mode (edit = the 3D view / walk / fly)
-    const toolId = this.tool === 'measure' ? 'measure' : 'pick';
+    const toolId = this.tool === 'measure' || this.tool === 'paint' ? this.tool : 'pick';
     const modeId = this.mode.orbit ? 'edit' : this.mode.fly ? 'fly' : 'walk';
     for (const b of document.querySelectorAll('#toolbar .icon-btn, #walkbar .icon-btn, #map-ctrls .icon-btn, .side-toggle .icon-btn')) {
       const id = b.dataset.id;
       let on = false;
-      if (id === 'pick' || id === 'measure') on = id === toolId;
+      if (id === 'pick' || id === 'measure' || id === 'paint') on = id === toolId;
+      if (id === 'walkPaint') on = this.tool === 'paint';
       if (id === 'edit' || id === 'walk' || id === 'fly') on = id === modeId;
       if (id === 'walkPick') on = !this.tool;
       if (id === 'walkMeasure') on = this.tool === 'measure';
@@ -928,6 +936,7 @@ class App {
     const bc = document.body.classList;
     bc.toggle('orbit-view', !!this.mode.orbit);
     bc.toggle('tool-measure', this.tool === 'measure');
+    if (this.painter?.active) this.painter.updateRing();
     bc.toggle('pegman-armed', !!this.pegman?.armed);
     $('#mode-chip').hidden = !this.mode.noclip || this.mode.orbit;
     const sc = $('#speed-chip');
@@ -1090,7 +1099,7 @@ class App {
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
       <div class="section-title">Phone & tablet</div>
-      <p>Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
+      <p>Paint (B): spray colour onto the texture — drag on the model; Pick / Alt+click takes a colour; works while walking too (hold the mouse button to spray at the crosshair). Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
@@ -2053,6 +2062,7 @@ class App {
   undoDelete() {
     const batch = this.undoStack?.pop();
     if (!batch) { this.toast('Nothing to undo', '', 1000); return; }
+    if (typeof batch.undo === 'function') { batch.undo(); return; } // e.g. a paint stroke
     for (const { o, parent, index, e } of [...batch].reverse()) {
       parent.add(o);
       parent.children.splice(parent.children.indexOf(o), 1);
@@ -2215,6 +2225,7 @@ class App {
     this.tool = t;
     this.input.toolActive = !!t;
     this.measure.setActive(t === 'measure');
+    this.painter.setActive(t === 'paint');
     this.updateHud();
     this.updateToolbarState();
   }
@@ -2274,6 +2285,7 @@ class App {
         }
         case 'speedUp': this.changeSpeed(1); break;
         case 'speedDown': this.changeSpeed(-1); break;
+        case 'paintTool': this.setTool(this.tool === 'paint' ? null : 'paint'); break;
         case 'selectTool': this.setTool(null); if (!this.mode.orbit) this.toast('Select: click an object', '', 1200); break;
         // Backspace: undo the last measure point / line; otherwise go up a level in the isolated tree
         case 'backspace':
@@ -2377,6 +2389,7 @@ class App {
     inp.addEventListener('click', (e) => {
       const info = e.detail;
       if (this.spacePan) return; // Space held: the click belongs to panning, not selecting
+      if (this.tool === 'paint') return; // the paint tool handles its own presses (src/paint.js)
       if (performance.now() - (this._longPressAt || 0) < 800) return; // the end of a long press (fit to view)
       if (this.pegman.armed) { this.pegman.dropAt(info.center ? null : info); return; }
       if (this.matPick) { // Pick material: take it from the object under the click (any depth)
