@@ -678,3 +678,4 @@ body.mat-pick #viewport canvas { cursor: crosshair !important; }
 
 /* Disabled buttons: dimmed, no hover / press feedback */
 .btn:disabled, .btn[disabled] { opacity: 0.45; cursor: default; pointer-events: none; }
+.btn kbd { margin-left: 4px; font-size: 11px; color: var(--text-dim); }

@@ -929,6 +929,7 @@ class App {
         <tr><td>${k('Alt')}+${k('L')}</td><td>Collapse the selected folder (nothing selected or not open: collapse all layers)</td></tr>
         <tr><td>${k('Alt')}+${k('Shift')}+${k('L')}</td><td>Expand all layers</td></tr>
         <tr><td>${k('Shift')}+${k('A')}</td><td>Isolate the selection (again: show everything)</td></tr>
+        <tr><td>${k('I')}</td><td>Pick material: then click an object, the selection gets its material (Esc cancels)</td></tr>
         <tr><td>${k('§')} · ${k('Shift')}+${k('§')}</td><td>Next · previous view: front, top, left, right, back, then back to your own angled view</td></tr>
         <tr><td>${k('⌘')}+${k('F')}</td><td>Search layers (Esc closes the search)</td></tr>
         <tr><td>${k('⌘')}+${k('Shift')}+${k('H')}</td><td>Hide / show the selected object</td></tr>
@@ -1147,7 +1148,7 @@ class App {
           <button class="btn small" data-s="isolate" title="Show only the selection (Shift+A)">Isolate</button>
           <button class="btn small" data-s="showall" title="Show every layer">Show all</button>
         </div>
-        ${meshes ? `<button class="btn small${this.matPick ? ' active' : ''}" data-s="pickMat" title="Pick a material in the view: click this, then click any object — the selection gets its material (Esc cancels)">${icon('eyedropper')}Pick material…</button>` : ''}
+        ${meshes ? `<button class="btn small${this.matPick ? ' active' : ''}" data-s="pickMat" title="Pick a material in the view (I): click this, then click any object — the selection gets its material (Esc cancels)">${icon('eyedropper')}Pick material… <kbd>I</kbd></button>` : ''}
         ${meshes ? (() => { const changed = this.materialChanged(sel); return `<button class="btn small" data-s="resetMat" ${changed ? '' : 'disabled'} title="${changed ? 'Back to the material from the file (also for everything inside the selection)' : 'Already the material from the file'}">Reset material</button>`; })() : ''}
         ${meshes ? `<button class="btn small" data-s="sameMat" title="Select every object that uses the same material as the selection (same material, or same material name)">Select same material</button>` : ''}
         ${meas.length ? `<button class="btn small danger" data-s="delete" title="Delete ${meas.length > 1 ? 'the selected measurements' : 'this measurement'} (Delete)">Delete</button>` : ''}
@@ -1890,6 +1891,15 @@ class App {
           break;
         case 'deleteKey': this.deleteSelected(); break;
         case 'findLayer': this.setLeft(true, 'layers'); this.tree.openSearch(true); break;
+        case 'pickMaterial': { // I: pick a material in the view for the selection (again: cancel)
+          const sel = this.tree.selection.length ? this.tree.selection : [this.tree.selected].filter(Boolean);
+          let meshes = false;
+          for (const o of sel) o.traverse((x) => { if (x.isMesh && !x.userData.lookPart) meshes = true; });
+          if (this.matPick) this.setMatPick(false);
+          else if (meshes) this.setMatPick(true);
+          else this.toast('Select the objects to change first, then press I to pick a material', '', 2000);
+          break;
+        }
         case 'viewNext': this.cycleView(1); break;
         case 'viewPrev': this.cycleView(-1); break;
         case 'selectAllLayers':
