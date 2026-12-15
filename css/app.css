@@ -324,7 +324,7 @@ input[type="number"] { width: 96px; }
 .tree-iso .icon-btn { width: 24px; height: 24px; border-radius: 4px; color: var(--text-dim); flex: none; }
 .tree-iso .icon-btn:hover { color: var(--text); background: var(--surface-active); }
 .tree-iso .icon-btn svg { width: 16px; height: 16px; }
-.tnode { display: flex; align-items: center; gap: var(--tree-indent, 8px); /* same as the level indent (Settings → Layers) */ height: 32px; padding-right: 8px; border-radius: var(--radius); cursor: pointer; white-space: nowrap; }
+.tnode { display: flex; align-items: center; gap: var(--tree-gap, 8px); /* Settings → Layers → Gap */ height: 32px; padding-right: 8px; border-radius: var(--radius); cursor: pointer; white-space: nowrap; }
 .tnode:hover { background: var(--surface-hover); }
 .tnode:active { background: var(--surface-active); }
 .tnode.selected { background: var(--accent-soft); }

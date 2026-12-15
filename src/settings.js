@@ -33,7 +33,8 @@ export const DEFAULTS = {
   leftPanel: true,
   rightPanel: true,
   bgColor: '',
-  treeIndent: 8,         // px: Layers indent per level, also the gap between chevron, icon and name
+  treeIndent: 8,         // px: Layers indent per level
+  treeGap: 8,            // px: Layers gap between chevron, icon and name
   panelDim: true,        // side panels see-through and slowly fading while not in use
   panelIdle: 75,         // % opacity right after leaving a panel
   panelMin: 10,          // % opacity the fade stops at
