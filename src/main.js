@@ -1375,6 +1375,29 @@ class App {
     console.info(`3Dwalk: collider ${this.collider?.userData.triangles || 0} tris in ${(performance.now() - t0).toFixed(0)} ms`);
   }
 
+  /**
+   * Outline what a click would select: in the 3D view the object under the mouse (group level, or the deepest
+   * with Cmd/Ctrl held); while walking the object under the crosshair. Layers hover wins while over the list.
+   */
+  updateViewHover() {
+    const tree = this.tree;
+    if (!tree || tree.hoverRow) return;
+    let target = null;
+    if (this.models.entries.length && !this.tool && !this.pegman?.armed) {
+      const walking = !this.mode.orbit;
+      const pos = walking ? (this.input.locked || isTouch ? null : undefined) : this._mouse || undefined;
+      if (pos !== undefined && !this.spacePan) {
+        const hit = this.pick(pos);
+        if (hit?.object) {
+          const k = this.input.keys;
+          const deep = !walking && (k.has('MetaLeft') || k.has('MetaRight') || k.has('ControlLeft') || k.has('ControlRight'));
+          target = deep ? hit.object : tree.pickTarget(hit.object);
+        }
+      }
+    }
+    if (target || this._viewHover) { tree.setHover(target); this._viewHover = !!target; }
+  }
+
   /** Isolated: the grid moves under the isolated layer(s), centred, at their bottom. Otherwise back to the origin. */
   onIsolationChanged() {
     const iso = this.tree?.isolated;
@@ -1607,6 +1630,10 @@ class App {
     });
     inp.addEventListener('spacePan', (e) => this.setSpacePan(e.detail && this.mode.orbit));
     // Drag cursors in the 3D view: hand while panning (Space or right drag), rotate while orbiting, zoom on middle drag
+    // remember where the mouse is over the view (for the hover outline); forget it while dragging or outside
+    const cv = this.viewer.renderer.domElement;
+    cv.addEventListener('pointermove', (e) => { this._mouse = e.pointerType === 'mouse' && !e.buttons ? { x: e.clientX, y: e.clientY } : null; });
+    cv.addEventListener('pointerleave', () => { this._mouse = null; });
     this.viewer.renderer.domElement.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse' || !this.mode.orbit || this.tool) return;
       const pan = this.spacePan || e.button === 2 || (e.button === 0 && (e.shiftKey || e.ctrlKey || e.metaKey));
@@ -1708,6 +1735,9 @@ class App {
     this.models.update(dt);
     if (settings.showFps) $('#fps').textContent = `${this.viewer.fps} fps`;
     this.measure.update();
+    // hover outline in the view: under the mouse (3D view) or under the crosshair (walking), 10× a second
+    this._hoverT = (this._hoverT || 0) + dt;
+    if (this._hoverT > 0.1) { this._hoverT = 0; this.updateViewHover(); }
     const cam = this.viewer.camera;
     const fa = this.fovAnim;
     if (fa) {
