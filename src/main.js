@@ -107,8 +107,8 @@ class App {
       if (id === 'sep') { if (tb.lastChild?.classList.contains('sep')) continue; const s = document.createElement('div'); s.className = 'sep'; tb.appendChild(s); continue; }
       mk(tb, id, ic, title);
     }
-    // Walk bar: shown instead of the bottom bar while walking or flying — three small boards:
-    // [× Exit]  [walk | fly]  [select | measure]
+    // Walk bar: shown instead of the bottom bar while walking or flying — two small boards:
+    // [× Exit]  [select · measure | edit · walk · fly]
     const wb = $('#walkbar');
     const board = (label) => { const d = document.createElement('div'); d.className = 'mini-bar'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', label); wb.appendChild(d); return d; };
     const exit = document.createElement('button');
@@ -117,14 +117,16 @@ class App {
     exit.innerHTML = `${icon('close')}<span>Exit WASD mode</span><kbd>Esc</kbd>`;
     exit.onclick = (e) => { e.stopPropagation(); this.setTool(null); this.setMode('orbit'); };
     board('Exit').appendChild(exit);
-    if (!isTouch) { // phones walk only, so no switch there
-      const move = board('Move');
-      mk(move, 'walk', 'walk', 'Walk — WASD (Shift+2)');
-      mk(move, 'fly', 'fly', 'Fly (Shift+3, F) · hold Shift to go through walls');
-    }
+    // same layout as the bottom bar: tools (select · measure) | modes (edit · walk · fly)
     const tools = board('Tools');
     mk(tools, 'walkPick', 'pick', 'Select (V) — click an object to select it and leave walk mode');
     mk(tools, 'walkMeasure', 'measure', 'Measure (M) — click to place points; every two make a dimension line');
+    if (!isTouch) { // phones walk only, so no mode switch there
+      const sep = document.createElement('div'); sep.className = 'sep'; tools.appendChild(sep);
+      mk(tools, 'edit', 'edit', 'Edit (Shift+1) — back to the 3D view, keeping the tool');
+      mk(tools, 'walk', 'walk', 'Walk — WASD (Shift+2)');
+      mk(tools, 'fly', 'fly', 'Fly (Shift+3, F) · hold Shift to go through walls');
+    }
     // Panel toggles: floating next to each panel (bottom corners of the view; top corners on touch)
     for (const [id, ic, title, side] of [['panelL', 'panelLeft', 'Show / hide the layers panel (T)', 'left'], ['panelR', 'panelRight', 'Show / hide the properties panel (P)', 'right']]) {
       const w = document.createElement('div');
