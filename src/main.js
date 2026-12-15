@@ -1115,6 +1115,7 @@ class App {
           <button class="btn small" data-s="showall" title="Show every layer">Show all</button>
         </div>
         ${meshes ? `<button class="btn small${this.matPick ? ' active' : ''}" data-s="pickMat" title="Pick a material in the view: click this, then click any object — the selection gets its material (Esc cancels)">${icon('eyedropper')}Pick material…</button>` : ''}
+        ${meshes ? (() => { const changed = this.materialChanged(sel); return `<button class="btn small" data-s="resetMat" ${changed ? '' : 'disabled'} title="${changed ? 'Back to the material from the file (also for everything inside the selection)' : 'Already the material from the file'}">Reset material</button>`; })() : ''}
         ${meshes ? `<button class="btn small" data-s="sameMat" title="Select every object that uses the same material as the selection (same material, or same material name)">Select same material</button>` : ''}
         ${meas.length ? `<button class="btn small danger" data-s="delete" title="Delete ${meas.length > 1 ? 'the selected measurements' : 'this measurement'} (Delete)">Delete</button>` : ''}
       </div>`;
@@ -1127,7 +1128,35 @@ class App {
     el.querySelector('[data-s="isolate"]').onclick = () => this.tree.isolate(sel);
     el.querySelector('[data-s="showall"]').onclick = () => this.tree.showAll();
     el.querySelector('[data-s="sameMat"]')?.addEventListener('click', () => this.selectSameMaterial(sel));
+    el.querySelector('[data-s="resetMat"]')?.addEventListener('click', () => this.resetMaterial(sel));
     el.querySelector('[data-s="pickMat"]')?.addEventListener('click', () => this.setMatPick(!this.matPick));
+  }
+
+  /** Does anything in the selection show another material than the file's (a look on it, inside it or above it)? */
+  materialChanged(sel) {
+    for (const o of sel) {
+      if (effectiveLook(o).mode !== 'original') return true;
+      let found = false;
+      o.traverse((x) => { if (!found && x.userData.look && x.userData.look.mode !== 'original') found = true; });
+      if (found) return true;
+    }
+    return false;
+  }
+
+  /** Actions → Reset material: the selection (and everything inside it) goes back to the material from the file. */
+  resetMaterial(sel) {
+    const entries = new Set();
+    for (const o of sel) {
+      o.traverse((x) => { if (x.userData.look && !x.userData.lookPart) delete x.userData.look; });
+      // a look set on a group above still reaches it: say "original" here explicitly
+      if (effectiveLook(o).mode !== 'original') o.userData.look = { mode: 'original' };
+      const e = this.models.entryOf(o);
+      if (e) entries.add(e);
+    }
+    for (const e of entries) applyLooks(e);
+    this.session.saveState();
+    this.toast(sel.length > 1 ? `Material reset on ${sel.length} layers` : 'Material reset', '', 1200);
+    this.renderSelection();
   }
 
   /** Actions → Pick material: the next click in the view takes the material of the object under it. */
