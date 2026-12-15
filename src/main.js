@@ -936,6 +936,31 @@ class App {
     n.addEventListener('change', () => { if (n.value === '' || +n.value < min) { n.value = r.value; } });
   }
 
+  /** A colour tile (button); clicking it opens the inline picker in the row below. */
+  colorTile(id, value, label) {
+    const open = this._openTile === id;
+    return `<button type="button" class="color-tile${open ? ' open' : ''}" id="${id}" style="--tile:${value}" aria-label="${label}" aria-expanded="${open}" title="${label} — click to edit"></button>`;
+  }
+
+  /**
+   * Wire a colour tile: click toggles its picker (one open at a time, kept open across re-renders).
+   * opts: { value, def, label, onInput(hex) } — the section re-renders when a pick is finished (Auto / text update).
+   */
+  bindColorTile(root, id, { value, def, label, onInput }) {
+    const tile = root.querySelector(`#${id}`), pop = root.querySelector(`.cp-pop[data-for="${id}"]`);
+    if (!tile || !pop) return;
+    const build = () => {
+      colorPicker(pop, { value, def, label, onInput: (hex) => { tile.style.setProperty('--tile', hex); onInput(hex); }, onChange: () => this.renderScene() });
+      pop.hidden = false;
+    };
+    if (this._openTile === id) build();
+    tile.onclick = () => {
+      if (this._openTile === id) { this._openTile = null; pop.hidden = true; tile.classList.remove('open'); tile.setAttribute('aria-expanded', 'false'); return; }
+      this._openTile = id;
+      this.renderScene(); // closes any other picker, opens this one
+    };
+  }
+
   /** Design tab, Scene section: background colour, ground grid, perspective (field of view). */
   renderScene() {
     const el = $('#design-scene');
@@ -945,13 +970,14 @@ class App {
     el.innerHTML = `<div class="divider"></div><div class="section-title">Scene</div>
       <div class="row"><label for="sc-bg">Background</label>
         <span class="bg-ctrl">${settings.bgColor ? '<button class="btn small" id="sc-bg-auto" title="Use the lighting preset colour">Auto</button>' : '<span class="muted">auto</span>'}
-        <input id="sc-bg" type="color" value="${bg}" data-default="${this.viewer.presetBg()}" aria-label="Background colour"></span></div>
+        ${this.colorTile('sc-bg', bg, 'Background colour')}</span></div>
+      <div class="cp-pop" data-for="sc-bg" hidden></div>
       <div class="row"><label for="sc-grid">Ground grid <kbd>${mod}'</kbd></label><input id="sc-grid" type="checkbox" data-default="${DEFAULTS.grid}" ${settings.grid ? 'checked' : ''}></div>
       <div class="row"><label for="sc-groundVisible" title="A solid plane at ground level under the model (visual only; walking on it is under Walk → Physics)">Ground plane</label><input id="sc-groundVisible" type="checkbox" data-skey="groundVisible" data-default="${DEFAULTS.groundVisible}" ${settings.groundVisible ? 'checked' : ''}></div>
       <div class="row"><label for="sc-fov" title="Field of view: low = flat, almost orthographic; high = strong perspective">Perspective</label>
         ${this.sliderField('sc-fov', { min: 10, max: 110, step: 1, value: settings.fov, def: DEFAULTS.fov, unit: '°' })}</div>`;
-    el.querySelector('#sc-bg').oninput = (e) => setSetting('bgColor', e.target.value === this.viewer.presetBg() ? '' : e.target.value);
-    el.querySelector('#sc-bg').onchange = () => this.renderScene();
+    this.bindColorTile(el, 'sc-bg', { value: bg, def: this.viewer.presetBg(), label: 'Background colour',
+      onInput: (hex) => setSetting('bgColor', hex === this.viewer.presetBg() ? '' : hex) });
     el.querySelector('#sc-bg-auto')?.addEventListener('click', () => { setSetting('bgColor', ''); this.renderScene(); });
     el.querySelector('#sc-grid').onchange = (e) => setSetting('grid', e.target.checked);
     el.querySelectorAll('[data-skey]').forEach((c) => { c.onchange = () => setSetting(c.dataset.skey, c.checked); });
@@ -975,7 +1001,8 @@ class App {
       <div class="row sub"><label for="fx-fogFar" title="Distance where everything is fully fogged, as a share of the scene size">End</label>${fx('fx-fogFar', 'fogFar', 20, 1000, 10, '%')}</div>
       <div class="row sub"><label for="fx-fogColor">Colour</label>
         <span class="bg-ctrl">${settings.fogColor ? '<button class="btn small" id="fx-fogColor-auto" title="Use the background colour">Auto</button>' : '<span class="muted">background</span>'}
-        <input id="fx-fogColor" type="color" value="${fogCol}" data-default="${bg}" aria-label="Fog colour"></span></div></div>` : ''}
+        ${this.colorTile('fx-fogColor', fogCol, 'Fog colour')}</span></div>
+      <div class="cp-pop" data-for="fx-fogColor" hidden></div></div>` : ''}
       <div class="row"><label for="fx-ao" title="Soft contact shadows in corners and creases (costs some frame rate)">Ambient occlusion</label><input id="fx-ao" type="checkbox" data-skey="ao" data-default="${DEFAULTS.ao}" ${settings.ao ? 'checked' : ''}></div>
       ${settings.ao ? `<div class="subgroup" aria-label="Ambient occlusion settings">
       <div class="row sub"><label for="fx-aoRadius" title="How far around a corner the shadow reaches (100 % = automatic, from the scene size)">Radius</label>${fx('fx-aoRadius', 'aoRadius', 10, 400, 5, '%')}</div>
@@ -988,8 +1015,8 @@ class App {
     if (settings.fog) {
       this.bindSliderField(el, 'fx-fogNear', (v) => setSetting('fogNear', THREE.MathUtils.clamp(v, 0, 1000)));
       this.bindSliderField(el, 'fx-fogFar', (v) => setSetting('fogFar', THREE.MathUtils.clamp(v, 1, 5000)));
-      el.querySelector('#fx-fogColor').oninput = (e) => setSetting('fogColor', e.target.value === bg ? '' : e.target.value);
-      el.querySelector('#fx-fogColor').onchange = () => this.renderScene();
+      this.bindColorTile(el, 'fx-fogColor', { value: fogCol, def: bg, label: 'Fog colour',
+        onInput: (hex) => setSetting('fogColor', hex === bg ? '' : hex) });
       el.querySelector('#fx-fogColor-auto')?.addEventListener('click', () => { setSetting('fogColor', ''); this.renderScene(); });
     }
     if (settings.ao) {
