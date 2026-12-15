@@ -445,9 +445,18 @@ body.touch #map-ctrls { top: calc(72px + var(--safe-top)); }
 #app.has-model #toasts { width: min(480px, calc(100% - 160px)); }
 body.touch .menu kbd { display: none; }
 
-/* Hold Space in the 3D view to pan (hand cursor, like Figma) */
-body.space-pan #viewport, body.space-pan #viewport canvas { cursor: grab; }
-body.space-pan.panning #viewport, body.space-pan.panning #viewport canvas { cursor: grabbing; }
+/* ---------- Cursors in the 3D view (!important: OrbitControls writes an inline cursor) ---------- */
+/* Select (3D view): arrow; dragging shows what the drag does */
+body.orbit-view #viewport canvas { cursor: default !important; }
+body.orbit-view.rotating #viewport canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23fff' stroke-width='4'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M17 3v4.5h-4.5'/%3E%3C/g%3E%3Cg stroke='%23000' stroke-width='1.8'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M17 3v4.5h-4.5'/%3E%3C/g%3E%3C/svg%3E") 12 12, move !important; }
+body.orbit-view.zooming #viewport canvas { cursor: ns-resize !important; }
+/* Pan: hand — open while Space is held, closed while dragging (Space or right drag), like Figma */
+body.space-pan #viewport, body.space-pan #viewport canvas { cursor: grab !important; }
+body.panning #viewport, body.panning #viewport canvas { cursor: grabbing !important; }
+/* Measure: precise crosshair */
+body.tool-measure #viewport canvas { cursor: crosshair !important; }
+/* Figure armed: the little figure, its feet on the spot where you will stand */
+body.pegman-armed #viewport canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='32' viewBox='0 0 24 32'%3E%3Cellipse cx='12' cy='30' rx='5' ry='1.6' fill='%23000' opacity='.35'/%3E%3Cg fill='%23ffbf47' stroke='%233a2a00' stroke-width='1'%3E%3Ccircle cx='12' cy='5' r='3.2'/%3E%3Cpath d='M7.8 10h8.4c1 0 1.7.8 1.5 1.8l-.8 6h-2l-.6 11.2h-4.6L9.1 17.8h-2l-.8-6c-.2-1 .5-1.8 1.5-1.8z'/%3E%3C/g%3E%3C/svg%3E") 12 30, copy !important; }
 .version { margin-top: 16px; font-size: 12px; }
 
 /* Layers: type icon before the name (file, group, mesh, points…) */

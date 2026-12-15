@@ -696,6 +696,11 @@ class App {
   doneLoading() { $('#loading').hidden = true; }
 
   updateHud() {
+    // cursor state for the 3D view (see the cursor rules in app.css)
+    const bc = document.body.classList;
+    bc.toggle('orbit-view', !!this.mode.orbit);
+    bc.toggle('tool-measure', this.tool === 'measure');
+    bc.toggle('pegman-armed', !!this.pegman?.armed);
     $('#mode-chip').hidden = !this.mode.noclip || this.mode.orbit;
     const sc = $('#speed-chip');
     sc.hidden = Math.abs(this.speedMult - 1) < 0.01;
@@ -1454,8 +1459,13 @@ class App {
       if (isTouch && !this.hintDismissed && this.models.entries.length) { this.hintDismissed = true; this.updateHud(); }
     });
     inp.addEventListener('spacePan', (e) => this.setSpacePan(e.detail && this.mode.orbit));
-    this.viewer.renderer.domElement.addEventListener('pointerdown', () => { if (this.spacePan) document.body.classList.add('panning'); });
-    window.addEventListener('pointerup', () => document.body.classList.remove('panning'));
+    // Drag cursors in the 3D view: hand while panning (Space or right drag), rotate while orbiting, zoom on middle drag
+    this.viewer.renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || !this.mode.orbit || this.tool) return;
+      const pan = this.spacePan || e.button === 2 || (e.button === 0 && (e.shiftKey || e.ctrlKey || e.metaKey));
+      document.body.classList.add(pan ? 'panning' : e.button === 1 ? 'zooming' : 'rotating');
+    });
+    window.addEventListener('pointerup', () => document.body.classList.remove('panning', 'rotating', 'zooming'));
     inp.addEventListener('click', (e) => {
       const info = e.detail;
       if (this.spacePan) return; // Space held: the click belongs to panning, not selecting
