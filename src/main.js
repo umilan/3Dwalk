@@ -1405,8 +1405,7 @@ class App {
       if (pos !== undefined && !this.spacePan) {
         const hit = this.pick(pos);
         if (hit?.object) {
-          const k = this.input.keys;
-          const deep = !walking && (k.has('MetaLeft') || k.has('MetaRight') || k.has('ControlLeft') || k.has('ControlRight'));
+          const deep = !walking && this._deep;
           target = deep ? hit.object : tree.pickTarget(hit.object);
         }
       }
@@ -1649,7 +1648,16 @@ class App {
     // Drag cursors in the 3D view: hand while panning (Space or right drag), rotate while orbiting, zoom on middle drag
     // remember where the mouse is over the view (for the hover outline); forget it while dragging or outside
     const cv = this.viewer.renderer.domElement;
-    cv.addEventListener('pointermove', (e) => { this._mouse = e.pointerType === 'mouse' && !e.buttons ? { x: e.clientX, y: e.clientY } : null; });
+    cv.addEventListener('pointermove', (e) => { this._mouse = e.pointerType === 'mouse' && !e.buttons ? { x: e.clientX, y: e.clientY } : null; this._deep = e.metaKey || e.ctrlKey; });
+    // ⌘/Ctrl held: the hover outline goes to the single object under the mouse (re-check at once on press / release)
+    const mod = (e) => {
+      if (!/^(Meta|Control|OS)/.test(e.key)) return;
+      const deep = e.metaKey || e.ctrlKey;
+      if (deep !== this._deep) { this._deep = deep; this.updateViewHover(); }
+    };
+    window.addEventListener('keydown', mod);
+    window.addEventListener('keyup', mod);
+    window.addEventListener('blur', () => { this._deep = false; });
     cv.addEventListener('pointerleave', () => { this._mouse = null; });
     this.viewer.renderer.domElement.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse' || !this.mode.orbit || this.tool) return;
