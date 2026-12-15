@@ -53,7 +53,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | panel icons (bottom corners of the view, next to each panel) | show / hide the layers panel (left) and the properties panel (right) |
 | figure icon (top right) | drag onto the model to walk from that spot (or click it, then click the model) |
 | home / + / − / fit (top right) | reset view to everything visible · smooth zoom in / out (field of view while walking) · fit the selection, or everything (A) |
-| bottom bar | tool: select · measure | mode: edit (the 3D view) · walk · fly | ⋯ menu for the panels |
+| bottom bar | tools: select, measure — then modes: edit (the 3D view), walk, fly — then ⋯ menu for the panels |
 | walk bar (while walking/flying) | × Exit · walk / fly · select (V: click an object to select it and leave walk mode) / measure (M) |
 | R | back to start point |
 | T | left panel: open button + file name on top, then Layers (object tree) |
