@@ -1,7 +1,9 @@
 // Paint tool: spray a colour onto a model's texture, in the 3D view and while walking / flying.
-// The brush is sized on screen (px) and converted to texels with the local texel density of the face under it,
-// so it feels the same near and far. Dabs are soft discs (radial gradient) drawn into a canvas copy of the texture;
-// holding still keeps spraying (airbrush). Undo restores the 256 px tiles a stroke touched.
+// The brush is sized on screen (px) and becomes a sphere in the scene at the depth of the surface under it, so it
+// feels the same near and far. A dab paints the triangles inside that sphere: each one is rasterised in texture
+// space and every texel gets the colour by its 3D distance from the brush centre. So a stroke stays where it is in
+// the scene even when the texture is an atlas of scattered pieces (scans), and it crosses texture seams and
+// neighbouring meshes. Holding still keeps spraying (airbrush). Undo restores the 256 px tiles a stroke touched.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { settings, setSetting } from './settings.js';
@@ -116,7 +118,7 @@ export class Painter {
       e.preventDefault(); e.stopImmediatePropagation();
       if (this.picking || e.altKey) { this.pickColor(hit); return; }
       if (!locked) { try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ } }
-      this.stroke = { id: e.pointerId, pos, tiles: new Map(), last: pos, lastDab: 0, locked };
+      this.stroke = { id: e.pointerId, pos, tiles: new Map(), last: pos, lastDab: 0, locked, targets: new Map(), meshes: null };
       this.dab(hit);
       this.loop();
     }, true);
@@ -145,6 +147,7 @@ export class Painter {
   /** While the button is held: keep spraying where the brush rests (airbrush), and upload changed textures. */
   loop() {
     const tick = () => {
+      this.putTiles(this.stroke);
       this.flush();
       const s = this.stroke;
       if (!s) return;
@@ -159,6 +162,7 @@ export class Painter {
   endStroke() {
     const s = this.stroke;
     this.stroke = null;
+    this.putTiles(s);
     this.flush(true);
     if (!s || !s.tiles.size) return;
     this.remember(this.color);
@@ -188,7 +192,7 @@ export class Painter {
   }
 
   // ---------------------------------------------------------------- hit → texel
-  /** The texel under a screen point (null = the crosshair): { mesh, material, uv, px, py, tex, ctx, texR } or null. */
+  /** The texel under a screen point (null = the crosshair): { mesh, tex, ctx, px, py, texR, world, worldR, normal } or null. */
   hitTexel(pos) {
     const app = this.app;
     const hit = app.pick(pos);
@@ -222,7 +226,7 @@ export class Painter {
     // brush radius: screen px → world → texels (local texel density of this face)
     const world = h.point.clone().applyMatrix4(mesh.matrixWorld);
     const texR = this.brushTexels(mesh, geom, h.faceIndex, tex, W, H, world);
-    return { mesh, tex, ctx, px, py, texR, world };
+    return { mesh, tex, ctx, px, py, texR, world, worldR: this._worldR, normal: hit.normal };
   }
 
   materialIndex(geom, faceIndex) {
@@ -248,6 +252,7 @@ export class Painter {
     const n = world.clone().project(cam);
     const m = new THREE.Vector3(n.x + (2 * settings.paintSize) / el.clientWidth, n.y, n.z).unproject(cam);
     const worldR = m.distanceTo(world);
+    this._worldR = worldR;
     return Math.min(2048, Math.max(0.75, worldR * perMeter));
   }
 
@@ -317,43 +322,138 @@ export class Painter {
   }
 
   // ---------------------------------------------------------------- dab / pick
+  /** One dab: every texel of every triangle within the brush sphere, weighted by its 3D distance. */
   dab(h) {
     const s = this.stroke;
-    const { ctx, tex, px, py, texR } = h;
-    const W = ctx.canvas.width, H = ctx.canvas.height;
-    const offs = [[0, 0]];
-    // repeating textures: a dab over the edge continues on the other side
-    if (tex.wrapS !== THREE.ClampToEdgeWrapping) { if (px - texR < 0) offs.push([W, 0]); if (px + texR > W) offs.push([-W, 0]); }
-    if (tex.wrapT !== THREE.ClampToEdgeWrapping) { if (py - texR < 0) offs.push([0, H]); if (py + texR > H) offs.push([0, -H]); }
-    const soft = settings.paintSoft, col = new THREE.Color(this.color);
-    const rgb = `${Math.round(col.r * 255)},${Math.round(col.g * 255)},${Math.round(col.b * 255)}`;
-    for (const [ox, oy] of offs) {
-      const x = px + ox, y = py + oy;
-      if (s) this.saveTiles(s, tex, ctx, x - texR, y - texR, x + texR, y + texR);
-      const g = ctx.createRadialGradient(x, y, 0, x, y, texR);
-      g.addColorStop(0, `rgba(${rgb},1)`);
-      g.addColorStop(Math.max(0, Math.min(0.99, 1 - soft)), `rgba(${rgb},1)`);
-      g.addColorStop(1, `rgba(${rgb},0)`);
-      ctx.save();
-      ctx.globalAlpha = settings.paintStrength;
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(x, y, texR, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+    if (!s) return;
+    s.lastDab = performance.now();
+    const R = h.worldR, c = h.world;
+    if (!(R > 0)) return;
+    const col = new THREE.Color(this.color);
+    const cr = col.r * 255, cg = col.g * 255, cb = col.b * 255;
+    const strength = settings.paintStrength, inner = Math.max(0, Math.min(0.999, 1 - settings.paintSoft));
+    const nrm = h.normal ? h.normal.clone().normalize() : null;
+    const sphere = new THREE.Sphere(c, R);
+    const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), fn = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+    for (const mesh of this.meshesNear(s, sphere)) {
+      const geom = mesh.geometry, pos = geom.attributes.position, uvA = geom.attributes.uv;
+      if (!geom.userData.paintBvh) geom.userData.paintBvh = new MeshBVH(geom, { maxLeafSize: 16 });
+      const mw = mesh.matrixWorld;
+      const inv = mw.clone().invert();
+      const minScale = Math.min(...new THREE.Vector3().setFromMatrixScale(mw).toArray().map(Math.abs)) || 1;
+      const local = new THREE.Sphere(c.clone().applyMatrix4(inv), R / minScale);
+      const idx = geom.index;
+      const tris = [];
+      geom.userData.paintBvh.shapecast({
+        intersectsBounds: (box) => box.intersectsSphere(local),
+        intersectsTriangle: (tri, i) => { if (tri.intersectsSphere(local)) tris.push(i); return false; },
+      });
+      for (const f of tris) {
+        const ia = idx ? idx.getX(3 * f) : 3 * f, ib = idx ? idx.getX(3 * f + 1) : 3 * f + 1, ic = idx ? idx.getX(3 * f + 2) : 3 * f + 2;
+        va.fromBufferAttribute(pos, ia).applyMatrix4(mw); vb.fromBufferAttribute(pos, ib).applyMatrix4(mw); vc.fromBufferAttribute(pos, ic).applyMatrix4(mw);
+        // only the side facing the brush (not the back of a thin wall)
+        if (nrm) { fn.crossVectors(e1.subVectors(vb, va), e2.subVectors(vc, va)); if (fn.lengthSq() > 0 && fn.normalize().dot(nrm) < -0.2) continue; }
+        const target = this.target(s, mesh, this.materialIndex(geom, f));
+        if (!target) continue;
+        this.rasterTri(s, target, uvA, ia, ib, ic, va, vb, vc, c, R, inner, strength, cr, cg, cb);
+      }
     }
-    if (s) s.lastDab = performance.now();
-    this.dirty.add(tex);
   }
 
-  saveTiles(s, tex, ctx, x0, y0, x1, y1) {
-    const W = ctx.canvas.width, H = ctx.canvas.height;
-    const tx0 = Math.max(0, Math.floor(x0 / TILE)), ty0 = Math.max(0, Math.floor(y0 / TILE));
-    const tx1 = Math.min(Math.ceil(W / TILE) - 1, Math.floor(x1 / TILE)), ty1 = Math.min(Math.ceil(H / TILE) - 1, Math.floor(y1 / TILE));
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-      const key = `${tex.uuid}:${tx}:${ty}`;
-      if (s.tiles.has(key)) continue;
-      const x = tx * TILE, y = ty * TILE, w = Math.min(TILE, W - x), h = Math.min(TILE, H - y);
-      s.tiles.set(key, { tex, ctx, x, y, data: ctx.getImageData(x, y, w, h) });
+  /** Visible model meshes with texture coordinates whose bounds touch the sphere (the list is made once per stroke). */
+  meshesNear(s, sphere) {
+    if (!s.meshes) {
+      s.meshes = [];
+      for (const e of this.app.models.entries) e.inner.traverse((o) => {
+        if (!o.isMesh || o.isInstancedMesh || o.userData.lookPart || o.userData.measure || !o.geometry?.attributes?.uv) return;
+        for (let p = o; p; p = p.parent) if (!p.visible) return;
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        o.updateWorldMatrix(true, false);
+        s.meshes.push({ o, bs: o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld) });
+      });
     }
+    return s.meshes.filter((m) => m.bs.intersectsSphere(sphere)).map((m) => m.o);
+  }
+
+  /** The canvas texture of a mesh's material (cached per stroke). */
+  target(s, mesh, matIndex) {
+    const key = `${mesh.id}:${matIndex}`;
+    if (s.targets.has(key)) return s.targets.get(key);
+    const t = this.ensureCanvas(mesh, matIndex);
+    let out = null;
+    if (t) {
+      const tex = t.tex;
+      if (tex.matrixAutoUpdate) tex.updateMatrix();
+      out = { tex, ctx: t.ctx, W: t.ctx.canvas.width, H: t.ctx.canvas.height, m: tex.matrix.elements, clampS: tex.wrapS === THREE.ClampToEdgeWrapping, clampT: tex.wrapT === THREE.ClampToEdgeWrapping, flipY: tex.flipY };
+    }
+    s.targets.set(key, out);
+    return out;
+  }
+
+  /** Paint the texels of one triangle (plus a texel of bleed at its uv edges, so seams don't show). */
+  rasterTri(s, t, uvA, ia, ib, ic, A, B, C, c, R, inner, strength, cr, cg, cb) {
+    const { W, H, m } = t;
+    const tx = (i) => {
+      const u0 = uvA.getX(i), v0 = uvA.getY(i);
+      const u = m[0] * u0 + m[3] * v0 + m[6], v = m[1] * u0 + m[4] * v0 + m[7];
+      return [u * W, (t.flipY ? 1 - v : v) * H];
+    };
+    const [x0, y0] = tx(ia), [x1, y1] = tx(ib), [x2, y2] = tx(ic);
+    const area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+    if (!(Math.abs(area) > 1e-9) || !isFinite(area)) return;
+    const bx0 = Math.floor(Math.min(x0, x1, x2) - 1), bx1 = Math.ceil(Math.max(x0, x1, x2) + 1);
+    const by0 = Math.floor(Math.min(y0, y1, y2) - 1), by1 = Math.ceil(Math.max(y0, y1, y2) + 1);
+    if ((bx1 - bx0) * (by1 - by0) > 4096 * 4096) return; // a huge triangle in texture space: skip rather than stall
+    // edge lengths in texels: barycentric → distance from that edge, for the bleed
+    const l0 = Math.hypot(x2 - x1, y2 - y1), l1 = Math.hypot(x0 - x2, y0 - y2), l2 = Math.hypot(x1 - x0, y1 - y0);
+    const bleed = 1.0;
+    const R2 = R * R;
+    let tile = null;
+    for (let py = by0; py <= by1; py++) {
+      const cy = py + 0.5;
+      for (let px = bx0; px <= bx1; px++) {
+        const cx = px + 0.5;
+        const w0 = ((x1 - cx) * (y2 - cy) - (x2 - cx) * (y1 - cy)) / area;
+        const w1 = ((x2 - cx) * (y0 - cy) - (x0 - cx) * (y2 - cy)) / area;
+        const w2 = 1 - w0 - w1;
+        // inside, or within a texel of an edge
+        if (w0 * Math.abs(area) / (l0 || 1) < -bleed || w1 * Math.abs(area) / (l1 || 1) < -bleed || w2 * Math.abs(area) / (l2 || 1) < -bleed) continue;
+        const qx = w0 * A.x + w1 * B.x + w2 * C.x - c.x, qy = w0 * A.y + w1 * B.y + w2 * C.y - c.y, qz = w0 * A.z + w1 * B.z + w2 * C.z - c.z;
+        const d2 = qx * qx + qy * qy + qz * qz;
+        if (d2 >= R2) continue;
+        const d = Math.sqrt(d2) / R;
+        const a = strength * (d <= inner ? 1 : 1 - (d - inner) / (1 - inner));
+        if (a <= 0) continue;
+        // wrap into the texture
+        let X = px, Y = py;
+        if (X < 0 || X >= W) { if (t.clampS) continue; X = ((X % W) + W) % W; }
+        if (Y < 0 || Y >= H) { if (t.clampT) continue; Y = ((Y % H) + H) % H; }
+        if (!tile || X < tile.x || Y < tile.y || X >= tile.x + tile.w || Y >= tile.y + tile.h) tile = this.tile(s, t, X, Y);
+        const o = ((Y - tile.y) * tile.w + (X - tile.x)) * 4, D = tile.cur.data;
+        D[o] += (cr - D[o]) * a; D[o + 1] += (cg - D[o + 1]) * a; D[o + 2] += (cb - D[o + 2]) * a;
+        if (D[o + 3] < 255) D[o + 3] += (255 - D[o + 3]) * a;
+        tile.dirty = true;
+      }
+    }
+  }
+
+  /** The 256 px tile holding a texel: its pixels while painting, and a copy of how it was (for undo). */
+  tile(s, t, X, Y) {
+    const tx = Math.floor(X / TILE), ty = Math.floor(Y / TILE);
+    const key = `${t.tex.uuid}:${tx}:${ty}`;
+    let tl = s.tiles.get(key);
+    if (tl) return tl;
+    const x = tx * TILE, y = ty * TILE, w = Math.min(TILE, t.W - x), h = Math.min(TILE, t.H - y);
+    const cur = t.ctx.getImageData(x, y, w, h);
+    tl = { tex: t.tex, ctx: t.ctx, x, y, w, h, cur, data: new ImageData(new Uint8ClampedArray(cur.data), w, h), dirty: false };
+    s.tiles.set(key, tl);
+    return tl;
+  }
+
+  /** Painted tiles back into their canvases. */
+  putTiles(s) {
+    if (!s) return;
+    for (const tl of s.tiles.values()) if (tl.dirty) { tl.ctx.putImageData(tl.cur, tl.x, tl.y); tl.dirty = false; this.dirty.add(tl.tex); }
   }
 
   pickColor(h) {
