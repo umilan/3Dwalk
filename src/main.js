@@ -368,7 +368,7 @@ class App {
     const cam = this.viewer.camera.position;
     const probe = cam.clone();
     let y = this.player.probeFloor(settings.collisions ? this.collider : null, probe, 0, 1e5);
-    const gy = settings.groundPlane ? this.groundY : null;
+    const gy = this.walkGroundY();
     if (gy != null && (y == null || y < gy) && cam.y > gy) y = gy;
     if (y == null) return; // nothing below: just fall
     const feet = new THREE.Vector3(cam.x, y, cam.z);
@@ -1787,6 +1787,13 @@ class App {
     this.groundY = b.min.y;
   }
 
+  /** Height of the virtual ground to walk on: the model's bottom, or while isolated the grid under the layer. */
+  walkGroundY() {
+    if (!settings.groundPlane) return null;
+    const a = this.tree?.isolated?.length ? this.viewer.gridAnchor : null;
+    return a ? a.y : this.groundY ?? null;
+  }
+
   // ------------------------------------------------------------------ Movement & camera
   respawn(entry = null) {
     this.updateSceneExtents();
@@ -2355,7 +2362,7 @@ class App {
     if (isTouch && !this.hintDismissed && move.lengthSq() > 0) { this.hintDismissed = true; this.updateHud(); }
 
     const collider = settings.collisions ? this.collider : null;
-    const groundY = settings.groundPlane && this.groundY != null ? this.groundY : null;
+    const groundY = this.walkGroundY();
     // sub-step so fast movement doesn't tunnel through thin walls
     const steps = Math.min(12, Math.max(2, Math.ceil(move.length() / (this.player.radius * 0.5))));
     const sub = move.clone().divideScalar(steps);
