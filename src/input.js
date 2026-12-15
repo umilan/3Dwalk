@@ -64,6 +64,12 @@ export class Input extends EventTarget {
       }
       if (isTyping(e) || e.ctrlKey && e.code !== 'ControlLeft' || e.metaKey) return;
       const code = e.code;
+      // § (the key left of 1 on ISO keyboards): cycle the views front · top · left · right · back · your own; Shift+§ goes back
+      if (e.key === '§' || e.key === '±' || code === 'IntlBackslash') {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', e.shiftKey ? 'viewPrev' : 'viewNext');
+        return;
+      }
       // Shift+1 / 2 / 3: orbit (3D view) / walk / fly
       if (e.shiftKey && /^(Digit|Numpad)[123]$/.test(code)) {
         e.preventDefault();

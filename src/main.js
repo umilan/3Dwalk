@@ -50,6 +50,8 @@ class App {
     this.orbit = new OrbitControls(this.viewer.camera, this.viewer.renderer.domElement);
     this.orbit.enabled = false;
     this.orbit.enableDamping = true;
+    // turning the view by hand makes it your own view again (§ comes back to it after the preset views)
+    this.orbit.addEventListener('start', () => { if (!this.camAnim) this.viewIdx = -1; });
 
     this.tree = new TreePanel($('#layers'), this);
     this.measure = new MeasureTool(this);
@@ -892,6 +894,7 @@ class App {
         <tr><td>${k('Alt')}+${k('L')}</td><td>Collapse the selected folder (nothing selected or not open: collapse all layers)</td></tr>
         <tr><td>${k('Alt')}+${k('Shift')}+${k('L')}</td><td>Expand all layers</td></tr>
         <tr><td>${k('Shift')}+${k('A')}</td><td>Isolate the selection (again: show everything)</td></tr>
+        <tr><td>${k('§')} · ${k('Shift')}+${k('§')}</td><td>Next · previous view: front, top, left, right, back, then back to your own angled view</td></tr>
         <tr><td>${k('⌘')}+${k('F')}</td><td>Search layers (Esc closes the search)</td></tr>
         <tr><td>${k('⌘')}+${k('Shift')}+${k('H')}</td><td>Hide / show the selected object</td></tr>
         <tr><td>Click (walking)</td><td>Select object at crosshair</td></tr>
@@ -1452,6 +1455,35 @@ class App {
     this.updateHud();
   }
 
+  /**
+   * § / Shift+§: step through the standard views around the current centre, keeping the distance —
+   * front · top · left · right · back · and back to your own (angled) view, the one you had before the first press.
+   */
+  cycleView(step) {
+    const views = [
+      ['Front', new THREE.Vector3(0, 0, 1)], ['Top', new THREE.Vector3(0, 1, 0.0005)], ['Left', new THREE.Vector3(-1, 0, 0)],
+      ['Right', new THREE.Vector3(1, 0, 0)], ['Back', new THREE.Vector3(0, 0, -1)],
+    ];
+    if (!this.mode.orbit) this.setOrbit(true, false);
+    const cam = this.viewer.camera, target = (this.camAnim?.t1 || this.orbit.target).clone();
+    const pos = this.camAnim?.p1 || cam.position;
+    let idx = this.viewIdx ?? -1;
+    if (idx === -1) this.customView = { pos: pos.clone(), target }; // remember your own view
+    const n = views.length + 1; // the presets + your own
+    idx = ((idx + 1 + step) % n + n) % n - 1; // -1 = your own
+    this.viewIdx = idx;
+    if (idx === -1 && this.customView) {
+      this.animateCamera(this.customView.pos.clone(), this.customView.target.clone(), 0.45);
+      this.toast('Your view (angled)', '', 1200);
+    } else {
+      const dist = Math.max(pos.distanceTo(target), 0.01);
+      const [name, dir] = views[idx];
+      this.animateCamera(target.clone().addScaledVector(dir.clone().normalize(), dist), target, 0.45);
+      this.toast(`${name} view`, '', 1200);
+    }
+    this.updateHud();
+  }
+
   animateCamera(toPos, toTarget, duration = 0.35) {
     this.camAnim = {
       p0: this.viewer.camera.position.clone(), p1: toPos,
@@ -1716,6 +1748,8 @@ class App {
           break;
         case 'deleteKey': this.deleteSelected(); break;
         case 'findLayer': this.setLeft(true, 'layers'); this.tree.openSearch(true); break;
+        case 'viewNext': this.cycleView(1); break;
+        case 'viewPrev': this.cycleView(-1); break;
         case 'selectAllLayers':
           if (this.mode.orbit) { const n = this.tree.selectAllSiblings(); if (n) { this.setLeft(true, 'layers'); this.toast(`${n} layers selected`, '', 900); } }
           break;

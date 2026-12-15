@@ -78,6 +78,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | Alt+L · Alt+Shift+L | collapse the selected folder (otherwise all layers) · expand all layers |
 | Shift+A | isolate the selection (again: show everything) — the ground grid moves under it (centred, at its bottom), Layers shows only that branch, with a “..” row on top to go up one level (or Backspace) and × to leave |
 | double-click a layer row | group: open / close it · object: fit it in view |
+| § · Shift+§ | 3D view: step through the views front · top · left · right · back · and back to your own angled view (the one you had before the first press; turning the view by hand makes a new one). A toast names the view |
 | Cmd/Ctrl+F · magnifier in the Layers header | open the layer search and type; the number of matches shows under the field (Esc or × closes it and clears the search). The header also holds expand/collapse and the filter |
 | Cmd/Ctrl+A | select all layers on the level of the selection (nothing selected: the top level) |
 | Shift+click · ⌘/Ctrl+click | in Layers: select a range · add / remove one layer |
