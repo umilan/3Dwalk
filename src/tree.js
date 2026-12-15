@@ -21,7 +21,7 @@ function typeIcon(o, hasKids) {
 }
 
 // extra text after the name, only where it adds information
-const typeLabel = (o, app) => o.userData.measure ? formatLen(app.measure.lengthOf(o)) : o.isInstancedMesh ? `×${o.count}`
+const typeLabel = (o, app) => o.userData.measure ? formatLen(app.measure.lengthOf(o)).replace(/\s*[a-zµ]+$/i, '') /* number only; the unit is on the label in the view */ : o.isInstancedMesh ? `×${o.count}`
   : o.isPoints ? `${o.geometry.attributes.position.count.toLocaleString()} pts` : '';
 
 export class TreePanel {
