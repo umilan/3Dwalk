@@ -77,7 +77,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | Enter · Shift+Enter | select the first layer inside the selection · select its parent (like Figma) |
 | Tab · Shift+Tab | select the next · previous layer on the same level |
 | Alt+L · Alt+Shift+L | collapse the selected folder (otherwise all layers) · expand all layers |
-| Shift+A | isolate the selection (again: show everything) — the ground grid moves under it (centred, at its bottom, and turned with it when the object is rotated; § views then line up with that grid), Layers shows only that branch, with a “..” row on top to go up one level (or Backspace) and × to leave |
+| Shift+A | isolate the selection (again: show everything) — the ground grid moves under it (centred, at its bottom, and turned with it when the object is rotated; § views then line up with that grid). Without isolation the grid turns with the whole model when its walls are not along the world axes (Model section → **Align grid to model**, on by default), Layers shows only that branch, with a “..” row on top to go up one level (or Backspace) and × to leave |
 | double-click a layer row | group: open / close it · object: fit it in view |
 | I | pick material: click an object in the view and the selection gets its material (I again or Esc cancels) |
 | § · Shift+§ | 3D view: step through the views front · top · left · right · back · and back to your own angled view (the one you had before the first press; turning the view by hand makes a new one). A toast names the view |

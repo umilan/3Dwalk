@@ -109,8 +109,10 @@ class App {
       this.tree.render();
       this.tree.refreshHighlight();
       this.updateSceneExtents();
+      this.onIsolationChanged(); // the model's turn may have changed (loaded, removed, up axis)
     });
     onSettingChange((k) => {
+      if (k === 'gridAlignModel') this.onIsolationChanged();
       if (k === 'groundPlane' || k === 'collisions') this.updateHud();
       if (k === 'eyeHeight' || k === 'gravity') this.setPersonScale(this.personScale, true);
       if (k === 'fov') this.applyFov(settings.fov);
@@ -1423,6 +1425,25 @@ class App {
       f('goto').onclick = () => { this.respawn(e); };
       f('remove').onclick = () => { this.models.remove(e); this.updateHud(); };
     });
+    el.insertAdjacentHTML('beforeend', `<div class="row"><label for="m-gridAlign" title="Turn the ground grid (and the § views) to the model's walls when they are not along the world axes">Align grid to model</label><input id="m-gridAlign" type="checkbox" data-default="${DEFAULTS.gridAlignModel}" ${settings.gridAlignModel ? 'checked' : ''}></div>`);
+    el.querySelector('#m-gridAlign').onchange = (ev) => setSetting('gridAlignModel', ev.target.checked);
+  }
+
+  /** Turn of the whole model about the vertical (radians), from the oriented box of the biggest model; 0 if none. */
+  modelYaw() {
+    if (!settings.gridAlignModel) return 0;
+    const e = [...this.models.entries].sort((a, b) => b.rawSize.lengthSq() * this.models.scaleOf(b) ** 2 - a.rawSize.lengthSq() * this.models.scaleOf(a) ** 2)[0];
+    return e ? this.yawOf(orientedBox(e.inner)) : 0;
+  }
+
+  /** Angle about the vertical of an oriented box that stands upright (null when it is not turned or is tilted). */
+  yawOf(ob) {
+    if (!ob?.rotated) return null;
+    const k = ob.corners, edges = [k[1].clone().sub(k[0]), k[2].clone().sub(k[0]), k[4].clone().sub(k[0])];
+    const up = edges.findIndex((e) => e.lengthSq() > 1e-12 && Math.abs(e.y) / e.length() > 0.999);
+    if (up < 0) return null;
+    const e = edges.find((v, i) => i !== up && v.lengthSq() > 1e-12);
+    return e ? Math.atan2(-e.z, e.x) : null;
   }
 
   // ------------------------------------------------------------------ Loading
@@ -1621,7 +1642,7 @@ class App {
       const dist = Math.max(pos.distanceTo(target), 0.01);
       const [name, dir] = views[idx];
       // follow the ground grid: turned with an isolated rotated layer (otherwise yaw 0 = the world axes)
-      const yaw = this.viewer.gridAnchor?.yaw || 0;
+      const yaw = this.viewer.gridYaw || 0;
       const d = dir.clone().normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
       this.animateCamera(target.clone().addScaledVector(d, dist), target, 0.45);
       this.toast(`${name} view`, '', 1200);
@@ -1690,25 +1711,17 @@ class App {
   /** Isolated: the grid moves under the isolated layer(s), centred, at their bottom. Otherwise back to the origin. */
   onIsolationChanged() {
     const iso = this.tree?.isolated;
-    if (!iso?.length) { this.viewer.setGridAnchor(null); return; }
+    const base = () => this.viewer.setGridAnchor(null, this.modelYaw() || 0); // not isolated: origin, turned with the model
+    if (!iso?.length) { base(); return; }
     const box = new THREE.Box3();
     for (const o of iso) box.union(this.visibleBounds(o));
-    if (box.isEmpty()) { this.viewer.setGridAnchor(null); return; }
+    if (box.isEmpty()) { base(); return; }
     const c = box.getCenter(new THREE.Vector3());
     const anchor = { x: c.x, y: box.min.y, z: c.z, yaw: 0 };
     // one layer turned about the vertical: the grid turns with it (its oriented box gives the angle)
     const ob = iso.length === 1 ? orientedBox(iso[0]) : null;
-    if (ob?.rotated) {
-      const k = ob.corners, edges = [k[1].clone().sub(k[0]), k[2].clone().sub(k[0]), k[4].clone().sub(k[0])];
-      const up = edges.findIndex((e) => e.lengthSq() > 1e-12 && Math.abs(e.y) / e.length() > 0.999);
-      if (up >= 0) {
-        const e = edges.find((v, i) => i !== up && v.lengthSq() > 1e-12);
-        if (e) {
-          anchor.yaw = Math.atan2(-e.z, e.x);
-          anchor.x = ob.center.x; anchor.z = ob.center.z;
-        }
-      }
-    }
+    const yaw = this.yawOf(ob);
+    if (yaw !== null) { anchor.yaw = yaw; anchor.x = ob.center.x; anchor.z = ob.center.z; }
     this.viewer.setGridAnchor(anchor);
   }
 

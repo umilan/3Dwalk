@@ -229,8 +229,9 @@ export class Viewer {
    * Where the grid sits: normally centred on the origin at ground height; while a layer is isolated,
    * centred under it and at its bottom (anchor = {x, y, z, yaw}, or null for the normal place).
    */
-  setGridAnchor(anchor) {
+  setGridAnchor(anchor, baseYaw = 0) {
     this.gridAnchor = anchor;
+    this.gridBaseYaw = baseYaw; // the whole model's turn, used while nothing is isolated
     this.placeGrid();
   }
 
@@ -241,7 +242,7 @@ export class Viewer {
     this.grid.position.set(x, y + 0.001, z);
     this.axes.position.set(x, y + 0.002, z);
     this.ground.position.set(x, y, z);
-    const yaw = a?.yaw || 0; // isolated layer turned about the vertical: the grid follows it
+    const yaw = this.gridYaw = a ? a.yaw || 0 : this.gridBaseYaw || 0; // turned with the isolated layer / the model
     this.grid.rotation.y = this.axes.rotation.y = this.ground.rotation.y = yaw;
   }
 

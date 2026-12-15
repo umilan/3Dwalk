@@ -25,7 +25,8 @@ export const DEFAULTS = {
   groundOpacity: 100,    // %
   groundSize: 4,         // × the scene size
   groundDoubleSide: false, // also visible from below
-  groundLit: true,       // shaded by the lights (off: flat colour)
+  groundLit: true,
+  gridAlignModel: true,  // the ground grid turns with the model when its walls are not along the world axes       // shaded by the lights (off: flat colour)
   fog: false,
   fogNear: 80,           // %: fog starts at this share of the scene size
   fogFar: 400,           // %: fully fogged at this share of the scene size
