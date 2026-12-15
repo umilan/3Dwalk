@@ -179,13 +179,13 @@ button { font: inherit; color: inherit; }
 }
 /* Idle panels fade as a whole (text included): --panel-alpha starts at 0.75 and drops 1 % a second to 0.1
    (set from JS). The blur stays on all the time so nothing snaps; only background and opacity animate.
-   Hovering / focusing either panel (or resizing) brings both back to solid quickly. */
+   Hovering / focusing either panel (or resizing) brings both back to 90 % quickly. */
 .side { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 body:not(.panels-active):not(.resizing) .side {
   background: rgb(27 31 38 / 0.6);
   opacity: var(--panel-alpha, 0.75);
 }
-body.panels-active .side, body.resizing .side { transition: background-color .15s ease, opacity .15s ease; }
+body.panels-active .side, body.resizing .side { opacity: 0.9; transition: background-color .15s ease, opacity .15s ease; }
 .side { position: relative; }
 .side.left { width: var(--left-w, 256px); border-right: var(--border); padding-left: var(--safe-left); }
 .side.right { width: var(--right-w, 296px); border-left: var(--border); padding-right: var(--safe-right); }
