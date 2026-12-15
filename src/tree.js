@@ -42,15 +42,17 @@ export class TreePanel {
       <div class="tree-iso" hidden></div>
       <div class="tree" role="tree"></div>`;
     this.list = el.querySelector('.tree');
-    // All / Added: everything, or only what you added (measurements) inside their folders
-    this.view = settings.layersView === 'added' ? 'added' : 'all';
+    // Filter (funnel button → multi-select menu): All, or only measurements / cameras / lights, inside their folders
+    if (settings.layersView !== undefined) { // older versions: All / Added tabs (Added = measurements only)
+      if (settings.layersView === 'added') setSetting('layersFilter', 'measure');
+      setSetting('layersView', undefined);
+    }
+    this.filter = parseFilter(settings.layersFilter);
     const head = el.closest('aside')?.querySelector('.side-subhead');
     if (head) {
-      head.innerHTML = `<span>Layers</span><div class="layer-tabs" role="tablist" aria-label="Layers view">
-        <button role="tab" data-view="all" title="Every layer of the model">All</button>
-        <button role="tab" data-view="added" title="Only what you added (measurements), inside their folders">Added<span class="tab-count"></span></button></div>`;
-      this.tabs = head.querySelector('.layer-tabs');
-      this.tabs.onclick = (ev) => { const b = ev.target.closest('[data-view]'); if (b) this.setView(b.dataset.view); };
+      head.innerHTML = `<span>Layers</span><button class="icon-btn sm layer-filter-btn" aria-haspopup="true" aria-expanded="false" title="Filter layers…">${icon('filter')}<span class="filter-count"></span></button>`;
+      this.filterBtn = head.querySelector('.layer-filter-btn');
+      this.filterBtn.onclick = (ev) => { ev.stopPropagation(); this.showFilterMenu(!this.filterMenu); };
     }
     this.search = el.querySelector('input');
     // Isolated (Shift+A): the tree shows only the isolated layers, with a ".." row on top to go up a level
@@ -177,11 +179,11 @@ export class TreePanel {
     if (!entries.length) { this.isolated = null; this.renderIsoBar(null); this.list.innerHTML = '<div class="empty">No model loaded.</div>'; return; }
     this.autoExpanded ||= new WeakSet();
     for (const e of entries) if (!this.autoExpanded.has(e)) { this.autoExpanded.add(e); this.autoExpand(e); }
-    const keep = this.view === 'added' ? this.addedSet() : null;
+    const keep = this.filter ? this.addedSet() : null;
     this.updateTabs();
     if (keep && !keep.size) {
       this.renderIsoBar(this.isoRoots());
-      this.list.innerHTML = '<div class="empty">Nothing added yet. Measurements you make with the measure tool (M) are listed here.</div>';
+      this.list.innerHTML = `<div class="empty">No ${[...this.filter].map((k) => KINDS[k].plural).join(', ')} in this model.${this.filter.has('measure') ? ' Measurements you make with the measure tool (M) are listed here.' : ''}</div>`;
       return;
     }
     if (this.query) {
@@ -241,7 +243,7 @@ export class TreePanel {
     const t = typeLabel(o, this.app);
     const [ti, tt] = typeIcon(o, kids.length > 0);
     const tico = `<span class="ticon ${ti}" title="${tt}">${icon(ti)}</span>`;
-    return `<div class="${cls.join(' ')}" data-id="${o.id}" data-depth="${depth}" style="padding-left:calc(${depth} * var(--tree-indent, 8px))" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${this.view === 'added' ? this.measureCount(o) : kids.length}</span>` : ''}${eye}</div>`;
+    return `<div class="${cls.join(' ')}" data-id="${o.id}" data-depth="${depth}" style="padding-left:calc(${depth} * var(--tree-indent, 8px))" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${this.filter ? this.measureCount(o) : kids.length}</span>` : ''}${eye}</div>`;
   }
 
   setVisible(o, v) {
@@ -310,28 +312,42 @@ export class TreePanel {
     }
   }
 
-  /** Measurements and every layer above them (what the Added view lists). */
+  /** Layers that match the filter (measurements, cameras, lights). */
+  matching(kinds = this.filter) {
+    const out = [];
+    if (!kinds) return out;
+    for (const e of this.app.models.entries) e.inner.traverse((o) => {
+      if (o.userData.measurePart || o.userData.lookPart) return;
+      for (const k of kinds) if (KINDS[k].test(o)) { out.push(o); break; }
+    });
+    return out;
+  }
+
+  /** Matching layers and every layer above them (what a filtered list shows). */
   addedSet() {
     const set = new Set();
-    for (const m of this.app.measure.items) for (let o = m; o; o = o.parent) { if (set.has(o)) break; set.add(o); }
+    for (const m of this.matching()) for (let o = m; o; o = o.parent) { if (set.has(o)) break; set.add(o); }
     return set;
   }
 
-  /** Number of measurements inside a layer (the folder count in the Added view). */
+  /** Number of matching layers inside a folder (its count while filtered). */
   measureCount(o) {
     let n = 0;
-    for (const m of this.app.measure.items) if (isAncestor(o, m)) n++;
+    for (const m of this.matching()) if (isAncestor(o, m)) n++;
     return n;
   }
 
-  setView(v) {
-    this.view = v;
-    setSetting('layersView', v);
-    if (v === 'added') for (const m of this.app.measure.items) this.revealAdded(m, false);
+  /** null = All; otherwise a Set of kinds. Keeps the folders holding them open. */
+  setFilter(kinds) {
+    this.filter = kinds && kinds.size && kinds.size < Object.keys(KINDS).length ? new Set(kinds) : null;
+    if (kinds && kinds.size === 0) this.filter = null; // nothing left ticked: back to All
+    setSetting('layersFilter', this.filter ? [...this.filter].join(',') : 'all');
+    for (const m of this.matching()) this.revealAdded(m, false);
     this.render();
+    if (this.filterMenu) this.renderFilterMenu();
   }
 
-  /** Open the folders above a new measurement so it shows in the Added view. */
+  /** Open the folders above a layer so it shows in a filtered list. */
   revealAdded(item, render = true) {
     for (let p = item.parent; p; p = p.parent) { this.expanded.add(p); if (p.userData.entry) break; }
     let w = item; while (w && !w.userData.entry) w = w.parent;
@@ -339,11 +355,59 @@ export class TreePanel {
     if (render) this.render();
   }
 
+  /** Filter button: highlighted while filtered, with the number of listed layers. */
   updateTabs() {
-    if (!this.tabs) return;
-    for (const b of this.tabs.querySelectorAll('button')) { b.classList.toggle('active', b.dataset.view === this.view); b.setAttribute('aria-selected', b.dataset.view === this.view); }
-    const n = this.app.measure?.items.length || 0;
-    this.tabs.querySelector('.tab-count').textContent = n ? ` ${n}` : '';
+    if (!this.filterBtn) return;
+    const n = this.filter ? this.matching().length : 0;
+    this.filterBtn.classList.toggle('active', !!this.filter);
+    this.filterBtn.querySelector('.filter-count').textContent = this.filter ? String(n) : '';
+    this.filterBtn.title = this.filter ? `Filtered: ${[...this.filter].map((k) => KINDS[k].plural).join(', ')} — click to change` : 'Filter layers…';
+  }
+
+  /** The filter dropdown: All on top, then each kind; ticks are multi-select and the menu stays open. */
+  showFilterMenu(show) {
+    if (!show) {
+      this.filterMenu?.remove(); this.filterMenu = null;
+      this.filterBtn?.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('pointerdown', this._filterAway, true);
+      document.removeEventListener('keydown', this._filterKey, true);
+      return;
+    }
+    if (this.filterMenu) return;
+    const m = document.createElement('div');
+    m.className = 'menu filter-menu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Filter layers');
+    document.body.appendChild(m);
+    this.filterMenu = m;
+    this.filterBtn.setAttribute('aria-expanded', 'true');
+    m.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-k]');
+      if (!b) return;
+      const k = b.dataset.k;
+      if (k === 'all') { this.setFilter(null); return; }
+      const cur = this.filter ? new Set(this.filter) : new Set(Object.keys(KINDS)); // All = every kind ticked
+      if (cur.has(k)) cur.delete(k); else cur.add(k);
+      this.setFilter(cur);
+    });
+    this._filterAway = (ev) => { if (!ev.target.closest('.filter-menu, .layer-filter-btn')) this.showFilterMenu(false); };
+    this._filterKey = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); this.showFilterMenu(false); } };
+    document.addEventListener('pointerdown', this._filterAway, true);
+    document.addEventListener('keydown', this._filterKey, true);
+    this.renderFilterMenu();
+  }
+
+  renderFilterMenu() {
+    const m = this.filterMenu;
+    const tick = (on) => `<span class="mi-check">${on ? icon('check') : ''}</span>`;
+    const counts = Object.fromEntries(Object.keys(KINDS).map((k) => [k, this.matching(new Set([k])).length]));
+    m.innerHTML = `<button role="menuitemcheckbox" aria-checked="${!this.filter}" data-k="all">${tick(!this.filter)}<span class="mi-label">All layers</span></button>
+      <div class="menu-sep"></div>
+      ${Object.entries(KINDS).map(([k, d]) => {
+        const on = !this.filter || this.filter.has(k);
+        return `<button role="menuitemcheckbox" aria-checked="${on}" data-k="${k}" class="${k}">${tick(on)}<span class="mi-ico">${icon(d.icon)}</span><span class="mi-label">${d.label}</span><span class="mi-count">${counts[k]}</span></button>`;
+      }).join('')}`;
+    const r = this.filterBtn.getBoundingClientRect();
+    m.style.top = `${r.bottom + 4}px`;
+    m.style.left = `${Math.max(8, r.right - m.offsetWidth)}px`;
   }
 
   /** The isolated layers that are still in the scene (null when not isolated). */
@@ -547,6 +611,20 @@ export class TreePanel {
     // one layer: its own (possibly turned) box; several: the world box around all of them
     this.highlight.visible = this.selection.length === 1 ? this.highlight.setObject(this.selection[0]) : this.highlight.setBox(this.selectionBox());
   }
+}
+
+/** What the layer filter can list (besides All). */
+const KINDS = {
+  measure: { label: 'Measurements', plural: 'measurements', icon: 'measure', test: (o) => !!o.userData.measure },
+  camera: { label: 'Cameras', plural: 'cameras', icon: 'tCamera', test: (o) => !!o.isCamera },
+  light: { label: 'Lights', plural: 'lights', icon: 'tLight', test: (o) => !!o.isLight },
+};
+
+/** Saved filter: 'all' or the listed kinds, e.g. 'measure,light'. */
+function parseFilter(v) {
+  if (!v || v === 'all') return null;
+  const set = new Set(String(v).split(',').filter((k) => KINDS[k]));
+  return set.size && set.size < Object.keys(KINDS).length ? set : null;
 }
 
 function isAncestor(a, b) { for (let p = b.parent; p; p = p.parent) if (p === a) return true; return false; }

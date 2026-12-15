@@ -41,7 +41,7 @@ export const DEFAULTS = {
   rightPanel: true,
   bgColor: '',
   treeIndent: 8,         // px: Layers indent per level
-  layersView: 'all',     // Layers panel: 'all' or 'added' (only measurements, in their folders)
+  layersFilter: 'all',   // Layers filter: 'all', or the kinds listed (in their folders): 'measure,camera,light'
   treeGap: 8,
   viewCtrlsOpen: true,   // top-right view controls: the full bar, or collapsed into one button            // px: Layers gap between chevron, icon and name
   panelDim: true,        // side panels see-through and slowly fading while not in use
