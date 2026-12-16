@@ -105,10 +105,32 @@ export class TreePanel {
         } else this.select(obj);
       }
     });
+    // touch: a double tap on a row is a double-click (phones and tablets often send no dblclick)
+    this.list.addEventListener('pointerup', (ev) => {
+      if (ev.pointerType === 'mouse') return;
+      const row = ev.target.closest('.tnode');
+      const obj = row && this.byId.get(+row.dataset.id);
+      if (!obj || ev.target.closest('.tcaret, .teye')) return;
+      const now = performance.now();
+      if (this._tap && this._tap.obj === obj && now - this._tap.t < 500) {
+        this._tap = null; this._tapDbl = now;
+        setTimeout(() => this.openRow(obj), 0); // after the click of this tap
+      } else this._tap = { obj, t: now };
+    }, true); // capture: other handlers may stop the event
     this.list.addEventListener('dblclick', (ev) => {
       const row = ev.target.closest('.tnode');
       const obj = row && this.byId.get(+row.dataset.id);
       if (!obj || ev.target.closest('.tcaret, .teye')) return;
+      if (performance.now() - (this._tapDbl || 0) < 600) return; // already handled as a double tap
+      this.openRow(obj);
+    });
+    this._initRest(app);
+  }
+
+  /** Double-click / double-tap on a row: edit a mesh · open / close a group · fit another object. */
+  openRow(obj) {
+    const app = this.app;
+    {
       clearTimeout(this._deselectTimer);
       if (!this.selection.includes(obj)) this.select(obj);
       // a mesh (a last layer): edit it · group: open / close it · other single object: fit it in view
@@ -117,7 +139,11 @@ export class TreePanel {
         if (this.expanded.has(obj)) this.expanded.delete(obj); else this.expanded.add(obj);
         this.render();
       } else app.fitView(obj);
-    });
+    }
+  }
+
+  /** The rest of the constructor: selection boxes in the view, hover, keys. */
+  _initRest(app) {
 
     this.highlight = new OrientedBoxHelper(0xffcc33);
     this.highlight.visible = false;

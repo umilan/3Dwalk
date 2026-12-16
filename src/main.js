@@ -1120,7 +1120,7 @@ class App {
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
       <div class="section-title">Phone & tablet</div>
-      <p>Double-click a mesh in the layers to edit it: the bar shows only Select, Paint and Simplify, its wireframe shows over the texture, the rest turns grey and see-through, Esc finishes. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
+      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the bar shows only Select, Paint and Simplify, its wireframe shows over the texture, the rest turns grey and see-through, Esc finishes. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
@@ -1329,6 +1329,7 @@ class App {
       <div class="divider"></div><div class="section-title">Actions</div>
       <div class="btn-row">
         <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>
+        ${!multi && o.isMesh && !this.tree.childrenOf(o).length && this.meshEdit !== o ? '<button class="btn small" data-s="editMesh" title="Edit this mesh: paint and simplify it, with its wireframe shown and the rest greyed (Enter, or double-click it)">Edit mesh <kbd>↵</kbd></button>' : ''}
         <div class="btn-group" role="group" aria-label="Visibility">
           <button class="btn small" data-s="isolate" title="Show only the selection (Shift+A)">Isolate</button>
           <button class="btn small" data-s="showall" title="Show every layer">Show all</button>
@@ -1345,6 +1346,7 @@ class App {
     vis.indeterminate = multi && !sel.every((x) => x.visible) && sel.some((x) => x.visible);
     vis.onchange = (e) => this.tree.setVisible(sel, e.target.checked);
     el.querySelector('[data-s="fit"]').onclick = () => this.fitView(multi ? sel : o);
+    el.querySelector('[data-s="editMesh"]')?.addEventListener('click', () => this.enterMeshEdit(o));
     el.querySelector('[data-s="isolate"]').onclick = () => this.tree.isolate(sel);
     el.querySelector('[data-s="showall"]').onclick = () => this.tree.showAll();
     el.querySelector('[data-s="sameMat"]')?.addEventListener('click', () => this.selectSameMaterial(sel));
@@ -2270,6 +2272,8 @@ class App {
     this.viewer.helpers.add(wire);
     this.syncMeshEdit();
     document.body.classList.add('mesh-edit');
+    // phones: the panel sheets would cover the mesh — close them
+    if ((this.sheets || document.body.classList.contains('land')) && (this.leftOpen || this.rightOpen)) queueMicrotask(() => { this.setLeft(false, false); this.setRight(false, null, false); });
     this.dimOthers(mesh, true);
     if (!this.tree.selection.includes(mesh) || this.tree.selection.length !== 1) this.tree.select(mesh);
     this.fitView(mesh);
@@ -2277,6 +2281,7 @@ class App {
     this.toast(`Editing ${mesh.name || 'mesh'} · ${Math.round(tris).toLocaleString()} triangles — Paint (B), Simplify (Shift+B) · Esc finishes`, '', 3000);
     this.updateHud();
     this.updateToolbarState();
+    this.renderSelection();
   }
 
   exitMeshEdit(update = true) {
@@ -2285,7 +2290,7 @@ class App {
     if (this.meshEditWire) { this.viewer.helpers.remove(this.meshEditWire); this.meshEditWire.material.dispose(); this.meshEditWire = null; }
     document.body.classList.remove('mesh-edit');
     this.dimOthers(null, false);
-    if (update) { this.setTool(null); this.updateToolbarState(); }
+    if (update) { this.setTool(null); this.updateToolbarState(); this.renderSelection(); }
   }
 
   /** Mesh edit isolates without hiding: every other mesh and point cloud shows grey and see-through (a temporary
@@ -2400,7 +2405,13 @@ class App {
         case 'settings': this.toggleRightTab('settings'); break;
         case 'measure': this.setTool(this.tool === 'measure' ? null : 'measure'); break;
         case 'grid': setSetting('grid', !settings.grid); break;
-        case 'selectChild': if (this.tree.selected && !this.tree.selectChild()) this.toast('No layers inside', '', 1000); break;
+        case 'selectChild': {
+          const o = this.tree.selected;
+          if (!o) break;
+          if (o.isMesh && this.tree.selection.length === 1 && !this.tree.childrenOf(o).length) { if (this.meshEdit !== o) this.enterMeshEdit(o); break; } // Enter on a mesh: edit it
+          if (!this.tree.selectChild()) this.toast('No layers inside', '', 1000);
+          break;
+        }
         case 'selectParent': this.tree.selectParent(); break;
         case 'collapseLayers': this.tree.collapse(); break;
         case 'selectNextSibling': this.tree.selectSibling(1); break;
@@ -2548,6 +2559,8 @@ class App {
           const now = performance.now();
           const dbl = now - (this._pickAt || 0) < 400 && Math.hypot(info.x - this._pickX, info.y - this._pickY) < 8;
           this._pickAt = dbl ? 0 : now; this._pickX = info.x; this._pickY = info.y;
+          // double-click on the mesh that is already selected (the deepest level): edit it
+          if (dbl && !info.shift && hit.object.isMesh && this.tree.selected === hit.object && this.tree.selection.length === 1 && !this.tree.childrenOf(hit.object).length) { this.enterMeshEdit(hit.object); return; }
           const target = info.meta ? hit.object : this.tree.pickTarget(hit.object, dbl);
           if (info.shift) this.tree.toggle(target, true); else this.tree.select(target, true);
         }
