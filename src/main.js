@@ -1096,7 +1096,7 @@ class App {
         <tr><td>Figure icon</td><td>Drag it from the bottom tool bar onto the model to start walking there (or click it, then click the model)</td></tr>
         <tr><td>${k('R')}</td><td>Back to start point</td></tr>
         <tr><td>${k('Shift')}+${k('1')} / ${k('2')} / ${k('3')}</td><td>3D view (orbit, pan, zoom) / walk (WASD) / fly</td></tr>
-        <tr><td>hold ${k('Space')} + drag</td><td>3D view: pan (like Figma); right-drag pans too. Cmd/Ctrl/Shift+drag orbits like a plain drag</td></tr>
+        <tr><td>hold ${k('Space')} + drag</td><td>3D view: pan (like Figma), also while a tool is on (Paint, Simplify, Measure); right-drag pans too. Cmd/Ctrl/Shift+drag orbits like a plain drag</td></tr>
         <tr><td>${k('T')} · ${k('P')}</td><td>Model panel (file, Info, Layers) · properties panel (drag their inner edge to resize; also in the ⋯ menu of the bottom bar)</td></tr>
         <tr><td>${k('⌘')}+${k('\\')} (Ctrl+${k('\\')})</td><td>Hide / show both panels</td></tr>
         <tr><td>${k('Enter')} · ${k('Shift')}+${k('Enter')}</td><td>Select the first layer inside the selection · select its parent</td></tr>
@@ -2501,7 +2501,7 @@ class App {
       window.addEventListener('pointercancel', back, true);
     }, true);
     this.viewer.renderer.domElement.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse' || !this.mode.orbit || this.tool) return;
+      if (e.pointerType !== 'mouse' || !this.mode.orbit || (this.tool && !this.spacePan)) return;
       const pan = this.spacePan || e.button === 2;
       document.body.classList.add(pan ? 'panning' : e.button === 1 ? 'zooming' : 'rotating');
     });

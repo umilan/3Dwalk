@@ -57,7 +57,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | Esc (while walking/flying) | first releases the mouse so you can use the walk bar; Esc again (or the × button) goes back to Select, camera stays where it is |
 | double-click the sky (while walking/flying) | back to Select |
 | walking / flying | the right panel shows a **Walk** tab: walk ↔ fly switch, no-clip, speed and run, eye height, jump height, person scale, collisions, virtual ground, look sensitivity, invert look and all walking shortcuts |
-| hold Space + drag (3D view) | pan, like Figma's hand tool (right-drag also pans) |
+| hold Space + drag (3D view) | pan, like Figma's hand tool — also while a tool is on (Paint, Simplify, Measure), so you can move around without leaving it (right-drag also pans) |
 | O | orbit overview |
 | panel icons (bottom corners of the view, next to each panel) | show / hide the layers panel (left) and the properties panel (right) |
 | ˄ on top of the view controls (top right) | collapse home · zoom · fit · walk figure into one button — collapsed by default; click it to open them again (remembered) |

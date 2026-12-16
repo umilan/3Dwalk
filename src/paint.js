@@ -150,6 +150,7 @@ export class Painter {
     // capture phase on the canvas: a stroke that starts on the model is ours (not orbit, not look-drag)
     cv.addEventListener('pointerdown', (e) => {
       if (!this.active || this.stroke) return;
+      if (app.spacePan) return; // Space held: the drag pans the view (like Figma's hand tool)
       const locked = e.pointerType === 'mouse' && app.input.locked;
       if (e.pointerType === 'mouse' && e.button !== 0) return; // right / middle: orbit, pan as usual
       const pos = locked ? null : { x: e.clientX, y: e.clientY };

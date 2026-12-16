@@ -132,6 +132,7 @@ export class Simplifier {
     const cv = app.viewer.renderer.domElement;
     cv.addEventListener('pointerdown', (e) => {
       if (!this.active || this.stroke) return;
+      if (app.spacePan) return; // Space held: the drag pans the view (like Figma's hand tool)
       const locked = e.pointerType === 'mouse' && app.input.locked;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       const pos = locked ? null : { x: e.clientX, y: e.clientY };
