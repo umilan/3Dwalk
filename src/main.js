@@ -1120,7 +1120,7 @@ class App {
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
       <div class="section-title">Phone & tablet</div>
-      <p>Double-click a mesh in the layers to edit it: the bar shows only Select, Paint and Simplify, its wireframe shows over the texture, Esc finishes. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
+      <p>Double-click a mesh in the layers to edit it: the bar shows only Select, Paint and Simplify, its wireframe shows over the texture, the rest turns grey and see-through, Esc finishes. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
@@ -2270,6 +2270,7 @@ class App {
     this.viewer.helpers.add(wire);
     this.syncMeshEdit();
     document.body.classList.add('mesh-edit');
+    this.dimOthers(mesh, true);
     if (!this.tree.selection.includes(mesh) || this.tree.selection.length !== 1) this.tree.select(mesh);
     this.fitView(mesh);
     const tris = mesh.geometry.index ? mesh.geometry.index.count / 3 : mesh.geometry.attributes.position.count / 3;
@@ -2283,7 +2284,46 @@ class App {
     this.meshEdit = null;
     if (this.meshEditWire) { this.viewer.helpers.remove(this.meshEditWire); this.meshEditWire.material.dispose(); this.meshEditWire = null; }
     document.body.classList.remove('mesh-edit');
+    this.dimOthers(null, false);
     if (update) { this.setTool(null); this.updateToolbarState(); }
+  }
+
+  /** Mesh edit isolates without hiding: every other mesh and point cloud shows grey and see-through (a temporary
+   *  copy of its material, sharing its textures); the originals come back on exit. */
+  dimOthers(keep, on) {
+    if (!on) {
+      for (const [o, m] of this._dimmed || []) if (o.material !== undefined) o.material = m;
+      for (const d of this._dimCache?.values() || []) d.dispose(); // the copies only (textures are shared, kept)
+      this._dimmed = null; this._dimCache = null;
+      return;
+    }
+    const cache = new Map();
+    const dim = (m) => {
+      if (!m) return m;
+      let d = cache.get(m);
+      if (d) return d;
+      d = m.clone();
+      d.transparent = true; d.depthWrite = false;
+      d.opacity = (m.opacity ?? 1) * 0.3;
+      if (!m.isPointsMaterial) {
+        d.onBeforeCompile = (sh) => {
+          sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>',
+            '#include <dithering_fragment>\n  { float l = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114)); gl_FragColor.rgb = mix(vec3(l), vec3(0.62), 0.4); }');
+        };
+        d.customProgramCacheKey = () => `edit-dim|${m.customProgramCacheKey ? m.customProgramCacheKey() : ''}`;
+      } else if (d.color) d.color.lerp(new THREE.Color(0x9aa0a8), 0.7);
+      d.userData = { ...m.userData, editDim: true, dimOf: m };
+      cache.set(m, d);
+      return d;
+    };
+    this._dimmed = [];
+    for (const e of this.models.entries) e.inner.traverse((o) => {
+      if (o === keep || (!o.isMesh && !o.isPoints) || o.userData.measure || o.userData.measurePart) return;
+      if (o.userData.lookPart && o.parent === keep) return; // the edited mesh's own look overlay
+      this._dimmed.push([o, o.material]);
+      o.material = Array.isArray(o.material) ? o.material.map(dim) : dim(o.material);
+    });
+    this._dimCache = cache;
   }
 
   /** Every frame while editing: the wireframe follows the mesh (and the mode ends if the mesh is gone). */

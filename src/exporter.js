@@ -43,8 +43,11 @@ function geometryBytes(root) {
 // a look's material that a file can carry (the rest — matcap, x-ray, toon… — saves the file's material)
 const plain = (m) => m && (m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isPointsMaterial || m.isLineBasicMaterial) && !m.wireframe;
 
+// mesh edit greys the other objects with temporary copies: save their real material
+const undim = (m) => m?.userData?.dimOf ?? m;
+
 function materialFor(o) {
-  const shown = o.material, orig = o.userData.origMaterial ?? shown;
+  const shown = Array.isArray(o.material) ? o.material.map(undim) : undim(o.material), orig = o.userData.origMaterial ?? shown;
   const ok = Array.isArray(shown) ? shown.every(plain) : plain(shown);
   return ok ? shown : orig;
 }

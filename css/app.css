@@ -107,6 +107,8 @@ button { font: inherit; color: inherit; }
 :is(#toolbar, #walkbar)[hidden] { display: none; }
 body.touch #walkbar .bar-btn kbd { display: none; }
 /* Mesh edit: the bottom bar swaps to [× Esc] | select · paint · simplify */
+/* mesh edit isolates the edited mesh: the other layers are dimmed (not hidden) */
+body.mesh-edit #layers .tnode:not(.selected):not(.iso-up) { opacity: 0.45; }
 body:not(.mesh-edit) #toolbar .me-only, body.mesh-edit #toolbar .norm-only { display: none; }
 #toolbar .bar-btn {
   display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 8px; flex: none;
