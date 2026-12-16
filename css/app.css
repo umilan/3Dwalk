@@ -903,6 +903,14 @@ body.sheets :is(#paint-box, #simplify-box) .btn { min-height: 40px; font-size: 1
   position: fixed; z-index: 30; pointer-events: none; border-radius: 50%;
   border: 2px solid #6aa84f; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
 }
+/* paint: Spray | Clone, and the clone source crosshair */
+.paint-mode { margin: 0; flex: none; }
+.paint-mode button { min-width: 56px; }
+.paint-src-state { flex: 1; font-size: 12px; color: var(--text-dim); }
+#paint-src { position: fixed; z-index: 30; pointer-events: none; border-radius: 50%; border: 1px dashed rgba(255, 255, 255, 0.9); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+#paint-src span::before, #paint-src span::after { content: ''; position: absolute; left: 50%; top: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); }
+#paint-src span::before { width: 16px; height: 2px; margin: -1px 0 0 -8px; }
+#paint-src span::after { width: 2px; height: 16px; margin: -8px 0 0 -1px; }
 body:is(.tool-paint, .tool-simplify) #viewport canvas { cursor: crosshair !important; }
 #simplify-ring { border: 2px dashed #ffb547; }
 .paint-sliders label.simp-merge { flex: 0 0 auto; cursor: pointer; color: var(--text); }

@@ -18,6 +18,12 @@ export class Painter {
     this.active = false;
     this.box = document.getElementById('paint-box');
     this.ring = document.getElementById('paint-ring');
+    // clone: the source spot (world point + mesh) and, from the first dab after it was set, the offset to it
+    this.clone = null; // { world, mesh, offset }
+    this.srcMark = document.createElement('div');
+    this.srcMark.id = 'paint-src'; this.srcMark.hidden = true;
+    this.srcMark.innerHTML = '<span></span>';
+    document.body.appendChild(this.srcMark);
     this.stroke = null;      // { id, pos, tiles: Map, last, lastDab, center }
     this.dirty = new Set();  // textures to upload
     this.picking = false;    // next press picks a colour instead of painting
@@ -30,12 +36,13 @@ export class Painter {
   }
 
   get color() { return settings.paintColor || '#6aa84f'; }
+  get cloning() { return settings.paintMode === 'clone'; }
 
   setActive(on) {
     this.active = on;
     this.box.hidden = !on;
     this.picking = false;
-    if (!on) { this.endStroke(); this.ring.hidden = true; }
+    if (!on) { this.endStroke(); this.ring.hidden = true; this.srcMark.hidden = true; }
     else this.render();
     document.body.classList.toggle('tool-paint', on);
   }
@@ -44,11 +51,19 @@ export class Painter {
   render() {
     const s = settings;
     const swatches = this.recent.map((c) => `<button class="paint-swatch" data-c="${c}" style="background:${c}" title="${c}" aria-label="Use ${c}"></button>`).join('');
+    const clone = this.cloning;
     this.box.innerHTML = `
       <div class="paint-row">
+        <div class="segmented paint-mode" role="group" aria-label="Paint mode">
+          <button class="${clone ? '' : 'active'}" data-m="spray" title="Spray a colour">Spray</button>
+          <button class="${clone ? 'active' : ''}" data-m="clone" title="Clone: copy the texture from a source spot (Alt+click sets it) to where you paint — for patching">Clone</button>
+        </div>
+        ${clone ? `
+        <span class="paint-src-state">${this.clone ? 'Source set' : 'No source yet'}</span>
+        <button class="btn small paint-pick${this.picking ? ' on' : ''}" data-p="pick" title="Set the source: click the spot to copy from (or Alt+click)">${icon('eyedropper')}<span>Set source</span></button>` : `
         <label class="paint-color" title="Colour"><input type="color" value="${this.color}" aria-label="Paint colour"></label>
         <div class="paint-swatches">${swatches}</div>
-        <button class="btn small paint-pick${this.picking ? ' on' : ''}" data-p="pick" title="Pick a colour from the model (or Alt+click)">${icon('eyedropper')}<span>Pick</span></button>
+        <button class="btn small paint-pick${this.picking ? ' on' : ''}" data-p="pick" title="Pick a colour from the model (or Alt+click)">${icon('eyedropper')}<span>Pick</span></button>`}
       </div>
       <div class="paint-row paint-sliders">
         <label>Size <input type="range" data-k="paintSize" min="2" max="200" step="1" value="${s.paintSize}"><output>${s.paintSize}</output></label>
@@ -60,9 +75,12 @@ export class Painter {
         <button class="btn small" data-p="undo" title="Undo the last stroke (⌘Z)">Undo</button>
         <button class="btn small" data-p="close" title="Paint stays on the model until a reload — ⌘S saves it into the file">Done</button>
       </div>`;
+    for (const b of this.box.querySelectorAll('[data-m]')) b.onclick = () => { setSetting('paintMode', b.dataset.m); this.picking = false; this.render(); this.updateRing(); };
     const col = this.box.querySelector('input[type=color]');
-    col.oninput = () => setSetting('paintColor', col.value);
-    col.onchange = () => this.remember(col.value);
+    if (col) {
+      col.oninput = () => setSetting('paintColor', col.value);
+      col.onchange = () => this.remember(col.value);
+    }
     for (const b of this.box.querySelectorAll('.paint-swatch')) b.onclick = () => { setSetting('paintColor', b.dataset.c); this.remember(b.dataset.c); this.render(); };
     this.box.querySelector('[data-p="pick"]').onclick = () => { this.picking = !this.picking; this.render(); };
     this.box.querySelector('[data-p="undo"]').onclick = () => this.app.undoDelete();
@@ -77,7 +95,12 @@ export class Painter {
   }
 
   tip() {
-    if (this.picking) return `${this.app.isTouch ? 'Tap' : 'Click'} the model to take its colour`;
+    const tap = this.app.isTouch ? 'Tap' : 'Click';
+    if (this.cloning) {
+      if (this.picking || !this.clone) return `${tap} the spot to copy from${this.app.isTouch ? '' : ' (Alt+click)'}, then paint where it should go`;
+      return `Paint to copy from the source (it follows the brush) · ${this.app.isTouch ? 'Set source' : 'Alt+click'} picks a new source`;
+    }
+    if (this.picking) return `${tap} the model to take its colour`;
     if (!this.app.mode.orbit && this.app.input.locked) return 'Hold the mouse button to spray at the crosshair';
     if (this.app.isTouch) return `Drag on the model to spray${this.app.mode.orbit ? ' · drag off the model to turn' : ''}`;
     return `Drag on the model to spray · Alt+click picks a colour${this.app.mode.orbit ? ' · right-drag orbits' : ''}`;
@@ -100,7 +123,24 @@ export class Painter {
     r.hidden = false;
     r.style.width = r.style.height = `${d}px`;
     r.style.left = `${px - d / 2}px`; r.style.top = `${py - d / 2}px`;
-    r.style.borderColor = this.color;
+    r.style.borderColor = this.cloning ? '#ffffff' : this.color;
+    this.updateSource();
+  }
+
+  /** The clone source on screen: a crosshair where the texture is copied from (follows the brush once aligned). */
+  updateSource() {
+    const m = this.srcMark, c = this.clone;
+    if (!this.active || !this.cloning || !c) { m.hidden = true; return; }
+    let w = c.world;
+    if (c.offset && this._lastWorld) w = this._lastWorld.clone().sub(c.offset);
+    const cam = this.app.viewer.camera, el = this.app.viewer.renderer.domElement, r = el.getBoundingClientRect();
+    const n = w.clone().project(cam);
+    if (n.z > 1 || n.z < -1) { m.hidden = true; return; }
+    const d = Math.max(16, settings.paintSize * 2);
+    m.hidden = false;
+    m.style.width = m.style.height = `${d}px`;
+    m.style.left = `${r.left + (n.x + 1) / 2 * r.width - d / 2}px`;
+    m.style.top = `${r.top + (1 - n.y) / 2 * r.height - d / 2}px`;
   }
 
   // ---------------------------------------------------------------- input
@@ -116,7 +156,12 @@ export class Painter {
       const hit = this.hitTexel(pos);
       if (!hit) return; // the sky / no texture: let the view orbit or look
       e.preventDefault(); e.stopImmediatePropagation();
-      if (this.picking || e.altKey) { this.pickColor(hit); return; }
+      if (this.cloning) {
+        if (this.picking || e.altKey || !this.clone) {
+          if (!this.picking && !e.altKey && !this.clone) this.app.toast(`Source set — now paint where it should go${this.app.isTouch ? '' : ' (Alt+click sets another)'}`, '', 2000);
+          this.setSource(hit); return;
+        }
+      } else if (this.picking || e.altKey) { this.pickColor(hit); return; }
       if (!locked) { try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ } }
       this.stroke = { id: e.pointerId, pos, tiles: new Map(), last: pos, lastDab: 0, locked, targets: new Map(), meshes: null };
       this.dab(hit);
@@ -332,6 +377,13 @@ export class Painter {
     if (!(R > 0)) return;
     const col = new THREE.Color(this.color);
     const cr = col.r * 255, cg = col.g * 255, cb = col.b * 255;
+    this._lastWorld = c.clone();
+    let sample = null;
+    if (this.cloning && this.clone) {
+      if (!this.clone.offset) this.clone.offset = c.clone().sub(this.clone.world); // aligned: kept for the next strokes
+      sample = this.sampler(s, this.clone, R);
+      if (!sample) return;
+    }
     const strength = settings.paintStrength, inner = Math.max(0, Math.min(0.999, 1 - settings.paintSoft));
     const nrm = h.normal ? h.normal.clone().normalize() : null;
     const sphere = new THREE.Sphere(c, R);
@@ -356,7 +408,7 @@ export class Painter {
         if (nrm) { fn.crossVectors(e1.subVectors(vb, va), e2.subVectors(vc, va)); if (fn.lengthSq() > 0 && fn.normalize().dot(nrm) < -0.2) continue; }
         const target = this.target(s, mesh, this.materialIndex(geom, f));
         if (!target) continue;
-        this.rasterTri(s, target, uvA, ia, ib, ic, va, vb, vc, c, R, inner, strength, cr, cg, cb);
+        this.rasterTri(s, target, uvA, ia, ib, ic, va, vb, vc, c, R, inner, strength, cr, cg, cb, sample);
       }
     }
   }
@@ -393,7 +445,7 @@ export class Painter {
   }
 
   /** Paint the texels of one triangle (plus a texel of bleed at its uv edges, so seams don't show). */
-  rasterTri(s, t, uvA, ia, ib, ic, A, B, C, c, R, inner, strength, cr, cg, cb) {
+  rasterTri(s, t, uvA, ia, ib, ic, A, B, C, c, R, inner, strength, cr, cg, cb, sample) {
     const { W, H, m } = t;
     const tx = (i) => {
       const u0 = uvA.getX(i), v0 = uvA.getY(i);
@@ -411,6 +463,37 @@ export class Painter {
     const bleed = 1.0;
     const R2 = R * R;
     let tile = null;
+    // clone: map a barycentric grid of points (~4 texels apart) to the source. A grid cell whose corners land in one
+    // piece of the source texture is interpolated per texel; a cell across a uv seam looks each texel up.
+    let n = 0, grid = null, cellOk = null;
+    if (sample) {
+      const maxE = Math.max(l0, l1, l2);
+      n = Math.max(1, Math.min(16, Math.ceil(maxE / 8)));
+      const lim = 2 * maxE / n + 3;
+      grid = new Array((n + 1) * (n + 1));
+      for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n; j++) {
+        const u = i / n, v = j / n, w = 1 - u - v;
+        grid[i * (n + 1) + j] = sample.uvAt(u * A.x + v * B.x + w * C.x, u * A.y + v * B.y + w * C.y, u * A.z + v * B.z + w * C.z);
+      }
+      const ok = (p, q, r) => p && q && r && p.t === q.t && q.t === r.t
+        && Math.abs(p.x - q.x) + Math.abs(p.y - q.y) < lim && Math.abs(q.x - r.x) + Math.abs(q.y - r.y) < lim && Math.abs(p.x - r.x) + Math.abs(p.y - r.y) < lim;
+      cellOk = new Int8Array(2 * n * n); // per cell: 1 = interpolate, 0 = look up
+      for (let i = 0; i < n; i++) for (let j = 0; i + j < n; j++) {
+        const g = (ii, jj) => grid[ii * (n + 1) + jj];
+        cellOk[2 * (i * n + j)] = ok(g(i, j), g(i + 1, j), g(i, j + 1)) ? 1 : 0;
+        if (i + j + 2 <= n) cellOk[2 * (i * n + j) + 1] = ok(g(i + 1, j + 1), g(i + 1, j), g(i, j + 1)) ? 1 : 0;
+      }
+    }
+    const srcAt = (w0, w1, wx, wy, wz) => {
+      let fi = Math.min(n, Math.max(0, w0 * n)), fj = Math.min(n - fi, Math.max(0, w1 * n));
+      let i = Math.min(n - 1, Math.floor(fi)), j = Math.min(n - 1 - i, Math.floor(fj));
+      let a = fi - i, b = fj - j;
+      let P, Q, R3, k, wa, wb, wc;
+      if (a + b <= 1 || i + j + 2 > n) { k = 2 * (i * n + j); P = grid[i * (n + 1) + j]; Q = grid[(i + 1) * (n + 1) + j]; R3 = grid[i * (n + 1) + j + 1]; wb = a; wc = b; wa = 1 - a - b; }
+      else { k = 2 * (i * n + j) + 1; P = grid[(i + 1) * (n + 1) + j + 1]; Q = grid[(i + 1) * (n + 1) + j]; R3 = grid[i * (n + 1) + j + 1]; wa = a + b - 1; wb = 1 - b; wc = 1 - a; }
+      if (!cellOk[k]) return sample.at(wx, wy, wz);
+      return sample.read(P.t, wa * P.x + wb * Q.x + wc * R3.x, wa * P.y + wb * Q.y + wc * R3.y);
+    };
     for (let py = by0; py <= by1; py++) {
       const cy = py + 0.5;
       for (let px = bx0; px <= bx1; px++) {
@@ -430,6 +513,11 @@ export class Painter {
         let X = px, Y = py;
         if (X < 0 || X >= W) { if (t.clampS) continue; X = ((X % W) + W) % W; }
         if (Y < 0 || Y >= H) { if (t.clampT) continue; Y = ((Y % H) + H) % H; }
+        if (sample) { // clone: the colour of the matching point at the source (as it was before this stroke)
+          const sc = srcAt(w0, w1, qx + c.x, qy + c.y, qz + c.z);
+          if (!sc) continue;
+          cr = sc[0]; cg = sc[1]; cb = sc[2];
+        }
         if (!tile || X < tile.x || Y < tile.y || X >= tile.x + tile.w || Y >= tile.y + tile.h) tile = this.tile(s, t, X, Y);
         const o = ((Y - tile.y) * tile.w + (X - tile.x)) * 4, D = tile.cur.data;
         D[o] += (cr - D[o]) * a; D[o + 1] += (cg - D[o + 1]) * a; D[o + 2] += (cb - D[o + 2]) * a;
@@ -456,6 +544,75 @@ export class Painter {
   putTiles(s) {
     if (!s) return;
     for (const tl of s.tiles.values()) if (tl.dirty) { tl.ctx.putImageData(tl.cur, tl.x, tl.y); tl.dirty = false; this.dirty.add(tl.tex); }
+  }
+
+  /** Clone: the spot to copy from. The offset to the brush is fixed at the next dab (aligned, like Photoshop). */
+  setSource(h) {
+    this.clone = { world: h.world.clone(), mesh: h.mesh, offset: null };
+    this.picking = false;
+    this.render();
+    this.updateSource();
+  }
+
+  /** Clone: (x, y, z) in the scene → the colour at the matching point of the source (before this stroke), or null. */
+  sampler(s, clone, R) {
+    const mesh = clone.mesh;
+    if (!mesh.parent) { this.clone = null; this.render(); return null; }
+    const geom = mesh.geometry, pos = geom.attributes.position, uvA = geom.attributes.uv, idx = geom.index;
+    if (!uvA) return null;
+    if (!geom.userData.paintBvh) geom.userData.paintBvh = new MeshBVH(geom, { maxLeafSize: 16 });
+    const bvh = geom.userData.paintBvh;
+    mesh.updateWorldMatrix(true, false);
+    const inv = mesh.matrixWorld.clone().invert();
+    const scale = mesh.matrixWorld.getMaxScaleOnAxis() || 1;
+    const maxD = (R * 1.5) / scale; // the source surface must be near the copied position (else: skip the texel)
+    const off = clone.offset;
+    const p = new THREE.Vector3(), hit = { point: new THREE.Vector3() }, tri = new THREE.Triangle(), bc = new THREE.Vector3();
+    // the last face found: neighbouring texels nearly always map onto it, so it is tried before the bvh
+    const pl = new THREE.Plane(), pp = new THREE.Vector3();
+    let lf = -1, lt = null, lDist = 0;
+    /** (x, y, z) → { t, x, y }: the source texture and texel position (not wrapped), or null. */
+    const uvAt = (x, y, z) => {
+      p.set(x - off.x, y - off.y, z - off.z).applyMatrix4(inv);
+      let f = -1;
+      if (lf >= 0) {
+        const d = pl.distanceToPoint(p);
+        if (Math.abs(d) <= lDist + 0.02 * maxD) {
+          pp.copy(p).addScaledVector(pl.normal, -d);
+          if (tri.getBarycoord(pp, bc) && bc.x >= -1e-4 && bc.y >= -1e-4 && bc.z >= -1e-4) f = lf;
+        }
+      }
+      if (f < 0) {
+        const r = bvh.closestPointToPoint(p, hit, 0, maxD);
+        if (!r || !(r.distance <= maxD)) return null;
+        f = r.faceIndex;
+        const ia = idx ? idx.getX(3 * f) : 3 * f, ib = idx ? idx.getX(3 * f + 1) : 3 * f + 1, ic = idx ? idx.getX(3 * f + 2) : 3 * f + 2;
+        tri.a.fromBufferAttribute(pos, ia); tri.b.fromBufferAttribute(pos, ib); tri.c.fromBufferAttribute(pos, ic);
+        if (!tri.getBarycoord(r.point, bc)) { lf = -1; return null; }
+        tri.getPlane(pl);
+        lf = f; lDist = r.distance; lt = this.target(s, mesh, this.materialIndex(geom, f));
+      }
+      const t = lt;
+      if (!t) return null;
+      const ia = idx ? idx.getX(3 * f) : 3 * f, ib = idx ? idx.getX(3 * f + 1) : 3 * f + 1, ic = idx ? idx.getX(3 * f + 2) : 3 * f + 2;
+      const u0 = uvA.getX(ia) * bc.x + uvA.getX(ib) * bc.y + uvA.getX(ic) * bc.z;
+      const v0 = uvA.getY(ia) * bc.x + uvA.getY(ib) * bc.y + uvA.getY(ic) * bc.z;
+      const m = t.m;
+      const u = m[0] * u0 + m[3] * v0 + m[6], v = m[1] * u0 + m[4] * v0 + m[7];
+      return { t, x: u * t.W, y: (t.flipY ? 1 - v : v) * t.H };
+    };
+    /** The colour of a source texel as it was before this stroke. */
+    let tl = null;
+    const read = (t, fx, fy) => {
+      let X = Math.floor(fx), Y = Math.floor(fy);
+      if (X < 0 || X >= t.W) { if (t.clampS) X = Math.min(t.W - 1, Math.max(0, X)); else X = ((X % t.W) + t.W) % t.W; }
+      if (Y < 0 || Y >= t.H) { if (t.clampT) Y = Math.min(t.H - 1, Math.max(0, Y)); else Y = ((Y % t.H) + t.H) % t.H; }
+      if (!tl || tl.tex !== t.tex || X < tl.x || Y < tl.y || X >= tl.x + tl.w || Y >= tl.y + tl.h) tl = this.tile(s, t, X, Y);
+      const o = ((Y - tl.y) * tl.w + (X - tl.x)) * 4, D = tl.data.data;
+      return [D[o], D[o + 1], D[o + 2]];
+    };
+    const at = (x, y, z) => { const q = uvAt(x, y, z); return q ? read(q.t, q.x, q.y) : null; };
+    return { uvAt, read, at };
   }
 
   pickColor(h) {

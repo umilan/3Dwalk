@@ -32,6 +32,7 @@ export const DEFAULTS = {
   paintColor: '#6aa84f',  // paint tool
   paintSize: 24,         // px on screen (brush radius)
   paintStrength: 0.35,   // opacity of one dab
+  paintMode: 'spray',    // paint: 'spray' a colour, or 'clone' the texture from a source spot
   paintSoft: 0.6,        // 0 = hard edge, 1 = all feather
   simpSize: 48,          // simplify brush radius, screen px
   simpTol: 0.01,         // simplify: how far the surface may move (m)
