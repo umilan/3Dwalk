@@ -1015,6 +1015,8 @@ class App {
     rows.push(check('playAnimations', 'Play animations'));
     rows.push(check('showFps', 'Show FPS'));
     rows.push(slider('viewSnap', 'Snap to front / top / side views within', 0, 10, 0.5, '°'));
+    rows.push('<div class="section-title">Tools</div>');
+    rows.push(check('toolOnce', 'Back to Select after each use (stroke, selection, dimension)'));
     rows.push('<div class="section-title">Panels</div>');
     rows.push(check('panelDim', 'Dim panels when not in use'));
     if (settings.panelDim) {
@@ -1112,7 +1114,8 @@ class App {
         <tr><td>${k('Shift')}+${k('A')}</td><td>Isolate the selection (again: show everything)</td></tr>
         <tr><td>${k('I')}</td><td>Pick material: then click an object, the selection gets its material (Esc cancels)</td></tr>
         <tr><td>${k('Delete')}</td><td>Delete the selection (layers or measurements)</td></tr>
-        <tr><td>${k('⌘Z')}</td><td>Bring back the last deleted layers</td></tr>
+        <tr><td>${k('⌘Z')} · ${k('⌘')}+${k('Shift')}+${k('Z')}</td><td>Undo · redo (deleted layers, paint and simplify strokes, point edits, flatten; Ctrl+Y redoes too)</td></tr>
+        <tr><td>${k('M')} · ${k('L')} · ${k('P')}</td><td>Mesh edit: select points with marquee · lasso · brush</td></tr>
         <tr><td>${k('⌘S')}</td><td>Save as… — the edited model, in the format it came in (visible layers, replaced textures, plain looks)</td></tr>
         <tr><td>${k('§')} · ${k('Shift')}+${k('§')}</td><td>Next · previous view: front, top, left, right, back, then back to your own angled view. Front, top and side views are orthographic (no perspective; zoom and pan keep it, rotating turns perspective back on). Let go within 1° of one and it snaps to it (Settings → Display)</td></tr>
         <tr><td>${k('⌘')}+${k('F')}</td><td>Search layers (Esc closes the search)</td></tr>
@@ -1124,7 +1127,7 @@ class App {
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
       <div class="section-title">Phone & tablet</div>
-      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the bar shows only Select, Paint and Simplify, its wireframe shows over the texture, the rest turns grey and see-through, Esc finishes. Select points (Shift+V, in mesh edit): Marquee, Lasso or Brush; Shift adds, Alt removes, a click takes one point, ⌘A all; only points you can see unless Through is on; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Flatten removes bumps and blobs: lasso around one (Auto-mark keeps only what sticks out of the surface around it), then Flatten rebuilds it as that surface — Blend eases a few rings around it, Thin evens out the crowded points, Texture repaints it with the ground beside it. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
+      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the view stays where it is, the mesh shows a normals material (the texture comes back while painting and is what gets saved), the bar shows only Select, Paint and Simplify, its wireframe shows over it, the rest turns grey and see-through, Esc finishes. After each stroke, selection or dimension the tool goes back to Select (Settings → Tools); ⌘/Ctrl+drag orbits while a tool is on. Walking: hold Space 3 s to fly while you hold it. Select points (Shift+V, or M / L / P in mesh edit): Marquee, Lasso or Brush; Shift adds, Alt removes, a click takes one point, ⌘A all; only points you can see unless Through is on; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Flatten removes bumps and blobs: lasso around one (Auto-mark keeps only what sticks out of the surface around it), then Flatten rebuilds it as that surface — Blend eases a few rings around it, Thin evens out the crowded points, Texture repaints it with the ground beside it. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
@@ -1438,7 +1441,8 @@ class App {
     if (look.mode !== 'original' && look.mode !== 'copy') return [`look|${look.mode}|${look.color || ''}`];
     let mat = mesh.userData.origMaterial ?? mesh.material;
     if (look.mode === 'copy') { const src = copySource(look); if (src) mat = src.userData.origMaterial ?? src.material; }
-    return (Array.isArray(mat) ? mat : [mat]).filter(Boolean).map((m) => this.materialKey(m));
+    // mesh edit lends normals / dimmed copies: count the real material
+    return (Array.isArray(mat) ? mat : [mat]).filter(Boolean).map((m) => this.materialKey(m.userData?.editDim ? m.userData.dimOf : m));
   }
 
   materialKey(m) {
@@ -2063,21 +2067,7 @@ class App {
     if (!meas.length && !parts.length) { this.toast('Remove a whole model in the Model section', '', 2000); return; }
     this.tree.setSelection([], null);
     if (meas.length) this.measure.remove(meas);
-    if (parts.length) {
-      const batch = [];
-      for (const o of parts) {
-        const e = this.models.entryOf(o), parent = o.parent, index = parent.children.indexOf(o);
-        const path = [];
-        for (let x = o; x && x !== e.inner; x = x.parent) path.unshift(x.parent.children.indexOf(x));
-        parent.remove(o);
-        e.deleted.push(path.join('/'));
-        batch.push({ o, parent, index, e });
-      }
-      (this.undoStack ||= []).push(batch);
-      if (this.undoStack.length > 50) this.undoStack.shift();
-      this.scheduleColliderRebuild();
-      this.session.saveState();
-    }
+    if (parts.length) this.pushUndo({ undo: this.layersUndo(this.removeLayers(parts)) });
     this.tree.render();
     this.renderDesign();
     const n = meas.length + parts.length;
@@ -2085,11 +2075,63 @@ class App {
     this.toast(`${what} deleted${parts.length ? ' — ⌘Z to undo' : ''}`, '', 1600);
   }
 
-  /** ⌘Z: bring back the last deleted layers. */
+  /** Take model layers out (kept for undo): returns the batch. */
+  removeLayers(parts) {
+    const batch = [];
+    for (const o of parts) {
+      const e = this.models.entryOf(o), parent = o.parent;
+      if (!e || !parent) continue;
+      const index = parent.children.indexOf(o), path = [];
+      for (let x = o; x && x !== e.inner; x = x.parent) path.unshift(x.parent.children.indexOf(x));
+      parent.remove(o);
+      e.deleted.push(path.join('/'));
+      batch.push({ o, parent, index, e });
+    }
+    this.scheduleColliderRebuild();
+    this.session.saveState();
+    return batch;
+  }
+
+  /** The undo of a layer delete (it returns its redo, which returns the undo again). */
+  layersUndo(batch) {
+    return () => {
+      this.restoreLayers(batch);
+      return () => {
+        if (batch.some((b) => b.o === this.meshEdit)) this.exitMeshEdit();
+        const again = this.removeLayers(batch.map((b) => b.o));
+        this.tree.setSelection([], null);
+        this.tree.render();
+        this.renderDesign();
+        this.toast(again.length > 1 ? `${again.length} layers deleted again` : `${again[0]?.o.name || 'Layer'} deleted again`, '', 1200);
+        return this.layersUndo(again);
+      };
+    };
+  }
+
+  /** Every undoable change goes here: a new change clears what could be redone. */
+  pushUndo(entry) {
+    (this.undoStack ||= []).push(entry);
+    if (this.undoStack.length > 50) this.undoStack.shift();
+    this.redoStack = [];
+  }
+
+  /** ⌘Z: undo the last change (a layer delete, a paint or simplify stroke, a point edit…). */
   undoDelete() {
-    const batch = this.undoStack?.pop();
-    if (!batch) { this.toast('Nothing to undo', '', 1000); return; }
-    if (typeof batch.undo === 'function') { batch.undo(); return; } // e.g. a paint stroke
+    const entry = this.undoStack?.pop();
+    if (!entry) { this.toast('Nothing to undo', '', 1000); return; }
+    const redo = entry.undo();
+    if (typeof redo === 'function') (this.redoStack ||= []).push(redo);
+  }
+
+  /** ⌘⇧Z: redo what ⌘Z undid. */
+  redo() {
+    const fn = this.redoStack?.pop();
+    if (!fn) { this.toast('Nothing to redo', '', 1000); return; }
+    const undo = fn();
+    if (typeof undo === 'function') { (this.undoStack ||= []).push({ undo }); if (this.undoStack.length > 50) this.undoStack.shift(); }
+  }
+
+  restoreLayers(batch) {
     for (const { o, parent, index, e } of [...batch].reverse()) {
       parent.add(o);
       parent.children.splice(parent.children.indexOf(o), 1);
@@ -2191,6 +2233,7 @@ class App {
   }
 
   toggleFly() {
+    this._tempFly = false;
     if (this.mode.orbit) this.setOrbit(false);
     this.mode.fly = !this.mode.fly;
     if (!this.mode.fly) this.mode.noclip = false;
@@ -2280,7 +2323,7 @@ class App {
     if ((this.sheets || document.body.classList.contains('land')) && (this.leftOpen || this.rightOpen)) queueMicrotask(() => { this.setLeft(false, false); this.setRight(false, null, false); });
     this.dimOthers(mesh, true);
     if (!this.tree.selection.includes(mesh) || this.tree.selection.length !== 1) this.tree.select(mesh);
-    this.fitView(mesh);
+    this.setEditNormals(true); // the view stays as it is; the mesh shows its shape (normals) while editing
     const tris = mesh.geometry.index ? mesh.geometry.index.count / 3 : mesh.geometry.attributes.position.count / 3;
     this.toast(`Editing ${mesh.name || 'mesh'} · ${Math.round(tris).toLocaleString()} triangles — Select points (Shift+V), Paint (B), Simplify (Shift+B) · Esc finishes`, '', 3000);
     this.updateHud();
@@ -2290,11 +2333,45 @@ class App {
 
   exitMeshEdit(update = true) {
     if (!this.meshEdit) return;
+    this.setEditNormals(false);
     this.meshEdit = null;
+    this.vsel.syncBox();
     if (this.meshEditWire) { this.viewer.helpers.remove(this.meshEditWire); this.meshEditWire.material.dispose(); this.meshEditWire = null; }
     document.body.classList.remove('mesh-edit');
     this.dimOthers(null, false);
     if (update) { this.setTool(null); this.updateToolbarState(); this.renderSelection(); }
+  }
+
+  /** Mesh edit shows the edited mesh with a normals material (its shape and facets read at a glance) — not while
+   *  painting, which needs the texture. The material is only lent: saving writes the original (userData.dimOf). */
+  setEditNormals(on) {
+    const cur = this._editMat, m = this.meshEdit;
+    if (on && m && !cur) {
+      const orig = m.material;
+      const mk = (o) => { const n = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide }); n.userData = { editDim: true, dimOf: o }; return n; };
+      const shown = Array.isArray(orig) ? orig.map(mk) : mk(orig);
+      m.material = shown;
+      this._editMat = { mesh: m, orig, shown };
+    } else if (!on && cur) {
+      if (cur.mesh.material === cur.shown) cur.mesh.material = cur.orig;
+      for (const x of [cur.shown].flat()) x.dispose();
+      this._editMat = null;
+    }
+  }
+
+  /** After a tool has been used once (a stroke, a selection, a dimension): back to Select (Settings → Tools). */
+  toolDone() {
+    if (!settings.toolOnce || !this.tool) return;
+    const t = this.tool;
+    setTimeout(() => { if (this.tool === t) this.setTool(null); }, 0); // after this press's own click handling
+  }
+
+  /** M / L / P in mesh edit (and the box's buttons): select points with a marquee, lasso or brush. */
+  vselMode(m) {
+    setSetting('vselMode', m);
+    if (this.tool !== 'vsel') this.setTool('vsel');
+    else this.vsel.render();
+    this.vsel.updateRing();
   }
 
   /** Mesh edit isolates without hiding: every other mesh and point cloud shows grey and see-through (a temporary
@@ -2367,6 +2444,7 @@ class App {
     this.painter.setActive(t === 'paint');
     this.simplifier.setActive(t === 'simplify');
     this.vsel.setActive(t === 'vsel');
+    if (this.meshEdit) this.setEditNormals(t !== 'paint'); // painting shows the real material
     this.updateHud();
     this.updateToolbarState();
   }
@@ -2405,11 +2483,12 @@ class App {
         case 'expandLayers': this.tree.expandAll(); break;
         case 'respawn': this.respawn(); break;
         case 'tree': this.setLeft(!this.leftOpen); break;
-        case 'props': this.setRight(!this.rightOpen); break;
+        case 'props': if (this.meshEdit) this.vselMode('brush'); else this.setRight(!this.rightOpen); break; // mesh edit: P = brush select
+        case 'lassoKey': if (this.meshEdit) this.vselMode('lasso'); break;
         case 'togglePanels': { const any = this.leftOpen || this.rightOpen; this.setLeft(!any); this.setRight(!any); break; }
         case 'help': this.toggleRightTab('help'); break;
         case 'settings': this.toggleRightTab('settings'); break;
-        case 'measure': this.setTool(this.tool === 'measure' ? null : 'measure'); break;
+        case 'measure': if (this.meshEdit) this.vselMode('marquee'); else this.setTool(this.tool === 'measure' ? null : 'measure'); break; // mesh edit: M = marquee
         case 'grid': setSetting('grid', !settings.grid); break;
         case 'selectChild': {
           const o = this.tree.selected;
@@ -2444,14 +2523,15 @@ class App {
         case 'selectTool': this.setTool(null); if (!this.mode.orbit) this.toast('Select: click an object', '', 1200); break;
         // Backspace: undo the last measure point / line; otherwise go up a level in the isolated tree
         case 'backspace':
-          if (this.tool === 'vsel') { this.vsel.deletePoints(); break; } // points, never the layer
+          if (this.meshEdit) { if (this.vsel.count) this.vsel.deletePoints(); else this.toast('Select points to delete them — M, L or P', '', 1500); break; } // points, never the layer
           if (this.tool === 'measure' && (this.measure.points.length || this.measure.recent.length)) this.measure.undo();
           else if (this.tree.selection.length) this.deleteSelected(); // like Figma: Backspace deletes the selection
           else if (this.tree.isolated) this.tree.isolateUp();
           break;
-        case 'deleteKey': if (this.tool === 'vsel') this.vsel.deletePoints(); else this.deleteSelected(); break;
+        case 'deleteKey': if (this.meshEdit) { if (this.vsel.count) this.vsel.deletePoints(); else this.toast('Select points to delete them — M, L or P', '', 1500); } else this.deleteSelected(); break;
         case 'save': this.saveModels(); break;
         case 'undo': this.undoDelete(); break;
+        case 'redo': this.redo(); break;
         case 'findLayer': this.setLeft(true, 'layers'); this.tree.openSearch(true); break;
         case 'pickMaterial': { // I: pick a material in the view for the selection (again: cancel)
           const sel = this.tree.selection.length ? this.tree.selection : [this.tree.selected].filter(Boolean);
@@ -2465,14 +2545,14 @@ class App {
         case 'viewNext': this.cycleView(1); break;
         case 'viewPrev': this.cycleView(-1); break;
         case 'selectAllLayers':
-          if (this.tool === 'vsel') { this.vsel.selectAll(); break; }
+          if (this.meshEdit) { this.vsel.syncMesh(); this.vsel.selectAll(); break; }
           if (this.mode.orbit) { const n = this.tree.selectAllSiblings(); if (n) { this.setLeft(true, 'layers'); this.toast(`${n} layers selected`, '', 900); } }
           break;
         case 'escape':
           if (!$('#more-menu').hidden) this.showMoreMenu(false);
           else if (this.pegman.armed) this.pegman.setArmed(false);
           else if (this.matPick) this.setMatPick(false);
-          else if (this.tool === 'vsel' && this.vsel.count) this.vsel.clear();
+          else if (this.meshEdit && this.vsel.count) this.vsel.clear();
           else if (this.meshEdit) this.exitMeshEdit();
           else if (this.tool) this.setTool(null);
           else if (!this.mode.orbit) this.setMode('orbit'); // Esc while walking/flying: back to Select
@@ -2654,6 +2734,17 @@ class App {
     if (this.painter?.active && this.painter.cloning) this.painter.updateSource(); // the clone source follows the view
     if (this.meshEdit) this.syncMeshEdit();
     if (this.vsel?.points.visible) this.vsel.update();
+    // walking: hold Space 3 s → fly while it is held (let go: walk again, falling to the ground)
+    if (!this.mode.orbit && this.models.entries.length) {
+      const held = this.input.keys.has('Space');
+      if (held && !this.mode.fly) {
+        this._spaceT = (this._spaceT || 0) + dt;
+        if (this._spaceT >= 3) { this.mode.fly = true; this._tempFly = true; this.toast('Flying while you hold Space — let go to walk', '', 1500); this.updateHud(); }
+      } else if (!held) {
+        this._spaceT = 0;
+        if (this._tempFly) { this._tempFly = false; this.mode.fly = false; this.toast('Walking', '', 900); this.updateHud(); }
+      }
+    } else { this._spaceT = 0; this._tempFly = false; }
     this.models.update(dt);
     if (settings.showFps) $('#fps').textContent = `${this.viewer.fps} fps`;
     this.measure.update();

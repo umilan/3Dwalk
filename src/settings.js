@@ -39,6 +39,7 @@ export const DEFAULTS = {
   simpMul: 1,            // simplify: × the spacing around the brush
   simpMerge: false,      // simplify: also remove a surface hidden right behind the brushed one
   simpDepth: 0.05,       // simplify: how far behind (m) a hidden layer is merged
+  toolOnce: true,        // tools (paint, simplify, select points, measure) go back to Select after each use
   vselMode: 'marquee',   // select points (mesh edit): 'marquee', 'lasso' or 'brush'
   vselSize: 24,          // select points: brush radius, screen px
   vselThrough: false,    // select points: also the hidden ones (behind the surface)

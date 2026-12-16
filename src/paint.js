@@ -154,6 +154,7 @@ export class Painter {
     // capture phase on the canvas: a stroke that starts on the model is ours (not orbit, not look-drag)
     cv.addEventListener('pointerdown', (e) => {
       if (!this.active || this.stroke) return;
+      if (e.metaKey || e.ctrlKey) return; // ⌘/Ctrl+drag: orbit the view
       if (app.spacePan) return; // Space held: the drag pans the view (like Figma's hand tool)
       const locked = e.pointerType === 'mouse' && app.input.locked;
       if (e.pointerType === 'mouse' && e.button !== 0) return; // right / middle: orbit, pan as usual
@@ -188,7 +189,7 @@ export class Painter {
       }
       s.pos = to;
     }, true);
-    const end = (e) => { if (this.stroke && e.pointerId === this.stroke.id) this.endStroke(); };
+    const end = (e) => { if (this.stroke && e.pointerId === this.stroke.id) { this.endStroke(); app.toolDone(); } };
     window.addEventListener('pointerup', end, true);
     window.addEventListener('pointercancel', end, true);
     cv.addEventListener('pointerleave', () => { if (!this.stroke && !app.input.locked) this.ring.hidden = true; });
@@ -217,13 +218,19 @@ export class Painter {
     if (!s || !s.tiles.size) return;
     this.remember(this.color);
     const tiles = [...s.tiles.values()];
+    // undo ↔ redo: the tiles as they were before the stroke (data) and after it (cur)
     const undo = () => {
       for (const t of tiles) { t.ctx.putImageData(t.data, t.x, t.y); this.dirty.add(t.tex); }
       this.flush(true);
       this.app.toast('Paint stroke undone', '', 1000);
+      return () => {
+        for (const t of tiles) { t.ctx.putImageData(t.cur, t.x, t.y); this.dirty.add(t.tex); }
+        this.flush(true);
+        this.app.toast('Paint stroke redone', '', 1000);
+        return undo;
+      };
     };
-    (this.app.undoStack ||= []).push({ undo });
-    if (this.app.undoStack.length > 50) this.app.undoStack.shift();
+    this.app.pushUndo({ undo });
     if (!this._told) { this._told = true; this.app.toast('Painted — ⌘Z undoes a stroke · ⌘S saves the model with its paint (not kept after a reload)', '', 3500); }
     if (this.box && !this.box.hidden) this.render();
   }
@@ -248,7 +255,13 @@ export class Painter {
     this.flush(true);
     const tiles = [...s.tiles.values()];
     if (!tiles.length) return null;
-    return () => { for (const t of tiles) { t.ctx.putImageData(t.data, t.x, t.y); this.dirty.add(t.tex); } this.flush(true); };
+    // undo (→ redo → undo …)
+    const undo = () => {
+      for (const t of tiles) { t.ctx.putImageData(t.data, t.x, t.y); this.dirty.add(t.tex); }
+      this.flush(true);
+      return () => { for (const t of tiles) { t.ctx.putImageData(t.cur, t.x, t.y); this.dirty.add(t.tex); } this.flush(true); return undo; };
+    };
+    return undo;
   }
 
   /** Upload painted textures; big ones less often (a whole 8k texture per frame would stall). */

@@ -132,6 +132,7 @@ export class MeasureTool {
       this.points = [];
       this.recent.push(item);
       this.app.tree?.render();
+      this.app.toolDone?.();
     }
     this.rebuildPending();
     this.renderBox();

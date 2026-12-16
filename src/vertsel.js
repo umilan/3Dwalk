@@ -39,10 +39,20 @@ export class VertexSelect {
 
   setActive(on) {
     this.active = on;
-    this.box.hidden = !on;
     if (!on) { this.cancelDrag(); this.ring.hidden = true; }
-    else { this.syncMesh(); this.render(); }
+    this.syncMesh();
     document.body.classList.toggle('tool-vsel', on);
+    this.syncBox();
+  }
+
+  /** The box (and the dots) show while the tool is on — and after it, while points stay selected in mesh edit,
+   *  so Delete / Weld / Flatten are at hand when the tool has gone back to Select. */
+  get shown() { return this.active || !!(this.app.meshEdit && this.mesh === this.app.meshEdit && this.count); }
+
+  syncBox() {
+    const show = this.shown;
+    if (show && (this.box.hidden || !this.drag)) { this.box.hidden = false; if (!this._quiet) this.render(); }
+    else if (!show) this.box.hidden = true;
     this.showPoints();
   }
 
@@ -55,12 +65,12 @@ export class VertexSelect {
   // ---------------------------------------------------------------- UI
   render() {
     const s = settings, mode = s.vselMode;
-    const seg = (id, label, title) => `<button class="${mode === id ? 'active' : ''}" data-m="${id}" title="${title}">${label}</button>`;
+    const seg = (id, label, title) => `<button class="${this.active && mode === id ? 'active' : ''}" data-m="${id}" title="${title}">${label}</button>`;
     const w = this.weldInfo();
     this.box.innerHTML = `
       <div class="paint-row">
         <div class="segmented paint-mode" role="group" aria-label="Selection shape">
-          ${seg('marquee', 'Marquee', 'Drag a rectangle')}${seg('lasso', 'Lasso', 'Draw around the points')}${seg('brush', 'Brush', 'Paint over the points')}
+          ${seg('marquee', 'Marquee', 'Drag a rectangle (M)')}${seg('lasso', 'Lasso', 'Draw around the points (L)')}${seg('brush', 'Brush', 'Paint over the points (P)')}
         </div>
         <label class="simp-merge vsel-through" title="Also pick points hidden behind the surface (else only the ones you can see)"><input type="checkbox" data-c="vselThrough"${s.vselThrough ? ' checked' : ''}> Through</label>
         ${mode === 'brush' ? `<span class="paint-sliders vsel-size"><label title="Brush size on screen ([ and ])">Size <input type="range" data-k="vselSize" min="4" max="200" step="1" value="${s.vselSize}"><output>${s.vselSize}</output></label></span>` : ''}
@@ -88,7 +98,7 @@ export class VertexSelect {
         <button class="btn small" data-p="undo" title="Undo (⌘Z)">Undo</button>
         <button class="btn small" data-p="close" title="Back to looking around the mesh">Done</button>
       </div>`;
-    for (const b of this.box.querySelectorAll('[data-m]')) b.onclick = () => { setSetting('vselMode', b.dataset.m); this.render(); this.updateRing(); };
+    for (const b of this.box.querySelectorAll('[data-m]')) b.onclick = () => this.app.vselMode(b.dataset.m);
     for (const c of this.box.querySelectorAll('[data-c]')) c.onchange = (e) => setSetting(c.dataset.c, e.target.checked);
     const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
     on('all', () => this.selectAll());
@@ -114,6 +124,7 @@ export class VertexSelect {
 
   tip() {
     const t = this.app.isTouch;
+    if (!this.active) return t ? 'Pick Marquee, Lasso or Brush to select more' : 'M marquee · L lasso · P brush to select more · Esc clears';
     const m = settings.vselMode;
     const how = m === 'marquee' ? 'Drag a rectangle over points' : m === 'lasso' ? 'Draw around points' : 'Paint over points';
     if (t) return `${how} (start on the mesh; drag elsewhere to turn)`;
@@ -270,6 +281,7 @@ export class VertexSelect {
       if (!g || e.pointerId !== g.id) return;
       const mode = settings.vselMode;
       if (e.type === 'pointerup') {
+        app.toolDone();
         if (!g.moved && mode !== 'brush') this.apply(this.nearest(g, g.x0, g.y0), g.op);
         else if (mode === 'marquee') {
           const x0 = Math.min(g.x0, e.clientX), x1 = Math.max(g.x0, e.clientX), y0 = Math.min(g.y0, e.clientY), y1 = Math.max(g.y0, e.clientY);
@@ -343,9 +355,11 @@ export class VertexSelect {
     let n = 0;
     if (this.sel) for (let i = 0; i < this.sel.length; i++) n += this.sel[i];
     this.count = n;
+    const wasShown = !this.box.hidden;
+    if (this.shown !== wasShown) { this.syncBox(); return; }
     this.showPoints();
-    if (this.active && !this.drag && !this._quiet) this.render();
-    else if (this.active) { const c = this.box.querySelector('.vsel-count'); if (c) c.innerHTML = n ? `<b>${n.toLocaleString()}</b> point${n > 1 ? 's' : ''} selected` : 'No points selected'; }
+    if (wasShown && !this.drag && !this._quiet) this.render();
+    else if (wasShown) { const c = this.box.querySelector('.vsel-count'); if (c) c.innerHTML = n ? `<b>${n.toLocaleString()}</b> point${n > 1 ? 's' : ''} selected` : 'No points selected'; }
   }
 
   selectAll() { this.syncMesh(); const d = this.data(); if (!d) return; this.sel = d.used.slice(); this.lastWeld = null; this.recount(); }
@@ -356,7 +370,7 @@ export class VertexSelect {
   showPoints() {
     const pts = this.points;
     const d = this.mesh && this.sel && this.count ? cache.get(this.mesh.geometry) : null;
-    pts.visible = !!(this.active && d);
+    pts.visible = !!(this.shown && d);
     if (!pts.visible) return;
     const arr = new Float32Array(this.count * 3);
     let k = 0;
@@ -439,15 +453,22 @@ export class VertexSelect {
 
   pushUndo(geom, snap, verts, label) {
     const app = this.app;
-    const entry = {
-      undo: (quiet) => {
-        this.restore(geom, snap);
-        if (this.mesh?.geometry === geom) this.selectVerts(verts);
-        if (!quiet) app.toast(`${label} undone`, '', 1000);
-      },
+    // undo ↔ redo: the state after the edit is read back when undoing
+    const undo = (quiet) => {
+      const after = this.snapshot(geom, snap.verts);
+      const selAfter = this.mesh?.geometry === geom && this.sel ? this.selectedVerts(this.data()) : [];
+      this.restore(geom, snap);
+      if (this.mesh?.geometry === geom) this.selectVerts(verts);
+      if (!quiet) app.toast(`${label} undone`, '', 1000);
+      return () => {
+        this.restore(geom, after);
+        if (this.mesh?.geometry === geom) this.selectVerts(selAfter);
+        app.toast(`${label} redone`, '', 1000);
+        return undo;
+      };
     };
-    (app.undoStack ||= []).push(entry);
-    if (app.undoStack.length > 50) app.undoStack.shift();
+    const entry = { undo };
+    app.pushUndo(entry);
     return entry;
   }
 

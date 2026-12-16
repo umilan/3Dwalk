@@ -144,6 +144,7 @@ export class Simplifier {
     const cv = app.viewer.renderer.domElement;
     cv.addEventListener('pointerdown', (e) => {
       if (!this.active || this.stroke) return;
+      if (e.metaKey || e.ctrlKey) return; // ⌘/Ctrl+drag: orbit the view
       if (app.spacePan) return; // Space held: the drag pans the view (like Figma's hand tool)
       const locked = e.pointerType === 'mouse' && app.input.locked;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -175,7 +176,7 @@ export class Simplifier {
       }
       s.pos = to;
     }, true);
-    const end = (e) => { if (this.stroke && e.pointerId === this.stroke.id) this.endStroke(); };
+    const end = (e) => { if (this.stroke && e.pointerId === this.stroke.id) { this.endStroke(); app.toolDone(); } };
     window.addEventListener('pointerup', end, true);
     window.addEventListener('pointercancel', end, true);
     cv.addEventListener('pointerleave', () => { if (!this.stroke && !app.input.locked) this.ring.hidden = true; });
@@ -645,20 +646,31 @@ export class Simplifier {
       removed += c.removed; merged += c.merged || 0;
       left += w.alive.reduce((n, a) => n + a, 0);
       const log = c.log;
-      undos.push(() => {
+      // undo ↔ redo: the triangles (and normals) before the stroke are in log / oldN, after it are read back
+      const undo = () => {
+        const after = new Map(), afterN = new Map();
+        for (const f of log.keys()) after.set(f, [w.F[3 * f], w.F[3 * f + 1], w.F[3 * f + 2], w.alive[f]]);
+        if (nAttr) for (const v of oldN.keys()) afterN.set(v, [nAttr.getX(v), nAttr.getY(v), nAttr.getZ(v)]);
         for (const [f, [a, b, cc, al]] of log) { w.F[3 * f] = a; w.F[3 * f + 1] = b; w.F[3 * f + 2] = cc; w.alive[f] = al; }
         if (nAttr && oldN.size) { for (const [v, [x, y, z]] of oldN) nAttr.setXYZ(v, x, y, z); nAttr.needsUpdate = true; }
         this.show(w);
-      });
+        return () => {
+          for (const [f, [a, b, cc, al]] of after) { w.F[3 * f] = a; w.F[3 * f + 1] = b; w.F[3 * f + 2] = cc; w.alive[f] = al; }
+          if (nAttr && afterN.size) { for (const [v, [x, y, z]] of afterN) nAttr.setXYZ(v, x, y, z); nAttr.needsUpdate = true; }
+          this.show(w);
+          return undo;
+        };
+      };
+      undos.push(undo);
     }
     const scene = this.app;
-    const undo = () => {
-      for (const u of undos) u();
+    const both = (fns, word) => () => {
+      const back = [...fns].reverse().map((f) => f());
       scene.scheduleColliderRebuild();
-      scene.toast('Simplify stroke undone', '', 1000);
+      scene.toast(`Simplify stroke ${word}`, '', 1000);
+      return both(back, word === 'undone' ? 'redone' : 'undone');
     };
-    (scene.undoStack ||= []).push({ undo });
-    if (scene.undoStack.length > 50) scene.undoStack.shift();
+    scene.pushUndo({ undo: both(undos, 'undone') });
     scene.scheduleColliderRebuild();
     const parts = [`−${removed.toLocaleString()} triangles`];
     if (merged) parts.push(`${merged.toLocaleString()} from hidden layers`);

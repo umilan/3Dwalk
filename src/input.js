@@ -56,6 +56,12 @@ export class Input extends EventTarget {
         return;
       }
       // Cmd+S: save the edited model; Cmd+Z: undo the last delete (not while typing)
+      // Cmd+Shift+Z (Ctrl+Y): redo
+      if (((e.code === 'KeyZ' && e.shiftKey) || (e.code === 'KeyY' && e.ctrlKey && !e.shiftKey)) && (e.metaKey || e.ctrlKey) && !e.altKey && !isTyping(e)) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', 'redo');
+        return;
+      }
       if ((e.code === 'KeyS' || e.code === 'KeyZ') && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping(e)) {
         e.preventDefault();
         if (!e.repeat) this.emit('action', e.code === 'KeyS' ? 'save' : 'undo');
@@ -90,10 +96,10 @@ export class Input extends EventTarget {
         }
         const map = { KeyF: 'toggleFly', KeyN: 'toggleNoclip', KeyO: 'toggleOrbit', KeyR: 'respawn', KeyT: 'tree',
           KeyM: 'measure', KeyH: 'help', KeyG: 'grid', Escape: 'escape', Backquote: 'settings',
-          KeyP: 'props', Backslash: 'togglePanels', KeyV: 'selectTool', KeyI: 'pickMaterial', KeyB: 'paintTool', Backspace: 'backspace', Delete: 'deleteKey' };
+          KeyP: 'props', KeyL: 'lassoKey', Backslash: 'togglePanels', KeyV: 'selectTool', KeyI: 'pickMaterial', KeyB: 'paintTool', Backspace: 'backspace', Delete: 'deleteKey' };
         if (code === 'KeyB' && e.shiftKey) this.emit('action', 'simplifyTool');
         else if (code === 'KeyV' && e.shiftKey) this.emit('action', 'vselTool');
-        else if (map[code]) this.emit('action', map[code]);
+        else if (map[code] && !(code === 'KeyL' && e.altKey)) this.emit('action', map[code]);
         if (code === 'KeyA') this.emit('action', e.shiftKey ? 'isolateKey' : 'fitKey');
         // Alt+L: collapse the selected folder (or the whole tree) · Alt+Shift+L: expand all — like Figma
         if (code === 'KeyL' && e.altKey) { e.preventDefault(); this.emit('action', e.shiftKey ? 'expandLayers' : 'collapseLayers'); }

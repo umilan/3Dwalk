@@ -488,16 +488,23 @@ export function flatten(vs) {
     try { undoTex = fillTexture(vs, mesh, F, regionVerts); } catch (e) { console.warn('flatten texture', e); }
   }
   const label = 'Flatten';
-  const entry = {
-    undo: (quiet) => {
-      if (undoTex) undoTex();
-      vs.restore(geom, snap);
-      if (vs.mesh?.geometry === geom) vs.selectVerts(verts);
-      if (!quiet) app.toast(`${label} undone`, '', 1000);
-    },
+  const undo = (quiet) => {
+    const after = vs.snapshot(geom, snap.verts);
+    const selAfter = vs.mesh?.geometry === geom && vs.sel ? vs.selectedVerts(vs.data()) : [];
+    const redoTex = undoTex ? undoTex() : null;
+    vs.restore(geom, snap);
+    if (vs.mesh?.geometry === geom) vs.selectVerts(verts);
+    if (!quiet) app.toast(`${label} undone`, '', 1000);
+    return () => {
+      vs.restore(geom, after);
+      if (redoTex) redoTex();
+      if (vs.mesh?.geometry === geom) vs.selectVerts(selAfter);
+      app.toast(`${label} redone`, '', 1000);
+      return undo;
+    };
   };
-  (app.undoStack ||= []).push(entry);
-  if (app.undoStack.length > 50) app.undoStack.shift();
+  const entry = { undo };
+  app.pushUndo(entry);
   vs.lastWeld = null;
   vs.selectVerts(coreVerts);
   const parts = [`Flattened ${regionVerts.length.toLocaleString()} vertices`];
