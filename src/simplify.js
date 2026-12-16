@@ -223,6 +223,7 @@ export class Simplifier {
     const groups = geom.groups.length ? geom.groups.map((g) => ({ f0: Math.floor(g.start / 3), f1: Math.floor(Math.min(attr.count, g.start + g.count) / 3), m: g.materialIndex })) : null;
     w = { geom, attr, full: attr.array, F, alive: new Uint8Array(nf).fill(1), nf, groups, grid: buildGrid(geom.attributes.position), pos: geom.attributes.position };
     w.P = w.grid.P;
+    weld(w);
     state.set(geom, w);
     return w;
   }
@@ -304,20 +305,51 @@ export class Simplifier {
     s.csr = { off: cnt, items };
   }
 
-  quadric(s, v) {
-    let q = s.Q.get(v);
+  /** Quadric of a welded vertex (all its copies share the position): the planes of all its triangles. */
+  quadric(s, g) {
+    let q = s.Q.get(g);
     if (q) return q;
     q = new Float64Array(10);
-    const P = s.w.P, F = s.w.F;
-    for (const f of this.vf(s, v)) {
+    const P = s.w.P, F = s.w.F, v = rep(s.w, g);
+    for (const f of this.gFaces(s, g)) {
       const n = faceNormal(P, F[3 * f], F[3 * f + 1], F[3 * f + 2]);
       const len = Math.hypot(n[0], n[1], n[2]);
       if (len < 1e-30) continue;
       const a = n[0] / len, b = n[1] / len, c = n[2] / len, d = -(a * P[3 * v] + b * P[3 * v + 1] + c * P[3 * v + 2]);
       q[0] += a * a; q[1] += a * b; q[2] += a * c; q[3] += a * d; q[4] += b * b; q[5] += b * c; q[6] += b * d; q[7] += c * c; q[8] += c * d; q[9] += d * d;
     }
-    s.Q.set(v, q);
+    s.Q.set(g, q);
     return q;
+  }
+
+  // ---------------------------------------------------------------- welded vertices
+  // Scans (Scaniverse, Polycam…) split every vertex on a texture seam into copies at the same position, so the mesh
+  // is a patchwork of pieces. Topology here works on welded vertices (all copies of a position): a seam is not a
+  // border, and a collapse moves every copy into the copy of the target in its own piece, so seams stay closed and
+  // each piece keeps its own texture coordinates.
+
+  /** Triangles of all copies of a welded vertex. */
+  gFaces(s, g) {
+    const w = s.w, out = [];
+    for (let i = w.gOff[g]; i < w.gOff[g + 1]; i++) for (const f of this.vf(s, w.gItems[i])) out.push(f);
+    return out;
+  }
+
+  gNeighbours(s, g) {
+    const w = s.w, F = w.F, out = new Set();
+    for (const f of this.gFaces(s, g)) for (let c = 0; c < 3; c++) { const x = w.gid[F[3 * f + c]]; if (x !== g) out.add(x); }
+    return out;
+  }
+
+  /** On an open edge or a non-manifold edge of the welded surface: stays (the border keeps its shape). */
+  gBoundary(s, g, memo) {
+    if (memo.has(g)) return memo.get(g);
+    const w = s.w, F = w.F, count = new Map();
+    for (const f of this.gFaces(s, g)) for (let c = 0; c < 3; c++) { const x = w.gid[F[3 * f + c]]; if (x !== g) count.set(x, (count.get(x) || 0) + 1); }
+    let b = !count.size;
+    for (const k of count.values()) if (k !== 2) { b = true; break; }
+    memo.set(g, b);
+    return b;
   }
 
   // ---------------------------------------------------------------- the dab
@@ -327,8 +359,9 @@ export class Simplifier {
     if (settings.simpMerge) this.mergeDab(s, h);
     if (h.mesh !== s.mesh) return;
     const w = s.w, P = w.P, F = w.F, R = h.rLocal, T = s.target, tol2 = s.tol * s.tol;
+    const gid = w.gid;
     const inR = new Set();
-    w.grid.query(P, h.local, R, (v) => { if (this.vf(s, v).length) inR.add(v); });
+    w.grid.query(P, h.local, R, (v) => { if (this.vf(s, v).length) inR.add(gid[v]); });
     if (inR.size < 2) return;
     let done = 0;
     for (let pass = 0; pass < 4 && done < MAX_PER_DAB; pass++) {
@@ -336,11 +369,11 @@ export class Simplifier {
       const cand = [];
       const bnd = new Map();
       for (const u of inR) {
-        if (!this.vf(s, u).length) continue;
-        if (this.boundary(s, u, bnd)) continue;
-        for (const v of this.neighbours(s, u)) {
+        if (!this.gFaces(s, u).length) continue;
+        if (this.gBoundary(s, u, bnd)) continue;
+        for (const v of this.gNeighbours(s, u)) {
           if (!inR.has(v)) continue;
-          const L = dist(P, u, v);
+          const L = dist(P, rep(w, u), rep(w, v));
           if (L < T * 0.75) cand.push([L, u, v]);
         }
       }
@@ -350,10 +383,11 @@ export class Simplifier {
       let n = 0;
       for (const [, u, v] of cand) {
         if (touched.has(u) || touched.has(v)) continue;
-        if (!this.vf(s, u).length || !this.vf(s, v).length) continue;
-        if (!this.canCollapse(s, u, v, T, tol2)) continue;
-        const nb = this.neighbours(s, u);
-        this.collapse(s, u, v);
+        if (!this.gFaces(s, u).length || !this.gFaces(s, v).length) continue;
+        const map = this.canCollapse(s, u, v, T, tol2);
+        if (!map) continue;
+        const nb = this.gNeighbours(s, u);
+        this.collapse(s, u, v, map);
         touched.add(u); touched.add(v); for (const x of nb) touched.add(x);
         inR.delete(u);
         n++;
@@ -393,7 +427,9 @@ export class Simplifier {
     return s.meshes.filter((m) => m.bs.intersectsSphere(sphere)).map((m) => m.o);
   }
 
-  /** Merge layers: drop triangles in the brush that have another surface right in front of them (towards the eye). */
+  /** Merge layers: drop triangles in the brush that lie right under another surface facing the same way.
+   *  "Under" is measured along the triangle's own normal (on the side towards you), not along the view, and the
+   *  whole triangle must be covered — so a surface beside an object (a car on the ground) is never cut. */
   mergeDab(s, h) {
     const bvh = this.app.collider?.geometry?.boundsTree;
     if (!bvh) return;
@@ -401,17 +437,23 @@ export class Simplifier {
     const eye = cam.getWorldPosition(new THREE.Vector3());
     const fwd = cam.getWorldDirection(new THREE.Vector3());
     const dir = ortho ? fwd.clone() : h.world.clone().sub(eye).normalize();
-    const nHit = h.normal ? h.normal.clone().normalize() : dir;
+    const nHit = h.normal ? h.normal.clone().normalize() : dir.clone().negate();
     const Rw = h.rLocal * h.scale, D = settings.simpDepth;
     const reach = Math.hypot(Rw, D);
-    const eps = Math.max(1e-4, D * 0.01);
+    const eps = Math.max(1e-5, D * 0.01);
     const ray = new THREE.Ray();
-    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), cen = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Vector3();
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), cen = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Vector3(), pt = new THREE.Vector3();
+    // is there a same-facing surface within D above this point (along d)?
+    const covered = (from, d) => {
+      ray.origin.copy(from).addScaledVector(d, eps); ray.direction.copy(d);
+      const hit = bvh.raycastFirst(ray, THREE.DoubleSide);
+      return !!hit && hit.distance + eps <= D && hit.face.normal.dot(n) > 0.8; // same facing (winding) as this triangle
+    };
     for (const mesh of this.meshesNear(s, new THREE.Sphere(h.world, reach))) {
       const ctx = this.ctxFor(s, mesh);
       if (!ctx) continue;
       const w = ctx.w, F = w.F, P = w.P, mw = mesh.matrixWorld;
-      ctx.front ||= new Set(); // triangles found to be in front: not tested again this stroke
+      ctx.front ||= new Set(); // triangles found uncovered: not tested again this stroke
       const minScale = Math.min(...new THREE.Vector3().setFromMatrixScale(mw).toArray().map(Math.abs)) || 1;
       const faces = new Set();
       w.grid.query(P, h.world.clone().applyMatrix4(mw.clone().invert()), reach / minScale, (v) => { for (const f of this.vf(ctx, v)) faces.add(f); });
@@ -419,7 +461,6 @@ export class Simplifier {
         if (!w.alive[f] || ctx.front.has(f)) continue;
         a.fromArray(P, 3 * F[3 * f]).applyMatrix4(mw); b.fromArray(P, 3 * F[3 * f + 1]).applyMatrix4(mw); c.fromArray(P, 3 * F[3 * f + 2]).applyMatrix4(mw);
         cen.copy(a).add(b).add(c).multiplyScalar(1 / 3);
-        // inside the brush: within the brush radius of the view ray, and within Depth of the surface pointed at
         // inside the brush: within the brush radius of the view ray (the circle on screen), and within Depth of
         // the brushed surface's plane (measured along its normal, so an oblique view doesn't shorten it)
         q.copy(cen).sub(h.world);
@@ -428,13 +469,17 @@ export class Simplifier {
         n.subVectors(b, a).cross(q.subVectors(c, a));
         if (n.lengthSq() < 1e-30) continue;
         n.normalize();
-        // look towards the eye from just off the triangle: another, parallel surface within Depth → this one is hidden
+        // the triangle's front side: the one towards you (a layer "in front" of it lies along that normal)
         const toEye = ortho ? fwd.clone().negate() : eye.clone().sub(cen).normalize();
-        ray.origin.copy(cen).addScaledVector(toEye, eps); ray.direction.copy(toEye);
-        const hit = bvh.raycastFirst(ray, THREE.DoubleSide);
-        // a real layer lies off this triangle's plane (not a bump of the same surface seen at a grazing angle)
-        const sep = hit ? Math.abs(q.subVectors(hit.point, cen).dot(n)) : 0;
-        if (hit && hit.distance + eps <= D && Math.abs(hit.face.normal.dot(n)) > 0.6 && sep >= Math.max(2 * eps, 0.25 * (hit.distance + eps))) this.kill(ctx, f);
+        const side = n.dot(toEye) >= 0 ? 1 : -1;
+        const d = n.clone().multiplyScalar(side);
+        // covered everywhere: the centre, the corners and the edge midpoints (just inside the triangle)
+        let all = covered(cen, d);
+        for (const [p0, p1] of [[a, a], [b, b], [c, c], [a, b], [b, c], [c, a]]) {
+          if (!all) break;
+          all = covered(pt.copy(p0).add(p1).multiplyScalar(0.5).lerp(cen, 0.03), d);
+        }
+        if (all) this.kill(ctx, f);
         else ctx.front.add(f);
       }
     }
@@ -450,56 +495,58 @@ export class Simplifier {
     ctx.dirty = true;
   }
 
-  neighbours(s, u) {
-    const F = s.w.F, out = new Set();
-    for (const f of this.vf(s, u)) for (let c = 0; c < 3; c++) { const x = F[3 * f + c]; if (x !== u) out.add(x); }
-    return out;
-  }
-
-  /** On an open edge, a seam or a non-manifold edge: such a vertex stays (the border of the mesh keeps its shape). */
-  boundary(s, u, memo) {
-    if (memo.has(u)) return memo.get(u);
-    const F = s.w.F, count = new Map();
-    for (const f of this.vf(s, u)) for (let c = 0; c < 3; c++) { const x = F[3 * f + c]; if (x !== u) count.set(x, (count.get(x) || 0) + 1); }
-    let b = false;
-    for (const k of count.values()) if (k !== 2) { b = true; break; }
-    memo.set(u, b);
-    return b;
-  }
-
-  canCollapse(s, u, v, T, tol2) {
-    const P = s.w.P, F = s.w.F;
-    const Nu = this.neighbours(s, u), Nv = this.neighbours(s, v);
+  /** Can welded vertex gu merge into gv? Returns the copy pairs [u, v] to collapse, or null. */
+  canCollapse(s, gu, gv, T, tol2) {
+    const w = s.w, P = w.P, F = w.F, gid = w.gid;
+    const Nu = this.gNeighbours(s, gu), Nv = this.gNeighbours(s, gv);
     // link condition: an interior edge shares exactly two neighbours (else the mesh would pinch)
     let common = 0;
     for (const x of Nu) if (Nv.has(x)) common++;
-    if (common !== 2) return false;
+    if (common !== 2) return null;
+    const pv = rep(w, gv);
     // new edges no longer than the spacing (a little slack, so the result evens out at ~T)
-    for (const x of Nu) if (x !== v && dist(P, x, v) > T * 1.2) return false;
+    for (const x of Nu) if (x !== gv && dist(P, rep(w, x), pv) > T * 1.2) return null;
     // shape: the distance of v from the planes u stood for (and v already stands for)
-    const qu = this.quadric(s, u), qv = this.quadric(s, v);
-    if (evalQ(qu, P, v) + evalQ(qv, P, v) > tol2) return false;
-    // no flipped triangle and no new sliver
-    for (const f of this.vf(s, u)) {
-      const a = F[3 * f], b = F[3 * f + 1], c = F[3 * f + 2];
-      if (a === v || b === v || c === v) continue;
-      const n0 = faceNormal(P, a, b, c);
-      const a2 = a === u ? v : a, b2 = b === u ? v : b, c2 = c === u ? v : c;
-      const n1 = faceNormal(P, a2, b2, c2);
-      const l0 = Math.hypot(n0[0], n0[1], n0[2]), l1 = Math.hypot(n1[0], n1[1], n1[2]);
-      if (l1 < 1e-20) return false;
-      if (l0 > 1e-20 && (n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2]) / (l0 * l1) < 0.5) return false;
-      const q1 = quality(P, a2, b2, c2, l1), q0 = l0 > 1e-20 ? quality(P, a, b, c, l0) : 0;
-      if (q1 < Math.min(0.2, q0)) return false;
+    if (evalQ(this.quadric(s, gu), P, pv) + evalQ(this.quadric(s, gv), P, pv) > tol2) return null;
+    // each copy of u goes to the copy of v in its own piece (they share a triangle); none there → a seam would open
+    const map = [];
+    for (let i = w.gOff[gu]; i < w.gOff[gu + 1]; i++) {
+      const u = w.gItems[i], fu = this.vf(s, u);
+      if (!fu.length) continue;
+      let v = -1;
+      for (const f of fu) { for (let c = 0; c < 3; c++) { const x = F[3 * f + c]; if (gid[x] === gv) { v = x; break; } } if (v >= 0) break; }
+      if (v < 0) return null;
+      // no flipped triangle and no new sliver
+      for (const f of fu) {
+        const a = F[3 * f], b = F[3 * f + 1], c = F[3 * f + 2];
+        if (a === v || b === v || c === v) continue;
+        if (gid[a] === gv || gid[b] === gv || gid[c] === gv) return null; // touches another copy of v: odd topology
+        const n0 = faceNormal(P, a, b, c);
+        const a2 = a === u ? v : a, b2 = b === u ? v : b, c2 = c === u ? v : c;
+        const n1 = faceNormal(P, a2, b2, c2);
+        const l0 = Math.hypot(n0[0], n0[1], n0[2]), l1 = Math.hypot(n1[0], n1[1], n1[2]);
+        if (l1 < 1e-20) return null;
+        if (l0 > 1e-20 && (n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2]) / (l0 * l1) < 0.5) return null;
+        const q1 = quality(P, a2, b2, c2, l1), q0 = l0 > 1e-20 ? quality(P, a, b, c, l0) : 0;
+        if (q1 < Math.min(0.2, q0)) return null;
+      }
+      map.push([u, v]);
     }
-    return true;
+    return map.length ? map : null;
   }
 
-  collapse(s, u, v) {
+  collapse(s, gu, gv, map) {
+    const q = this.quadric(s, gv), qu = this.quadric(s, gu);
+    for (let i = 0; i < 10; i++) q[i] += qu[i];
+    for (const [u, v] of map) this.collapseCopy(s, u, v);
+    s.normalsTouched ||= new Set();
+    s.normalsTouched.add(gv);
+  }
+
+  /** Half-edge collapse of one vertex copy into its neighbour v (same piece of the mesh). */
+  collapseCopy(s, u, v) {
     const w = s.w, F = w.F;
     const fu = this.vf(s, u), fv = this.vf(s, v);
-    const q = this.quadric(s, v), qu = this.quadric(s, u);
-    for (let i = 0; i < 10; i++) q[i] += qu[i];
     for (const f of fu) {
       if (!s.log.has(f)) s.log.set(f, [F[3 * f], F[3 * f + 1], F[3 * f + 2], w.alive[f]]);
       const hasV = F[3 * f] === v || F[3 * f + 1] === v || F[3 * f + 2] === v;
@@ -518,8 +565,6 @@ export class Simplifier {
       }
     }
     s.vf.set(u, []);
-    s.normalsTouched ||= new Set();
-    s.normalsTouched.add(v);
   }
 
   // ---------------------------------------------------------------- show / finish / undo
@@ -565,14 +610,18 @@ export class Simplifier {
       if (nAttr && c.normalsTouched) {
         const P = w.P, F = w.F;
         const verts = new Set();
-        for (const v of c.normalsTouched) { verts.add(v); for (const x of this.neighbours(c, v)) verts.add(x); }
-        for (const v of verts) {
+        for (const g of c.normalsTouched) { verts.add(g); for (const x of this.gNeighbours(c, g)) verts.add(x); }
+        for (const g of verts) {
+          // one normal for all copies of a welded vertex (smooth across texture seams)
           let x = 0, y = 0, z = 0;
-          for (const f of this.vf(c, v)) { const n = faceNormal(P, F[3 * f], F[3 * f + 1], F[3 * f + 2]); x += n[0]; y += n[1]; z += n[2]; }
+          for (const f of this.gFaces(c, g)) { const n = faceNormal(P, F[3 * f], F[3 * f + 1], F[3 * f + 2]); x += n[0]; y += n[1]; z += n[2]; }
           const l = Math.hypot(x, y, z);
           if (l < 1e-30) continue;
-          oldN.set(v, [nAttr.getX(v), nAttr.getY(v), nAttr.getZ(v)]);
-          nAttr.setXYZ(v, x / l, y / l, z / l);
+          for (let i = w.gOff[g]; i < w.gOff[g + 1]; i++) {
+            const v = w.gItems[i];
+            if (!oldN.has(v)) oldN.set(v, [nAttr.getX(v), nAttr.getY(v), nAttr.getZ(v)]);
+            nAttr.setXYZ(v, x / l, y / l, z / l);
+          }
         }
         nAttr.needsUpdate = true;
       }
@@ -605,6 +654,29 @@ export class Simplifier {
 }
 
 // ------------------------------------------------------------------ helpers
+
+/** Weld by position: w.gid[vertex] = welded id; w.gOff / w.gItems list the copies of each welded vertex. */
+function weld(w) {
+  const P = w.P, n = P.length / 3;
+  const bits = new Uint32Array(P.buffer, P.byteOffset, P.length);
+  const map = new Map(), gid = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    const k = `${bits[3 * i]},${bits[3 * i + 1]},${bits[3 * i + 2]}`;
+    let g = map.get(k);
+    if (g === undefined) { g = map.size; map.set(k, g); }
+    gid[i] = g;
+  }
+  const ng = map.size, off = new Uint32Array(ng + 1);
+  for (let i = 0; i < n; i++) off[gid[i] + 1]++;
+  for (let g = 0; g < ng; g++) off[g + 1] += off[g];
+  const items = new Uint32Array(n), fill = off.slice(0, ng);
+  for (let i = 0; i < n; i++) items[fill[gid[i]]++] = i;
+  w.gid = gid; w.gOff = off; w.gItems = items; w.ng = ng;
+}
+
+/** A vertex of a welded group (all copies share its position). */
+function rep(w, g) { return w.gItems[w.gOff[g]]; }
+
 
 function dist(P, a, b) { return Math.hypot(P[3 * a] - P[3 * b], P[3 * a + 1] - P[3 * b + 1], P[3 * a + 2] - P[3 * b + 2]); }
 
