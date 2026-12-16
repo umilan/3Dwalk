@@ -42,7 +42,10 @@ export const DEFAULTS = {
   vselMode: 'marquee',   // select points (mesh edit): 'marquee', 'lasso' or 'brush'
   vselSize: 24,          // select points: brush radius, screen px
   vselThrough: false,    // select points: also the hidden ones (behind the surface)
-  vselWeld: 0.4,         // select points: weld strength 0…1 (1 = all into one point)
+  vselWeld: 0.4,
+  vselBlend: 2,          // flatten: rings outside the selection eased into the patch
+  vselThin: true,        // flatten: merge the crowded points to the spacing around
+  vselTex: true,         // flatten: repaint the patch with the texture beside it         // select points: weld strength 0…1 (1 = all into one point)
   simpSpacing: 0,        // simplify: picked spacing (m); 0 = match the mesh around the brush
   viewSnap: 1,           // ° — the 3D view snaps to front/top/side (orthographic) when you let go this close to one (0 = off)  // the ground grid turns with the model when its walls are not along the world axes       // shaded by the lights (off: flat colour)
   fog: false,

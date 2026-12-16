@@ -10,6 +10,7 @@ import { settings, setSetting } from './settings.js';
 import { icon } from './icons.js';
 import { bindBrushKeys } from './brushkeys.js';
 import { geometryEdited, fmtLen } from './simplify.js';
+import { flatten, autoMark } from './flatten.js';
 
 const cache = new WeakMap(); // geometry → welded points (see data)
 
@@ -75,19 +76,28 @@ export class VertexSelect {
         <button class="btn small" data-p="weld" title="Merge the selected points that are this close (move them to their middle)"${this.count > 1 ? '' : ' disabled'}>Weld</button>
         <button class="btn small danger" data-p="delete" title="Remove the selected points and their triangles (Delete)"${this.count ? '' : ' disabled'}>${icon('trash')}<span>Delete</span></button>
       </div>
+      <div class="paint-row paint-sliders vsel-flat">
+        <button class="btn small" data-p="automark" title="Lasso roughly around a bump, then keep only what sticks out of the surface around it (and what lies under it)"${this.count ? '' : ' disabled'}>Auto-mark</button>
+        <button class="btn small" data-p="flatten" title="Rebuild the selection as the surface around it — removes bumps and blobs"${this.count ? '' : ' disabled'}>Flatten</button>
+        <label title="How many rings of points outside the selection ease into the flat patch">Blend <input type="range" data-k="vselBlend" min="0" max="6" step="1" value="${s.vselBlend}"><output>${s.vselBlend}</output></label>
+        <label class="simp-merge" title="Merge the crowded points of the flattened patch to the spacing around it"><input type="checkbox" data-c="vselThin"${s.vselThin ? ' checked' : ''}> Thin</label>
+        <label class="simp-merge" title="Repaint the patch with the texture of the ground beside it"><input type="checkbox" data-c="vselTex"${s.vselTex ? ' checked' : ''}> Texture</label>
+      </div>
       <div class="paint-row">
         <span class="paint-tip">${this.tip()}</span>
         <button class="btn small" data-p="undo" title="Undo (⌘Z)">Undo</button>
         <button class="btn small" data-p="close" title="Back to looking around the mesh">Done</button>
       </div>`;
     for (const b of this.box.querySelectorAll('[data-m]')) b.onclick = () => { setSetting('vselMode', b.dataset.m); this.render(); this.updateRing(); };
-    this.box.querySelector('[data-c="vselThrough"]').onchange = (e) => setSetting('vselThrough', e.target.checked);
+    for (const c of this.box.querySelectorAll('[data-c]')) c.onchange = (e) => setSetting(c.dataset.c, e.target.checked);
     const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
     on('all', () => this.selectAll());
     on('invert', () => this.invert());
     on('none', () => this.clear());
     on('weld', () => this.weld());
     on('delete', () => this.deletePoints());
+    on('flatten', () => flatten(this));
+    on('automark', () => autoMark(this));
     on('undo', () => this.app.undoDelete());
     on('close', () => this.app.setTool(null));
     for (const r of this.box.querySelectorAll('input[type=range]')) {
@@ -95,6 +105,7 @@ export class VertexSelect {
         const k = r.dataset.k;
         setSetting(k, +r.value);
         if (k === 'vselSize') { r.nextElementSibling.textContent = r.value; this.updateRing(); return; }
+        if (k === 'vselBlend') { r.nextElementSibling.textContent = r.value; return; }
         this.box.querySelector('.vsel-weld-out').textContent = this.weldInfo().label;
         this.reweld();
       };

@@ -228,6 +228,29 @@ export class Painter {
     if (this.box && !this.box.hidden) this.render();
   }
 
+  /** Flatten (Select points): repaint these triangles with the texture found at `offset` (world, destination −
+   *  source) from them — a clone stamp over a whole patch, hard-edged. Returns an undo function, or null. */
+  fillPatch(mesh, faces, offset, centre, R) {
+    const geom = mesh.geometry, uvA = geom.attributes.uv;
+    if (!uvA) return null;
+    const s = { tiles: new Map(), targets: new Map(), meshes: null };
+    const sample = this.sampler(s, { mesh, offset, world: centre }, R);
+    if (!sample) return null;
+    const idx = geom.index, pos = geom.attributes.position, mw = mesh.matrixWorld;
+    const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+    for (const f of faces) {
+      const ia = idx ? idx.getX(3 * f) : 3 * f, ib = idx ? idx.getX(3 * f + 1) : 3 * f + 1, ic = idx ? idx.getX(3 * f + 2) : 3 * f + 2;
+      va.fromBufferAttribute(pos, ia).applyMatrix4(mw); vb.fromBufferAttribute(pos, ib).applyMatrix4(mw); vc.fromBufferAttribute(pos, ic).applyMatrix4(mw);
+      const t = this.target(s, mesh, this.materialIndex(geom, f));
+      if (t) this.rasterTri(s, t, uvA, ia, ib, ic, va, vb, vc, centre, Infinity, 1, 1, 0, 0, 0, sample);
+    }
+    this.putTiles(s);
+    this.flush(true);
+    const tiles = [...s.tiles.values()];
+    if (!tiles.length) return null;
+    return () => { for (const t of tiles) { t.ctx.putImageData(t.data, t.x, t.y); this.dirty.add(t.tex); } this.flush(true); };
+  }
+
   /** Upload painted textures; big ones less often (a whole 8k texture per frame would stall). */
   flush(force) {
     const now = performance.now();
