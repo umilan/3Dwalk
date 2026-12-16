@@ -6,6 +6,7 @@
 // texture seam. Vertices outside the brush are never touched, so the edit blends into the rest of the mesh.
 // Merge layers (option): a surface hidden right behind the one under the brush (within Depth, any object) is
 // removed first, so doubled scan layers or two sheets lying on each other become one surface.
+import { bindBrushKeys } from './brushkeys.js';
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { settings, setSetting } from './settings.js';
@@ -52,6 +53,8 @@ export class Simplifier {
     this.picking = false;
     this.lastSpacing = 0; // world metres used by the last stroke (shown in the box)
     this.bind();
+    this.alt = false; // Alt held: the next click picks
+    this.setAlt = bindBrushKeys(this, 'simpSize', 8, 300);
     new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.box.offsetHeight}px`); }).observe(this.box);
   }
 
@@ -59,6 +62,7 @@ export class Simplifier {
     this.active = on;
     this.box.hidden = !on;
     this.picking = false;
+    if (!on) this.setAlt?.(false);
     if (!on) { this.endStroke(); this.ring.hidden = true; }
     else this.render();
     document.body.classList.toggle('tool-simplify', on);
@@ -80,7 +84,7 @@ export class Simplifier {
       </div>
       <div class="paint-row">
         <span class="simp-spacing" title="Target edge length">Spacing: ${sp}</span>
-        <button class="btn small paint-pick${this.picking ? ' on' : ''}" data-p="pick" title="Take the spacing from an area of the model with the density you want (or Alt+click)">${icon('eyedropper')}<span>Pick spacing</span></button>
+        <button class="btn small paint-pick${this.picking || this.alt ? ' on' : ''}" data-p="pick" title="Take the spacing from an area of the model with the density you want (or Alt+click)">${icon('eyedropper')}<span>Pick spacing</span></button>
         ${s.simpSpacing > 0 ? '<button class="btn small" data-p="auto" title="Match the mesh around the brush again">Auto</button>' : ''}
       </div>
       <div class="paint-row">
@@ -106,7 +110,7 @@ export class Simplifier {
   }
 
   tip() {
-    if (this.picking) return `${this.app.isTouch ? 'Tap' : 'Click'} an area whose density you want`;
+    if (this.picking || this.alt) return `${this.app.isTouch ? 'Tap' : 'Click'} an area whose density you want`;
     if (!this.app.mode.orbit && this.app.input.locked) return 'Hold the mouse button to simplify at the crosshair';
     if (this.app.isTouch) return 'Drag over dense areas to thin them out';
     return `Brush over dense areas to thin them out · Alt+click picks a spacing${this.app.mode.orbit ? ' · right-drag orbits' : ''}`;

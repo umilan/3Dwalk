@@ -4,6 +4,7 @@
 // space and every texel gets the colour by its 3D distance from the brush centre. So a stroke stays where it is in
 // the scene even when the texture is an atlas of scattered pieces (scans), and it crosses texture seams and
 // neighbouring meshes. Holding still keeps spraying (airbrush). Undo restores the 256 px tiles a stroke touched.
+import { bindBrushKeys } from './brushkeys.js';
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { settings, setSetting } from './settings.js';
@@ -31,6 +32,8 @@ export class Painter {
     try { this.recent = JSON.parse(localStorage.getItem('3dwalk.paintRecent') || '[]'); } catch { /* private mode */ }
     this._tmp = document.createElement('canvas'); this._tmp.width = this._tmp.height = 1;
     this.bind();
+    this.alt = false; // Alt held: the next click picks
+    this.setAlt = bindBrushKeys(this, 'paintSize', 2, 200);
     // messages go below the paint box (desktop: it sits where they would)
     new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.box.offsetHeight}px`); }).observe(this.box);
   }
@@ -42,6 +45,7 @@ export class Painter {
     this.active = on;
     this.box.hidden = !on;
     this.picking = false;
+    if (!on) this.setAlt?.(false);
     if (!on) { this.endStroke(); this.ring.hidden = true; this.srcMark.hidden = true; }
     else this.render();
     document.body.classList.toggle('tool-paint', on);
@@ -60,10 +64,10 @@ export class Painter {
         </div>
         ${clone ? `
         <span class="paint-src-state">${this.clone ? 'Source set' : 'No source yet'}</span>
-        <button class="btn small paint-pick${this.picking ? ' on' : ''}" data-p="pick" title="Set the source: click the spot to copy from (or Alt+click)">${icon('eyedropper')}<span>Set source</span></button>` : `
+        <button class="btn small paint-pick${this.picking || this.alt ? ' on' : ''}" data-p="pick" title="Set the source: click the spot to copy from (or Alt+click)">${icon('eyedropper')}<span>Set source</span></button>` : `
         <label class="paint-color" title="Colour"><input type="color" value="${this.color}" aria-label="Paint colour"></label>
         <div class="paint-swatches">${swatches}</div>
-        <button class="btn small paint-pick${this.picking ? ' on' : ''}" data-p="pick" title="Pick a colour from the model (or Alt+click)">${icon('eyedropper')}<span>Pick</span></button>`}
+        <button class="btn small paint-pick${this.picking || this.alt ? ' on' : ''}" data-p="pick" title="Pick a colour from the model (or Alt+click)">${icon('eyedropper')}<span>Pick</span></button>`}
       </div>
       <div class="paint-row paint-sliders">
         <label>Size <input type="range" data-k="paintSize" min="2" max="200" step="1" value="${s.paintSize}"><output>${s.paintSize}</output></label>
@@ -97,10 +101,10 @@ export class Painter {
   tip() {
     const tap = this.app.isTouch ? 'Tap' : 'Click';
     if (this.cloning) {
-      if (this.picking || !this.clone) return `${tap} the spot to copy from${this.app.isTouch ? '' : ' (Alt+click)'}, then paint where it should go`;
+      if (this.picking || this.alt || !this.clone) return `${tap} the spot to copy from${this.app.isTouch ? '' : ' (Alt+click)'}, then paint where it should go`;
       return `Paint to copy from the source (it follows the brush) · ${this.app.isTouch ? 'Set source' : 'Alt+click'} picks a new source`;
     }
-    if (this.picking) return `${tap} the model to take its colour`;
+    if (this.picking || this.alt) return `${tap} the model to take its colour`;
     if (!this.app.mode.orbit && this.app.input.locked) return 'Hold the mouse button to spray at the crosshair';
     if (this.app.isTouch) return `Drag on the model to spray${this.app.mode.orbit ? ' · drag off the model to turn' : ''}`;
     return `Drag on the model to spray · Alt+click picks a colour${this.app.mode.orbit ? ' · right-drag orbits' : ''}`;
