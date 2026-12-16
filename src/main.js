@@ -52,6 +52,7 @@ import { TreePanel } from './tree.js';
 import { MeasureTool } from './measure.js';
 import { Painter } from './paint.js';
 import { Simplifier } from './simplify.js';
+import { VertexSelect } from './vertsel.js';
 import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks, setLookEntries, copyLook, copySource } from './looks.js';
 import { Pegman } from './pegman.js';
 import { Session, applyHiddenPaths, applyDeletedPaths, newSourceId } from './session.js';
@@ -95,6 +96,7 @@ class App {
     this.measure = new MeasureTool(this);
     this.painter = new Painter(this);
     this.simplifier = new Simplifier(this);
+    this.vsel = new VertexSelect(this);
     this.session = new Session(this);
     // remember whether the last click was in a panel / tool bar (then A = fit view) or in the 3D view
 
@@ -174,6 +176,7 @@ class App {
       const s = document.createElement('div'); s.className = 'sep me-only'; tb.appendChild(s);
       for (const [id, ic, title] of [
         ['pick', 'pick', 'Select (V) — look around the mesh: drag to orbit, Space/right-drag to pan'],
+        ['vsel', 'vsel', 'Select points (Shift+V) — marquee, lasso or brush; then delete or weld them'],
         ['paint', 'brush', 'Paint (B) — spray colour onto the mesh'],
         ['simplify', 'simplify', 'Simplify (Shift+B) — brush over dense areas to thin them out'],
       ]) mk(tb, id, ic, title).classList.add('me-only');
@@ -269,6 +272,7 @@ class App {
       case 'paint': this.setTool('paint'); break;
       case 'walkPaint': this.setTool(this.tool === 'paint' ? null : 'paint'); break;
       case 'simplify': this.setTool('simplify'); break;
+      case 'vsel': this.setTool('vsel'); break;
       case 'zoomIn': this.zoom(1); break;
       case 'zoomOut': this.zoom(-1); break;
       case 'resetView': this.resetView(); break;
@@ -868,12 +872,12 @@ class App {
     // portrait phones: the walk sheet takes the bottom, so a panel sheet closes when walking starts
     if (walking && (this.sheets || document.body.classList.contains('land')) && (this.leftOpen || this.rightOpen)) queueMicrotask(() => { this.setLeft(false, false); this.setRight(false, null, false); });
     // two groups: the tool (select / measure) and the mode (edit = the 3D view / walk / fly)
-    const toolId = ['measure', 'paint', 'simplify'].includes(this.tool) ? this.tool : 'pick';
+    const toolId = ['measure', 'paint', 'simplify', 'vsel'].includes(this.tool) ? this.tool : 'pick';
     const modeId = this.mode.orbit ? 'edit' : this.mode.fly ? 'fly' : 'walk';
     for (const b of document.querySelectorAll('#toolbar .icon-btn, #walkbar .icon-btn, #map-ctrls .icon-btn, .side-toggle .icon-btn')) {
       const id = b.dataset.id;
       let on = false;
-      if (id === 'pick' || id === 'measure' || id === 'paint' || id === 'simplify') on = id === toolId;
+      if (id === 'pick' || id === 'measure' || id === 'paint' || id === 'simplify' || id === 'vsel') on = id === toolId;
       if (id === 'walkPaint') on = this.tool === 'paint';
       if (id === 'edit' || id === 'walk' || id === 'fly') on = id === modeId;
       if (id === 'walkPick') on = !this.tool;
@@ -1120,7 +1124,7 @@ class App {
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
       <div class="section-title">Phone & tablet</div>
-      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the bar shows only Select, Paint and Simplify, its wireframe shows over the texture, the rest turns grey and see-through, Esc finishes. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
+      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the bar shows only Select, Paint and Simplify, its wireframe shows over the texture, the rest turns grey and see-through, Esc finishes. Select points (Shift+V, in mesh edit): Marquee, Lasso or Brush; Shift adds, Alt removes, a click takes one point, ⌘A all; only points you can see unless Through is on; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
@@ -2278,7 +2282,7 @@ class App {
     if (!this.tree.selection.includes(mesh) || this.tree.selection.length !== 1) this.tree.select(mesh);
     this.fitView(mesh);
     const tris = mesh.geometry.index ? mesh.geometry.index.count / 3 : mesh.geometry.attributes.position.count / 3;
-    this.toast(`Editing ${mesh.name || 'mesh'} · ${Math.round(tris).toLocaleString()} triangles — Paint (B), Simplify (Shift+B) · Esc finishes`, '', 3000);
+    this.toast(`Editing ${mesh.name || 'mesh'} · ${Math.round(tris).toLocaleString()} triangles — Select points (Shift+V), Paint (B), Simplify (Shift+B) · Esc finishes`, '', 3000);
     this.updateHud();
     this.updateToolbarState();
     this.renderSelection();
@@ -2355,12 +2359,14 @@ class App {
   get brushTool() { return this.tool === 'paint' || this.tool === 'simplify'; }
 
   setTool(t) {
-    if (this.meshEdit && t && t !== 'paint' && t !== 'simplify') { this.toast('Finish editing the mesh first (Esc)', '', 1500); return; }
+    if (this.meshEdit && t && t !== 'paint' && t !== 'simplify' && t !== 'vsel') { this.toast('Finish editing the mesh first (Esc)', '', 1500); return; }
+    if (t === 'vsel' && !this.meshEdit) { this.toast('Select points works in mesh edit — double-click a mesh (or select it and press Enter)', '', 2500); return; }
     this.tool = t;
     this.input.toolActive = !!t;
     this.measure.setActive(t === 'measure');
     this.painter.setActive(t === 'paint');
     this.simplifier.setActive(t === 'simplify');
+    this.vsel.setActive(t === 'vsel');
     this.updateHud();
     this.updateToolbarState();
   }
@@ -2428,14 +2434,22 @@ class App {
         case 'speedDown': this.changeSpeed(-1); break;
         case 'paintTool': this.setTool(this.tool === 'paint' ? null : 'paint'); break;
         case 'simplifyTool': this.setTool(this.tool === 'simplify' ? null : 'simplify'); break;
+        case 'vselTool': { // Shift+V: select points of the edited mesh (a selected mesh goes into mesh edit first)
+          if (this.meshEdit) { this.setTool(this.tool === 'vsel' ? null : 'vsel'); break; }
+          const o = this.tree.selected;
+          if (o?.isMesh && this.tree.selection.length === 1 && !this.tree.childrenOf(o).length) { this.enterMeshEdit(o); this.setTool('vsel'); }
+          else this.toast('Select points: double-click a mesh to edit it first', '', 2000);
+          break;
+        }
         case 'selectTool': this.setTool(null); if (!this.mode.orbit) this.toast('Select: click an object', '', 1200); break;
         // Backspace: undo the last measure point / line; otherwise go up a level in the isolated tree
         case 'backspace':
+          if (this.tool === 'vsel') { this.vsel.deletePoints(); break; } // points, never the layer
           if (this.tool === 'measure' && (this.measure.points.length || this.measure.recent.length)) this.measure.undo();
           else if (this.tree.selection.length) this.deleteSelected(); // like Figma: Backspace deletes the selection
           else if (this.tree.isolated) this.tree.isolateUp();
           break;
-        case 'deleteKey': this.deleteSelected(); break;
+        case 'deleteKey': if (this.tool === 'vsel') this.vsel.deletePoints(); else this.deleteSelected(); break;
         case 'save': this.saveModels(); break;
         case 'undo': this.undoDelete(); break;
         case 'findLayer': this.setLeft(true, 'layers'); this.tree.openSearch(true); break;
@@ -2451,12 +2465,14 @@ class App {
         case 'viewNext': this.cycleView(1); break;
         case 'viewPrev': this.cycleView(-1); break;
         case 'selectAllLayers':
+          if (this.tool === 'vsel') { this.vsel.selectAll(); break; }
           if (this.mode.orbit) { const n = this.tree.selectAllSiblings(); if (n) { this.setLeft(true, 'layers'); this.toast(`${n} layers selected`, '', 900); } }
           break;
         case 'escape':
           if (!$('#more-menu').hidden) this.showMoreMenu(false);
           else if (this.pegman.armed) this.pegman.setArmed(false);
           else if (this.matPick) this.setMatPick(false);
+          else if (this.tool === 'vsel' && this.vsel.count) this.vsel.clear();
           else if (this.meshEdit) this.exitMeshEdit();
           else if (this.tool) this.setTool(null);
           else if (!this.mode.orbit) this.setMode('orbit'); // Esc while walking/flying: back to Select
@@ -2637,6 +2653,7 @@ class App {
   update(dt) {
     if (this.painter?.active && this.painter.cloning) this.painter.updateSource(); // the clone source follows the view
     if (this.meshEdit) this.syncMeshEdit();
+    if (this.vsel?.points.visible) this.vsel.update();
     this.models.update(dt);
     if (settings.showFps) $('#fps').textContent = `${this.viewer.fps} fps`;
     this.measure.update();

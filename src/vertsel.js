@@ -1,0 +1,600 @@
+// Select points (mesh edit): pick vertices of the edited mesh with a marquee, a lasso or a brush, then delete them
+// or weld them together (from "close ones merge" up to "all into one point").
+//
+// Vertices are handled by position: a scan splits every vertex on a texture seam into copies, and they move and
+// go together. By default only points you can see are picked (a ray from the eye must reach them); "Through" also
+// picks the hidden ones. Edits rewrite the same index buffer (like Simplify) and go onto the ⌘Z stack.
+import * as THREE from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+import { settings, setSetting } from './settings.js';
+import { icon } from './icons.js';
+import { bindBrushKeys } from './brushkeys.js';
+import { geometryEdited, fmtLen } from './simplify.js';
+
+const cache = new WeakMap(); // geometry → welded points (see data)
+
+export class VertexSelect {
+  constructor(app) {
+    this.app = app;
+    this.active = false;
+    this.alt = false;
+    this.box = document.getElementById('vsel-box');
+    this.ring = document.getElementById('vsel-ring');
+    this.rect = document.getElementById('vsel-rect');
+    this.lasso = document.getElementById('vsel-lasso');
+    this.mesh = null;   // the mesh the selection belongs to
+    this.sel = null;    // Uint8Array per welded point
+    this.count = 0;
+    this.drag = null;
+    this.lastWeld = null; // { entry, verts } — moving the slider right after Weld redoes it
+    this.points = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xff9f1a, size: 6, sizeAttenuation: false, depthTest: false, transparent: true }));
+    this.points.matrixAutoUpdate = false; this.points.matrixWorldAutoUpdate = false;
+    this.points.renderOrder = 3; this.points.raycast = () => {}; this.points.visible = false;
+    app.viewer.helpers.add(this.points);
+    this.bind();
+    bindBrushKeys(this, 'vselSize', 4, 200, { alt: false });
+    new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.box.offsetHeight}px`); }).observe(this.box);
+  }
+
+  setActive(on) {
+    this.active = on;
+    this.box.hidden = !on;
+    if (!on) { this.cancelDrag(); this.ring.hidden = true; }
+    else { this.syncMesh(); this.render(); }
+    document.body.classList.toggle('tool-vsel', on);
+    this.showPoints();
+  }
+
+  /** The selection belongs to the edited mesh: another mesh (or none) clears it. */
+  syncMesh() {
+    const m = this.app.meshEdit || null;
+    if (m !== this.mesh) { this.mesh = m; this.sel = null; this.count = 0; this.lastWeld = null; }
+  }
+
+  // ---------------------------------------------------------------- UI
+  render() {
+    const s = settings, mode = s.vselMode;
+    const seg = (id, label, title) => `<button class="${mode === id ? 'active' : ''}" data-m="${id}" title="${title}">${label}</button>`;
+    const w = this.weldInfo();
+    this.box.innerHTML = `
+      <div class="paint-row">
+        <div class="segmented paint-mode" role="group" aria-label="Selection shape">
+          ${seg('marquee', 'Marquee', 'Drag a rectangle')}${seg('lasso', 'Lasso', 'Draw around the points')}${seg('brush', 'Brush', 'Paint over the points')}
+        </div>
+        <label class="simp-merge vsel-through" title="Also pick points hidden behind the surface (else only the ones you can see)"><input type="checkbox" data-c="vselThrough"${s.vselThrough ? ' checked' : ''}> Through</label>
+        ${mode === 'brush' ? `<span class="paint-sliders vsel-size"><label title="Brush size on screen ([ and ])">Size <input type="range" data-k="vselSize" min="4" max="200" step="1" value="${s.vselSize}"><output>${s.vselSize}</output></label></span>` : ''}
+      </div>
+      <div class="paint-row">
+        <span class="vsel-count">${this.count ? `<b>${this.count.toLocaleString()}</b> point${this.count > 1 ? 's' : ''} selected` : 'No points selected'}</span>
+        <button class="btn small" data-p="all" title="Select all points (⌘A)">All</button>
+        <button class="btn small" data-p="invert" title="Select the others">Invert</button>
+        <button class="btn small" data-p="none" title="Clear the selection (Esc)"${this.count ? '' : ' disabled'}>None</button>
+      </div>
+      <div class="paint-row paint-sliders">
+        <label title="How far apart points may be and still merge — at the right end everything becomes one point">Weld <input type="range" data-k="vselWeld" min="0" max="1" step="0.01" value="${s.vselWeld}"${this.count > 1 || this.lastWeld ? '' : ' disabled'}><output class="vsel-weld-out">${w.label}</output></label>
+        <button class="btn small" data-p="weld" title="Merge the selected points that are this close (move them to their middle)"${this.count > 1 ? '' : ' disabled'}>Weld</button>
+        <button class="btn small danger" data-p="delete" title="Remove the selected points and their triangles (Delete)"${this.count ? '' : ' disabled'}>${icon('trash')}<span>Delete</span></button>
+      </div>
+      <div class="paint-row">
+        <span class="paint-tip">${this.tip()}</span>
+        <button class="btn small" data-p="undo" title="Undo (⌘Z)">Undo</button>
+        <button class="btn small" data-p="close" title="Back to looking around the mesh">Done</button>
+      </div>`;
+    for (const b of this.box.querySelectorAll('[data-m]')) b.onclick = () => { setSetting('vselMode', b.dataset.m); this.render(); this.updateRing(); };
+    this.box.querySelector('[data-c="vselThrough"]').onchange = (e) => setSetting('vselThrough', e.target.checked);
+    const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
+    on('all', () => this.selectAll());
+    on('invert', () => this.invert());
+    on('none', () => this.clear());
+    on('weld', () => this.weld());
+    on('delete', () => this.deletePoints());
+    on('undo', () => this.app.undoDelete());
+    on('close', () => this.app.setTool(null));
+    for (const r of this.box.querySelectorAll('input[type=range]')) {
+      r.oninput = () => {
+        const k = r.dataset.k;
+        setSetting(k, +r.value);
+        if (k === 'vselSize') { r.nextElementSibling.textContent = r.value; this.updateRing(); return; }
+        this.box.querySelector('.vsel-weld-out').textContent = this.weldInfo().label;
+        this.reweld();
+      };
+    }
+  }
+
+  tip() {
+    const t = this.app.isTouch;
+    const m = settings.vselMode;
+    const how = m === 'marquee' ? 'Drag a rectangle over points' : m === 'lasso' ? 'Draw around points' : 'Paint over points';
+    if (t) return `${how} (start on the mesh; drag elsewhere to turn)`;
+    return `${how} · Shift adds, Alt removes · click a point · ⌘/Ctrl+drag orbits · Space/right-drag pans`;
+  }
+
+  updateRing(x, y) {
+    const r = this.ring;
+    if (!this.active || settings.vselMode !== 'brush') { r.hidden = true; return; }
+    if (x != null) { this._rx = x; this._ry = y; }
+    if (this._rx == null) { r.hidden = true; return; }
+    const d = settings.vselSize * 2;
+    r.hidden = false;
+    r.style.width = r.style.height = `${d}px`;
+    r.style.left = `${this._rx - d / 2}px`; r.style.top = `${this._ry - d / 2}px`;
+  }
+
+  // ---------------------------------------------------------------- data
+  /** The edited mesh's points, welded by position: gid[vertex] → point; gOff/gItems list a point's copies. */
+  data() {
+    const mesh = this.mesh;
+    if (!mesh?.geometry?.attributes?.position) return null;
+    let geom = mesh.geometry;
+    if (!geom.index) { this.app.simplifier.prepare(mesh); geom = mesh.geometry; if (!geom.index) return null; }
+    const pos = geom.attributes.position, idx = geom.index;
+    const sig = `${geom.userData.editVer || 0}:${pos.version}:${idx.count}:${pos.count}`;
+    let d = cache.get(geom);
+    if (d && d.sig === sig) return d;
+    const n = pos.count, P = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { P[3 * i] = pos.getX(i); P[3 * i + 1] = pos.getY(i); P[3 * i + 2] = pos.getZ(i); }
+    const bits = new Uint32Array(P.buffer);
+    const map = new Map(), gid = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      const k = `${bits[3 * i]},${bits[3 * i + 1]},${bits[3 * i + 2]}`;
+      let g = map.get(k);
+      if (g === undefined) { g = map.size; map.set(k, g); }
+      gid[i] = g;
+    }
+    const ng = map.size, gOff = new Uint32Array(ng + 1);
+    for (let i = 0; i < n; i++) gOff[gid[i] + 1]++;
+    for (let g = 0; g < ng; g++) gOff[g + 1] += gOff[g];
+    const gItems = new Uint32Array(n), fill = gOff.slice(0, ng);
+    for (let i = 0; i < n; i++) gItems[fill[gid[i]]++] = i;
+    const gp = new Float32Array(ng * 3);
+    for (let g = 0; g < ng; g++) { const v = gItems[gOff[g]]; gp[3 * g] = P[3 * v]; gp[3 * g + 1] = P[3 * v + 1]; gp[3 * g + 2] = P[3 * v + 2]; }
+    // points still in a triangle (Simplify leaves unused vertices behind)
+    const used = new Uint8Array(ng), I = idx.array, nI = idx.count;
+    for (let i = 0; i < nI; i++) used[gid[I[i]]] = 1;
+    // typical edge (sampled)
+    const lens = [], nf = Math.floor(nI / 3);
+    for (let f = 0; f < nf; f += Math.max(1, Math.floor(nf / 4000))) {
+      const a = I[3 * f], b = I[3 * f + 1];
+      lens.push(Math.hypot(P[3 * a] - P[3 * b], P[3 * a + 1] - P[3 * b + 1], P[3 * a + 2] - P[3 * b + 2]));
+    }
+    lens.sort((x, y) => x - y);
+    const prev = d;
+    d = { geom, sig, P, gid, gOff, gItems, ng, gp, used, edge: lens[lens.length >> 1] || 1e-3 };
+    cache.set(geom, d);
+    // the selection was made on other points: keep it only if the points are the same ones
+    if (this.sel && (!prev || prev.ng !== ng || this.sel.length !== ng)) { this.sel = null; this.count = 0; }
+    return d;
+  }
+
+  /** Screen positions of all points for the current view (once per drag). */
+  project(d) {
+    const cam = this.app.viewer.camera, el = this.app.viewer.renderer.domElement, rect = el.getBoundingClientRect();
+    this.mesh.updateWorldMatrix(true, false);
+    const m = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(this.mesh.matrixWorld).elements;
+    const sx = new Float32Array(d.ng), sy = new Float32Array(d.ng), gp = d.gp;
+    for (let g = 0; g < d.ng; g++) {
+      if (!d.used[g]) { sx[g] = NaN; continue; }
+      const x = gp[3 * g], y = gp[3 * g + 1], z = gp[3 * g + 2];
+      const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+      const cz = (m[2] * x + m[6] * y + m[10] * z + m[14]) / w;
+      if (w <= 0 || cz < -1 || cz > 1) { sx[g] = NaN; continue; }
+      sx[g] = rect.left + ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w + 1) / 2 * rect.width;
+      sy[g] = rect.top + (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w) / 2 * rect.height;
+    }
+    return { sx, sy };
+  }
+
+  /** A test "can the eye see point g" (always true with Through). */
+  visibility(d) {
+    if (settings.vselThrough) return () => true;
+    const geom = d.geom;
+    if (!geom.userData.paintBvh) geom.userData.paintBvh = new MeshBVH(geom, { maxLeafSize: 16 });
+    const bvh = geom.userData.paintBvh, cam = this.app.viewer.camera;
+    const inv = this.mesh.matrixWorld.clone().invert();
+    const eye = cam.position.clone().applyMatrix4(inv);
+    const fwd = new THREE.Vector3(0, 0, -1).transformDirection(cam.matrixWorld).transformDirection(inv).normalize();
+    if (!geom.boundingSphere) geom.computeBoundingSphere();
+    const far = geom.boundingSphere.radius * 4 + eye.distanceTo(geom.boundingSphere.center);
+    const ortho = !!cam.isOrthographicCamera, ray = new THREE.Ray(), p = new THREE.Vector3();
+    const eps = d.edge * 0.25;
+    return (g) => {
+      p.fromArray(d.gp, 3 * g);
+      if (ortho) { ray.direction.copy(fwd); ray.origin.copy(p).addScaledVector(fwd, -far); }
+      else { ray.origin.copy(eye); ray.direction.subVectors(p, eye); }
+      const dist = ortho ? far : ray.direction.length();
+      if (!ortho) ray.direction.multiplyScalar(1 / dist);
+      const h = bvh.raycastFirst(ray, THREE.DoubleSide, 0, dist - eps - dist * 1e-5);
+      return !h;
+    };
+  }
+
+  // ---------------------------------------------------------------- input
+  bind() {
+    const app = this.app, cv = app.viewer.renderer.domElement;
+    cv.addEventListener('pointerdown', (e) => {
+      if (!this.active || this.drag || app.spacePan) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return; // right / middle: orbit, pan as usual
+      if (e.metaKey || e.ctrlKey) return; // ⌘/Ctrl+drag: orbit the view
+      this.syncMesh();
+      const d = this.data();
+      if (!d) return;
+      // touch: start on the mesh to select (elsewhere one finger turns the view)
+      if (e.pointerType !== 'mouse') { const h = app.pick({ x: e.clientX, y: e.clientY }); if (!h || h.object !== this.mesh) return; }
+      e.preventDefault(); e.stopImmediatePropagation();
+      try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+      const op = e.altKey ? 'sub' : e.shiftKey ? 'add' : settings.vselMode === 'brush' ? 'add' : 'set';
+      const scr = this.project(d);
+      this.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, pts: [[e.clientX, e.clientY]], op, d, scr, vis: this.visibility(d), moved: false, last: [e.clientX, e.clientY] };
+      if (!this.sel || this.sel.length !== d.ng) { this.sel = new Uint8Array(d.ng); this.count = 0; }
+      if (settings.vselMode === 'brush') { this.drag.before = this.sel.slice(); if (op === 'set') this.apply(new Set(), 'set'); this.brushAt(e.clientX, e.clientY); }
+    }, true);
+    window.addEventListener('pointermove', (e) => {
+      if (this.active && e.target === cv) this.updateRing(e.clientX, e.clientY);
+      const g = this.drag;
+      if (!g || e.pointerId !== g.id) return;
+      const x = e.clientX, y = e.clientY;
+      if (Math.hypot(x - g.x0, y - g.y0) > 4) g.moved = true;
+      const mode = settings.vselMode;
+      if (mode === 'marquee') {
+        const r = this.rect;
+        r.hidden = !g.moved;
+        r.style.left = `${Math.min(x, g.x0)}px`; r.style.top = `${Math.min(y, g.y0)}px`;
+        r.style.width = `${Math.abs(x - g.x0)}px`; r.style.height = `${Math.abs(y - g.y0)}px`;
+        r.classList.toggle('sub', g.op === 'sub');
+      } else if (mode === 'lasso') {
+        const l = g.pts[g.pts.length - 1];
+        if (Math.hypot(x - l[0], y - l[1]) > 3) g.pts.push([x, y]);
+        this.lasso.hidden = !g.moved;
+        this.lasso.classList.toggle('sub', g.op === 'sub');
+        this.lasso.querySelector('polygon').setAttribute('points', g.pts.map((p) => p.join(',')).join(' '));
+      } else {
+        // brush: along the path, every half radius
+        const step = Math.max(2, settings.vselSize * 0.5), [lx, ly] = g.last, dist = Math.hypot(x - lx, y - ly);
+        for (let t = step; t <= dist; t += step) this.brushAt(lx + (x - lx) * t / dist, ly + (y - ly) * t / dist);
+        if (dist >= step) g.last = [x, y];
+      }
+    }, true);
+    const end = (e) => {
+      const g = this.drag;
+      if (!g || e.pointerId !== g.id) return;
+      const mode = settings.vselMode;
+      if (e.type === 'pointerup') {
+        if (!g.moved && mode !== 'brush') this.apply(this.nearest(g, g.x0, g.y0), g.op);
+        else if (mode === 'marquee') {
+          const x0 = Math.min(g.x0, e.clientX), x1 = Math.max(g.x0, e.clientX), y0 = Math.min(g.y0, e.clientY), y1 = Math.max(g.y0, e.clientY);
+          this.apply(this.inRegion(g, (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1), g.op);
+        } else if (mode === 'lasso' && g.pts.length > 2) {
+          const poly = g.pts;
+          let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+          for (const [x, y] of poly) { bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); }
+          this.apply(this.inRegion(g, (x, y) => x >= bx0 && x <= bx1 && y >= by0 && y <= by1 && inPoly(poly, x, y)), g.op);
+        } else if (mode === 'brush') this.finishBrush();
+      } else if (g.before) { this.sel = g.before; this.recount(); } // cancelled brush: back as it was
+      this.drag = null;
+      this.rect.hidden = true; this.lasso.hidden = true;
+      this.render();
+    };
+    window.addEventListener('pointerup', end, true);
+    window.addEventListener('pointercancel', end, true);
+    cv.addEventListener('pointerleave', () => { if (!this.drag) this.ring.hidden = true; });
+    // Alt removes from the selection: keep the browser (Windows) from taking the key for its menu bar
+    window.addEventListener('keydown', (e) => { if (this.active && e.key === 'Alt') e.preventDefault(); });
+  }
+
+  cancelDrag() {
+    if (!this.drag) return;
+    if (this.drag.before) { this.sel = this.drag.before; this.recount(); }
+    this.drag = null;
+    this.rect.hidden = true; this.lasso.hidden = true;
+  }
+
+  /** Visible points whose screen position passes test(x, y). */
+  inRegion(g, test) {
+    const { sx, sy } = g.scr, out = new Set();
+    for (let i = 0; i < sx.length; i++) {
+      const x = sx[i];
+      if (x !== x || !test(x, sy[i])) continue;
+      if (g.vis(i)) out.add(i);
+    }
+    return out;
+  }
+
+  /** The visible point nearest to a click (within 12 px). */
+  nearest(g, x, y) {
+    const { sx, sy } = g.scr, cand = [];
+    for (let i = 0; i < sx.length; i++) {
+      const dd = (sx[i] - x) ** 2 + (sy[i] - y) ** 2;
+      if (dd <= 144) cand.push([dd, i]);
+    }
+    cand.sort((a, b) => a[0] - b[0]);
+    for (const [, i] of cand) if (g.vis(i)) return new Set([i]);
+    return new Set();
+  }
+
+  brushAt(x, y) {
+    const g = this.drag, r = settings.vselSize;
+    const set = this.inRegion(g, (px, py) => (px - x) ** 2 + (py - y) ** 2 <= r * r);
+    this.apply(set, g.op === 'sub' ? 'sub' : 'add', true);
+  }
+
+  finishBrush() { this.lastWeld = null; }
+
+  /** Change the selection: set (replace), add or sub. */
+  apply(set, op, quiet = false) {
+    const sel = this.sel;
+    if (op === 'set') sel.fill(0);
+    for (const i of set) sel[i] = op === 'sub' ? 0 : 1;
+    this.recount();
+    if (!quiet) this.lastWeld = null;
+  }
+
+  recount() {
+    let n = 0;
+    if (this.sel) for (let i = 0; i < this.sel.length; i++) n += this.sel[i];
+    this.count = n;
+    this.showPoints();
+    if (this.active && !this.drag && !this._quiet) this.render();
+    else if (this.active) { const c = this.box.querySelector('.vsel-count'); if (c) c.innerHTML = n ? `<b>${n.toLocaleString()}</b> point${n > 1 ? 's' : ''} selected` : 'No points selected'; }
+  }
+
+  selectAll() { this.syncMesh(); const d = this.data(); if (!d) return; this.sel = d.used.slice(); this.lastWeld = null; this.recount(); }
+  invert() { this.syncMesh(); const d = this.data(); if (!d) return; const s = this.sel || new Uint8Array(d.ng); for (let i = 0; i < d.ng; i++) s[i] = d.used[i] && !s[i] ? 1 : 0; this.sel = s; this.lastWeld = null; this.recount(); }
+  clear() { if (this.sel) this.sel.fill(0); this.lastWeld = null; this.recount(); }
+
+  /** The orange dots on the selected points (they follow the mesh, see update). */
+  showPoints() {
+    const pts = this.points;
+    const d = this.mesh && this.sel && this.count ? cache.get(this.mesh.geometry) : null;
+    pts.visible = !!(this.active && d);
+    if (!pts.visible) return;
+    const arr = new Float32Array(this.count * 3);
+    let k = 0;
+    for (let g = 0; g < this.sel.length; g++) if (this.sel[g]) { arr[k++] = d.gp[3 * g]; arr[k++] = d.gp[3 * g + 1]; arr[k++] = d.gp[3 * g + 2]; }
+    pts.geometry.dispose();
+    pts.geometry = new THREE.BufferGeometry();
+    pts.geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    pts.material.size = this.count < 2000 ? 6 : this.count < 20000 ? 4 : 3; // many points: smaller dots, the mesh still shows
+    this.update();
+  }
+
+  update() {
+    if (this.points.visible && this.mesh) { this.mesh.updateWorldMatrix(true, false); this.points.matrixWorld.copy(this.mesh.matrixWorld); }
+  }
+
+  /** Selected vertices (all copies) — to find the same points again after an edit or an undo. */
+  selectedVerts(d) {
+    const out = [];
+    for (let g = 0; g < d.ng; g++) if (this.sel[g]) for (let i = d.gOff[g]; i < d.gOff[g + 1]; i++) out.push(d.gItems[i]);
+    return out;
+  }
+
+  selectVerts(verts) {
+    const d = this.data();
+    if (!d) return;
+    this.sel = new Uint8Array(d.ng);
+    for (const v of verts) if (d.used[d.gid[v]]) this.sel[d.gid[v]] = 1;
+    this.recount();
+  }
+
+  // ---------------------------------------------------------------- edits
+  /** Index, groups and the given vertices' positions / normals as they are now (for undo). */
+  snapshot(geom, verts) {
+    const idx = geom.index, pos = geom.attributes.position, nrm = geom.attributes.normal;
+    const pv = new Float32Array(verts.length * 3), nv = nrm ? new Float32Array(verts.length * 3) : null;
+    verts.forEach((v, i) => {
+      pv[3 * i] = pos.getX(v); pv[3 * i + 1] = pos.getY(v); pv[3 * i + 2] = pos.getZ(v);
+      if (nv) { nv[3 * i] = nrm.getX(v); nv[3 * i + 1] = nrm.getY(v); nv[3 * i + 2] = nrm.getZ(v); }
+    });
+    return { index: idx.array.slice(), count: idx.count, groups: geom.groups.map((g) => ({ ...g })), verts: verts.slice(), pv, nv };
+  }
+
+  restore(geom, snap) {
+    const idx = geom.index, pos = geom.attributes.position, nrm = geom.attributes.normal;
+    idx.array.set(snap.index); idx.count = snap.count; idx.needsUpdate = true;
+    geom.clearGroups(); for (const g of snap.groups) geom.addGroup(g.start, g.count, g.materialIndex);
+    snap.verts.forEach((v, i) => {
+      pos.setXYZ(v, snap.pv[3 * i], snap.pv[3 * i + 1], snap.pv[3 * i + 2]);
+      if (nrm && snap.nv) nrm.setXYZ(v, snap.nv[3 * i], snap.nv[3 * i + 1], snap.nv[3 * i + 2]);
+    });
+    pos.needsUpdate = true; if (nrm) nrm.needsUpdate = true;
+    this.changed(geom);
+  }
+
+  changed(geom) {
+    geometryEdited(geom);
+    geom.computeBoundingSphere(); geom.computeBoundingBox();
+    this.app.scheduleColliderRebuild();
+  }
+
+  /** Keep the triangles for which keep(f, a, b, c) is true (the same buffer: a count and a degenerate tail). */
+  compact(geom, keep) {
+    const idx = geom.index, arr = idx.array, n = idx.count, src = arr.slice(0, n);
+    const ranges = geom.groups.length ? geom.groups.map((g) => ({ s: g.start, e: Math.min(n, g.start + g.count), m: g.materialIndex })) : [{ s: 0, e: n, m: 0 }];
+    let k = 0, removed = 0;
+    const groups = [];
+    for (const r of ranges) {
+      const start = k;
+      for (let i = r.s; i + 2 < r.e; i += 3) {
+        const a = src[i], b = src[i + 1], c = src[i + 2];
+        if (keep(a, b, c)) { arr[k++] = a; arr[k++] = b; arr[k++] = c; } else removed++;
+      }
+      groups.push({ start, count: k - start, materialIndex: r.m });
+    }
+    arr.fill(k ? arr[0] : 0, k);
+    idx.count = k; idx.needsUpdate = true;
+    if (geom.groups.length) { geom.clearGroups(); for (const g of groups) geom.addGroup(g.start, g.count, g.materialIndex); }
+    return removed;
+  }
+
+  pushUndo(geom, snap, verts, label) {
+    const app = this.app;
+    const entry = {
+      undo: (quiet) => {
+        this.restore(geom, snap);
+        if (this.mesh?.geometry === geom) this.selectVerts(verts);
+        if (!quiet) app.toast(`${label} undone`, '', 1000);
+      },
+    };
+    (app.undoStack ||= []).push(entry);
+    if (app.undoStack.length > 50) app.undoStack.shift();
+    return entry;
+  }
+
+  deletePoints() {
+    this.syncMesh();
+    const d = this.data();
+    if (!d || !this.count) { this.app.toast('Select points first', '', 1200); return; }
+    const geom = d.geom, sel = this.sel, gid = d.gid;
+    const verts = this.selectedVerts(d);
+    const snap = this.snapshot(geom, []);
+    const removed = this.compact(geom, (a, b, c) => !sel[gid[a]] && !sel[gid[b]] && !sel[gid[c]]);
+    const n = this.count;
+    this.changed(geom);
+    this.pushUndo(geom, snap, verts, 'Delete points');
+    this.lastWeld = null;
+    this.sel = null; this.count = 0;
+    this.data();
+    this.recount();
+    this.app.toast(`Removed ${n.toLocaleString()} point${n > 1 ? 's' : ''} · −${removed.toLocaleString()} triangles · ⌘Z undoes`, '', 2000);
+  }
+
+  /** Weld radius (mesh units) for the slider, and its label. t = 1: all into one point. */
+  weldInfo() {
+    const d = this.mesh && this.sel && this.count > 1 ? cache.get(this.mesh.geometry) : null;
+    const t = +settings.vselWeld;
+    if (t >= 1) return { r: Infinity, label: '1 point' };
+    if (!d) return { r: 0, label: `${Math.round(t * 100)}%` };
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let g = 0; g < d.ng; g++) if (this.sel[g]) {
+      const x = d.gp[3 * g], y = d.gp[3 * g + 1], z = d.gp[3 * g + 2];
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+    }
+    const span = Math.max(1e-9, Math.hypot(x1 - x0, y1 - y0, z1 - z0)), lo = Math.min(span, d.edge * 0.5);
+    const r = lo * Math.pow(span / lo, t);
+    const scale = this.mesh.matrixWorld.getMaxScaleOnAxis() || 1;
+    return { r, label: `≤ ${fmtLen(r * scale)}` };
+  }
+
+  /** Clusters of the selected points: each point joins the first cluster seed within r (seeds in a grid). */
+  clusters(d, r) {
+    const list = [];
+    for (let g = 0; g < d.ng; g++) if (this.sel[g]) list.push(g);
+    if (!(r < Infinity)) return [list];
+    const grid = new Map(), out = [], gp = d.gp, r2 = r * r;
+    const key = (x, y, z) => `${x},${y},${z}`;
+    for (const g of list) {
+      const x = gp[3 * g], y = gp[3 * g + 1], z = gp[3 * g + 2];
+      const cx = Math.floor(x / r), cy = Math.floor(y / r), cz = Math.floor(z / r);
+      let found = null;
+      for (let i = -1; i <= 1 && !found; i++) for (let j = -1; j <= 1 && !found; j++) for (let k = -1; k <= 1 && !found; k++) {
+        const cell = grid.get(key(cx + i, cy + j, cz + k));
+        if (cell) for (const c of cell) { const s = c.seed; if ((gp[3 * s] - x) ** 2 + (gp[3 * s + 1] - y) ** 2 + (gp[3 * s + 2] - z) ** 2 <= r2) { found = c; break; } }
+      }
+      if (found) { found.items.push(g); continue; }
+      const c = { seed: g, items: [g] };
+      out.push(c);
+      const kk = key(cx, cy, cz);
+      if (!grid.has(kk)) grid.set(kk, []);
+      grid.get(kk).push(c);
+    }
+    return out.map((c) => c.items);
+  }
+
+  weld(again = false) {
+    this.syncMesh();
+    const d = this.data();
+    if (!d || this.count < 2) { this.app.toast('Select at least two points to weld', '', 1500); return; }
+    const geom = d.geom, pos = geom.attributes.position;
+    const verts = this.selectedVerts(d);
+    const groups = this.clusters(d, this.weldInfo().r).filter((c) => c.length > 1);
+    if (!groups.length) { if (!again) this.app.toast('No selected points are that close — move the Weld slider right', '', 2000); return; }
+    // vertices whose normals change: every copy of the moved points and of their neighbours
+    const moved = new Uint8Array(d.ng);
+    for (const c of groups) for (const g of c) moved[g] = 1;
+    const I = geom.index.array, nI = geom.index.count, touch = new Set();
+    for (let i = 0; i + 2 < nI; i += 3) {
+      if (moved[d.gid[I[i]]] || moved[d.gid[I[i + 1]]] || moved[d.gid[I[i + 2]]]) for (let k = 0; k < 3; k++) { const g = d.gid[I[i + k]]; for (let j = d.gOff[g]; j < d.gOff[g + 1]; j++) touch.add(d.gItems[j]); }
+    }
+    const snap = this.snapshot(geom, [...touch]);
+    // each cluster to its middle (all copies of its points)
+    let merged = 0;
+    for (const c of groups) {
+      let x = 0, y = 0, z = 0;
+      for (const g of c) { x += d.gp[3 * g]; y += d.gp[3 * g + 1]; z += d.gp[3 * g + 2]; }
+      x /= c.length; y /= c.length; z /= c.length;
+      for (const g of c) for (let j = d.gOff[g]; j < d.gOff[g + 1]; j++) pos.setXYZ(d.gItems[j], x, y, z);
+      merged += c.length - 1;
+    }
+    pos.needsUpdate = true;
+    // triangles with two corners now in one place are gone
+    const same = (a, b) => pos.getX(a) === pos.getX(b) && pos.getY(a) === pos.getY(b) && pos.getZ(a) === pos.getZ(b);
+    const removed = this.compact(geom, (a, b, c) => !(same(a, b) || same(b, c) || same(a, c)));
+    this.changed(geom);
+    this.smoothNormals(geom, touch);
+    const entry = this.pushUndo(geom, snap, verts, 'Weld');
+    this.lastWeld = { entry, verts };
+    this.selectVerts(verts);
+    if (!again) this.app.toast(`Welded ${merged.toLocaleString()} point${merged > 1 ? 's' : ''} away · −${removed.toLocaleString()} triangles · the slider adjusts it · ⌘Z undoes`, '', 2500);
+  }
+
+  /** Moving the Weld slider right after Weld: redo it at the new strength (one undo step). */
+  reweld() {
+    const lw = this.lastWeld, st = this.app.undoStack || [];
+    if (!lw || (lw.entry && st[st.length - 1] !== lw.entry)) { this.lastWeld = null; return; }
+    if (this._rw) return;
+    this._rw = requestAnimationFrame(() => {
+      this._rw = 0;
+      const cur = this.lastWeld;
+      if (!cur) return;
+      this._quiet = true; // the box stays (its slider is being dragged)
+      try {
+        if (cur.entry) {
+          if (st[st.length - 1] !== cur.entry) { this.lastWeld = null; return; }
+          st.pop();
+          cur.entry.undo(true);
+        }
+        this.selectVerts(cur.verts);
+        this.lastWeld = null;
+        this.weld(true);
+        if (!this.lastWeld) this.lastWeld = { entry: null, verts: cur.verts }; // nothing that close now: keep following the slider
+      } finally { this._quiet = false; }
+      const out = this.box.querySelector('.vsel-weld-out');
+      if (out) out.textContent = this.weldInfo().label;
+    });
+  }
+
+  /** One normal per point (smooth across texture seams) for the given vertices, from the triangles around them. */
+  smoothNormals(geom, verts) {
+    const nrm = geom.attributes.normal;
+    if (!nrm || !verts.size) return;
+    const d = this.data();
+    const want = new Uint8Array(d.ng);
+    for (const v of verts) want[d.gid[v]] = 1;
+    const acc = new Float64Array(d.ng * 3), I = geom.index.array, nI = geom.index.count, P = d.P;
+    for (let i = 0; i + 2 < nI; i += 3) {
+      const a = I[i], b = I[i + 1], c = I[i + 2];
+      const ga = d.gid[a], gb = d.gid[b], gc = d.gid[c];
+      if (!want[ga] && !want[gb] && !want[gc]) continue;
+      const ux = P[3 * b] - P[3 * a], uy = P[3 * b + 1] - P[3 * a + 1], uz = P[3 * b + 2] - P[3 * a + 2];
+      const vx = P[3 * c] - P[3 * a], vy = P[3 * c + 1] - P[3 * a + 1], vz = P[3 * c + 2] - P[3 * a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const g of [ga, gb, gc]) if (want[g]) { acc[3 * g] += nx; acc[3 * g + 1] += ny; acc[3 * g + 2] += nz; }
+    }
+    for (let g = 0; g < d.ng; g++) {
+      if (!want[g]) continue;
+      const l = Math.hypot(acc[3 * g], acc[3 * g + 1], acc[3 * g + 2]);
+      if (l < 1e-30) continue;
+      for (let j = d.gOff[g]; j < d.gOff[g + 1]; j++) nrm.setXYZ(d.gItems[j], acc[3 * g] / l, acc[3 * g + 1] / l, acc[3 * g + 2] / l);
+    }
+    nrm.needsUpdate = true;
+  }
+}
+
+function inPoly(poly, x, y) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}

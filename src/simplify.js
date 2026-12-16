@@ -16,6 +16,14 @@ const state = new WeakMap();      // geometry → persistent work state (see pre
 const simplified = new WeakSet(); // geometries with unused vertices (the exporter compacts them)
 const MAX_PER_DAB = 6000;
 
+/** Another tool changed this geometry's triangles or positions: forget the simplify state, compact it on export. */
+export function geometryEdited(geom) {
+  state.delete(geom);
+  simplified.add(geom);
+  delete geom.userData.paintBvh;
+  geom.userData.editVer = (geom.userData.editVer || 0) + 1;
+}
+
 /** The exporter's copy of a simplified geometry: only the vertices still in use. Others are returned as they are. */
 export function compactGeometry(geom) {
   if (!geom || !simplified.has(geom) || !geom.index) return geom;
@@ -595,6 +603,7 @@ export class Simplifier {
     w.geom.computeBoundingSphere();
     delete w.geom.userData.paintBvh;
     simplified.add(w.geom);
+    w.geom.userData.editVer = (w.geom.userData.editVer || 0) + 1;
   }
 
   endStroke() {
@@ -758,7 +767,7 @@ function buildGrid(posAttr) {
 function sliderToTol(t) { return 0.0005 * Math.pow(1000, t / 100); }
 function tolToSlider(v) { return Math.round((Math.log(Math.max(0.0005, v) / 0.0005) / Math.log(1000)) * 100); }
 
-function fmtLen(m) {
+export function fmtLen(m) {
   if (!(m > 0)) return '0';
   if (m < 0.01) return `${(m * 1000).toFixed(m < 0.001 ? 2 : 1)} mm`;
   if (m < 1) return `${(m * 100).toFixed(m < 0.1 ? 1 : 0)} cm`;
