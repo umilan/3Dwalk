@@ -197,6 +197,7 @@ export class Painter {
     const app = this.app;
     const hit = app.pick(pos);
     const mesh = hit?.object;
+    if (app.meshEdit && mesh !== app.meshEdit) return null; // editing one mesh: only it
     if (!mesh?.isMesh || !mesh.geometry?.attributes?.uv) { if (hit && !this._warnedUV) { this._warnedUV = true; app.toast('This object has no texture coordinates — it can\'t be painted', 'warn', 2500); } return null; }
     // exact face + uv: ray against the mesh itself (its own BVH, built once)
     const geom = mesh.geometry;
@@ -366,6 +367,7 @@ export class Painter {
       s.meshes = [];
       for (const e of this.app.models.entries) e.inner.traverse((o) => {
         if (!o.isMesh || o.isInstancedMesh || o.userData.lookPart || o.userData.measure || !o.geometry?.attributes?.uv) return;
+        if (this.app.meshEdit && o !== this.app.meshEdit) return;
         for (let p = o; p; p = p.parent) if (!p.visible) return;
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         o.updateWorldMatrix(true, false);

@@ -111,7 +111,8 @@ export class TreePanel {
       if (!obj || ev.target.closest('.tcaret, .teye')) return;
       clearTimeout(this._deselectTimer);
       if (!this.selection.includes(obj)) this.select(obj);
-      // group: open / close it · single object: fit it in view
+      // a mesh (a last layer): edit it · group: open / close it · other single object: fit it in view
+      if (obj.isMesh && !this.childrenOf(obj).length) { app.enterMeshEdit(obj); return; }
       if (!this.query && this.childrenOf(obj).length) {
         if (this.expanded.has(obj)) this.expanded.delete(obj); else this.expanded.add(obj);
         this.render();

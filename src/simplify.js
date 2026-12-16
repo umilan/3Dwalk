@@ -186,6 +186,7 @@ export class Simplifier {
     const app = this.app;
     const h = app.pick(pos);
     const mesh = h?.object;
+    if (app.meshEdit && mesh !== app.meshEdit) return null; // editing one mesh: only it
     if (!mesh?.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh) return null;
     mesh.updateWorldMatrix(true, false);
     const scale = mesh.matrixWorld.getMaxScaleOnAxis() || 1;
@@ -418,6 +419,7 @@ export class Simplifier {
       s.meshes = [];
       for (const e of this.app.models.entries) e.inner.traverse((o) => {
         if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.lookPart || o.userData.measure || !o.geometry?.attributes?.position) return;
+        if (this.app.meshEdit && o !== this.app.meshEdit) return;
         for (let p = o; p; p = p.parent) if (!p.visible) return;
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         o.updateWorldMatrix(true, false);

@@ -106,6 +106,20 @@ button { font: inherit; color: inherit; }
 #walkbar .bar-btn kbd { font-size: 11px; }
 :is(#toolbar, #walkbar)[hidden] { display: none; }
 body.touch #walkbar .bar-btn kbd { display: none; }
+/* Mesh edit: the bottom bar swaps to [× Esc] | select · paint · simplify */
+body:not(.mesh-edit) #toolbar .me-only, body.mesh-edit #toolbar .norm-only { display: none; }
+#toolbar .bar-btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 8px; flex: none;
+  background: transparent; border: 0; border-radius: var(--radius); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+#toolbar .bar-btn:hover { background: var(--surface-hover); }
+#toolbar .bar-btn:active { background: var(--surface-active); }
+#toolbar .bar-btn svg { width: 24px; height: 24px; }
+#toolbar .bar-btn kbd { font-size: 11px; }
+body.touch #toolbar .bar-btn { padding: 0 8px; }
+body.touch #toolbar .bar-btn kbd { display: none; }
+body.land #toolbar .bar-btn { padding: 0; width: 40px; justify-content: center; }
+body.land #toolbar .me-only.sep { width: 24px; height: 1px; margin: 4px 0; }
 body.touch #walkbar .bar-btn { padding: 0 8px; } /* phones: just the × */
 /* Panel toggles float next to their panel (bottom corners, level with the bar); the strip is filled while it is open */
 .side-toggle {

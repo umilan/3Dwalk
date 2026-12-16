@@ -160,8 +160,23 @@ class App {
     };
     for (const [id, ic, title, only] of items) {
       if (only === 'desk' && isTouch) continue;
-      if (id === 'sep') { if (tb.lastChild?.classList.contains('sep')) continue; const s = document.createElement('div'); s.className = 'sep'; tb.appendChild(s); continue; }
-      mk(tb, id, ic, title);
+      if (id === 'sep') { if (tb.lastChild?.classList.contains('sep')) continue; const s = document.createElement('div'); s.className = 'sep norm-only'; tb.appendChild(s); continue; }
+      mk(tb, id, ic, title).classList.add('norm-only');
+    }
+    // Mesh edit (double-click a mesh in the layers): the bar becomes [× Esc] | select · paint · simplify
+    {
+      const ex = document.createElement('button');
+      ex.className = 'bar-btn me-only'; ex.dataset.id = 'exitMeshEdit';
+      ex.title = 'Finish editing the mesh (Esc)'; ex.setAttribute('aria-label', 'Finish editing the mesh');
+      ex.innerHTML = `${icon('close')}<kbd>Esc</kbd>`;
+      ex.onclick = (e) => { e.stopPropagation(); this.exitMeshEdit(); };
+      tb.appendChild(ex);
+      const s = document.createElement('div'); s.className = 'sep me-only'; tb.appendChild(s);
+      for (const [id, ic, title] of [
+        ['pick', 'pick', 'Select (V) — look around the mesh: drag to orbit, Space/right-drag to pan'],
+        ['paint', 'brush', 'Paint (B) — spray colour onto the mesh'],
+        ['simplify', 'simplify', 'Simplify (Shift+B) — brush over dense areas to thin them out'],
+      ]) mk(tb, id, ic, title).classList.add('me-only');
     }
     // Walk bar: shown instead of the bottom bar while walking or flying — two small boards:
     // [× Esc]  [select · measure | edit · walk · fly]
@@ -393,6 +408,7 @@ class App {
 
   setMode(m) {
     if (!this.models.entries.length) return;
+    if (m !== 'orbit' && this.meshEdit) this.exitMeshEdit(); // walking / flying ends mesh editing
     // leaving walk/fly for the 3D view keeps the camera where it is (Home / A frame the model)
     if (m === 'orbit') { if (!this.mode.orbit) this.setOrbit(true, false); return; }
     if (this.mode.orbit) {
@@ -1104,7 +1120,7 @@ class App {
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
       <div class="section-title">Phone & tablet</div>
-      <p>Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
+      <p>Double-click a mesh in the layers to edit it: the bar shows only Select, Paint and Simplify, its wireframe shows over the texture, Esc finishes. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
@@ -2226,9 +2242,75 @@ class App {
     this.updateHud();
   }
 
+  // ------------------------------------------------------------------ mesh edit
+  /** Edit one mesh (double-click it in the layers): the bar holds only select · paint · simplify, the brushes
+   *  work on this mesh only, and its wireframe shows over the texture. Esc / × finishes. */
+  enterMeshEdit(mesh) {
+    if (!mesh?.isMesh) return;
+    if (this.meshEdit) this.exitMeshEdit(false);
+    if (!this.mode.orbit) this.setMode('orbit');
+    this.setTool(null);
+    this.meshEdit = mesh;
+    const wire = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: 0x18a0fb, wireframe: true, transparent: true, opacity: 0.55, depthWrite: false }));
+    wire.matrixAutoUpdate = false; wire.matrixWorldAutoUpdate = false;
+    wire.raycast = () => {};
+    wire.renderOrder = 2;
+    this.meshEditWire = wire;
+    // typical edge length (sampled), for fading the wire when its triangles get small on screen
+    {
+      const g = mesh.geometry, P = g.attributes.position, I = g.index, n = I ? I.count / 3 : P.count / 3, lens = [];
+      const va = new THREE.Vector3(), vb = new THREE.Vector3();
+      for (let f = 0; f < n; f += Math.max(1, Math.floor(n / 3000))) {
+        va.fromBufferAttribute(P, I ? I.getX(3 * f) : 3 * f); vb.fromBufferAttribute(P, I ? I.getX(3 * f + 1) : 3 * f + 1);
+        lens.push(va.distanceTo(vb));
+      }
+      lens.sort((x, y) => x - y);
+      wire.userData.edge = (lens[lens.length >> 1] || 0) * (mesh.matrixWorld.getMaxScaleOnAxis() || 1);
+    }
+    this.viewer.helpers.add(wire);
+    this.syncMeshEdit();
+    document.body.classList.add('mesh-edit');
+    if (!this.tree.selection.includes(mesh) || this.tree.selection.length !== 1) this.tree.select(mesh);
+    this.fitView(mesh);
+    const tris = mesh.geometry.index ? mesh.geometry.index.count / 3 : mesh.geometry.attributes.position.count / 3;
+    this.toast(`Editing ${mesh.name || 'mesh'} · ${Math.round(tris).toLocaleString()} triangles — Paint (B), Simplify (Shift+B) · Esc finishes`, '', 3000);
+    this.updateHud();
+    this.updateToolbarState();
+  }
+
+  exitMeshEdit(update = true) {
+    if (!this.meshEdit) return;
+    this.meshEdit = null;
+    if (this.meshEditWire) { this.viewer.helpers.remove(this.meshEditWire); this.meshEditWire.material.dispose(); this.meshEditWire = null; }
+    document.body.classList.remove('mesh-edit');
+    if (update) { this.setTool(null); this.updateToolbarState(); }
+  }
+
+  /** Every frame while editing: the wireframe follows the mesh (and the mode ends if the mesh is gone). */
+  syncMeshEdit() {
+    const m = this.meshEdit, w = this.meshEditWire;
+    if (!m.parent || !this.models.entryOf(m)) { this.exitMeshEdit(); return; }
+    m.updateWorldMatrix(true, false);
+    w.matrixWorld.copy(m.matrixWorld);
+    let vis = true;
+    for (let p = m; p; p = p.parent) if (!p.visible) { vis = false; break; }
+    w.visible = vis;
+    if (w.geometry !== m.geometry) w.geometry = m.geometry;
+    // fade the wire when its edges are only a few pixels long (from afar it would cover the texture)
+    const cam = this.viewer.camera, el = this.viewer.renderer.domElement;
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    const c = m.geometry.boundingSphere.center.clone().applyMatrix4(m.matrixWorld);
+    const target = this.orbit.enabled ? this.orbit.target : c;
+    const d = Math.max(1e-3, cam.position.distanceTo(target));
+    const pxPerM = this.viewer.ortho ? el.clientHeight / Math.max(1e-6, (cam.top - cam.bottom) / cam.zoom) : el.clientHeight / (2 * d * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));
+    const px = w.userData.edge * pxPerM;
+    w.material.opacity = THREE.MathUtils.clamp((px - 1.5) / 6, 0.12, 0.6);
+  }
+
   get brushTool() { return this.tool === 'paint' || this.tool === 'simplify'; }
 
   setTool(t) {
+    if (this.meshEdit && t && t !== 'paint' && t !== 'simplify') { this.toast('Finish editing the mesh first (Esc)', '', 1500); return; }
     this.tool = t;
     this.input.toolActive = !!t;
     this.measure.setActive(t === 'measure');
@@ -2324,6 +2406,7 @@ class App {
           if (!$('#more-menu').hidden) this.showMoreMenu(false);
           else if (this.pegman.armed) this.pegman.setArmed(false);
           else if (this.matPick) this.setMatPick(false);
+          else if (this.meshEdit) this.exitMeshEdit();
           else if (this.tool) this.setTool(null);
           else if (!this.mode.orbit) this.setMode('orbit'); // Esc while walking/flying: back to Select
           else if (this.tree.selected && this.selectMode) this.tree.select(null);
@@ -2399,6 +2482,7 @@ class App {
       const info = e.detail;
       if (this.spacePan) return; // Space held: the click belongs to panning, not selecting
       if (this.brushTool) return; // the brushes handle their own presses (src/paint.js, src/simplify.js)
+      if (this.meshEdit) return; // editing a mesh: the selection stays on it
       if (performance.now() - (this._longPressAt || 0) < 800) return; // the end of a long press (fit to view)
       if (this.pegman.armed) { this.pegman.dropAt(info.center ? null : info); return; }
       if (this.matPick) { // Pick material: take it from the object under the click (any depth)
@@ -2498,6 +2582,7 @@ class App {
   }
 
   update(dt) {
+    if (this.meshEdit) this.syncMeshEdit();
     this.models.update(dt);
     if (settings.showFps) $('#fps').textContent = `${this.viewer.fps} fps`;
     this.measure.update();
