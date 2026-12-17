@@ -3,6 +3,7 @@
 // that is visible: depth-tested against the scene), then a full-screen pass draws a band just outside the
 // shape — full strength where the object can be seen, faint where something stands in front of it.
 import * as THREE from 'three';
+import { settings } from './settings.js';
 
 const SEL = 30, HOV = 31; // layers that mark what gets outlined
 
@@ -26,28 +27,37 @@ export class Outliner {
     };
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       uniforms: {
-        mask: { value: this.rt.texture }, px: { value: new THREE.Vector2(1, 1) }, width: { value: 2 },
-        selColor: { value: raw(0xffcc33) }, hovColor: { value: raw(0x4da3ff) }, // sRGB as written: the pass writes straight to the screen
+        mask: { value: this.rt.texture }, px: { value: new THREE.Vector2(1, 1) }, width: { value: 4 },
+        time: { value: 0 }, stripe: { value: 8 }, stripes: { value: 1 },
+        // sRGB as written (the pass writes straight to the screen): a lighter and a darker shade of each
+        selA: { value: raw(0xffe27a) }, selB: { value: raw(0xc98a00) },
+        hovA: { value: raw(0x9fd0ff) }, hovB: { value: raw(0x1f6fd6) },
       },
       vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
-        uniform sampler2D mask; uniform vec2 px; uniform float width; uniform vec3 selColor; uniform vec3 hovColor;
+        uniform sampler2D mask; uniform vec2 px; uniform float width; uniform float time; uniform float stripe; uniform float stripes;
+        uniform vec3 selA; uniform vec3 selB; uniform vec3 hovA; uniform vec3 hovB;
         void main() {
           vec2 uv = gl_FragCoord.xy * px;
           vec4 c = texture2D(mask, uv);
           vec4 m = vec4(0.0);
           for (int i = 0; i < 16; i++) {
             float a = float(i) * 0.3926991;
-            vec2 d = vec2(cos(a), sin(a));
-            m = max(m, texture2D(mask, uv + d * width * px));
-            m = max(m, texture2D(mask, uv + d * width * 0.5 * px));
+            vec2 d = vec2(cos(a), sin(a)) * px;
+            m = max(m, texture2D(mask, uv + d * width));
+            m = max(m, texture2D(mask, uv + d * width * 0.66));
+            m = max(m, texture2D(mask, uv + d * width * 0.33));
           }
           float s = step(0.5, m.r) * (1.0 - step(0.5, c.r));         // just outside the selected shape
           float h = step(0.5, m.b) * (1.0 - step(0.5, c.b)) * (1.0 - step(0.5, c.r)) * (1.0 - s);
-          float sv = mix(0.35, 1.0, step(0.5, m.g)), hv = mix(0.35, 1.0, step(0.5, m.a));
+          float sv = mix(0.4, 1.0, step(0.5, m.g)), hv = mix(0.4, 1.0, step(0.5, m.a));
           float alpha = max(s * sv, h * hv);
           if (alpha <= 0.0) discard;
-          gl_FragColor = vec4(s > 0.0 ? selColor : hovColor, alpha);
+          // barber-pole stripes: diagonal bands in screen space that slide along
+          float k = fract((gl_FragCoord.x + gl_FragCoord.y) / (2.0 * stripe) - time);
+          float b = stripes > 0.5 ? smoothstep(-0.25, 0.25, sin(6.2831853 * k)) : 0.0; // half light, half dark, soft edges
+          vec3 col = s > 0.0 ? mix(selA, selB, b) : mix(hovA, hovB, b);
+          gl_FragColor = vec4(col, alpha);
         }`,
       transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
     }));
@@ -95,7 +105,11 @@ export class Outliner {
     if (this.rt.width !== size.x || this.rt.height !== size.y) this.rt.setSize(size.x, size.y);
     const u = this.quad.material.uniforms;
     u.px.value.set(1 / size.x, 1 / size.y);
-    u.width.value = Math.max(2, Math.round(2 * r.getPixelRatio()));
+    const pr = r.getPixelRatio();
+    u.width.value = Math.max(1, Math.round((settings.outlineWidth ?? 4) * pr));
+    u.stripe.value = Math.max(3, Math.round(5 * pr));
+    u.stripes.value = settings.outlineStripes === false ? 0 : 1;
+    u.time.value = (performance.now() / 1000) * 0.6 % 1; // bands move ~0.6 stripe pairs a second
     const keep = { target: r.getRenderTarget(), bg: scene.background, layers: cam.layers.mask, helpers: v.helpers.visible,
       clear: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha(), auto: r.autoClear };
     this.masking = true;
