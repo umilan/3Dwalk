@@ -84,7 +84,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | rotated objects | the selection and hover outline follow the object's own axes when it is turned, whether by its transform or with the rotation baked into its vertices (found from its flat faces). The Design tab then shows its Local size and the World box |
 | select several layers | each gets its own box (selection yellow) and a dashed white box wraps them all |
 | click on background · Esc | deselect (also a click on the empty area of the Layers list) |
-| A | select mode only (Select tool or 3D view): fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left |
+| A | select mode only (Select tool or 3D view): fit the selected object (or everything visible) in view and orbit around its centre. In mesh edit: fit the selected points (none: the whole mesh), also while a selection tool is on. While walking or flying A moves left |
 | trackpad pinch | while walking or flying: person scale, so you become a giant or an ant (eye height, body, step, jump and speed scale together) |
 | M · L · P (mesh edit) | select points: marquee · lasso · brush (with points selected the box stays; the keys pick more) |
 | ⌘/Ctrl+drag with a tool on | orbits the view (Paint, Simplify, Select points) |

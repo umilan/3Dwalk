@@ -1124,7 +1124,7 @@ class App {
         <tr><td>${k('⌘')}+${k('F')}</td><td>Search layers (Esc closes the search)</td></tr>
         <tr><td>${k('⌘')}+${k('Shift')}+${k('H')}</td><td>Hide / show the selected object</td></tr>
         <tr><td>Click (walking)</td><td>Select object at crosshair</td></tr>
-        <tr><td>${k('A')}</td><td>Select mode only: fit the selected object (or everything visible) in view and orbit around its centre. While walking or flying A moves left.</td></tr>
+        <tr><td>${k('A')}</td><td>Select mode only: fit the selected object (or everything visible) in view and orbit around its centre. Mesh edit: fit the selected points (none: the whole mesh). While walking or flying A moves left.</td></tr>
         <tr><td>trackpad pinch</td><td>While walking or flying: person scale (spread = bigger, pinch = smaller). Reset in Settings.</td></tr>
         <tr><td>${k('M')}</td><td>Measure tool · hold ${k('Shift')} for the second point to snap to X / Y / Z and 15° steps</td></tr>
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
@@ -1833,9 +1833,23 @@ class App {
   }
 
   /** Fit the selected object (or all visible content) in view and orbit around its centre. */
+  /** Mesh edit: fit the selected points in view (none selected: the whole mesh). */
+  fitEditSelection() {
+    const vs = this.vsel, m = this.meshEdit;
+    vs.syncMesh();
+    const d = vs.count ? vs.data() : null;
+    if (!d || !vs.sel) { this.fitView(m); return; }
+    m.updateWorldMatrix(true, false);
+    const box = new THREE.Box3(), v = new THREE.Vector3();
+    for (let g = 0; g < vs.sel.length; g++) if (vs.sel[g]) box.expandByPoint(v.set(d.gp[3 * g], d.gp[3 * g + 1], d.gp[3 * g + 2]).applyMatrix4(m.matrixWorld));
+    box.expandByScalar((d.edge || 0) * (m.matrixWorld.getMaxScaleOnAxis() || 1) * 2); // one point: still some mesh around it
+    this.fitView(box);
+  }
+
   fitView(obj = this.tree.selection.length > 1 ? this.tree.selection : this.tree.selected) {
     let box;
-    if (Array.isArray(obj)) {
+    if (obj?.isBox3) box = obj.clone(); // a box in the world (e.g. selected points)
+    else if (Array.isArray(obj)) {
       box = new THREE.Box3();
       for (const o of obj) box.union(this.visibleBounds(o));
       if (box.isEmpty()) box = this.tree.selectionBox();
@@ -2488,7 +2502,10 @@ class App {
         case 'modeWalk': this.setTool(null); this.setMode('walk'); break;
         case 'modeFly': this.setTool(null); this.setMode('fly'); break;
         // A (fit) and Shift+A (isolate) only in select mode (Select tool, or the plain 3D view); while walking A strafes
-        case 'fitKey': if (this.selectMode) this.fitView(); break;
+        case 'fitKey':
+          if (this.meshEdit && this.mode.orbit) this.fitEditSelection(); // mesh edit: the selected points (also with a tool on)
+          else if (this.selectMode) this.fitView();
+          break;
         case 'isolateKey': {
           if (!this.selectMode) break;
           const sel = this.tree.selection, iso = this.tree.isolated;
