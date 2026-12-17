@@ -46,7 +46,8 @@ export const DEFAULTS = {
   outlineStripes: true,
   outlineSelColor: '#ffcc33', // the selection's outline
   outlineHovColor: '#4da3ff', // the hovered object's outline
-  hoverFill: 25,         // % white laid over the hovered object  // the outline as moving stripes (lighter and darker shade)
+  hoverFill: 25,
+  hoverPulse: true,      // the hover fill slowly pulses         // % white laid over the hovered object  // the outline as moving stripes (lighter and darker shade)
   gizmoSize: 100,        // px from the gizmo's centre to an arrow tip
   gizmoSpace: 'world',   // 'world' (Global) or 'local' axes for the gizmo and the Transform fields
   alignStart: 'auto',    // Lidar align: 'auto', 'current' (only refine) or 'search' (try every turn)
