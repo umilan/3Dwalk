@@ -30,7 +30,7 @@ const GREY = 0xd5d9de, EDGE = 0x5d646e, HOT = 0xffd84d; // handles, their outlin
 const LINE = 0.009;                               // line radius (about 2 px wide)
 const ARC_R = 0.76, CUBE_AT = 0.5, PLATE_AT = 0.6, TRI_AT = 0.86, TIP = 1;
 // which handle wins where pickers overlap (first = strongest)
-const PRIORITY = ['free', 'scale', 'plane', 'move', 'rotate'];
+const PRIORITY = ['free', 'scale', 'scale2', 'plane', 'move', 'rotate'];
 
 const mat = (color, lit = false) => {
   const m = lit ? new THREE.MeshLambertMaterial({ color, emissive: 0x3a3f46 }) : new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
@@ -91,17 +91,17 @@ function buildHandles() {
     rv.add(new THREE.Mesh(new THREE.TubeGeometry(new QuarterArc(i, j, ARC_R), 32, LINE, 6), mat(COL[k])));
     const rp = new THREE.Mesh(new THREE.TubeGeometry(new QuarterArc(i, j, ARC_R, 0.1, 0.9), 16, 0.055, 6), PICK);
     add('rotate', k, rv, rp, 1001);
-    // move in the plane of i and j: the plate inside the arc and the triangle outside it (both grab the same)
-    const pv = new THREE.Group();
-    const c = b.clone().multiplyScalar(PLATE_AT);
-    const corner = (su, sb) => c.clone().addScaledVector(u, su * 0.055).addScaledVector(b, sb * 0.026);
-    pv.add(plate([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], GREY));
-    const tri = (r, w, l) => [b.clone().multiplyScalar(r + l), b.clone().multiplyScalar(r).addScaledVector(u, w), b.clone().multiplyScalar(r).addScaledVector(u, -w)];
-    pv.add(plate(tri(TRI_AT, 0.06, 0.1), GREY, 0x8c95a0));
-    const pp = new THREE.Group();
-    const pb = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), PICK); pb.position.copy(c); pp.add(pb);
-    const tb = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.17), PICK); tb.position.copy(b).multiplyScalar(TRI_AT + 0.05); pp.add(tb);
-    add('plane', k, pv, pp, 1002);
+    // scale along i and j: the small square inside the arc
+    const c = b.clone().multiplyScalar(PLATE_AT), w = 0.034;
+    const corner = (su, sb) => c.clone().addScaledVector(u, su * w).addScaledVector(b, sb * w);
+    const sq = plate([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], GREY);
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), PICK); sp.position.copy(c);
+    add('scale2', k, sq, sp, 1002);
+    // move in the plane of i and j: the triangle outside the arc
+    const tri = (r, hw, l) => [b.clone().multiplyScalar(r + l), b.clone().multiplyScalar(r).addScaledVector(u, hw), b.clone().multiplyScalar(r).addScaledVector(u, -hw)];
+    const tv = plate(tri(TRI_AT, 0.06, 0.1), GREY, 0x8c95a0);
+    const tp = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.17), PICK); tp.position.copy(b).multiplyScalar(TRI_AT + 0.05);
+    add('plane', k, tv, tp, 1002);
   }
   // free move (in the screen's plane): the dot in the middle
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 12), mat(GREY, true));
@@ -206,7 +206,7 @@ export class Gizmo {
     for (const hd of this.handles) {
       let on = true;
       if (hd.kind === 'move' || hd.kind === 'scale') on = Math.abs(dots[hd.axis]) < 0.97; // pointing at you
-      else if (hd.kind === 'plane' || hd.kind === 'rotate') on = Math.abs(dots[hd.axis]) > 0.12; // seen edge-on
+      else if (hd.kind === 'plane' || hd.kind === 'scale2' || hd.kind === 'rotate') on = Math.abs(dots[hd.axis]) > 0.12; // seen edge-on
       if (this.drag) on = on || hd === this.drag.h;
       hd.vis.visible = on; hd.on = on;
     }
@@ -302,6 +302,10 @@ export class Gizmo {
       d.dir = tip.clone().sub(d.ps).normalize();
       d.s0 = Math.max(new THREE.Vector2(e.clientX, e.clientY).sub(d.ps).dot(d.dir), 8);
     }
+    if (h.kind === 'scale2') { // outwards = from the pivot towards the square, on screen
+      d.dir = this.screen(h.pick.getWorldPosition(new THREE.Vector3())).sub(d.ps).normalize();
+      d.s0 = Math.max(new THREE.Vector2(e.clientX, e.clientY).sub(d.ps).dot(d.dir), 8);
+    }
     document.body.classList.add('gizmo-drag');
     this.app.orbit.enabled = false;
   }
@@ -326,10 +330,13 @@ export class Gizmo {
       const R = new THREE.Matrix4().makeRotationAxis(d.K, th);
       D = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
       this.proxy.quaternion.setFromAxisAngle(d.K, th).multiply(d.q0);
-    } else if (h.kind === 'scale') {
+    } else if (h.kind === 'scale' || h.kind === 'scale2') {
       const s = new THREE.Vector2(e.clientX, e.clientY).sub(d.ps).dot(d.dir);
       const f = THREE.MathUtils.clamp(s / d.s0, 0.001, 1000);
-      const v = e.shiftKey ? new THREE.Vector3(f, f, f) : new THREE.Vector3(1, 1, 1).setComponent(h.axis, f); // Shift: in proportion
+      let v;
+      if (e.shiftKey) v = new THREE.Vector3(f, f, f); // Shift: all three in proportion
+      else if (h.kind === 'scale') v = new THREE.Vector3(1, 1, 1).setComponent(h.axis, f);
+      else v = new THREE.Vector3(f, f, f).setComponent(h.axis, 1); // the square: the two axes of its plane
       const R = new THREE.Matrix4().makeRotationFromQuaternion(d.q0);
       D = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(R).multiply(new THREE.Matrix4().makeScale(v.x, v.y, v.z))
         .multiply(R.clone().invert()).multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
@@ -350,7 +357,7 @@ export class Gizmo {
     try { this.el.releasePointerCapture(d.id); } catch { /* ignore */ }
     if (cancel) { for (const st of d.start) put(st.o, st.before); this.app.onTransformed(true); this.sync(); return; }
     for (const st of d.start) st.after = snap(st.o);
-    this.commit(d.start, { move: 'Move', plane: 'Move', free: 'Move', rotate: 'Rotate', scale: 'Scale' }[d.h.kind]);
+    this.commit(d.start, { move: 'Move', plane: 'Move', free: 'Move', rotate: 'Rotate', scale: 'Scale', scale2: 'Scale' }[d.h.kind]);
     this.sync();
   }
 
