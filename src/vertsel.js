@@ -120,7 +120,7 @@ export class VertexSelect {
         </div>
         <div class="segmented paint-mode vsel-reach" role="group" aria-label="Which points">
           <button class="${s.vselThrough ? '' : 'active'}" data-t="0" title="Only points you can see (X toggles)">Visible</button>
-          <button class="${s.vselThrough ? 'active' : ''}" data-t="1" title="Also points behind walls and the surface — the mesh turns see-through (X toggles)">Through walls</button>
+          <button class="${s.vselThrough ? 'active' : ''}" data-t="1" title="Also points behind walls and the surface (X toggles)">Through walls</button>
         </div>
         ${mode === 'brush' ? `<span class="paint-sliders vsel-size"><label title="Brush size on screen ([ and ])">Size <input type="range" data-k="vselSize" min="4" max="200" step="1" value="${s.vselSize}"><output>${s.vselSize}</output></label></span>` : ''}
       </div>
