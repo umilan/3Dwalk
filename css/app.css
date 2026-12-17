@@ -991,10 +991,10 @@ body.walking:is(.sheets, .land) #paint-box :is(.paint-row.paint-sliders, .paint-
 .xf-field input[type="number"]::-webkit-inner-spin-button, .xf-field input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .xf-field input[type="number"]:hover { border: 0; }
 .xf-label .xf-unit { font-size: 11px; color: var(--text-dim); }
-.xf-row .xf-lock { flex: none; width: 24px; height: 24px; border-radius: 4px; color: var(--text-dim); cursor: pointer; }
-.xf-row .xf-lock:hover { color: var(--text); }
-.xf-row .xf-lock.active { color: var(--accent); }
-.xf-row:not(:has(.xf-lock)) .xf-fields { margin-right: 32px; } /* line the fields up with the Scale row */
+.xf-row .xf-reset { flex: none; width: 24px; height: 24px; border-radius: 4px; color: var(--text-dim); cursor: pointer; }
+.xf-row .xf-reset:hover:not(:disabled) { color: var(--text); background: var(--surface-hover); }
+.xf-row .xf-reset:active:not(:disabled) { background: var(--surface-active); }
+.xf-row .xf-reset:disabled { opacity: 0.3; cursor: default; }
 .xf-hint { margin: -4px 0 8px 72px; font-size: 12px; color: var(--text-dim); }
 body.xf-scrub, body.xf-scrub * { cursor: ew-resize !important; user-select: none; }
 body.orbit-view.gizmo-hover #viewport canvas { cursor: pointer !important; }

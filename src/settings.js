@@ -43,7 +43,6 @@ export const DEFAULTS = {
   gizmoPivot: 'center',  // where the gizmo sits: center, bottom, top, left, right, front, back, origin, world
   gizmoSize: 100,        // px from the gizmo's centre to an arrow tip
   gizmoSpace: 'world',   // 'world' (Global) or 'local' axes for the gizmo and the Transform fields
-  scaleLock: true,       // scale all axes together
   toolOnce: true,        // tools (paint, simplify, select points, measure) go back to Select after each use
   vselMode: 'marquee',   // select points (mesh edit): 'marquee', 'lasso' or 'brush'
   vselSize: 24,          // select points: brush radius, screen px

@@ -12,6 +12,9 @@ const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector
 
 const snap = (o) => ({ p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() });
 const put = (o, st) => { o.position.copy(st.p); o.quaternion.copy(st.q); o.scale.copy(st.s); o.updateMatrixWorld(true); };
+/** Each moved layer's transform from the file (before the first move), for Reset. */
+const ORIG = new WeakMap();
+const origOf = (o) => ORIG.get(o) || snap(o);
 const same = (a, b) => a.p.equals(b.p) && a.q.equals(b.q) && a.s.equals(b.s);
 /** A number for a field: no -0, at most 4 decimals, no trailing zeros. */
 const num = (v, d = 3) => { const r = +v.toFixed(d); return Object.is(r, -0) ? 0 : r; };
@@ -350,7 +353,10 @@ export class Gizmo {
   commit(states, what = 'Transform') {
     const ch = states.filter((s) => s.after && !same(s.before, s.after));
     if (!ch.length) { this.app.onTransformed(true); return; }
-    for (const s of ch) s.o.userData.moved = true;
+    for (const s of ch) {
+      if (!ORIG.has(s.o)) ORIG.set(s.o, s.before);
+      s.o.userData.moved = !same(s.after, ORIG.get(s.o)); // back as in the file: nothing to remember
+    }
     const app = this.app;
     const apply = (k) => { for (const s of ch) put(s.o, s[k]); app.onTransformed(true); this.sync(); };
     const undo = () => { apply('before'); app.toast(`Undo ${what.toLowerCase()}`, '', 900); return () => { apply('after'); return undo; }; };
@@ -378,9 +384,14 @@ export class Gizmo {
     const v = this.values();
     if (!v) return '';
     const local = this.space === 'local';
-    const lock = settings.scaleLock !== false;
     const field = (kind, ax, val, unit, title) => `<label class="xf-field" title="${title}"><span class="xf-ax ax-${ax}" data-k="${kind}" data-a="${ax}" title="Drag to change ${ax.toUpperCase()}">${ax.toUpperCase()}</span><input type="number" step="any" data-k="${kind}" data-a="${ax}" value="${num(val[ax], PREC[kind])}" aria-label="${title} ${ax.toUpperCase()}"></label>`;
-    const row = (kind, label, val, unit, title, extra = '') => // unit: in the label's tooltip
+    const KEY = { pos: 'p', rot: 'q', scale: 's' }, NAME = { pos: 'position', rot: 'rotation', scale: 'scale' };
+    const tg = this.targets();
+    const reset = (kind) => {
+      const ch = tg.some((o) => !o[{ pos: 'position', rot: 'quaternion', scale: 'scale' }[kind]].equals(origOf(o)[KEY[kind]]));
+      return `<button type="button" class="icon-btn xf-reset" data-reset="${kind}" ${ch ? '' : 'disabled'} title="${ch ? `Reset ${NAME[kind]}: back to the file's` : `The ${NAME[kind]} is as in the file`}">${RESET_ICON}</button>`;
+    };
+    const row = (kind, label, val, unit, title, extra = reset(kind)) => // unit: in the label's tooltip
       `<div class="xf-row"><span class="xf-label" title="${title}">${label} <span class="xf-unit">${unit}</span></span><div class="xf-fields">${['x', 'y', 'z'].map((a) => field(kind, a, val, unit, title)).join('')}</div>${extra}</div>`;
     const posTitle = v.multi || !local ? 'The pivot (see Pivot) in the scene (metres)' : 'Origin of the layer in its parent (metres)';
     const pv = settings.gizmoPivot || 'center';
@@ -404,14 +415,14 @@ export class Gizmo {
       ${row('pos', 'Position', v.pos, 'm', posTitle)}
       ${v.multi ? '<div class="xf-hint">Rotate and scale several layers with the gizmo</div>' : `
       ${row('rot', 'Rotation', v.rot, '°', local ? 'Rotation in its parent (degrees, XYZ order)' : 'Rotation in the scene (degrees, XYZ order)')}
-      ${row('scale', 'Scale', v.scale, '×', 'Scale factor of the layer (1 = as in the file)', `<button type="button" class="icon-btn xf-lock${lock ? ' active' : ''}" data-lock title="${lock ? 'Scale is locked: all axes together (click to unlock)' : 'Scale per axis (click to lock all axes together)'}">${lock ? LOCK_ICON : UNLOCK_ICON}</button>`)}`}`;
+      ${row('scale', 'Scale', v.scale, '×', 'Scale factor of the layer (1 = as in the file)')}`}`;
   }
 
   bindPanel(el) {
     el.querySelectorAll('[data-sp]').forEach((b) => { b.onclick = () => this.setSpace(b.dataset.sp); });
     el.querySelector('[data-gz]')?.addEventListener('click', () => this.toggle());
     el.querySelector('[data-pivot]')?.addEventListener('change', (e) => { setSetting('gizmoPivot', e.target.value); this.sync(); this.app.renderSelection(); });
-    el.querySelector('[data-lock]')?.addEventListener('click', () => { setSetting('scaleLock', settings.scaleLock === false); this.app.renderSelection(); });
+    el.querySelectorAll('[data-reset]').forEach((b) => { b.onclick = () => this.resetPart(b.dataset.reset); });
     el.querySelectorAll('.xf-field input').forEach((inp) => {
       inp.addEventListener('change', () => {
         const val = parseFloat(inp.value);
@@ -501,9 +512,7 @@ export class Gizmo {
           o.quaternion.copy(pq.invert().multiply(_q));
         }
       } else {
-        const lock = settings.scaleLock !== false;
-        if (lock) { const f = o.scale[axis] ? val / o.scale[axis] : 1; o.scale.multiplyScalar(f); if (!o.scale[axis]) o.scale.setScalar(val); }
-        else o.scale[axis] = val;
+        o.scale[axis] = val;
       }
       o.updateMatrixWorld(true);
       const nc = o.localToWorld(cl);
@@ -515,6 +524,15 @@ export class Gizmo {
     }
     this.app.onTransformed(false);
     this.place();
+  }
+
+  /** Reset: position, rotation or scale of the selected layers back to the file's (one undo step). */
+  resetPart(kind) {
+    const prop = { pos: 'position', rot: 'quaternion', scale: 'scale' }[kind], key = { pos: 'p', rot: 'q', scale: 's' }[kind];
+    this.begin();
+    for (const o of this.targets()) { o[prop].copy(origOf(o)[key]); o.updateMatrixWorld(true); }
+    this.end();
+    this.app.toast(`${{ pos: 'Position', rot: 'Rotation', scale: 'Scale' }[kind]} reset`, '', 900);
   }
 
   setSpace(sp) {
@@ -581,8 +599,7 @@ function parentScale(o) {
 }
 
 const GZ_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8V2.5M6.5 4L8 2.5 9.5 4M8 8l4.8 2.8M11.2 11.3l1.6-.5-.4-1.6M8 8l-4.8 2.8M3.6 9.2l-.4 1.6 1.6.5"/><circle cx="8" cy="8" r="1.2"/></svg>';
-const LOCK_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
-const UNLOCK_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.6"/></svg>';
+const RESET_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.6"/><path d="M3 2.5v2.8h2.8"/></svg>';
 
 // ------------------------------------------------------------------ remembered between sessions
 
@@ -603,6 +620,7 @@ export function applyMovedPaths(entry, list = []) {
     let o = entry.inner;
     for (const i of path ? path.split('/') : []) { o = o?.children[+i]; }
     if (!o) continue;
+    if (!ORIG.has(o)) ORIG.set(o, snap(o)); // as in the file, for Reset
     o.position.fromArray(p); o.quaternion.fromArray(q); o.scale.fromArray(s);
     o.userData.moved = true;
     o.updateMatrixWorld(true);
