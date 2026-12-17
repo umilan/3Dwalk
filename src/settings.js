@@ -42,7 +42,8 @@ export const DEFAULTS = {
   gizmo: true,           // the move / rotate / scale gizmo on the selection (G)
   gizmoPivot: 'bottom',  // where the gizmo sits: center, bottom, top, left, right, front, back, origin, world
   shiftMult: 10,         // Shift: gizmo moves in steps of 1 cm × this; field scrubbing goes this much faster
-  measureThrough: false, // dimension lines behind walls stay visible
+  // behind walls (show / faint / hide): dimension lines, the selection outline, other markers
+  behindMeasure: 'hide', behindOutline: 'faint', behindMarkers: 'show',
   outlineWidth: 4,       // px: the selection / hover outline
   outlineStripes: true,
   outlineSelColor: '#ffcc33', // the selection's outline
@@ -105,6 +106,7 @@ function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
     // v0.189: the gizmo's default pivot became the bottom centre (once, for settings saved before)
+    if (raw.measureThrough != null) { if (raw.measureThrough === true) raw.behindMeasure = 'show'; delete raw.measureThrough; }
     if (!raw.pivotBottom) { if (raw.gizmoPivot === 'center') delete raw.gizmoPivot; raw.pivotBottom = true; }
     return { ...DEFAULTS, ...raw };
   } catch {

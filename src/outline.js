@@ -31,12 +31,12 @@ export class Outliner {
         time: { value: 0 }, stripe: { value: 8 }, stripes: { value: 1 },
         // sRGB as written (the pass writes straight to the screen): a lighter and a darker shade of each
         selA: { value: new THREE.Color() }, selB: { value: new THREE.Color() },
-        hovA: { value: new THREE.Color() }, hovB: { value: new THREE.Color() }, fill: { value: 0.25 }, pulse: { value: 1 },
+        hovA: { value: new THREE.Color() }, hovB: { value: new THREE.Color() }, fill: { value: 0.25 }, pulse: { value: 1 }, hid: { value: 0.4 },
       },
       vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D mask; uniform vec2 px; uniform float width; uniform float time; uniform float stripe; uniform float stripes;
-        uniform vec3 selA; uniform vec3 selB; uniform vec3 hovA; uniform vec3 hovB; uniform float fill; uniform float pulse;
+        uniform vec3 selA; uniform vec3 selB; uniform vec3 hovA; uniform vec3 hovB; uniform float fill; uniform float pulse; uniform float hid;
         void main() {
           vec2 uv = gl_FragCoord.xy * px;
           vec4 c = texture2D(mask, uv);
@@ -50,7 +50,7 @@ export class Outliner {
           }
           float s = step(0.5, m.r) * (1.0 - step(0.5, c.r));         // just outside the selected shape
           float h = step(0.5, m.b) * (1.0 - step(0.5, c.b)) * (1.0 - s);
-          float sv = mix(0.4, 1.0, step(0.5, m.g)), hv = mix(0.4, 1.0, step(0.5, m.a));
+          float sv = mix(hid, 1.0, step(0.5, m.g)), hv = mix(hid, 1.0, step(0.5, m.a));
           float alpha = max(s * sv, h * hv);
           if (alpha <= 0.0) { // inside: the hovered object's visible part gets a white veil
             float f = step(0.5, c.a) * (1.0 - step(0.5, c.g)) * fill * pulse;
@@ -117,6 +117,7 @@ export class Outliner {
     u.stripes.value = settings.outlineStripes === false ? 0 : 1;
     shades(settings.outlineSelColor || '#ffcc33', u.selA.value, u.selB.value);
     shades(settings.outlineHovColor || '#4da3ff', u.hovA.value, u.hovB.value);
+    u.hid.value = { show: 1, faint: 0.4, hide: 0 }[settings.behindOutline] ?? 0.4; // the part behind other objects
     u.fill.value = THREE.MathUtils.clamp((settings.hoverFill ?? 25) / 100, 0, 1);
     // the fill breathes slowly: between 40 % and 100 % of its strength, one breath in 1.8 s
     u.pulse.value = settings.hoverPulse === false ? 1 : 0.7 + 0.3 * Math.sin(performance.now() / 1000 * 2 * Math.PI / 1.8);

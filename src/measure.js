@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { formatLen } from './scale.js';
 import { settings } from './settings.js';
+import { FAINT } from './behind.js';
 
 /** Round dot texture for the end points (drawn at a fixed size on screen). */
 function dotTexture() {
@@ -352,8 +353,15 @@ export class MeasureTool {
       if (!visible) { lab.hidden = true; continue; }
       const [a, b] = this.endsOf(item);
       // behind a wall: hidden (line and label) unless one of its ends or its middle can be seen; selected ones stay
-      const hide = settings.measureThrough !== true && !sel.includes(item) && this.behind([a, b, a.clone().add(b).multiplyScalar(0.5)]);
-      for (const c of item.children) if (c.userData.measurePart) c.visible = !hide;
+      const mode = settings.behindMeasure || 'hide';
+      const back = mode !== 'show' && !sel.includes(item) && this.behind([a, b, a.clone().add(b).multiplyScalar(0.5)]);
+      const hide = back && mode === 'hide', faint = back && mode === 'faint';
+      for (const c of item.children) if (c.userData.measurePart) {
+        c.visible = !hide;
+        if (c.material.userData.baseOpacity == null) c.material.userData.baseOpacity = c.material.opacity;
+        c.material.opacity = c.material.userData.baseOpacity * (faint ? FAINT : 1);
+      }
+      lab.classList.toggle('faint', faint);
       if (hide) { lab.hidden = true; continue; }
       const v = a.clone().add(b).multiplyScalar(0.5).project(cam);
       if (v.z > 1) { lab.hidden = true; continue; }

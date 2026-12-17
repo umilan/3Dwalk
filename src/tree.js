@@ -1,5 +1,6 @@
 // Object tree panel: hierarchy with show/hide, search, select, isolate, fly-to.
 import * as THREE from 'three';
+import { followBehind } from './behind.js';
 import { Outliner } from './outline.js';
 import { OrientedBoxHelper } from './obb.js';
 import { icon } from './icons.js';
@@ -150,12 +151,12 @@ export class TreePanel {
     this.highlight.visible = false;
     this.highlight.material.depthTest = false;
     this.highlight.renderOrder = 999;
-    app.viewer.helpers.add(this.highlight);
+    app.viewer.helpers.add(followBehind(this.highlight));
     // several selected: a dashed box around all of them, and each one's own box (in the selection colour)
     this.wrapBox = new OrientedBoxHelper(0xffffff, { dashed: true });
     Object.assign(this.wrapBox, { visible: false, renderOrder: 999 });
     Object.assign(this.wrapBox.material, { depthTest: false, transparent: true, opacity: 0.85 });
-    app.viewer.helpers.add(this.wrapBox);
+    app.viewer.helpers.add(followBehind(this.wrapBox));
     this.itemBoxes = [];
 
     // Hovering a row outlines that layer in the view (thinner, accent colour), like Figma.
@@ -165,7 +166,7 @@ export class TreePanel {
     this.hoverBox.material.transparent = true;
     this.hoverBox.material.opacity = 0.9;
     this.hoverBox.renderOrder = 998;
-    app.viewer.helpers.add(this.hoverBox);
+    app.viewer.helpers.add(followBehind(this.hoverBox));
     this.list.addEventListener('pointerover', (ev) => {
       if (ev.pointerType === 'touch') return;
       const row = ev.target.closest('.tnode');
@@ -805,7 +806,7 @@ export class TreePanel {
         b = this.itemBoxes[i] = new OrientedBoxHelper(0xffcc33);
         b.renderOrder = 998;
         Object.assign(b.material, { depthTest: false, transparent: true, opacity: 0.9 });
-        this.app.viewer.helpers.add(b);
+        this.app.viewer.helpers.add(followBehind(b));
       }
       b.visible = b.setObject(sel[i]);
     }

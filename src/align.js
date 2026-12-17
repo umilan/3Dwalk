@@ -2,6 +2,7 @@
 // move), so they could be merged without doubled surfaces. The search and fit run in a worker (aligncore.js);
 // here: the samples, the move (one undo step, through the gizmo's commit), the distance view and the panel.
 import * as THREE from 'three';
+import { followBehind } from './behind.js';
 import { settings, setSetting } from './settings.js';
 import { samplePoints, distances } from './aligncore.js';
 import { snapTransform, setWorldMatrix } from './gizmo.js';
@@ -190,7 +191,7 @@ export class Aligner {
     lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(list.length * 6), 3));
     const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0xffd84d, depthTest: false, transparent: true, opacity: 0.9 }));
     lines.renderOrder = 10; lines.frustumCulled = false; lines.raycast = () => {};
-    g.add(lines);
+    g.add(followBehind(lines));
     this.pairLines = lines;
     this.updateMarkers();
   }
@@ -402,6 +403,7 @@ function sprite(text, color) {
   s.scale.setScalar(0.04);
   s.renderOrder = 11;
   s.raycast = () => {};
+  followBehind(s);
   return s;
 }
 function worldOf(pt) { pt.o.updateWorldMatrix(true, false); return pt.o.localToWorld(pt.local.clone()); }

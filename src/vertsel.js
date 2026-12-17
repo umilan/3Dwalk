@@ -5,6 +5,7 @@
 // go together. By default only points you can see are picked (a ray from the eye must reach them); "Through" also
 // picks the hidden ones. Edits rewrite the same index buffer (like Simplify) and go onto the ⌘Z stack.
 import * as THREE from 'three';
+import { followBehind } from './behind.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { settings, setSetting } from './settings.js';
 import { icon } from './icons.js';
@@ -46,6 +47,7 @@ export class VertexSelect {
     this.holeLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xff4d4d, depthTest: false, transparent: true }));
     this.holeLines.matrixAutoUpdate = false; this.holeLines.matrixWorldAutoUpdate = false;
     this.holeLines.renderOrder = 4; this.holeLines.raycast = () => {}; this.holeLines.visible = false;
+    followBehind(this.holeLines);
     app.viewer.helpers.add(this.holeLines);
     // the point a click would take (Select in mesh edit, or the Select points marquee / lasso): a ringed dot
     this.hover = null;
