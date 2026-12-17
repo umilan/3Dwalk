@@ -1,0 +1,126 @@
+// Selection / hover outlines: a border that follows the real silhouette of the selected (yellow) and hovered
+// (blue) objects instead of their bounding boxes. The objects are drawn into a mask (whole shape, and the part
+// that is visible: depth-tested against the scene), then a full-screen pass draws a band just outside the
+// shape — full strength where the object can be seen, faint where something stands in front of it.
+import * as THREE from 'three';
+
+const SEL = 30, HOV = 31; // layers that mark what gets outlined
+
+export class Outliner {
+  constructor(viewer) {
+    this.viewer = viewer;
+    this.sel = []; this.hov = [];
+    this.marked = new Set();
+    this.rt = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true });
+    this.rt.texture.generateMipmaps = false;
+    const flat = (color, opacity, depthTest) => new THREE.MeshBasicMaterial({
+      color, opacity, transparent: true, depthTest, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+      blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
+    });
+    // channels: r = selection (whole), g = selection (visible), b = hover (whole), a = hover (visible)
+    this.mats = {
+      depth: new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }),
+      selAll: flat(0xff0000, 0, false), selVis: flat(0x00ff00, 0, true),
+      hovAll: flat(0x0000ff, 0, false), hovVis: flat(0x000000, 1, true),
+    };
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: {
+        mask: { value: this.rt.texture }, px: { value: new THREE.Vector2(1, 1) }, width: { value: 2 },
+        selColor: { value: raw(0xffcc33) }, hovColor: { value: raw(0x4da3ff) }, // sRGB as written: the pass writes straight to the screen
+      },
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `
+        uniform sampler2D mask; uniform vec2 px; uniform float width; uniform vec3 selColor; uniform vec3 hovColor;
+        void main() {
+          vec2 uv = gl_FragCoord.xy * px;
+          vec4 c = texture2D(mask, uv);
+          vec4 m = vec4(0.0);
+          for (int i = 0; i < 16; i++) {
+            float a = float(i) * 0.3926991;
+            vec2 d = vec2(cos(a), sin(a));
+            m = max(m, texture2D(mask, uv + d * width * px));
+            m = max(m, texture2D(mask, uv + d * width * 0.5 * px));
+          }
+          float s = step(0.5, m.r) * (1.0 - step(0.5, c.r));         // just outside the selected shape
+          float h = step(0.5, m.b) * (1.0 - step(0.5, c.b)) * (1.0 - step(0.5, c.r)) * (1.0 - s);
+          float sv = mix(0.35, 1.0, step(0.5, m.g)), hv = mix(0.35, 1.0, step(0.5, m.a));
+          float alpha = max(s * sv, h * hv);
+          if (alpha <= 0.0) discard;
+          gl_FragColor = vec4(s > 0.0 ? selColor : hovColor, alpha);
+        }`,
+      transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
+    }));
+    Object.assign(this.quad, { frustumCulled: false, renderOrder: 997, visible: false });
+    this.quad.raycast = () => {};
+    viewer.helpers.add(this.quad);
+    // the outline is not part of the scene's other passes (ambient occlusion, the mask's own depth pass)
+    const prev = viewer.scene.onBeforeRender;
+    viewer.scene.onBeforeRender = (...a) => { this.quad.visible = this.active && !viewer.scene.overrideMaterial && !this.masking; prev?.apply(viewer.scene, a); };
+  }
+
+  /** What to outline: the selected and the hovered layers (each with everything inside). */
+  set(sel, hov) {
+    this.sel = sel || []; this.hov = hov || [];
+    this.dirty = true;
+  }
+
+  /** Does o hold anything the outline can draw (a mesh)? Others (points, lines, empties) keep a box. */
+  static drawable(o) {
+    let yes = false;
+    o?.traverse((m) => { if (!yes && m.isMesh && !m.userData.measurePart && !m.userData.lookPart) yes = true; });
+    return yes;
+  }
+
+  mark() {
+    for (const m of this.marked) { m.layers.disable(SEL); m.layers.disable(HOV); }
+    this.marked.clear();
+    const put = (list, layer) => {
+      for (const o of list) o.traverse((m) => {
+        if (!m.isMesh || m.userData.measurePart || m.userData.lookPart) return;
+        m.layers.enable(layer); this.marked.add(m);
+      });
+    };
+    put(this.sel, SEL); put(this.hov, HOV);
+    this.dirty = false;
+  }
+
+  /** Before the frame: draw the mask (only while something is outlined). */
+  render() {
+    if (this.dirty) this.mark();
+    this.active = this.marked.size > 0;
+    if (!this.active) return;
+    const v = this.viewer, r = v.renderer, scene = v.scene, cam = v.camera;
+    const size = r.getDrawingBufferSize(new THREE.Vector2());
+    if (this.rt.width !== size.x || this.rt.height !== size.y) this.rt.setSize(size.x, size.y);
+    const u = this.quad.material.uniforms;
+    u.px.value.set(1 / size.x, 1 / size.y);
+    u.width.value = Math.max(2, Math.round(2 * r.getPixelRatio()));
+    const keep = { target: r.getRenderTarget(), bg: scene.background, layers: cam.layers.mask, helpers: v.helpers.visible,
+      clear: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha(), auto: r.autoClear };
+    this.masking = true;
+    try {
+      r.setRenderTarget(this.rt);
+      r.setClearColor(0x000000, 0); r.clear(true, true, false);
+      r.autoClear = false;
+      scene.background = null;
+      v.helpers.visible = false;
+      scene.overrideMaterial = this.mats.depth; r.render(scene, cam); // what stands in front
+      const pass = (layer, mat) => { cam.layers.set(layer); scene.overrideMaterial = mat; r.render(scene, cam); };
+      if (this.sel.length) { pass(SEL, this.mats.selVis); pass(SEL, this.mats.selAll); }
+      if (this.hov.length) { pass(HOV, this.mats.hovVis); pass(HOV, this.mats.hovAll); }
+    } finally {
+      scene.overrideMaterial = null;
+      scene.background = keep.bg;
+      cam.layers.mask = keep.layers;
+      v.helpers.visible = keep.helpers;
+      r.setClearColor(keep.clear, keep.alpha);
+      r.autoClear = keep.auto;
+      r.setRenderTarget(keep.target);
+      this.masking = false;
+    }
+  }
+}
+
+/** A colour whose numbers are the sRGB values themselves (no conversion to linear). */
+function raw(hex) { return new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace); }

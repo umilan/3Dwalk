@@ -1,5 +1,6 @@
 // Object tree panel: hierarchy with show/hide, search, select, isolate, fly-to.
 import * as THREE from 'three';
+import { Outliner } from './outline.js';
 import { OrientedBoxHelper } from './obb.js';
 import { icon } from './icons.js';
 import { formatLen } from './scale.js';
@@ -179,8 +180,11 @@ export class TreePanel {
   setHover(o) {
     if (o === this.hovered) return;
     this.hovered = o || null;
-    if (!o || this.selection.includes(o) || this.app.meshEdit) { this.hoverBox.visible = false; return; } // mesh edit: no boxes
-    this.hoverBox.visible = this.hoverBox.setObject(o); // turned objects get a box in their own axes
+    const ol = this.app.viewer.outliner;
+    if (!o || this.selection.includes(o) || this.app.meshEdit) { this.hoverBox.visible = false; ol?.set(ol.sel, []); return; } // mesh edit: no boxes
+    if (ol && Outliner.drawable(o)) { this.hoverBox.visible = false; ol.set(ol.sel, [o]); return; } // its outline
+    ol?.set(ol.sel, []);
+    this.hoverBox.visible = this.hoverBox.setObject(o); // no surface to outline: a box in its own axes
   }
 
   displayRoots() {
@@ -663,9 +667,9 @@ export class TreePanel {
   }
 
   /** Bounding box of the whole selection. */
-  selectionBox() {
+  selectionBox(list = this.selection) {
     const box = new THREE.Box3(), tmp = new THREE.Box3();
-    for (const o of this.selection) { tmp.setFromObject(o); if (!tmp.isEmpty()) box.union(tmp); }
+    for (const o of list) { tmp.setFromObject(o); if (!tmp.isEmpty()) box.union(tmp); }
     return box;
   }
 
@@ -744,9 +748,14 @@ export class TreePanel {
 
   refreshHighlight(force = false) {
     const h = this.hovered; this.hovered = 0; this.setHover(h); // re-measure (or hide if now selected)
-    const sel = this.app.meshEdit ? [] : this.selection; // mesh edit: the mesh shows its points, not a box
+    const all = this.app.meshEdit ? [] : this.selection; // mesh edit: the mesh shows its points, not a box
     const hide = (from = 0) => { for (let i = from; i < this.itemBoxes.length; i++) this.itemBoxes[i].visible = false; };
-    if (!sel.length) { this.highlight.visible = this.wrapBox.visible = false; hide(); this.shown = false; return; }
+    // layers with a surface get an outline along their real edges; the rest (points, lines, empties) a box
+    const ol = this.app.viewer.outliner;
+    const outlined = ol ? all.filter((o) => Outliner.drawable(o)) : [];
+    ol?.set(outlined, ol.hov);
+    const sel = all.filter((o) => !outlined.includes(o));
+    if (!sel.length) { this.highlight.visible = this.wrapBox.visible = false; hide(); this.shown = !!outlined.length; return; }
     if (!force && !this.shown) return;
     this.shown = true;
     if (sel.length === 1) { // one layer: its own (possibly turned) box
@@ -756,7 +765,7 @@ export class TreePanel {
     }
     // several: dashed box around all of them + each one's own box (up to 300, to stay fast)
     this.highlight.visible = false;
-    this.wrapBox.visible = this.wrapBox.setBox(this.selectionBox());
+    this.wrapBox.visible = this.wrapBox.setBox(this.selectionBox(sel));
     const n = Math.min(sel.length, 300);
     for (let i = 0; i < n; i++) {
       let b = this.itemBoxes[i];

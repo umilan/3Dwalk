@@ -314,6 +314,7 @@ export class Viewer {
     const dt = Math.min(this.timer.getDelta(), 0.1);
     for (const fn of this.updaters) fn(dt);
     if (this.ortho) this.applyOrtho();
+    this.outliner?.render();
     if (settings.ao && this.composer && !this.ortho) this.composer.render(dt); // (AO expects perspective)
     else this.renderer.render(this.scene, this.camera);
     this.frames++; this.fpsTime += dt;
