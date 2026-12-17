@@ -50,11 +50,11 @@ class QuarterArc extends THREE.Curve {
 }
 
 /** A flat polygon (points in gizmo space) with a thin outline. */
-function plate(pts, color) {
+function plate(pts, color, edge = EDGE) {
   const g = new THREE.BufferGeometry().setFromPoints(pts);
   g.setIndex(pts.length === 3 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]);
   const m = new THREE.Mesh(g, mat(color));
-  const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: EDGE, depthTest: false, depthWrite: false, transparent: true, fog: false }));
+  const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: edge, depthTest: false, depthWrite: false, transparent: true, fog: false }));
   m.add(line);
   return m;
 }
@@ -86,20 +86,21 @@ function buildHandles() {
   for (let k = 0; k < 3; k++) {
     const i = (k + 1) % 3, j = (k + 2) % 3;
     const b = AX[i].clone().add(AX[j]).normalize(), u = AX[j].clone().sub(AX[i]).normalize();
-    // rotate (about axis k): the arc between the other two axes, and a triangle outside its middle
+    // rotate (about axis k): the arc between the other two axes (grab it anywhere but its ends)
     const rv = new THREE.Group();
     rv.add(new THREE.Mesh(new THREE.TubeGeometry(new QuarterArc(i, j, ARC_R), 32, LINE, 6), mat(COL[k])));
-    const tri = (r, w, l) => [b.clone().multiplyScalar(r + l).addScaledVector(u, 0), b.clone().multiplyScalar(r).addScaledVector(u, w), b.clone().multiplyScalar(r).addScaledVector(u, -w)];
-    rv.add(plate(tri(TRI_AT, 0.045, 0.075), GREY));
-    const rp = new THREE.Group();
-    rp.add(new THREE.Mesh(new THREE.TubeGeometry(new QuarterArc(i, j, ARC_R, 0.12, 0.88), 16, 0.05, 6), PICK));
-    const tp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), PICK); tp.position.copy(b).multiplyScalar(TRI_AT + 0.03); rp.add(tp);
+    const rp = new THREE.Mesh(new THREE.TubeGeometry(new QuarterArc(i, j, ARC_R, 0.1, 0.9), 16, 0.055, 6), PICK);
     add('rotate', k, rv, rp, 1001);
-    // move in the plane of i and j: a small plate inside the arc
+    // move in the plane of i and j: the plate inside the arc and the triangle outside it (both grab the same)
+    const pv = new THREE.Group();
     const c = b.clone().multiplyScalar(PLATE_AT);
     const corner = (su, sb) => c.clone().addScaledVector(u, su * 0.055).addScaledVector(b, sb * 0.026);
-    const pv = plate([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], GREY);
-    const pp = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), PICK); pp.position.copy(c);
+    pv.add(plate([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], GREY));
+    const tri = (r, w, l) => [b.clone().multiplyScalar(r + l), b.clone().multiplyScalar(r).addScaledVector(u, w), b.clone().multiplyScalar(r).addScaledVector(u, -w)];
+    pv.add(plate(tri(TRI_AT, 0.06, 0.1), GREY, 0x8c95a0));
+    const pp = new THREE.Group();
+    const pb = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), PICK); pb.position.copy(c); pp.add(pb);
+    const tb = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.17), PICK); tb.position.copy(b).multiplyScalar(TRI_AT + 0.05); pp.add(tb);
     add('plane', k, pv, pp, 1002);
   }
   // free move (in the screen's plane): the dot in the middle
