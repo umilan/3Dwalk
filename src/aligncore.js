@@ -288,7 +288,25 @@ export function icp(A, gridA, B, M0, opts = {}) {
       for (let a = 0; a < K; a++) { g[a] -= w * J[a] * r; for (let b = 0; b < K; b++) H[a * K + b] += w * J[a] * J[b]; }
       se += r * r; used++;
     }
-    if (used < 20) break;
+    // point pairs the user marked (a on A, b on B as it is now): pulled together, as strongly as about a third
+    // of the surface pairs together (clicks are only so exact)
+    const prs = opts.pairs || [];
+    if (prs.length) {
+      const W = Math.max(1, 0.3 * used / prs.length);
+      const q = [0, 0, 0];
+      for (const pr of prs) {
+        apply(M, pr.b, q);
+        const px = q[0] - cx, py = q[1] - cy, pz = q[2] - cz;
+        for (let k = 0; k < 3; k++) {
+          const r = q[k] - pr.a[k];
+          let J;
+          if (level) J = [[pz, 0, -px][k], k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0];
+          else J = [[0, pz, -py], [-pz, 0, px], [py, -px, 0]][k].concat([k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0]);
+          for (let a = 0; a < K; a++) { g[a] -= W * J[a] * r; for (let b = 0; b < K; b++) H[a * K + b] += W * J[a] * J[b]; }
+        }
+      }
+    }
+    if (used < 20 && !prs.length) break;
     rms = Math.sqrt(se / used);
     for (let a = 0; a < K; a++) H[a * K + a] += 1e-9 * (1 + H[a * K + a]);
     const x = solve(H, g, K);
@@ -383,44 +401,140 @@ function sub(S, k) {
 }
 
 /**
+ * B's correction from point pairs ({ a: [x, y, z] on A, b: [x, y, z] on B as it is now }): one pair shifts;
+ * two or more also turn (about the vertical when level, else freely from three on).
+ */
+export function fromPairs(pairs, level = true) {
+  const n = pairs.length;
+  if (!n) return identity();
+  const ca = [0, 0, 0], cb = [0, 0, 0];
+  for (const p of pairs) for (let k = 0; k < 3; k++) { ca[k] += p.a[k] / n; cb[k] += p.b[k] / n; }
+  if (n === 1) return yawShift(0, 0, 0, ca[0] - cb[0], ca[1] - cb[1], ca[2] - cb[2]);
+  if (level || n < 3) {
+    // the turn about Y that best lays B's pairs onto A's (in x, z), about their middle; heights by the mean
+    let sxx = 0, sxz = 0;
+    for (const p of pairs) {
+      const ax = p.a[0] - ca[0], az = p.a[2] - ca[2], bx = p.b[0] - cb[0], bz = p.b[2] - cb[2];
+      sxx += bx * ax + bz * az; sxz += bx * az - bz * ax;
+    }
+    const th = -Math.atan2(sxz, sxx);
+    return yawShift(th, cb[0], cb[2], ca[0] - cb[0], ca[1] - cb[1], ca[2] - cb[2]);
+  }
+  // free: Horn's quaternion (largest eigenvector of the 4×4 built from the cross-covariance)
+  const S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (const p of pairs) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) S[i][j] += (p.b[i] - cb[i]) * (p.a[j] - ca[j]);
+  const [[xx, xy, xz], [yx, yy, yz], [zx, zy, zz]] = S;
+  const N = [[xx + yy + zz, yz - zy, zx - xz, xy - yx], [yz - zy, xx - yy - zz, xy + yx, zx + xz],
+    [zx - xz, xy + yx, -xx + yy - zz, yz + zy], [xy - yx, zx + xz, yz + zy, -xx - yy + zz]];
+  const [w, x, y, z] = topEigen(N);
+  const R = [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y),
+    2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x),
+    2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]; // row-major
+  const t = [0, 1, 2].map((r) => ca[r] - (R[3 * r] * cb[0] + R[3 * r + 1] * cb[1] + R[3 * r + 2] * cb[2]));
+  return [R[0], R[3], R[6], 0, R[1], R[4], R[7], 0, R[2], R[5], R[8], 0, t[0], t[1], t[2], 1];
+}
+/** Eigenvector of the largest eigenvalue of a symmetric 4×4 (Jacobi). */
+function topEigen(M) {
+  const a = M.map((r) => r.slice()), v = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+  for (let sweep = 0; sweep < 50; sweep++) {
+    let off = 0;
+    for (let p = 0; p < 4; p++) for (let q = p + 1; q < 4; q++) off += a[p][q] ** 2;
+    if (off < 1e-20) break;
+    for (let p = 0; p < 4; p++) for (let q = p + 1; q < 4; q++) {
+      if (Math.abs(a[p][q]) < 1e-30) continue;
+      const th = (a[q][q] - a[p][p]) / (2 * a[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1));
+      const c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let k = 0; k < 4; k++) { const akp = a[k][p], akq = a[k][q]; a[k][p] = c * akp - s * akq; a[k][q] = s * akp + c * akq; }
+      for (let k = 0; k < 4; k++) { const apk = a[p][k], aqk = a[q][k]; a[p][k] = c * apk - s * aqk; a[q][k] = s * apk + c * aqk; }
+      for (let k = 0; k < 4; k++) { const vkp = v[k][p], vkq = v[k][q]; v[k][p] = c * vkp - s * vkq; v[k][q] = s * vkp + c * vkq; }
+    }
+  }
+  let bi = 0;
+  for (let i = 1; i < 4; i++) if (a[i][i] > a[bi][bi]) bi = i;
+  return [v[0][bi], v[1][bi], v[2][bi], v[3][bi]];
+}
+
+/** How far each pair stays apart with B placed by M. */
+export function pairErrors(pairs, M) {
+  const q = [0, 0, 0];
+  return pairs.map((p) => { apply(M, p.b, q); return Math.hypot(q[0] - p.a[0], q[1] - p.a[1], q[2] - p.a[2]); });
+}
+
+/**
  * Align B onto A. A, B: samples ({ p, n, count }, world); spacing: typical distance between A's samples.
- * First B as it is (refined): kept if it clearly lies on A. Otherwise a search over turns about the vertical
- * (each candidate with a quick, sparse ICP, then a fine one); the one that agrees best with A wins — most of
- * B on A's surface, little of it cutting through. Returns { M (B's correction, world), rms, inliers, agree, from }.
- * progress(fraction) is called along the way.
+ * opts: level, pairs (see fromPairs), surfaces (fit the surfaces too, with pairs; default on), tol (how far
+ * apart surfaces may still be matched, m; default 3 × spacing), start: 'auto' (as placed if it clearly fits,
+ * else search), 'current' (only refine where it is) or 'search' (also try every turn).
+ * With pairs, the fit starts from them and they keep pulling. The candidates are ranked by agreement — most
+ * of B on A's surface, little of it cutting through. Returns the best ({ M, rms, inliers, agree, from, good,
+ * pairErr }) with .cands: the distinct candidates, best first (at most 3).
  */
 export function align(A, B, opts = {}) {
-  const s = opts.spacing, progress = opts.progress || (() => {});
+  const s = opts.spacing, progress = opts.progress || (() => {}), pairs = opts.pairs || [];
+  const tol = opts.tol > 0 ? opts.tol : s * 3;
   const A1 = sub(A, 4), B1 = sub(B, 4), s1 = s * 2; // sparse: a quarter of the samples (twice the spacing)
-  const grid1 = new Grid(A1.p, s1 * 6), grid = new Grid(A.p, s * 3);
-  const fit = (M0, from) => {
-    const r1 = icp(A1, grid1, B1, M0, { level: opts.level, maxD: s1 * 6, minD: s1, iters: 40 });
-    const r = icp(A, grid, B, r1.M, { level: opts.level, maxD: s * 3, minD: s * 0.5, iters: 30 });
+  const grid1 = new Grid(A1.p, Math.max(s1 * 6, tol)), grid = new Grid(A.p, tol);
+  const good = (r) => r.pairs >= 20 && r.agree.agree >= 0.08 * B.count && r.agree.conflict <= 0.5 * r.agree.agree;
+  const finish = (r, from) => {
     r.from = from;
-    r.agree = agreement(A, B, r.M, s * 4, s * 1.5);
-    r.score = r.pairs < 20 || !isFinite(r.rms) ? -Infinity : r.agree.score;
-    r.good = good(r);
+    r.agree = agreement(A, B, r.M, s * 4, Math.max(s * 1.5, tol / 2));
+    r.score = (r.pairs < 20 && !pairs.length) || !isFinite(r.rms) ? -Infinity : r.agree.score;
+    r.good = pairs.length ? true : good(r);
+    r.pairErr = pairErrors(pairs, r.M);
     opts.onTry?.(r);
     return r;
   };
-  const good = (r) => r.pairs >= 20 && r.agree.agree >= 0.08 * B.count && r.agree.conflict <= 0.5 * r.agree.agree;
+  const fit = (M0, from) => {
+    const r1 = icp(A1, grid1, B1, M0, { level: opts.level, maxD: Math.max(s1 * 6, tol), minD: s1, iters: 40, pairs });
+    const r = icp(A, grid, B, r1.M, { level: opts.level, maxD: tol, minD: Math.min(s * 0.5, tol / 4), iters: 30, pairs });
+    return finish(r, from);
+  };
   progress(0.05);
+  const all = [];
+  if (pairs.length) {
+    const M0 = fromPairs(pairs, opts.level !== false);
+    if (opts.surfaces === false) {
+      const r = { M: M0, rms: NaN, inliers: 0, pairs: 0 };
+      all.push(finish(r, `${pairs.length} point pair${pairs.length > 1 ? 's' : ''}`));
+      all[0].rms = all[0].pairErr.length ? Math.sqrt(all[0].pairErr.reduce((t, e) => t + e * e, 0) / all[0].pairErr.length) : NaN;
+    } else all.push(fit(M0, `${pairs.length} point pair${pairs.length > 1 ? 's' : ''} + surfaces`));
+    return withCands(all, s);
+  }
   // as placed: kept when it lies on A clearly — or, when it was already roughly in place, agrees clearly
   // better than before (scans of a changing place never agree everywhere)
   const start = agreement(A, B, identity(), s * 4, s * 1.5);
-  let best = fit(identity(), 'as placed');
-  best.start = start;
-  if (!best.good && best.pairs >= 20 && best.agree.agree >= 0.08 * B.count && start.agree >= 0.04 * B.count && best.score > start.score + 0.05) best.good = true;
-  if (opts.search === false || best.good) return best;
+  const here = fit(identity(), 'as placed');
+  if (!here.good && here.pairs >= 20 && here.agree.agree >= 0.08 * B.count && start.agree >= 0.04 * B.count && here.score > start.score + 0.05) here.good = true;
+  all.push(here);
+  if (opts.start === 'current' || (opts.start !== 'search' && here.good)) return withCands(all, s);
   progress(0.2);
   const cands = coarse(A1, B1, { keep: 4 });
   cands.forEach((c, i) => {
     opts.onCoarse?.(c);
-    const r = fit(c.M, `turned ${Math.round(c.deg)}°`);
-    if (r.score > best.score) best = r;
+    all.push(fit(c.M, `turned ${Math.round(c.deg)}°`));
     progress(0.25 + 0.75 * (i + 1) / cands.length);
   });
+  return withCands(all, s);
+}
+
+/** The best, with .cands: the distinct results (not the same placement twice), best first, at most 3. */
+function withCands(all, s) {
+  all.sort((a, b) => b.score - a.score);
+  const out = [];
+  for (const r of all) {
+    if (!isFinite(r.score) && out.length) continue;
+    if (out.some((o) => same(o.M, r.M, s * 10))) continue;
+    out.push(r);
+    if (out.length >= 3) break;
+  }
+  const best = out[0];
+  best.cands = out;
   return best;
+}
+function same(M, N, d) {
+  const dt = Math.hypot(M[12] - N[12], M[13] - N[13], M[14] - N[14]);
+  const dr = Math.abs(M[0] - N[0]) + Math.abs(M[2] - N[2]) + Math.abs(M[8] - N[8]) + Math.abs(M[5] - N[5]);
+  return dt < d && dr < 0.05;
 }
 
 /** Distance from each of B's samples (placed by M) to the nearest of A's within maxD (−1: none). */

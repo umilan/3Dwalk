@@ -154,7 +154,7 @@ export class Gizmo {
   /** Where it can be used: the 3D view with Select, not while editing a mesh. */
   get usable() {
     const a = this.app;
-    if (!a.mode.orbit || a.matPick || a.pegman?.armed) return false;
+    if (!a.mode.orbit || a.matPick || a.pegman?.armed || a.aligner?.picking) return false;
     return a.meshEdit ? !a.tool || a.tool === 'vsel' : !a.tool || a.tool === 'pick';
   }
 

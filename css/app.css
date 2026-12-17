@@ -1009,3 +1009,26 @@ html body.gizmo-drag, html body.gizmo-drag #viewport canvas { cursor: grabbing !
 .sub-divider { height: 1px; margin: 16px 0 8px; background: var(--surface-hover); }
 .align-res { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 0; font-size: 12px; color: var(--text-dim); line-height: 1.4; }
 .align-res .bad { color: var(--warn); }
+/* Align: point pairs, candidates */
+body.align-pick.orbit-view canvas, body.align-pick canvas { cursor: crosshair; }
+select.align-sel { flex: 1; min-width: 0; max-width: 160px; height: 24px; padding: 0 8px; font-size: 12px; border-radius: 4px; }
+.align-pairs { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 8px; }
+.align-pair { display: flex; align-items: center; gap: 8px; height: 24px; font-size: 12px; }
+.align-pn { flex: none; width: 16px; height: 16px; border-radius: 50%; background: #ff9f43; color: #fff; font-size: 10px; font-weight: 600; display: grid; place-items: center; box-shadow: -6px 0 0 #4da3ff; margin-left: 6px; }
+.align-pair-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); }
+.align-pair-err { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.align-hint { font-size: 12px; line-height: 1.4; color: var(--accent); padding: 0 0 8px; }
+.align-scan { display: flex; flex-direction: column; gap: 4px; }
+.align-scan-name { font-size: 12px; font-weight: 600; color: var(--text); }
+.align-cand { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 8px; border: var(--border); border-radius: var(--radius); background: none; color: var(--text-dim); font: inherit; font-size: 12px; line-height: 1.4; text-align: left; cursor: pointer; }
+.align-cand:hover { background: var(--surface-hover); color: var(--text); }
+.align-cand:active { background: var(--surface-active); }
+.align-cand.active { border-color: var(--accent); color: var(--text); }
+.align-cand.weak .align-cand-text { opacity: 0.8; }
+.align-cand-dot { flex: none; width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; border: 1px solid var(--text-dim); }
+.align-cand.active .align-cand-dot { background: var(--accent); border-color: var(--accent); }
+.align-note { font-size: 12px; line-height: 1.4; color: var(--text-dim); }
+.align-note.bad { color: var(--warn); }
+.align-pair-del { flex: none; width: 24px; height: 24px; border: 0; border-radius: 4px; background: none; color: var(--text-dim); font-size: 16px; line-height: 1; cursor: pointer; }
+.align-pair-del:hover { background: var(--surface-hover); color: var(--text); }
+.align-pair-del:active { background: var(--surface-active); }
