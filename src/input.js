@@ -194,6 +194,8 @@ export class Input extends EventTarget {
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === c;
+      // a lock asked for while walking can arrive after the switch to the 3D view: give the mouse back
+      if (this.locked && this.orbitView) { this.exitLock(); return; }
       this.emit('lock', this.locked);
       if (was && !this.locked && !this._selfExit) this.emit('lockLost');
       this._selfExit = false;

@@ -5,6 +5,7 @@
 // Every change is one undo step (⌘Z / ⌘⇧Z).
 import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
+import { objectForFace } from './physics.js';
 
 const DEG = 180 / Math.PI;
 /** Where the gizmo can sit (Pivot in the panel, Shift+W steps through them in this order). */
@@ -330,7 +331,17 @@ export class Gizmo {
   dragMove(e) {
     const d = this.drag, h = d.h, P = d.P0;
     let D = null;
-    if (h.kind === 'move' || h.kind === 'plane' || h.kind === 'free') {
+    const surf = h.kind === 'free' && !e.altKey ? this.surfaceAt(e) : null;
+    if (surf) { // the dot: put the pivot on the surface under the pointer, its side of the box facing into it
+      const side = sideDir(d.q0);
+      const R = new THREE.Quaternion();
+      if (side) R.setFromUnitVectors(side, surf.n.clone().negate());
+      const T = surf.p;
+      D = new THREE.Matrix4().makeTranslation(T.x, T.y, T.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(R))
+        .multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
+      this.proxy.position.copy(T);
+      this.proxy.quaternion.copy(R).multiply(d.q0);
+    } else if (h.kind === 'move' || h.kind === 'plane' || h.kind === 'free') {
       const X = this.onPlane(e, d.n);
       if (!X || !d.X0) return;
       const delta = X.sub(d.X0);
@@ -369,6 +380,39 @@ export class Gizmo {
     if (d.pts) { this.movePoints(d.pts, D); this.syncInputs(); return; }
     for (const st of d.start) setWorld(st.o, _m2.multiplyMatrices(D, st.w));
     this.app.onTransformed(false);
+  }
+
+  /** The dot's drag: the nearest surface under the pointer that isn't the selection itself (or the ground), or null. */
+  surfaceAt(e) {
+    const app = this.app, ray = this.ray(e), col = app.collider;
+    const mine = (o) => { for (let p = o; p; p = p.parent) if (this.objs.includes(p)) return true; return false; };
+    let best = null;
+    if (col && !this.pts) {
+      const hits = col.geometry.boundsTree.raycast(ray, THREE.DoubleSide).sort((a, b) => a.distance - b.distance);
+      for (const hh of hits) {
+        const o = objectForFace(col, hh.faceIndex);
+        if (o && (mine(o) || !visible(o))) continue;
+        const n = hh.face.normal.clone().transformDirection(col.matrixWorld);
+        if (n.dot(ray.direction) > 0) n.negate(); // the side facing the camera
+        best = { p: hh.point.clone(), n, t: hh.distance };
+        break;
+      }
+    } else if (this.pts) { // mesh edit: other meshes in the scene (the edited mesh's own points are moving)
+      const list = [];
+      app.viewer.scene.traverse((o) => { if (o.isMesh && o !== this.pts.mesh && visible(o) && !o.userData.measurePart && !o.userData.lookPart && o.geometry?.attributes?.position) list.push(o); });
+      const hit = this.rc.intersectObjects(list, false).find((x) => x.face);
+      if (hit) {
+        const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+        if (n.dot(ray.direction) > 0) n.negate();
+        best = { p: hit.point.clone(), n, t: hit.distance };
+      }
+    }
+    const gy = app.walkGroundY?.();
+    if (gy != null && ray.direction.y < -1e-4) { // the ground plane, when nearer
+      const t = (gy - ray.origin.y) / ray.direction.y;
+      if (t > 0 && (!best || t < best.t)) best = { p: ray.at(t, new THREE.Vector3()), n: new THREE.Vector3(0, 1, 0), t };
+    }
+    return best;
   }
 
   onUp(e, cancel = false) {
@@ -767,3 +811,11 @@ export function applyMovedPaths(entry, list = []) {
     o.updateMatrixWorld(true);
   }
 }
+
+/** The outward direction of the box side the pivot sits on (Pivot: bottom, top, a side), in world, or null. */
+function sideDir(q) {
+  const v = { bottom: [0, -1, 0], top: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0], front: [0, 0, 1], back: [0, 0, -1] }[settings.gizmoPivot || 'center'];
+  return v ? new THREE.Vector3(...v).applyQuaternion(q) : null;
+}
+
+function visible(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
