@@ -1024,6 +1024,7 @@ class App {
     rows.push('<div class="section-title">Tools</div>');
     rows.push(check('toolOnce', 'Back to Select after each use (stroke, selection, dimension)'));
     rows.push(slider('gizmoSize', 'Gizmo size (centre to arrow tip)', 50, 240, 5, 'px'));
+    rows.push(slider('shiftMult', 'Shift step (gizmo moves in 1 cm × this; fields change this much faster)', 1, 100, 1, '×'));
     rows.push('<div class="section-title">Panels</div>');
     rows.push(check('panelDim', 'Dim panels when not in use'));
     if (settings.panelDim) {
@@ -1122,7 +1123,7 @@ class App {
         <tr><td>${k('I')}</td><td>Pick material: then click an object, the selection gets its material (Esc cancels)</td></tr>
         <tr><td>${k('Delete')}</td><td>Delete the selection (layers or measurements)</td></tr>
         <tr><td>${k('⌘Z')} · ${k('⌘')}+${k('Shift')}+${k('Z')}</td><td>Undo · redo (deleted layers, moves / turns / scales, paint and simplify strokes, point edits, flatten; Ctrl+Y redoes too)</td></tr>
-        <tr><td>Gizmo</td><td>On the selection (Select tool): drag an arrow, a triangle (two axes) or the centre dot to move, a grey cube to scale along its axis, a square to scale along two axes (hold Shift: all axes in proportion), an arc to rotate (Shift: 15° steps; Esc while dragging cancels). Right panel → Transform: Global / Local axes (W switches), Pivot (centre, bottom / floor, top, sides, the layer's or the scene's origin; Shift+W goes to the next one), Position · Rotation · Scale fields (drag the X Y Z letter to change; Shift ×10), the reset button at the end of a row puts it back as in the file</td></tr>
+        <tr><td>Gizmo</td><td>On the selection (Select tool): drag an arrow, a triangle (two axes) or the centre dot to move (hold Shift: in steps of 1 cm × the Shift step in Settings, 10 cm by default), a grey cube to scale along its axis, a square to scale along two axes (hold Shift: all axes in proportion), an arc to rotate (Shift: 15° steps; Esc while dragging cancels). Right panel → Transform: Global / Local axes (W switches), Pivot (centre, bottom / floor, top, sides, the layer's or the scene's origin; Shift+W goes to the next one), Position · Rotation · Scale fields (drag the X Y Z letter to change; Shift: × the Shift step), the reset button at the end of a row puts it back as in the file</td></tr>
         <tr><td>${k('M')} · ${k('L')} · ${k('P')}</td><td>Mesh edit: select points with marquee · lasso · brush</td></tr>
         <tr><td>${k('X')}</td><td>Mesh edit: select visible points only · through walls</td></tr>
         <tr><td>${k('⌘S')}</td><td>Save as… — the edited model, in the format it came in (visible layers, replaced textures, plain looks)</td></tr>

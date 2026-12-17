@@ -318,6 +318,11 @@ export class Gizmo {
       if (!X || !d.X0) return;
       const delta = X.sub(d.X0);
       if (h.kind === 'move') { const along = delta.dot(d.A); delta.copy(d.A).multiplyScalar(along); } // only along the axis
+      if (e.shiftKey) { // Shift: in steps of 1 cm × the Shift multiplier (Settings), along the gizmo's axes
+        const step = 0.01 * (settings.shiftMult || 10), out = new THREE.Vector3();
+        for (let i = 0; i < 3; i++) { const a = this.axis(i); out.addScaledVector(a, Math.round(delta.dot(a) / step) * step); }
+        delta.copy(out);
+      }
       D = new THREE.Matrix4().makeTranslation(delta.x, delta.y, delta.z);
       this.proxy.position.copy(P).add(delta);
     } else if (h.kind === 'rotate') {
@@ -445,7 +450,7 @@ export class Gizmo {
       });
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); e.stopPropagation(); });
     });
-    // drag the axis letter (like Figma): position 1 cm / rotation 1° / scale 1 % a pixel; Shift ×10
+    // drag the axis letter (like Figma): position 1 cm / rotation 1° / scale 1 % a pixel; Shift × the Shift multiplier
     el.querySelectorAll('.xf-ax').forEach((ax) => {
       ax.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -458,7 +463,7 @@ export class Gizmo {
         ax.setPointerCapture(e.pointerId);
         document.body.classList.add('xf-scrub');
         const move = (ev) => {
-          const step = { pos: 0.01, rot: 1, scale: 0.01 }[k] * (ev.shiftKey ? 10 : 1);
+          const step = { pos: 0.01, rot: 1, scale: 0.01 }[k] * (ev.shiftKey ? settings.shiftMult || 10 : 1);
           let val = start + Math.round(ev.clientX - x0) * step;
           if (k === 'scale') val = Math.max(val, 1e-4);
           this.setField(k, a, val);

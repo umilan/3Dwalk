@@ -41,6 +41,7 @@ export const DEFAULTS = {
   simpDepth: 0.05,       // simplify: how far behind (m) a hidden layer is merged
   gizmo: true,           // the move / rotate / scale gizmo on the selection (G)
   gizmoPivot: 'center',  // where the gizmo sits: center, bottom, top, left, right, front, back, origin, world
+  shiftMult: 10,         // Shift: gizmo moves in steps of 1 cm × this; field scrubbing goes this much faster
   gizmoSize: 100,        // px from the gizmo's centre to an arrow tip
   gizmoSpace: 'world',   // 'world' (Global) or 'local' axes for the gizmo and the Transform fields
   toolOnce: true,        // tools (paint, simplify, select points, measure) go back to Select after each use
