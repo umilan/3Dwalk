@@ -47,6 +47,22 @@ export class VertexSelect {
     this.holeLines.matrixAutoUpdate = false; this.holeLines.matrixWorldAutoUpdate = false;
     this.holeLines.renderOrder = 4; this.holeLines.raycast = () => {}; this.holeLines.visible = false;
     app.viewer.helpers.add(this.holeLines);
+    // the point a click would take (Select in mesh edit, or the Select points marquee / lasso): a ringed dot
+    this.hover = -1;
+    this.hoverDot = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)),
+      new THREE.ShaderMaterial({
+        uniforms: { color: { value: new THREE.Color(0x4da3ff) }, size: { value: 14 * (window.devicePixelRatio || 1) } },
+        vertexShader: 'uniform float size; void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = size; }',
+        fragmentShader: `uniform vec3 color; void main() {
+          float r = length(gl_PointCoord - 0.5) * 2.0;
+          if (r > 1.0) discard;
+          gl_FragColor = r > 0.62 ? vec4(1.0) : vec4(color, 1.0); // a coloured dot in a white ring
+        }`,
+        depthTest: false, transparent: true,
+      }));
+    Object.assign(this.hoverDot, { renderOrder: 5, visible: false, frustumCulled: false });
+    this.hoverDot.matrixAutoUpdate = false; this.hoverDot.matrixWorldAutoUpdate = false; this.hoverDot.raycast = () => {};
+    app.viewer.helpers.add(this.hoverDot);
     this.bind();
     bindBrushKeys(this, 'vselSize', 4, 200, { alt: false });
     // Shift adds to the selection, Alt takes away — the cursor shows it, and it can change during a drag
@@ -362,9 +378,70 @@ export class VertexSelect {
     };
     window.addEventListener('pointerup', end, true);
     window.addEventListener('pointercancel', end, true);
-    cv.addEventListener('pointerleave', () => { if (!this.drag) this.ring.hidden = true; });
+    cv.addEventListener('pointerleave', () => { if (!this.drag) this.ring.hidden = true; this.setHover(-1); this._hoverEv = null; });
+    // hover: the point a click would take, at most once a frame
+    window.addEventListener('pointermove', (e) => {
+      this._hoverEv = e.target === cv && !e.buttons ? { x: e.clientX, y: e.clientY, shift: e.shiftKey, alt: e.altKey } : null;
+      if (!this._hoverEv) { this.setHover(-1); return; }
+      if (!this._hoverRaf) this._hoverRaf = requestAnimationFrame(() => { this._hoverRaf = 0; this.updateHover(); });
+    }, true);
+    const modKey = (e) => { if ((e.key === 'Shift' || e.key === 'Alt') && this._hoverEv) { this._hoverEv.shift = e.shiftKey; this._hoverEv.alt = e.altKey; this.updateHover(); } };
+    window.addEventListener('keydown', modKey); window.addEventListener('keyup', modKey);
     // Alt removes from the selection: keep the browser (Windows) from taking the key for its menu bar
     window.addEventListener('keydown', (e) => { if (this.active && e.key === 'Alt') e.preventDefault(); });
+  }
+
+  /** Can a click take one point now? (mesh edit, Select or Select points with marquee / lasso, no drag) */
+  get clickable() {
+    const app = this.app;
+    if (!app.meshEdit || this.drag || app.brushTool || app.spacePan || !app.mode.orbit || app.gizmo?.drag) return false;
+    return !app.tool || (app.tool === 'vsel' && settings.vselMode !== 'brush');
+  }
+
+  /** The visible point nearest to screen x, y (within 12 px), or -1. The points' screen places are kept while the view stays. */
+  pointAt(x, y) {
+    if (!this.clickable) return -1;
+    this.syncMesh();
+    const d = this.data();
+    if (!d) return -1;
+    const cam = this.app.viewer.camera, el = this.app.viewer.renderer.domElement, r = el.getBoundingClientRect();
+    this.mesh.updateWorldMatrix(true, false);
+    const key = [...cam.matrixWorld.elements, ...cam.projectionMatrix.elements, ...this.mesh.matrixWorld.elements, r.left, r.top, r.width, r.height, settings.vselThrough].join(',');
+    let pc = this._proj;
+    if (!pc || pc.d !== d || pc.key !== key) pc = this._proj = { d, key, scr: this.project(d), vis: this.visibility(d) };
+    const hit = this.nearest(pc, x, y);
+    return hit.size ? hit.values().next().value : -1;
+  }
+
+  updateHover() {
+    const e = this._hoverEv;
+    const g = e ? this.pointAt(e.x, e.y) : -1;
+    this.setHover(g, e);
+  }
+
+  /** Show the hover dot on point g (-1: none): blue, or red when Alt would take it away. */
+  setHover(g, e = null) {
+    const dot = this.hoverDot;
+    const d = g >= 0 ? this.data() : null;
+    if (!d || g >= d.ng) { if (dot.visible) dot.visible = false; this.hover = -1; return; }
+    this.hover = g;
+    const pos = dot.geometry.attributes.position;
+    pos.setXYZ(0, d.gp[3 * g], d.gp[3 * g + 1], d.gp[3 * g + 2]); pos.needsUpdate = true;
+    dot.matrix.copy(this.mesh.matrixWorld); dot.matrixWorld.copy(this.mesh.matrixWorld);
+    const removing = e?.alt && this.sel?.[g];
+    dot.material.uniforms.color.value.set(removing ? 0xff5c6c : 0x4da3ff);
+    dot.visible = true;
+  }
+
+  /** A click on one point: take it alone (set), add it (Shift) or take it away (Alt). */
+  clickPoint(g, op) {
+    const d = this.data();
+    if (!d) return;
+    if (!this.sel || this.sel.length !== d.ng) { this.sel = new Uint8Array(d.ng); this.count = 0; }
+    this.apply(new Set([g]), op);
+    this.recordSel();
+    this.render();
+    this.updateHover();
   }
 
   cancelDrag() {

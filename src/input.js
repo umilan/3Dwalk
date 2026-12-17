@@ -156,7 +156,7 @@ export class Input extends EventTarget {
     const end = (e) => {
       if (!drag || drag.id !== e.pointerId) return;
       const isClick = drag.moved < 8 && performance.now() - drag.t < 500;
-      const info = { x: e.clientX, y: e.clientY, type: drag.type, button: drag.button, shift: e.shiftKey, meta: e.metaKey || e.ctrlKey };
+      const info = { x: e.clientX, y: e.clientY, type: drag.type, button: drag.button, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey || e.ctrlKey };
       drag = null;
       if (isClick && e.type === 'pointerup') this.emit('click', info);
     };
