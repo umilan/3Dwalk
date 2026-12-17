@@ -997,3 +997,5 @@ body.walking:is(.sheets, .land) #paint-box :is(.paint-row.paint-sliders, .paint-
 .xf-row:not(:has(.xf-lock)) .xf-fields { margin-right: 32px; } /* line the fields up with the Scale row */
 .xf-hint { margin: -4px 0 8px 72px; font-size: 12px; color: var(--text-dim); }
 body.xf-scrub, body.xf-scrub * { cursor: ew-resize !important; user-select: none; }
+body.orbit-view.gizmo-hover #viewport canvas { cursor: pointer !important; }
+html body.gizmo-drag, html body.gizmo-drag #viewport canvas { cursor: grabbing !important; }

@@ -1,13 +1,11 @@
-// One gizmo for the selected layers: move (arrows and planes), rotate (rings around it) and scale
-// (the cubes past the arrow tips), in world (Global) or the layer's own (Local) axes. Built from three
-// TransformControls on one pivot at the selection's centre; where their handles overlap, scale wins over
-// move and move over rotate. The Transform section of the right panel shows and edits the same values.
+// One small gizmo for the selected layers, at the centre of the selection and always the same size on
+// screen: arrows move along an axis, the plates inside the arcs move in a plane, the dot moves in the
+// screen's plane, the grey cubes scale, the arcs (and their triangles) rotate. It opens towards the camera
+// (the octant you look into), in world (Global) or the layer's own (Local) axes. The Transform section of the right panel shows and edits the same values.
 // Every change is one undo step (⌘Z / ⌘⇧Z).
 import * as THREE from 'three';
-import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { settings, setSetting } from './settings.js';
 
-const MODES = [['scale', 1], ['translate', 1], ['rotate', 1.8]]; // priority order (first wins), gizmo size
 const DEG = 180 / Math.PI;
 const PREC = { pos: 2, rot: 1, scale: 3 }; // decimals shown: centimetres, tenths of a degree
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _w = new THREE.Matrix4();
@@ -18,56 +16,114 @@ const same = (a, b) => a.p.equals(b.p) && a.q.equals(b.q) && a.s.equals(b.s);
 /** A number for a field: no -0, at most 4 decimals, no trailing zeros. */
 const num = (v, d = 3) => { const r = +v.toFixed(d); return Object.is(r, -0) ? 0 : r; };
 
+// ------------------------------------------------------------------ the gizmo's look (1 unit = gizmoSize px)
+const AX = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+const COL = [0xff4d6a, 0x5fd46a, 0x4da3ff];      // X red, Y green, Z blue
+const GREY = 0xd5d9de, EDGE = 0x5d646e, HOT = 0xffd84d; // handles, their outline, hovered / dragged
+const LINE = 0.009;                               // line radius (about 2 px wide)
+const ARC_R = 0.76, CUBE_AT = 0.5, PLATE_AT = 0.6, TRI_AT = 0.86, TIP = 1;
+// which handle wins where pickers overlap (first = strongest)
+const PRIORITY = ['free', 'scale', 'plane', 'move', 'rotate'];
+
+const mat = (color, lit = false) => {
+  const m = lit ? new THREE.MeshLambertMaterial({ color, emissive: 0x3a3f46 }) : new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+  Object.assign(m, { depthTest: false, depthWrite: false, transparent: true, toneMapped: false, fog: false });
+  return m;
+};
+const PICK = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
+const upTo = (dir) => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+
+/** A quarter circle from axis i to axis j (in the positive octant). */
+class QuarterArc extends THREE.Curve {
+  constructor(i, j, r, t0 = 0, t1 = 1) { super(); Object.assign(this, { i, j, r, t0, t1 }); }
+  getPoint(t, out = new THREE.Vector3()) {
+    const a = (this.t0 + (this.t1 - this.t0) * t) * Math.PI / 2;
+    return out.copy(AX[this.i]).multiplyScalar(Math.cos(a) * this.r).addScaledVector(AX[this.j], Math.sin(a) * this.r);
+  }
+}
+
+/** A flat polygon (points in gizmo space) with a thin outline. */
+function plate(pts, color) {
+  const g = new THREE.BufferGeometry().setFromPoints(pts);
+  g.setIndex(pts.length === 3 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]);
+  const m = new THREE.Mesh(g, mat(color));
+  const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: EDGE, depthTest: false, depthWrite: false, transparent: true, fog: false }));
+  m.add(line);
+  return m;
+}
+
+/** Build every handle: { kind, axis, vis (Object3D), pick (Object3D), mats, base colours }. */
+function buildHandles() {
+  const hs = [];
+  const add = (kind, axis, vis, pick, order) => {
+    const mats = [];
+    vis.traverse((o) => { if (o.isMesh) { mats.push(o.material); o.renderOrder = order; } else if (o.isLine) o.renderOrder = order + 1; });
+    hs.push({ kind, axis, vis, pick, mats, base: mats.map((m) => m.color.getHex()) });
+  };
+  for (let i = 0; i < 3; i++) {
+    const q = upTo(AX[i]);
+    // move: a line with a cone at the tip
+    const mv = new THREE.Group();
+    const line = new THREE.Mesh(new THREE.CylinderGeometry(LINE, LINE, 0.78, 6).translate(0, 0.09 + 0.39, 0), mat(COL[i]));
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 20).translate(0, TIP - 0.07, 0), mat(COL[i], true));
+    mv.add(line, cone); mv.quaternion.copy(q);
+    const mp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.86, 0.11).translate(0, 0.57, 0), PICK); mp.quaternion.copy(q);
+    add('move', i, mv, mp, 1001);
+    // scale: a small grey cube on the axis
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.085), mat(GREY, true));
+    cube.add(new THREE.LineSegments(new THREE.EdgesGeometry(cube.geometry), new THREE.LineBasicMaterial({ color: EDGE, depthTest: false, depthWrite: false, transparent: true, fog: false })));
+    cube.position.copy(AX[i]).multiplyScalar(CUBE_AT); cube.quaternion.copy(q);
+    const cp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), PICK); cp.position.copy(cube.position);
+    add('scale', i, cube, cp, 1003);
+  }
+  for (let k = 0; k < 3; k++) {
+    const i = (k + 1) % 3, j = (k + 2) % 3;
+    const b = AX[i].clone().add(AX[j]).normalize(), u = AX[j].clone().sub(AX[i]).normalize();
+    // rotate (about axis k): the arc between the other two axes, and a triangle outside its middle
+    const rv = new THREE.Group();
+    rv.add(new THREE.Mesh(new THREE.TubeGeometry(new QuarterArc(i, j, ARC_R), 32, LINE, 6), mat(COL[k])));
+    const tri = (r, w, l) => [b.clone().multiplyScalar(r + l).addScaledVector(u, 0), b.clone().multiplyScalar(r).addScaledVector(u, w), b.clone().multiplyScalar(r).addScaledVector(u, -w)];
+    rv.add(plate(tri(TRI_AT, 0.045, 0.075), GREY));
+    const rp = new THREE.Group();
+    rp.add(new THREE.Mesh(new THREE.TubeGeometry(new QuarterArc(i, j, ARC_R, 0.12, 0.88), 16, 0.05, 6), PICK));
+    const tp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), PICK); tp.position.copy(b).multiplyScalar(TRI_AT + 0.03); rp.add(tp);
+    add('rotate', k, rv, rp, 1001);
+    // move in the plane of i and j: a small plate inside the arc
+    const c = b.clone().multiplyScalar(PLATE_AT);
+    const corner = (su, sb) => c.clone().addScaledVector(u, su * 0.055).addScaledVector(b, sb * 0.026);
+    const pv = plate([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], GREY);
+    const pp = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), PICK); pp.position.copy(c);
+    add('plane', k, pv, pp, 1002);
+  }
+  // free move (in the screen's plane): the dot in the middle
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 12), mat(GREY, true));
+  add('free', -1, dot, new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), PICK), 1004);
+  return hs;
+}
+
 export class Gizmo {
   constructor(app) {
     this.app = app;
-    const v = app.viewer, el = v.renderer.domElement;
-    this.proxy = new THREE.Object3D();
-    this.proxy.name = 'gizmo pivot';
-    v.scene.add(this.proxy);
-    this.ctrls = MODES.map(([mode, size]) => {
-      const c = new TransformControls(v.camera, el);
-      c.setMode(mode);
-      c.setSize(size);
-      trim(c);
-      c.addEventListener('dragging-changed', (e) => (e.value ? this.dragStart(c) : this.dragEnd()));
-      c.addEventListener('objectChange', () => this.dragMove(c));
-      const h = c.getHelper();
-      h.name = `gizmo ${mode}`;
-      v.helpers.add(h);
-      return c;
-    });
+    const v = app.viewer;
+    this.el = v.renderer.domElement;
+    this.proxy = new THREE.Object3D(); // the pivot: position + orientation of the gizmo
+    this.root = new THREE.Group();
+    this.root.name = 'gizmo';
+    this.root.visible = false;
+    this.handles = buildHandles();
+    for (const h of this.handles) { this.root.add(h.vis, h.pick); }
+    v.helpers.add(this.root);
+    v.updaters.push(() => this.update());
     this.objs = [];
     this.pressAt = 0;
-    // before OrbitControls / the app see the press: which control has a handle under the pointer?
-    const hover = (e) => {
-      if (!this.objs.length || this.dragging) return null;
-      let win = null;
-      for (const c of this.ctrls) {
-        c.enabled = true;
-        c.flatView = !!this.app.viewer.ortho;
-        c.pointerHover(c._getPointer(e));
-        if (!win && c.axis) win = c;
-      }
-      for (const c of this.ctrls) if (c !== win) { c.axis = null; if (win) c.enabled = false; }
-      return win;
-    };
-    el.addEventListener('pointermove', (e) => { if (e.target === el && !e.buttons) hover(e); }, { capture: true });
-    el.addEventListener('pointerdown', (e) => {
-      this.pressAt = 0;
-      if (e.button !== 0 || this.app.spacePan || e.metaKey) return; // ⌘ / Space: the view, not the gizmo
-      const win = hover(e);
-      if (!win) return;
-      this.pressAt = performance.now();
-      this.app.orbit.enabled = false; // the press is the gizmo's
-    }, { capture: true });
-    const up = () => {
-      if (this.dragging) return;
-      for (const c of this.ctrls) c.enabled = true;
-      if (this.pressAt) this.app.orbit.enabled = this.app.mode.orbit;
-    };
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
+    this.rc = new THREE.Raycaster();
+    this.sign = [1, 1, 1];
+    // pointer: on the window, before OrbitControls and the app's own input see it
+    window.addEventListener('pointermove', (e) => this.onMove(e), { capture: true });
+    window.addEventListener('pointerdown', (e) => this.onDown(e), { capture: true });
+    window.addEventListener('pointerup', (e) => this.onUp(e), { capture: true });
+    window.addEventListener('pointercancel', (e) => this.onUp(e, true), { capture: true });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.drag) { e.stopPropagation(); e.preventDefault(); this.onUp(e, true); } }, { capture: true });
   }
 
   /** The press that just ended was on the gizmo (its click must not select or deselect). */
@@ -94,19 +150,11 @@ export class Gizmo {
 
   /** Follow the selection, the mode and the settings (cheap: call it after any of them changes). */
   sync() {
-    if (this.dragging) return;
-    const t = settings.gizmo !== false && this.usable ? this.targets() : [];
-    this.objs = t;
-    if (!t.length) {
-      for (const c of this.ctrls) { if (c.object) c.detach(); c.axis = null; }
-      return;
-    }
+    if (this.drag) return;
+    this.objs = settings.gizmo !== false && this.usable ? this.targets() : [];
+    this.root.visible = this.objs.length > 0;
+    if (!this.root.visible) { this.setHover(null); return; }
     this.place();
-    for (const c of this.ctrls) {
-      c.camera = this.app.viewer.camera;
-      c.space = this.space;
-      if (c.object !== this.proxy) c.attach(this.proxy);
-    }
   }
 
   /** The pivot: the centre of the selection's box, turned like the (first) layer in Local. */
@@ -114,42 +162,182 @@ export class Gizmo {
     const box = new THREE.Box3(), tmp = new THREE.Box3();
     for (const o of this.objs) { tmp.setFromObject(o); if (!tmp.isEmpty()) box.union(tmp); }
     const p = this.proxy;
-    if (box.isEmpty()) this.objs[0].getWorldPosition(p.position); else box.getCenter(p.position);
-    if (this.space === 'local') this.objs[0].getWorldQuaternion(p.quaternion); else p.quaternion.identity();
-    p.scale.set(1, 1, 1);
+    if (box.isEmpty()) this.objs[0]?.getWorldPosition(p.position); else box.getCenter(p.position);
+    if (this.space === 'local' && this.objs[0]) this.objs[0].getWorldQuaternion(p.quaternion); else p.quaternion.identity();
     p.updateMatrixWorld(true);
   }
 
-  dragStart(c) {
-    this.dragging = c.mode;
-    this.app.orbit.enabled = false;
-    this.m0inv = this.proxy.matrixWorld.clone().invert();
-    this.start = this.objs.map((o) => ({ o, w: o.matrixWorld.clone(), before: snap(o) }));
+  /** Towards the camera from the pivot (flat side views: straight back along the view). */
+  toCam(out = new THREE.Vector3()) {
+    const cam = this.app.viewer.camera;
+    if (this.app.viewer.ortho) return out.set(0, 0, 1).transformDirection(cam.matrixWorld);
+    return out.copy(cam.position).sub(this.proxy.position).normalize();
   }
 
-  dragMove(c) {
-    if (!this.dragging) return;
-    const p = this.proxy;
-    if (c.mode === 'scale' && settings.scaleLock !== false) {
-      // locked: the axis pulled sets all three (keeps the shape)
-      const s = p.scale, k = [s.x, s.y, s.z].reduce((a, b) => (Math.abs(Math.log(Math.abs(b) || 1e-9)) > Math.abs(Math.log(Math.abs(a) || 1e-9)) ? b : a), 1);
-      s.setScalar(k);
+  axis(i, out = new THREE.Vector3()) { return out.copy(AX[i]).applyQuaternion(this.proxy.quaternion); }
+
+  /** Every frame: the same size on screen, opened towards the camera, handles seen edge-on hidden. */
+  update() {
+    if (!this.root.visible) return;
+    const cam = this.app.viewer.camera, P = this.proxy.position;
+    const d = this.app.viewer.ortho && this.app.viewer.orthoTarget ? cam.position.distanceTo(this.app.viewer.orthoTarget)
+      : Math.max(_v.copy(P).sub(cam.position).dot(cam.getWorldDirection(_v2)), 1e-4);
+    const h = cam.view?.enabled ? cam.view.fullHeight : this.el.clientHeight || 600;
+    const k = (2 * d * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / h) * (settings.gizmoSize || 100);
+    const tc = this.toCam(new THREE.Vector3());
+    const dots = [0, 1, 2].map((i) => this.axis(i).dot(tc));
+    if (!this.drag) this.sign = dots.map((x, i) => (Math.abs(x) < 0.02 ? this.sign[i] : x >= 0 ? 1 : -1)); // keep it still while dragging
+    this.root.position.copy(P);
+    this.root.quaternion.copy(this.proxy.quaternion);
+    this.root.scale.set(this.sign[0] * k, this.sign[1] * k, this.sign[2] * k);
+    for (const hd of this.handles) {
+      let on = true;
+      if (hd.kind === 'move' || hd.kind === 'scale') on = Math.abs(dots[hd.axis]) < 0.97; // pointing at you
+      else if (hd.kind === 'plane' || hd.kind === 'rotate') on = Math.abs(dots[hd.axis]) > 0.12; // seen edge-on
+      if (this.drag) on = on || hd === this.drag.h;
+      hd.vis.visible = on; hd.on = on;
     }
-    p.updateMatrixWorld(true);
-    const d = _m.multiplyMatrices(p.matrixWorld, this.m0inv);
-    for (const st of this.start) setWorld(st.o, _m2.multiplyMatrices(d, st.w));
+  }
+
+  ray(e) {
+    const cam = this.app.viewer.camera, r = this.el.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.rc.setFromCamera(ndc, cam);
+    if (this.app.viewer.ortho) {
+      this.rc.ray.origin.set(ndc.x, ndc.y, -1).unproject(cam);
+      this.rc.ray.direction.set(0, 0, -1).transformDirection(cam.matrixWorld);
+    }
+    return this.rc.ray;
+  }
+
+  /** The handle under the pointer (by PRIORITY), or null. */
+  hit(e) {
+    if (!this.root.visible || e.target !== this.el) return null;
+    this.update();
+    this.root.updateMatrixWorld(true);
+    this.ray(e);
+    let best = null;
+    for (const h of this.handles) {
+      if (!h.on) continue;
+      const hits = this.rc.intersectObject(h.pick, true);
+      if (!hits.length) continue;
+      const rank = PRIORITY.indexOf(h.kind);
+      if (!best || rank < best.rank || (rank === best.rank && hits[0].distance < best.dist)) best = { h, rank, dist: hits[0].distance };
+    }
+    return best?.h || null;
+  }
+
+  setHover(h) {
+    if (h === this.hover) return;
+    this.hover = h;
+    for (const hd of this.handles) hd.mats.forEach((m, i) => m.color.setHex(hd === h ? HOT : hd.base[i]));
+    document.body.classList.toggle('gizmo-hover', !!h);
+  }
+
+  screen(p) {
+    const r = this.el.getBoundingClientRect(), s = p.clone().project(this.app.viewer.camera);
+    return new THREE.Vector2(r.left + (s.x + 1) / 2 * r.width, r.top + (1 - s.y) / 2 * r.height);
+  }
+
+  /** Where the pointer's ray meets the plane through the pivot with normal n (null if it misses). */
+  onPlane(e, n) {
+    const ray = this.ray(e), pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, this.drag?.P0 || this.proxy.position);
+    return ray.intersectPlane(pl, new THREE.Vector3());
+  }
+
+  onMove(e) {
+    if (this.drag) {
+      if (e.pointerId !== this.drag.id) return;
+      e.stopPropagation(); e.preventDefault();
+      this.dragMove(e);
+      return;
+    }
+    if (e.buttons || e.pointerType === 'touch') return;
+    this.setHover(this.hit(e));
+  }
+
+  onDown(e) {
+    this.pressAt = 0;
+    if (e.target !== this.el || e.button !== 0 || this.app.spacePan || e.metaKey || this.drag) return; // ⌘ / Space: the view
+    const h = this.hit(e);
+    if (!h) return;
+    e.stopPropagation(); e.preventDefault(); // OrbitControls and the app don't see this press
+    this.pressAt = performance.now();
+    this.setHover(h);
+    try { this.el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    const P0 = this.proxy.position.clone(), q0 = this.proxy.quaternion.clone();
+    const d = this.drag = { h, id: e.pointerId, P0, q0, x0: e.clientX, y0: e.clientY, moved: false,
+      start: this.objs.map((o) => ({ o, w: o.matrixWorld.clone(), before: snap(o) })) };
+    const tc = this.toCam();
+    if (h.kind === 'move') {
+      d.A = this.axis(h.axis);
+      d.n = tc.clone().addScaledVector(d.A, -tc.dot(d.A));
+      if (d.n.lengthSq() < 1e-6) d.n = new THREE.Vector3(0, 1, 0).cross(d.A);
+      d.n.normalize();
+    } else if (h.kind === 'plane') d.n = this.axis(h.axis);
+    else if (h.kind === 'free') d.n = tc.clone();
+    if (d.n) d.X0 = this.onPlane(e, d.n);
+    d.ps = this.screen(P0);
+    if (h.kind === 'rotate') {
+      d.K = this.axis(h.axis);
+      d.a = Math.atan2(e.clientY - d.ps.y, e.clientX - d.ps.x); d.angle = 0;
+      d.sgn = d.K.dot(tc) >= 0 ? 1 : -1;
+    }
+    if (h.kind === 'scale') {
+      d.A = this.axis(h.axis);
+      const tip = this.screen(P0.clone().addScaledVector(d.A, this.root.scale.x ? Math.abs(this.root.scale.x) * CUBE_AT : 1));
+      d.dir = tip.clone().sub(d.ps).normalize();
+      d.s0 = Math.max(new THREE.Vector2(e.clientX, e.clientY).sub(d.ps).dot(d.dir), 8);
+    }
+    document.body.classList.add('gizmo-drag');
+    this.app.orbit.enabled = false;
+  }
+
+  dragMove(e) {
+    const d = this.drag, h = d.h, P = d.P0;
+    let D = null;
+    if (h.kind === 'move' || h.kind === 'plane' || h.kind === 'free') {
+      const X = this.onPlane(e, d.n);
+      if (!X || !d.X0) return;
+      const delta = X.sub(d.X0);
+      if (h.kind === 'move') delta.copy(d.A).multiplyScalar(delta.dot(d.A));
+      D = new THREE.Matrix4().makeTranslation(delta.x, delta.y, delta.z);
+      this.proxy.position.copy(P).add(delta);
+    } else if (h.kind === 'rotate') {
+      const a = Math.atan2(e.clientY - d.ps.y, e.clientX - d.ps.x);
+      let da = a - d.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+      d.a = a; d.angle += da;
+      let th = -d.angle * d.sgn; // screen y points down: clockwise on screen
+      if (e.shiftKey) th = Math.round(th / (Math.PI / 12)) * (Math.PI / 12); // Shift: 15° steps
+      d.th = th;
+      const R = new THREE.Matrix4().makeRotationAxis(d.K, th);
+      D = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
+      this.proxy.quaternion.setFromAxisAngle(d.K, th).multiply(d.q0);
+    } else if (h.kind === 'scale') {
+      const s = new THREE.Vector2(e.clientX, e.clientY).sub(d.ps).dot(d.dir);
+      const f = THREE.MathUtils.clamp(s / d.s0, 0.001, 1000);
+      const v = settings.scaleLock !== false ? new THREE.Vector3(f, f, f) : new THREE.Vector3(1, 1, 1).setComponent(h.axis, f);
+      const R = new THREE.Matrix4().makeRotationFromQuaternion(d.q0);
+      D = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(R).multiply(new THREE.Matrix4().makeScale(v.x, v.y, v.z))
+        .multiply(R.clone().invert()).multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
+    }
+    if (!D) return;
+    d.moved = true;
+    for (const st of d.start) setWorld(st.o, _m2.multiplyMatrices(D, st.w));
     this.app.onTransformed(false);
   }
 
-  dragEnd() {
-    const mode = this.dragging;
-    this.dragging = null;
-    for (const c of this.ctrls) c.enabled = true;
+  onUp(e, cancel = false) {
+    const d = this.drag;
+    if (!d || (e.pointerId != null && e.pointerId !== d.id)) return;
+    e.stopPropagation?.();
+    this.drag = null;
+    document.body.classList.remove('gizmo-drag');
     this.app.orbit.enabled = this.app.mode.orbit;
-    const st = this.start || [];
-    this.start = null;
-    for (const s of st) s.after = snap(s.o);
-    this.commit(st, { translate: 'Move', rotate: 'Rotate', scale: 'Scale' }[mode]);
+    try { this.el.releasePointerCapture(d.id); } catch { /* ignore */ }
+    if (cancel) { for (const st of d.start) put(st.o, st.before); this.app.onTransformed(true); this.sync(); return; }
+    for (const st of d.start) st.after = snap(st.o);
+    this.commit(d.start, { move: 'Move', plane: 'Move', free: 'Move', rotate: 'Rotate', scale: 'Scale' }[d.h.kind]);
     this.sync();
   }
 
@@ -343,46 +531,6 @@ function parentScale(o) {
   if (!o.parent) return 1;
   o.parent.getWorldScale(_v2);
   return _v2.x || 1;
-}
-
-/**
- * Fewer handles, so the three fit together: one arrow per axis (move), one cube per axis further out (scale),
- * the rings outside both (rotate). No trackball sphere and no screen ring (they would cover the rest).
- */
-function trim(c) {
-  const g = c._gizmo, mode = c.mode;
-  const neg = (h) => { // a handle on the negative side of its axis
-    if (!h.geometry.boundingBox) h.geometry.computeBoundingBox();
-    const m = h.geometry.boundingBox.getCenter(_v);
-    return m.x + m.y + m.z < -0.05;
-  };
-  for (const part of [g.gizmo[mode], g.picker[mode]]) {
-    for (const h of [...part.children]) {
-      let drop = false;
-      if (mode === 'rotate') drop = h.name === 'E' || h.name === 'XYZE';
-      if (mode === 'translate') drop = ['X', 'Y', 'Z'].includes(h.name) && neg(h);
-      if (mode === 'scale') drop = !['X', 'Y', 'Z'].includes(h.name) || part === g.gizmo.scale && h.geometry.type !== 'BoxGeometry' || neg(h);
-      if (drop) part.remove(h);
-    }
-  }
-  if (mode === 'translate') { // pickers: from the centre to just past the arrow tip
-    for (const h of g.picker.translate.children) {
-      const d = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] }[h.name];
-      if (!d) continue;
-      h.geometry.dispose();
-      h.geometry = new THREE.BoxGeometry(0.1 + d[0] * 0.5, 0.1 + d[1] * 0.5, 0.1 + d[2] * 0.5).translate(d[0] * 0.38, d[1] * 0.38, d[2] * 0.38);
-    }
-  }
-  if (mode === 'scale') { // a small cube out at 0.78, and a picker box around it
-    for (const part of [g.gizmo.scale, g.picker.scale]) {
-      for (const h of part.children) {
-        const d = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] }[h.name];
-        const k = part === g.picker.scale ? 0.16 : 0.07;
-        h.geometry.dispose();
-        h.geometry = new THREE.BoxGeometry(k, k, k).translate(d[0] * 0.78, d[1] * 0.78, d[2] * 0.78);
-      }
-    }
-  }
 }
 
 const GZ_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8V2.5M6.5 4L8 2.5 9.5 4M8 8l4.8 2.8M11.2 11.3l1.6-.5-.4-1.6M8 8l-4.8 2.8M3.6 9.2l-.4 1.6 1.6.5"/><circle cx="8" cy="8" r="1.2"/></svg>';
