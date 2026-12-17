@@ -11,6 +11,7 @@ import { icon } from './icons.js';
 import { bindBrushKeys } from './brushkeys.js';
 import { geometryEdited, fmtLen } from './simplify.js';
 import { flatten, autoMark } from './flatten.js';
+import { fillHoles, holeOutline } from './holes.js';
 
 const cache = new WeakMap(); // geometry → welded points (see data)
 
@@ -32,6 +33,12 @@ export class VertexSelect {
     this.points.matrixAutoUpdate = false; this.points.matrixWorldAutoUpdate = false;
     this.points.renderOrder = 3; this.points.raycast = () => {}; this.points.visible = false;
     app.viewer.helpers.add(this.points);
+    // the outline of holes an edit left
+    this.holes = null;
+    this.holeLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xff4d4d, depthTest: false, transparent: true }));
+    this.holeLines.matrixAutoUpdate = false; this.holeLines.matrixWorldAutoUpdate = false;
+    this.holeLines.renderOrder = 4; this.holeLines.raycast = () => {}; this.holeLines.visible = false;
+    app.viewer.helpers.add(this.holeLines);
     this.bind();
     bindBrushKeys(this, 'vselSize', 4, 200, { alt: false });
     new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.box.offsetHeight}px`); }).observe(this.box);
@@ -47,7 +54,7 @@ export class VertexSelect {
 
   /** The box (and the dots) show while the tool is on — and after it, while points stay selected in mesh edit,
    *  so Delete / Weld / Flatten are at hand when the tool has gone back to Select. */
-  get shown() { return this.active || !!(this.app.meshEdit && this.mesh === this.app.meshEdit && this.count); }
+  get shown() { return this.active || !!(this.app.meshEdit && this.mesh === this.app.meshEdit && (this.count || this.holes)); }
 
   syncBox() {
     const show = this.shown;
@@ -59,7 +66,7 @@ export class VertexSelect {
   /** The selection belongs to the edited mesh: another mesh (or none) clears it. */
   syncMesh() {
     const m = this.app.meshEdit || null;
-    if (m !== this.mesh) { this.mesh = m; this.sel = null; this.count = 0; this.lastWeld = null; }
+    if (m !== this.mesh) { this.mesh = m; this.sel = null; this.count = 0; this.lastWeld = null; this.holes = null; this.holeLines.visible = false; }
   }
 
   // ---------------------------------------------------------------- UI
@@ -93,6 +100,11 @@ export class VertexSelect {
         <label class="simp-merge" title="Merge the crowded points of the flattened patch to the spacing around it"><input type="checkbox" data-c="vselThin"${s.vselThin ? ' checked' : ''}> Thin</label>
         <label class="simp-merge" title="Repaint the patch with the texture of the ground beside it"><input type="checkbox" data-c="vselTex"${s.vselTex ? ' checked' : ''}> Texture</label>
       </div>
+      ${this.holesLive ? `<div class="paint-row vsel-holes">
+        <span class="vsel-holes-q">${icon('warn')}<span>Flatten left <b>${this.holes.loops.length}</b> hole${this.holes.loops.length > 1 ? 's' : ''} (outlined in red) — fill them?</span></span>
+        <button class="btn small primary" data-p="fillholes" title="Close them with triangles as dense as the mesh around, textured like the ground beside them">Fill holes</button>
+        <button class="btn small" data-p="leaveholes" title="Keep the holes">Leave</button>
+      </div>` : ''}
       <div class="paint-row">
         <span class="paint-tip">${this.tip()}</span>
         <button class="btn small" data-p="undo" title="Undo (⌘Z)">Undo</button>
@@ -109,6 +121,8 @@ export class VertexSelect {
     on('flatten', () => flatten(this));
     on('automark', () => autoMark(this));
     on('undo', () => this.app.undoDelete());
+    on('fillholes', () => this.fillHoles());
+    on('leaveholes', () => this.setHoles(null));
     on('close', () => this.app.setTool(null));
     for (const r of this.box.querySelectorAll('input[type=range]')) {
       r.oninput = () => {
@@ -266,9 +280,14 @@ export class VertexSelect {
       } else if (mode === 'lasso') {
         const l = g.pts[g.pts.length - 1];
         if (Math.hypot(x - l[0], y - l[1]) > 3) g.pts.push([x, y]);
-        this.lasso.hidden = !g.moved;
+        // (an <svg> has no .hidden property: the attribute itself)
+        this.lasso.toggleAttribute('hidden', !g.moved);
         this.lasso.classList.toggle('sub', g.op === 'sub');
-        this.lasso.querySelector('polygon').setAttribute('points', g.pts.map((p) => p.join(',')).join(' '));
+        const pts = [...g.pts, [x, y]].map((p) => p.join(',')).join(' ');
+        for (const el of this.lasso.querySelectorAll('polygon, polyline')) el.setAttribute('points', pts);
+        // the loop closes with a straight line from the pointer back to the start
+        const c = this.lasso.querySelector('.close');
+        c.setAttribute('x1', x); c.setAttribute('y1', y); c.setAttribute('x2', g.pts[0][0]); c.setAttribute('y2', g.pts[0][1]);
       } else {
         // brush: along the path, every half radius
         const step = Math.max(2, settings.vselSize * 0.5), [lx, ly] = g.last, dist = Math.hypot(x - lx, y - ly);
@@ -294,7 +313,7 @@ export class VertexSelect {
         } else if (mode === 'brush') this.finishBrush();
       } else if (g.before) { this.sel = g.before; this.recount(); } // cancelled brush: back as it was
       this.drag = null;
-      this.rect.hidden = true; this.lasso.hidden = true;
+      this.rect.hidden = true; this.lasso.toggleAttribute('hidden', true);
       this.render();
     };
     window.addEventListener('pointerup', end, true);
@@ -308,7 +327,7 @@ export class VertexSelect {
     if (!this.drag) return;
     if (this.drag.before) { this.sel = this.drag.before; this.recount(); }
     this.drag = null;
-    this.rect.hidden = true; this.lasso.hidden = true;
+    this.rect.hidden = true; this.lasso.toggleAttribute('hidden', true);
   }
 
   /** Visible points whose screen position passes test(x, y). */
@@ -383,7 +402,10 @@ export class VertexSelect {
   }
 
   update() {
-    if (this.points.visible && this.mesh) { this.mesh.updateWorldMatrix(true, false); this.points.matrixWorld.copy(this.mesh.matrixWorld); }
+    if ((this.points.visible || this.holeLines.visible) && this.mesh) {
+      this.mesh.updateWorldMatrix(true, false);
+      this.points.matrixWorld.copy(this.mesh.matrixWorld); this.holeLines.matrixWorld.copy(this.mesh.matrixWorld);
+    }
   }
 
   /** Selected vertices (all copies) — to find the same points again after an edit or an undo. */
@@ -596,6 +618,36 @@ export class VertexSelect {
   }
 
   /** One normal per point (smooth across texture seams) for the given vertices, from the triangles around them. */
+  /** Holes an edit left (Flatten): { loops, F, ver } — asked about in the box and outlined in the view. */
+  setHoles(h) {
+    this.holes = h;
+    const geo = this.holeLines.geometry;
+    if (h && this.mesh) {
+      geo.setAttribute('position', new THREE.BufferAttribute(holeOutline(this.data(), h.loops), 3));
+      geo.computeBoundingSphere();
+    }
+    this.holeLines.visible = !!h;
+    this.syncBox();
+  }
+
+  /** The holes are still the ones found (nothing edited the mesh since). */
+  get holesLive() {
+    const h = this.holes;
+    if (h && (!this.mesh || this.mesh.geometry.userData.editVer !== h.ver)) { this.holes = null; this.holeLines.visible = false; }
+    return !!this.holes;
+  }
+
+  fillHoles() {
+    if (!this.holesLive) return;
+    const t0 = performance.now(), h = this.holes;
+    this.setHoles(null);
+    const r = fillHoles(this, h.loops, h.F);
+    this.syncBox();
+    if (!r) { this.app.toast('Couldn\'t fill these holes', 'warn', 2000); return; }
+    this.app.toast(`Filled ${r.holes} hole${r.holes > 1 ? 's' : ''} with ${r.tris.toLocaleString()} triangles${r.textured ? ' · texture from around' : ''} · ⌘Z undoes`, '', 2500);
+    return { ...r, ms: performance.now() - t0 };
+  }
+
   smoothNormals(geom, verts) {
     const nrm = geom.attributes.normal;
     if (!nrm || !verts.size) return;

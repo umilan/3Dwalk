@@ -9,6 +9,7 @@
 //  3. Blend also eases a few rings outside the selection; Thin merges the crowded points (a bump has more surface
 //     than its flat footprint) to the spacing around and lays them out again; Texture gives the patch its own
 //     texture (flat chart, new material slot) with the ground next to it cloned in and healed into its border.
+import { openVerts, findHoles } from './holes.js';
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { settings } from './settings.js';
@@ -369,6 +370,10 @@ export function flatten(vs) {
   const touch = [];
   for (let g = 0; g < d.ng; g++) if (M.inRegion[g] || M.isFixed[g]) for (let j = d.gOff[g]; j < d.gOff[g + 1]; j++) touch.push(d.gItems[j]);
   const snap = vs.snapshot(geom, touch);
+  // what was open (a border, an old hole) before: holes found afterwards are new ones only
+  const localG = new Uint8Array(d.ng);
+  for (let g = 0; g < d.ng; g++) if (M.inRegion[g] || M.isFixed[g]) localG[g] = 1;
+  const wasOpen = openVerts(d, geom, localG);
   // layers under the top surface (the ground under an overhang, the inside of a scanned object) go first:
   // flattened, they would lie on top of each other
   let removed = removeCovered(d, geom, M.inRegion, M.isFixed, F);
@@ -487,8 +492,17 @@ export function flatten(vs) {
   if (settings.vselTex && geom.attributes.uv && app.painter) {
     try { undoTex = fillTexture(vs, mesh, F, regionVerts); } catch (e) { console.warn('flatten texture', e); }
   }
+  // holes the edit opened (removed layers, folded triangles): ask whether to fill them
+  vs.setHoles(null);
+  {
+    const d2 = vs.data(), loc = new Uint8Array(d2.ng);
+    for (const v of touch) loc[d2.gid[v]] = 1;
+    const loops = findHoles(d2, geom, loc, wasOpen);
+    if (loops.length) vs.setHoles({ loops, F, ver: geom.userData.editVer });
+  }
   const label = 'Flatten';
   const undo = (quiet) => {
+    vs.setHoles(null);
     const after = vs.snapshot(geom, snap.verts);
     const selAfter = vs.mesh?.geometry === geom && vs.sel ? vs.selectedVerts(vs.data()) : [];
     const redoTex = undoTex ? undoTex() : null;
@@ -511,13 +525,14 @@ export function flatten(vs) {
   if (merged) parts.push(`thinned ${merged.toLocaleString()} points`);
   if (removed) parts.push(`−${removed.toLocaleString()} triangles`);
   if (undoTex) parts.push('texture from around');
+  if (vs.holes) parts.push(`${vs.holes.loops.length} hole${vs.holes.loops.length > 1 ? 's' : ''} left — Fill holes in the box`);
   app.toast(`${parts.join(' · ')} · ⌘Z undoes`, '', 2500);
   return { ms: performance.now() - t0, removed, merged };
 }
 
 /** Repaint the triangles of the patch with the texture of the ground beside it: the side whose surface lies
  *  closest to the fitted one (and isn't the patch itself) is cloned over. */
-function fillTexture(vs, mesh, F, regionVerts) {
+export function fillTexture(vs, mesh, F, regionVerts) {
   const d = vs.data(), geom = d.geom, painter = vs.app.painter;
   const inR = new Uint8Array(geom.attributes.position.count);
   for (const v of regionVerts) inR[v] = 1;
@@ -599,10 +614,13 @@ function chartPatch(vs, mesh, F, faces, offsets, R, rad) {
   for (const f of faces) { pv[I[3 * f]] = 1; pv[I[3 * f + 1]] = 1; pv[I[3 * f + 2]] = 1; }
   const TW = target.ctx.canvas.width, TH = target.ctx.canvas.height, dens = [];
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  // neighbours by position (the patch may have vertices of its own, as a filled hole has)
+  const dd = vs.data(), pg = new Uint8Array(dd.ng);
+  for (let v = 0; v < n0; v++) if (pv[v]) pg[dd.gid[v]] = 1;
   for (let f = 0; f < nI / 3 && dens.length < 400; f++) {
     if (isPatch[f]) continue;
     const ia = I[3 * f], ib = I[3 * f + 1], ic = I[3 * f + 2];
-    if (!pv[ia] && !pv[ib] && !pv[ic]) continue; // a neighbour of the patch
+    if (!pg[dd.gid[ia]] && !pg[dd.gid[ib]] && !pg[dd.gid[ic]]) continue; // a neighbour of the patch
     a.fromBufferAttribute(pos, ia); b.fromBufferAttribute(pos, ib); c.fromBufferAttribute(pos, ic);
     const aw = b.clone().sub(a).cross(c.clone().sub(a)).length() / 2;
     const at = Math.abs((uvA.getX(ib) - uvA.getX(ia)) * (uvA.getY(ic) - uvA.getY(ia)) - (uvA.getX(ic) - uvA.getX(ia)) * (uvA.getY(ib) - uvA.getY(ia))) / 2 * TW * TH;
@@ -610,7 +628,7 @@ function chartPatch(vs, mesh, F, faces, offsets, R, rad) {
   }
   dens.sort((x, y) => x - y);
   const dMed = dens.length ? dens[dens.length >> 1] : 512 / (2 * rad);
-  let per = dMed * 1.5; // a bit finer than the ground: the copy (nearest texel) then keeps its detail
+  let per = dMed * 1.25; // a bit finer than the ground: the copy (nearest texel) then keeps its detail
   // the chart: the patch's corners on the fitted plane
   const verts = [], newOf = new Int32Array(n0).fill(-1);
   for (let v = 0; v < n0; v++) if (pv[v]) { newOf[v] = n0 + verts.length; verts.push(v); }
@@ -621,10 +639,18 @@ function chartPatch(vs, mesh, F, faces, offsets, R, rad) {
     L2[2 * k] = l[0]; L2[2 * k + 1] = l[1];
     u0 = Math.min(u0, l[0]); v0 = Math.min(v0, l[1]); u1 = Math.max(u1, l[0]); v1 = Math.max(v1, l[1]);
   });
+  // texels: by the patch's own area (several holes far apart make a big, mostly empty chart — only the texels
+  // near the patch are worked out), at most 2048 across
   const PAD = 4, MAXPX = 1024 * 1024;
-  if ((u1 - u0) * (v1 - v0) * per * per > MAXPX) per = Math.sqrt(MAXPX / ((u1 - u0) * (v1 - v0)));
+  let area = 0;
+  for (const f of faces) {
+    const ka = newOf[I[3 * f]] - n0, kb = newOf[I[3 * f + 1]] - n0, kc = newOf[I[3 * f + 2]] - n0;
+    area += Math.abs((L2[2 * kb] - L2[2 * ka]) * (L2[2 * kc + 1] - L2[2 * ka + 1]) - (L2[2 * kc] - L2[2 * ka]) * (L2[2 * kb + 1] - L2[2 * ka + 1])) / 2;
+  }
+  if (area * per * per > MAXPX) per = Math.sqrt(MAXPX / area);
   per = Math.max(per, 64 / Math.max(u1 - u0, v1 - v0, 1e-9)); // at least 64 texels across
-  const W = Math.min(2048, Math.ceil((u1 - u0) * per) + 2 * PAD), H = Math.min(2048, Math.ceil((v1 - v0) * per) + 2 * PAD);
+  per = Math.min(per, (2048 - 2 * PAD - 1) / Math.max(u1 - u0, v1 - v0, 1e-9));
+  const W = Math.ceil((u1 - u0) * per) + 2 * PAD, H = Math.ceil((v1 - v0) * per) + 2 * PAD;
   const ox = u0 - PAD / per, oy = v0 - PAD / per; // texel (i, j) centre ↔ (ox + (i + .5) / per, oy + (j + .5) / per)
   // inside: texels covered by a patch triangle (in the chart)
   const inside = new Uint8Array(W * H);
@@ -667,8 +693,14 @@ function chartPatch(vs, mesh, F, faces, offsets, R, rad) {
   };
   const N = W * H, Sx = new Int8Array(N).fill(-1), C = new Float32Array(3 * N), Ck = new Uint8Array(N), D = new Float32Array(3 * N), Dk = new Uint8Array(N);
   const w = new THREE.Vector3();
+  // near the patch: within a few texels (the rest of the chart is only filled smoothly)
+  const near = new Uint16Array(N).fill(65535);
+  for (let t = 0; t < N; t++) if (inside[t]) near[t] = 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const t = j * W + i; if (i) near[t] = Math.min(near[t], near[t - 1] + 1); if (j) near[t] = Math.min(near[t], near[t - W] + 1); }
+  for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) { const t = j * W + i; if (i < W - 1) near[t] = Math.min(near[t], near[t + 1] + 1); if (j < H - 1) near[t] = Math.min(near[t], near[t + W] + 1); }
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const t = j * W + i, uu = ox + (i + 0.5) / per, vv = oy + (j + 0.5) / per;
+    if (near[t] > PAD + 2) continue;
     w.set(...worldOf(F, uu, vv, heightAt(F, uu, vv))).applyMatrix4(mw);
     // the source of the texel before (left, then above) first: big coherent pieces rather than a patchwork
     let cc = null;

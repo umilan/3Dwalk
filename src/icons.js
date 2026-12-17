@@ -35,6 +35,7 @@ const P = {
   // select points: a dashed marquee around three vertices
   vsel: '<path d="M3 7V5a2 2 0 0 1 2-2h2M11 3h2M17 3h2a2 2 0 0 1 2 2v2M21 11v2M21 17v2a2 2 0 0 1-2 2h-2M13 21h-2M7 21H5a2 2 0 0 1-2-2v-2M3 13v-2"/><circle cx="8.5" cy="15" r="1.5"/><circle cx="15.5" cy="15.5" r="1.5"/><circle cx="12" cy="8.5" r="1.5"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+  warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
   eyedropper: '<path d="m14 6 4 4"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L17 9l1 1-1.5 1.5-5-5L13 5l1 1z"/><path d="m12.5 7.5-7 7L4 19l4.5-1.5 7-7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
