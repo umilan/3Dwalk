@@ -48,7 +48,7 @@ export class VertexSelect {
     this.holeLines.renderOrder = 4; this.holeLines.raycast = () => {}; this.holeLines.visible = false;
     app.viewer.helpers.add(this.holeLines);
     // the point a click would take (Select in mesh edit, or the Select points marquee / lasso): a ringed dot
-    this.hover = -1;
+    this.hover = null;
     this.hoverDot = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)),
       new THREE.ShaderMaterial({
         uniforms: { color: { value: new THREE.Color(0x4da3ff) }, size: { value: 14 * (window.devicePixelRatio || 1) } },
@@ -63,6 +63,16 @@ export class VertexSelect {
     Object.assign(this.hoverDot, { renderOrder: 5, visible: false, frustumCulled: false });
     this.hoverDot.matrixAutoUpdate = false; this.hoverDot.matrixWorldAutoUpdate = false; this.hoverDot.raycast = () => {};
     app.viewer.helpers.add(this.hoverDot);
+    // …or the edge / face a click would take: a band along the edge, a tinted triangle
+    const hovMat = () => new THREE.MeshBasicMaterial({ color: 0x4da3ff, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    this.hoverEdge = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Array(18).fill(0), 3)), hovMat());
+    this.hoverFace = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Array(9).fill(0), 3)), hovMat());
+    this.hoverFace.material.opacity = 0.35;
+    for (const o of [this.hoverEdge, this.hoverFace]) {
+      Object.assign(o, { renderOrder: 4, visible: false, frustumCulled: false });
+      o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; o.raycast = () => {};
+      app.viewer.helpers.add(o);
+    }
     this.bind();
     bindBrushKeys(this, 'vselSize', 4, 200, { alt: false });
     // Shift adds to the selection, Alt takes away — the cursor shows it, and it can change during a drag
@@ -360,7 +370,7 @@ export class VertexSelect {
       const mode = settings.vselMode;
       if (e.type === 'pointerup') {
         app.toolDone();
-        if (!g.moved && mode !== 'brush') this.apply(this.nearest(g, g.x0, g.y0), g.op);
+        if (!g.moved && mode !== 'brush') { const h = this.elementAt(g.x0, g.y0); this.apply(new Set(h ? h.groups : []), g.op); }
         else if (mode === 'marquee') {
           const x0 = Math.min(g.x0, e.clientX), x1 = Math.max(g.x0, e.clientX), y0 = Math.min(g.y0, e.clientY), y1 = Math.max(g.y0, e.clientY);
           this.apply(this.inRegion(g, (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1), g.op);
@@ -400,45 +410,115 @@ export class VertexSelect {
 
   /** The visible point nearest to screen x, y (within 12 px), or -1. The points' screen places are kept while the view stays. */
   pointAt(x, y) {
-    if (!this.clickable) return -1;
+    const pc = this.projCtx();
+    if (!pc) return -1;
+    const hit = this.nearest(pc, x, y);
+    return hit.size ? hit.values().next().value : -1;
+  }
+
+  /** Screen places and the visibility test of the points, kept while the view and the mesh stay. */
+  projCtx() {
+    if (!this.clickable) return null;
     this.syncMesh();
     const d = this.data();
-    if (!d) return -1;
+    if (!d) return null;
     const cam = this.app.viewer.camera, el = this.app.viewer.renderer.domElement, r = el.getBoundingClientRect();
     this.mesh.updateWorldMatrix(true, false);
     const key = [...cam.matrixWorld.elements, ...cam.projectionMatrix.elements, ...this.mesh.matrixWorld.elements, r.left, r.top, r.width, r.height, settings.vselThrough].join(',');
     let pc = this._proj;
     if (!pc || pc.d !== d || pc.key !== key) pc = this._proj = { d, key, scr: this.project(d), vis: this.visibility(d) };
-    const hit = this.nearest(pc, x, y);
-    return hit.size ? hit.values().next().value : -1;
+    return pc;
+  }
+
+  /**
+   * What a click at x, y would take: a point (within 12 px), else an edge of the triangle under the pointer
+   * (within 8 px of it), else that triangle — {kind, groups} or null.
+   */
+  elementAt(x, y) {
+    const pc = this.projCtx();
+    if (!pc) return null;
+    const p = this.pointAt(x, y);
+    if (p >= 0) return { kind: 'point', groups: [p] };
+    const d = pc.d, geom = d.geom, app = this.app;
+    if (!geom.userData.paintBvh) geom.userData.paintBvh = new MeshBVH(geom, { maxLeafSize: 16 });
+    const el = app.viewer.renderer.domElement, r = el.getBoundingClientRect(), cam = app.viewer.camera;
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), cam);
+    if (app.viewer.ortho) {
+      const nx = ((x - r.left) / r.width) * 2 - 1, ny = -((y - r.top) / r.height) * 2 + 1;
+      rc.ray.origin.set(nx, ny, -1).unproject(cam); rc.ray.direction.set(0, 0, -1).transformDirection(cam.matrixWorld);
+    }
+    const ray = rc.ray.clone().applyMatrix4(this.mesh.matrixWorld.clone().invert());
+    const hit = geom.userData.paintBvh.raycastFirst(ray, THREE.DoubleSide);
+    if (!hit?.face) return null;
+    const tri = [d.gid[hit.face.a], d.gid[hit.face.b], d.gid[hit.face.c]];
+    const { sx, sy } = pc.scr;
+    let best = null, bestD = 8;
+    for (let k = 0; k < 3; k++) {
+      const a = tri[k], b = tri[(k + 1) % 3];
+      if (a === b || sx[a] !== sx[a] || sx[b] !== sx[b]) continue;
+      const dd = segDist(x, y, sx[a], sy[a], sx[b], sy[b]);
+      if (dd < bestD) { bestD = dd; best = [a, b]; }
+    }
+    if (best) return { kind: 'edge', groups: best };
+    return { kind: 'face', groups: [...new Set(tri)] };
   }
 
   updateHover() {
     const e = this._hoverEv;
-    const g = e ? this.pointAt(e.x, e.y) : -1;
-    this.setHover(g, e);
+    this.setHover(e ? this.elementAt(e.x, e.y) : null, e);
   }
 
-  /** Show the hover dot on point g (-1: none): blue, or red when Alt would take it away. */
-  setHover(g, e = null) {
-    const dot = this.hoverDot;
-    const d = g >= 0 ? this.data() : null;
-    if (!d || g >= d.ng) { if (dot.visible) dot.visible = false; this.hover = -1; return; }
-    this.hover = g;
-    const pos = dot.geometry.attributes.position;
-    pos.setXYZ(0, d.gp[3 * g], d.gp[3 * g + 1], d.gp[3 * g + 2]); pos.needsUpdate = true;
-    dot.matrix.copy(this.mesh.matrixWorld); dot.matrixWorld.copy(this.mesh.matrixWorld);
-    const removing = e?.alt && this.sel?.[g];
-    dot.material.uniforms.color.value.set(removing ? 0xff5c6c : 0x4da3ff);
-    dot.visible = true;
+  /** Show what a click would take (null: nothing): blue, or red when Alt would take it away. */
+  setHover(h, e = null) {
+    if (typeof h === 'number') h = h >= 0 ? { kind: 'point', groups: [h] } : null;
+    const d = h ? this.data() : null;
+    const off = () => { this.hoverDot.visible = this.hoverEdge.visible = this.hoverFace.visible = false; this.hover = null; };
+    if (!d || h.groups.some((g) => g >= d.ng)) { off(); return; }
+    this.hover = h;
+    const removing = !!(e?.alt && this.sel && h.groups.every((g) => this.sel[g]));
+    const col = removing ? 0xff5c6c : 0x4da3ff;
+    const M = this.mesh.matrixWorld, at = (g, v = new THREE.Vector3()) => v.fromArray(d.gp, 3 * g);
+    this.hoverDot.visible = h.kind === 'point';
+    this.hoverEdge.visible = h.kind === 'edge';
+    this.hoverFace.visible = h.kind === 'face';
+    if (h.kind === 'point') {
+      const pos = this.hoverDot.geometry.attributes.position;
+      const v = at(h.groups[0]); pos.setXYZ(0, v.x, v.y, v.z); pos.needsUpdate = true;
+      this.hoverDot.matrix.copy(M); this.hoverDot.matrixWorld.copy(M);
+      this.hoverDot.material.uniforms.color.value.set(col);
+    } else if (h.kind === 'edge') {
+      // a band 3 px wide on screen, facing the eye (in world space; the mesh may be scaled)
+      const a = at(h.groups[0]).applyMatrix4(M), b = at(h.groups[1]).applyMatrix4(M);
+      const cam = this.app.viewer.camera, mid = a.clone().add(b).multiplyScalar(0.5);
+      const h0 = this.app.viewer.renderer.domElement.clientHeight || 800;
+      const dist = this.app.viewer.ortho ? cam.position.distanceTo(mid) : mid.distanceTo(cam.position);
+      const w = 2 * dist * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / h0 * 1.5;
+      const view = mid.clone().sub(cam.position).normalize();
+      const side = b.clone().sub(a).cross(view).normalize().multiplyScalar(w);
+      const q = [a.clone().add(side), b.clone().add(side), b.clone().sub(side), a.clone().sub(side)];
+      const pos = this.hoverEdge.geometry.attributes.position;
+      [q[0], q[1], q[2], q[0], q[2], q[3]].forEach((v, i) => pos.setXYZ(i, v.x, v.y, v.z));
+      pos.needsUpdate = true; this.hoverEdge.geometry.computeBoundingSphere();
+      this.hoverEdge.matrix.identity(); this.hoverEdge.matrixWorld.identity();
+      this.hoverEdge.material.color.set(col);
+    } else {
+      const pos = this.hoverFace.geometry.attributes.position;
+      const gs = h.groups.length === 3 ? h.groups : [h.groups[0], h.groups[1], h.groups[1]];
+      gs.forEach((g, i) => { const v = at(g); pos.setXYZ(i, v.x, v.y, v.z); });
+      pos.needsUpdate = true; this.hoverFace.geometry.computeBoundingSphere();
+      this.hoverFace.matrix.copy(M); this.hoverFace.matrixWorld.copy(M);
+      this.hoverFace.material.color.set(col);
+    }
   }
 
-  /** A click on one point: take it alone (set), add it (Shift) or take it away (Alt). */
-  clickPoint(g, op) {
+  /** A click on a point, edge or face: take its points alone (set), add them (Shift) or take them away (Alt). */
+  clickPoint(g, op) { this.clickElement({ kind: 'point', groups: [g] }, op); }
+  clickElement(h, op) {
     const d = this.data();
-    if (!d) return;
+    if (!d || !h) return;
     if (!this.sel || this.sel.length !== d.ng) { this.sel = new Uint8Array(d.ng); this.count = 0; }
-    this.apply(new Set([g]), op);
+    this.apply(new Set(h.groups), op);
     this.recordSel();
     this.render();
     this.updateHover();
@@ -900,4 +980,11 @@ function inPoly(poly, x, y) {
     if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
   }
   return inside;
+}
+
+/** Distance from (px, py) to the segment (ax, ay)–(bx, by), in pixels. */
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
