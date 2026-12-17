@@ -7,8 +7,8 @@
 //     its fixed edge): a bump's sides and even an overhang unfold onto the ground without the triangles overlapping,
 //     and the ring's height above the plane (slope changes, soft curvature) carries smoothly into the patch.
 //  3. Blend also eases a few rings outside the selection; Thin merges the crowded points (a bump has more surface
-//     than its flat footprint) to the spacing around and lays them out again; Texture repaints the patch with
-//     the texture of the ground next to it (a clone stamp over the whole patch).
+//     than its flat footprint) to the spacing around and lays them out again; Texture gives the patch its own
+//     texture (flat chart, new material slot) with the ground next to it cloned in and healed into its border.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { settings } from './settings.js';
@@ -538,6 +538,7 @@ function fillTexture(vs, mesh, F, regionVerts) {
   const bvh = geom.userData.paintBvh, hit = { point: new THREE.Vector3() }, q = new THREE.Vector3();
   const L = rad * 2.2, step = Math.max(1, Math.floor(pts.length / 60));
   let best = null;
+  const dirs = [];
   for (let a = 0; a < 12; a++) {
     const th = (a / 12) * Math.PI * 2;
     const dx = Math.cos(th) * F.t1.x + Math.sin(th) * F.t2.x, dy = Math.cos(th) * F.t1.y + Math.sin(th) * F.t2.y, dz = Math.cos(th) * F.t1.z + Math.sin(th) * F.t2.z;
@@ -553,15 +554,287 @@ function fillTexture(vs, mesh, F, regionVerts) {
       score += r.distance / rad + (inPatch ? 3 : 0);
     }
     score /= m;
-    if (!best || score < best.score) best = { score, dir: new THREE.Vector3(dx, dy, dz) };
+    dirs.push({ score, dir: new THREE.Vector3(dx, dy, dz) });
+    if (!best || score < best.score) best = dirs[dirs.length - 1];
   }
   if (!best || best.score > 1.5) return null; // no ground like it nearby
+  dirs.sort((x, y) => x.score - y.score);
   mesh.updateWorldMatrix(true, false);
   const mw = mesh.matrixWorld;
   const shift = best.dir.clone().multiplyScalar(L).applyMatrix3(new THREE.Matrix3().setFromMatrix4(mw));
   const offset = shift.clone().negate(); // destination − source
   const centre = new THREE.Vector3(...worldOf(F, cu, cv, heightAt(F, cu, cv))).applyMatrix4(mw);
-  return painter.fillPatch(mesh, faces, offset, centre, L * (mw.getMaxScaleOnAxis() || 1) * 1.2);
+  const R = L * (mw.getMaxScaleOnAxis() || 1) * 1.2;
+  if (!geom.morphAttributes?.position?.length) {
+    const m3 = new THREE.Matrix3().setFromMatrix4(mw);
+    const offsets = dirs.filter((x) => x.score <= 1.5).slice(0, 4).map((x) => x.dir.clone().multiplyScalar(-L).applyMatrix3(m3));
+    try { const u = chartPatch(vs, mesh, F, faces, offsets, R, rad); if (u) return u; } catch (e) { console.warn('flatten chart', e); }
+  }
+  return painter.fillPatch(mesh, faces, offset, centre, R); // fallback: paint into the scan's own atlas
+}
+
+/** The patch gets a texture of its own: new vertices with texture coordinates laid flat on the fitted surface
+ *  (so no triangle stretches across the scan's scattered atlas), a material slot with a new texture, and in it
+ *  the ground cloned from beside the patch, healed into its surroundings (Poisson / healing brush: the clone's
+ *  detail plus a smooth correction that makes its colours meet the real ground at the border). */
+function chartPatch(vs, mesh, F, faces, offsets, R, rad) {
+  const app = vs.app, painter = app.painter, geom = mesh.geometry;
+  const pos = geom.attributes.position, uvA = geom.attributes.uv, idx = geom.index;
+  const I = idx.array, nI = idx.count, n0 = pos.count;
+  mesh.updateWorldMatrix(true, false);
+  const mw = mesh.matrixWorld;
+  // material slot the patch takes its look from: the most common one among its faces
+  const slotCount = new Map();
+  for (const f of faces) { const m = painter.materialIndex(geom, f); slotCount.set(m, (slotCount.get(m) || 0) + 1); }
+  const slot = [...slotCount].sort((a, b) => b[1] - a[1])[0][0];
+  const base = mesh.userData.origMaterial ?? (app._editMat?.mesh === mesh ? app._editMat.orig : mesh.material);
+  const srcMat = Array.isArray(base) ? base[slot] : base;
+  if (!srcMat || !('map' in srcMat)) return null;
+  const target = painter.ensureCanvas(mesh, slot);
+  if (!target) return null;
+  // texel density of the ground around (texels per unit of the geometry)
+  const isPatch = new Uint8Array(nI / 3 | 0);
+  for (const f of faces) isPatch[f] = 1;
+  const pv = new Uint8Array(n0);
+  for (const f of faces) { pv[I[3 * f]] = 1; pv[I[3 * f + 1]] = 1; pv[I[3 * f + 2]] = 1; }
+  const TW = target.ctx.canvas.width, TH = target.ctx.canvas.height, dens = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let f = 0; f < nI / 3 && dens.length < 400; f++) {
+    if (isPatch[f]) continue;
+    const ia = I[3 * f], ib = I[3 * f + 1], ic = I[3 * f + 2];
+    if (!pv[ia] && !pv[ib] && !pv[ic]) continue; // a neighbour of the patch
+    a.fromBufferAttribute(pos, ia); b.fromBufferAttribute(pos, ib); c.fromBufferAttribute(pos, ic);
+    const aw = b.clone().sub(a).cross(c.clone().sub(a)).length() / 2;
+    const at = Math.abs((uvA.getX(ib) - uvA.getX(ia)) * (uvA.getY(ic) - uvA.getY(ia)) - (uvA.getX(ic) - uvA.getX(ia)) * (uvA.getY(ib) - uvA.getY(ia))) / 2 * TW * TH;
+    if (aw > 0 && at > 0) dens.push(Math.sqrt(at / aw));
+  }
+  dens.sort((x, y) => x - y);
+  const dMed = dens.length ? dens[dens.length >> 1] : 512 / (2 * rad);
+  let per = dMed * 1.5; // a bit finer than the ground: the copy (nearest texel) then keeps its detail
+  // the chart: the patch's corners on the fitted plane
+  const verts = [], newOf = new Int32Array(n0).fill(-1);
+  for (let v = 0; v < n0; v++) if (pv[v]) { newOf[v] = n0 + verts.length; verts.push(v); }
+  const K = verts.length, L2 = new Float32Array(2 * K);
+  let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+  verts.forEach((v, k) => {
+    const l = localOf(F, pos.getX(v), pos.getY(v), pos.getZ(v));
+    L2[2 * k] = l[0]; L2[2 * k + 1] = l[1];
+    u0 = Math.min(u0, l[0]); v0 = Math.min(v0, l[1]); u1 = Math.max(u1, l[0]); v1 = Math.max(v1, l[1]);
+  });
+  const PAD = 4, MAXPX = 1024 * 1024;
+  if ((u1 - u0) * (v1 - v0) * per * per > MAXPX) per = Math.sqrt(MAXPX / ((u1 - u0) * (v1 - v0)));
+  per = Math.max(per, 64 / Math.max(u1 - u0, v1 - v0, 1e-9)); // at least 64 texels across
+  const W = Math.min(2048, Math.ceil((u1 - u0) * per) + 2 * PAD), H = Math.min(2048, Math.ceil((v1 - v0) * per) + 2 * PAD);
+  const ox = u0 - PAD / per, oy = v0 - PAD / per; // texel (i, j) centre ↔ (ox + (i + .5) / per, oy + (j + .5) / per)
+  // inside: texels covered by a patch triangle (in the chart)
+  const inside = new Uint8Array(W * H);
+  const kOf = (v) => newOf[v] - n0;
+  for (const f of faces) {
+    const ka = kOf(I[3 * f]), kb = kOf(I[3 * f + 1]), kc = kOf(I[3 * f + 2]);
+    const xa = (L2[2 * ka] - ox) * per, ya = (L2[2 * ka + 1] - oy) * per, xb = (L2[2 * kb] - ox) * per, yb = (L2[2 * kb + 1] - oy) * per, xc = (L2[2 * kc] - ox) * per, yc = (L2[2 * kc + 1] - oy) * per;
+    const den = (yb - yc) * (xa - xc) + (xc - xb) * (ya - yc);
+    if (!den) continue;
+    const i0 = Math.max(0, Math.floor(Math.min(xa, xb, xc))), i1 = Math.min(W - 1, Math.ceil(Math.max(xa, xb, xc)));
+    const j0 = Math.max(0, Math.floor(Math.min(ya, yb, yc))), j1 = Math.min(H - 1, Math.ceil(Math.max(ya, yb, yc)));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = i + 0.5, y = j + 0.5;
+      const l1 = ((yb - yc) * (x - xc) + (xc - xb) * (y - yc)) / den, l2 = ((yc - ya) * (x - xc) + (xa - xc) * (y - yc)) / den;
+      if (l1 >= -1e-3 && l2 >= -1e-3 && 1 - l1 - l2 >= -1e-3) inside[j * W + i] = 1;
+    }
+  }
+  // samples: C = the ground at the clone offset, O = the real surface (outside the patch, before it is re-mapped)
+  const st = { tiles: new Map(), targets: new Map(), meshes: null };
+  const centre = new THREE.Vector3(...worldOf(F, (u0 + u1) / 2, (v0 + v1) / 2, 0)).applyMatrix4(mw);
+  const clones = offsets.map((offset) => painter.sampler(st, { mesh, offset, world: centre }, R));
+  const here = painter.sampler({ tiles: new Map(), targets: new Map(), meshes: null }, { mesh, offset: new THREE.Vector3(), world: centre }, R * 0.25);
+  if (!clones.length || clones.some((x) => !x) || !here) return null;
+  // a source triangle is good ground when it faces like the patch and its texture isn't smeared (scans have
+  // triangles whose piece of the atlas is a sliver: their texels are streaks)
+  const good = new Map(), fa = new THREE.Vector3(), fb = new THREE.Vector3(), fc = new THREE.Vector3();
+  const goodFace = (f) => {
+    let g = good.get(f);
+    if (g !== undefined) return g;
+    if (isPatch[f]) g = false;
+    else {
+      const ia = I[3 * f], ib = I[3 * f + 1], ic = I[3 * f + 2];
+      fa.fromBufferAttribute(pos, ia); fb.fromBufferAttribute(pos, ib).sub(fa); fc.fromBufferAttribute(pos, ic).sub(fa);
+      const cr = fb.clone().cross(fc), aw = cr.length() / 2;
+      const at = Math.abs((uvA.getX(ib) - uvA.getX(ia)) * (uvA.getY(ic) - uvA.getY(ia)) - (uvA.getX(ic) - uvA.getX(ia)) * (uvA.getY(ib) - uvA.getY(ia))) / 2 * TW * TH;
+      g = aw > 0 && Math.abs(cr.dot(F.n)) / (2 * aw) > 0.6 && Math.sqrt(at / aw) > dMed * 0.4;
+    }
+    good.set(f, g);
+    return g;
+  };
+  const N = W * H, Sx = new Int8Array(N).fill(-1), C = new Float32Array(3 * N), Ck = new Uint8Array(N), D = new Float32Array(3 * N), Dk = new Uint8Array(N);
+  const w = new THREE.Vector3();
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const t = j * W + i, uu = ox + (i + 0.5) / per, vv = oy + (j + 0.5) / per;
+    w.set(...worldOf(F, uu, vv, heightAt(F, uu, vv))).applyMatrix4(mw);
+    // the source of the texel before (left, then above) first: big coherent pieces rather than a patchwork
+    let cc = null;
+    const pref1 = i > 0 ? Sx[t - 1] : -1, pref2 = j > 0 ? Sx[t - W] : -1;
+    for (let o = -2; o < clones.length && !cc; o++) {
+      const kk = o === -2 ? pref1 : o === -1 ? pref2 : o;
+      if (kk < 0 || (o >= 0 && (kk === pref1 || kk === pref2))) continue;
+      const cl = clones[kk], q = cl.uvAt(w.x, w.y, w.z);
+      if (q && cl.exact() && goodFace(cl.face())) { cc = cl.read(q.t, q.x, q.y); Sx[t] = kk; }
+    }
+    if (cc) { C[3 * t] = cc[0]; C[3 * t + 1] = cc[1]; C[3 * t + 2] = cc[2]; Ck[t] = 1; }
+    if (!inside[t]) {
+      const o = here.at(w.x, w.y, w.z);
+      if (o) { D[3 * t] = o[0]; D[3 * t + 1] = o[1]; D[3 * t + 2] = o[2]; Dk[t] = 1; } // O for now
+    }
+  }
+  if (!Ck.some((x) => x)) return null;
+  membrane(C, Ck, W, H); // holes in the clone (no ground there): smooth fill
+  for (let t = 0; t < N; t++) if (Dk[t]) for (let q = 0; q < 3; q++) D[3 * t + q] -= C[3 * t + q]; // D = O − C outside
+  membrane(D, Dk, W, H); // inside: the smooth correction that meets O − C at the border
+  // where two sources meet, their colours jump: keep each one's detail (its gradients) but not the jump
+  const Fv = new Float32Array(3 * N);
+  for (let q = 0; q < 3 * N; q++) Fv[q] = C[q] + D[q];
+  seamless(Fv, C, Sx, inside, W, H, 60);
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d'), img = ctx.createImageData(W, H), px = img.data;
+  for (let t = 0; t < N; t++) {
+    for (let q = 0; q < 3; q++) px[4 * t + q] = Math.max(0, Math.min(255, Math.round(Fv[3 * t + q])));
+    px[4 * t + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  // the material: the patch's own copy of its slot, with the new texture
+  const old = srcMat.map;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.flipY = false; tex.colorSpace = old?.colorSpace || THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = app.viewer.renderer.capabilities.getMaxAnisotropy();
+  tex.name = `${srcMat.name || 'ground'}-patch`;
+  tex.userData.paintCtx = ctx; // Paint can paint on it too
+  const pm = srcMat.clone();
+  pm.map = tex; pm.name = `${srcMat.name || 'ground'}-patch`; pm.userData = { ...srcMat.userData, flattenPatch: true };
+  if (pm.color) pm.color.set(0xffffff);
+  pm.needsUpdate = true;
+  // the geometry: new vertices (copies, with the chart's coordinates) — the old ones stay for undo
+  const grow = (attr, name) => {
+    const s = attr.itemSize, cnt = attr.count, Ctor = attr.isInterleavedBufferAttribute ? Float32Array : attr.array.constructor;
+    const arr = new Ctor((cnt + K) * s);
+    if (!attr.isInterleavedBufferAttribute) arr.set(attr.array.subarray(0, cnt * s));
+    else for (let v = 0; v < cnt; v++) for (let q = 0; q < s; q++) arr[v * s + q] = attr.getComponent(v, q);
+    for (let k = 0; k < K; k++) for (let q = 0; q < s; q++) arr[(cnt + k) * s + q] = attr.getComponent(verts[k], q);
+    const na = new THREE.BufferAttribute(arr, s, attr.normalized);
+    na.name = attr.name;
+    if (name === 'uv') for (let k = 0; k < K; k++) { na.setXY(cnt + k, ((L2[2 * k] - ox) * per) / W, ((L2[2 * k + 1] - oy) * per) / H); }
+    return na;
+  };
+  for (const name of Object.keys(geom.attributes)) if (geom.attributes[name].count === n0) geom.setAttribute(name, grow(geom.attributes[name], name));
+  if (n0 + K > 65535 && !(I instanceof Uint32Array)) {
+    const ni = new THREE.BufferAttribute(Uint32Array.from(idx.array), 1);
+    ni.count = idx.count; // (count is a getter on newer three: kept via the array length then)
+    geom.setIndex(ni);
+  }
+  const J = geom.index.array;
+  // the patch's faces move to the end of the index, in a group of their own
+  const slots = Array.isArray(base) ? base.slice() : [base];
+  const mi = slots.length;
+  slots.push(pm);
+  const ranges = geom.groups.length && Array.isArray(base) ? geom.groups.map((g) => ({ s: g.start, e: Math.min(nI, g.start + g.count), m: g.materialIndex })) : [{ s: 0, e: nI, m: 0 }];
+  const src = J.slice(0, nI);
+  let k = 0;
+  const groups = [];
+  for (const r of ranges) {
+    const start = k;
+    for (let i = r.s; i + 2 < r.e; i += 3) if (!isPatch[i / 3]) { J[k++] = src[i]; J[k++] = src[i + 1]; J[k++] = src[i + 2]; }
+    if (k > start) groups.push({ start, count: k - start, materialIndex: r.m });
+  }
+  const pStart = k;
+  for (const f of faces) for (let q = 0; q < 3; q++) J[k++] = newOf[src[3 * f + q]];
+  groups.push({ start: pStart, count: k - pStart, materialIndex: mi });
+  geom.clearGroups();
+  for (const g of groups) geom.addGroup(g.start, g.count, g.materialIndex);
+  geom.index.needsUpdate = true;
+  vs.changed(geom);
+  app.setBaseMaterial(mesh, slots);
+  // undo (→ redo → undo …): the geometry comes back with the flatten's own snapshot; here only the material
+  const undo = () => {
+    app.setBaseMaterial(mesh, base);
+    return () => { app.setBaseMaterial(mesh, slots); return undo; };
+  };
+  return undo;
+}
+
+/** Fill the unknown cells (known[t] = 0) of a 3-channel W×H grid smoothly from the known ones (harmonic,
+ *  coarse to fine: each level starts from the one below and relaxes a few times). */
+function membrane(val, known, W, H) {
+  if (W * H <= 16 || (W <= 4 && H <= 4)) {
+    // tiny: the mean of the known cells
+    let s0 = 0, s1 = 0, s2 = 0, m = 0;
+    for (let t = 0; t < W * H; t++) if (known[t]) { s0 += val[3 * t]; s1 += val[3 * t + 1]; s2 += val[3 * t + 2]; m++; }
+    if (m) for (let t = 0; t < W * H; t++) if (!known[t]) { val[3 * t] = s0 / m; val[3 * t + 1] = s1 / m; val[3 * t + 2] = s2 / m; }
+    relax(val, known, W, H, 50);
+    return;
+  }
+  const w2 = Math.ceil(W / 2), h2 = Math.ceil(H / 2);
+  const cv = new Float32Array(3 * w2 * h2), ck = new Uint8Array(w2 * h2), cn = new Uint8Array(w2 * h2);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const t = j * W + i;
+    if (!known[t]) continue;
+    const c = (j >> 1) * w2 + (i >> 1);
+    cv[3 * c] += val[3 * t]; cv[3 * c + 1] += val[3 * t + 1]; cv[3 * c + 2] += val[3 * t + 2]; cn[c]++;
+  }
+  for (let c = 0; c < w2 * h2; c++) if (cn[c]) { cv[3 * c] /= cn[c]; cv[3 * c + 1] /= cn[c]; cv[3 * c + 2] /= cn[c]; ck[c] = 1; }
+  membrane(cv, ck, w2, h2);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const t = j * W + i;
+    if (known[t]) continue;
+    const c = (j >> 1) * w2 + (i >> 1);
+    val[3 * t] = cv[3 * c]; val[3 * t + 1] = cv[3 * c + 1]; val[3 * t + 2] = cv[3 * c + 2];
+  }
+  relax(val, known, W, H, 12);
+}
+
+/** Gradient-domain clean-up inside the patch: each texel takes its neighbours plus the clone's own gradient
+ *  towards them — but only between texels cloned from the same source, so the jumps at source borders melt away. */
+function seamless(Fv, C, S, inside, W, H, iters, band = 12) {
+  const N = W * H, nb = [-1, 1, -W, W];
+  // only near the borders between sources (elsewhere the texels already agree with their neighbours)
+  const dist = new Uint16Array(N).fill(65535);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const t = j * W + i;
+    if ((i < W - 1 && S[t + 1] !== S[t]) || (j < H - 1 && S[t + W] !== S[t])) { dist[t] = 0; if (i < W - 1) dist[t + 1] = 0; if (j < H - 1) dist[t + W] = 0; }
+  }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const t = j * W + i; if (i) dist[t] = Math.min(dist[t], dist[t - 1] + 1); if (j) dist[t] = Math.min(dist[t], dist[t - W] + 1); }
+  for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) { const t = j * W + i; if (i < W - 1) dist[t] = Math.min(dist[t], dist[t + 1] + 1); if (j < H - 1) dist[t] = Math.min(dist[t], dist[t + W] + 1); }
+  const act = [];
+  for (let t = 0; t < N; t++) if (inside[t] && dist[t] <= band) act.push(t);
+  for (let it = 0; it < iters; it++) {
+    for (const t of act) {
+      const i = t % W, j = (t / W) | 0;
+      let s0 = 0, s1 = 0, s2 = 0, m = 0;
+      for (let e = 0; e < 4; e++) {
+        if ((e === 0 && i === 0) || (e === 1 && i === W - 1) || (e === 2 && j === 0) || (e === 3 && j === H - 1)) continue;
+        const u = t + nb[e];
+        s0 += Fv[3 * u]; s1 += Fv[3 * u + 1]; s2 += Fv[3 * u + 2];
+        if (S[u] === S[t]) { s0 += C[3 * t] - C[3 * u]; s1 += C[3 * t + 1] - C[3 * u + 1]; s2 += C[3 * t + 2] - C[3 * u + 2]; }
+        m++;
+      }
+      const o = 1.7;
+      Fv[3 * t] += o * (s0 / m - Fv[3 * t]); Fv[3 * t + 1] += o * (s1 / m - Fv[3 * t + 1]); Fv[3 * t + 2] += o * (s2 / m - Fv[3 * t + 2]);
+    }
+  }
+}
+
+function relax(val, known, W, H, iters) {
+  for (let it = 0; it < iters; it++) {
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const t = j * W + i;
+      if (known[t]) continue;
+      let s0 = 0, s1 = 0, s2 = 0, m = 0;
+      if (i > 0) { const u = t - 1; s0 += val[3 * u]; s1 += val[3 * u + 1]; s2 += val[3 * u + 2]; m++; }
+      if (i < W - 1) { const u = t + 1; s0 += val[3 * u]; s1 += val[3 * u + 1]; s2 += val[3 * u + 2]; m++; }
+      if (j > 0) { const u = t - W; s0 += val[3 * u]; s1 += val[3 * u + 1]; s2 += val[3 * u + 2]; m++; }
+      if (j < H - 1) { const u = t + W; s0 += val[3 * u]; s1 += val[3 * u + 1]; s2 += val[3 * u + 2]; m++; }
+      const o = 1.6; // over-relaxed Gauss–Seidel
+      val[3 * t] += o * (s0 / m - val[3 * t]); val[3 * t + 1] += o * (s1 / m - val[3 * t + 1]); val[3 * t + 2] += o * (s2 / m - val[3 * t + 2]);
+    }
+  }
 }
 
 /** Auto-mark: inside a rough selection, keep only what sticks out of the surface around it (and what lies under

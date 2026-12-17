@@ -346,18 +346,17 @@ export class Painter {
   /** A canvas copy of the material's colour map (made once and shared by everything that used that texture). */
   ensureCanvas(mesh, matIndex) {
     const app = this.app;
-    const base = mesh.userData.origMaterial ?? mesh.material;
+    const em = app._editMat?.mesh === mesh ? app._editMat : null; // mesh edit lends a normals material
+    const base = mesh.userData.origMaterial ?? (em ? em.orig : mesh.material);
     let mat = Array.isArray(base) ? base[matIndex] : base;
     if (!mat || !('map' in mat)) return null;
     if (!mat.map && !mat.userData.paintOwn) {
       // no texture: this object gets its own copy of the material (others that shared it stay as they are)
       const own = mat.clone();
       own.userData = { ...mat.userData, paintOwn: true };
-      const showsBase = mesh.material === base;
       let nb = own;
       if (Array.isArray(base)) { nb = base.slice(); nb[matIndex] = own; }
-      if ('origMaterial' in mesh.userData) mesh.userData.origMaterial = nb;
-      if (showsBase || !('origMaterial' in mesh.userData)) mesh.material = nb;
+      app.setBaseMaterial(mesh, nb);
       mat = own;
     }
     let tex = mat.map;
@@ -611,7 +610,7 @@ export class Painter {
     const p = new THREE.Vector3(), hit = { point: new THREE.Vector3() }, tri = new THREE.Triangle(), bc = new THREE.Vector3();
     // the last face found: neighbouring texels nearly always map onto it, so it is tried before the bvh
     const pl = new THREE.Plane(), pp = new THREE.Vector3();
-    let lf = -1, lt = null, lDist = 0;
+    let lf = -1, lt = null, lDist = 0, lExact = true;
     /** (x, y, z) → { t, x, y }: the source texture and texel position (not wrapped), or null. */
     const uvAt = (x, y, z) => {
       p.set(x - off.x, y - off.y, z - off.z).applyMatrix4(inv);
@@ -620,7 +619,7 @@ export class Painter {
         const d = pl.distanceToPoint(p);
         if (Math.abs(d) <= lDist + 0.02 * maxD) {
           pp.copy(p).addScaledVector(pl.normal, -d);
-          if (tri.getBarycoord(pp, bc) && bc.x >= -1e-4 && bc.y >= -1e-4 && bc.z >= -1e-4) f = lf;
+          if (tri.getBarycoord(pp, bc) && bc.x >= -1e-4 && bc.y >= -1e-4 && bc.z >= -1e-4) { f = lf; lExact = true; }
         }
       }
       if (f < 0) {
@@ -631,6 +630,9 @@ export class Painter {
         tri.a.fromBufferAttribute(pos, ia); tri.b.fromBufferAttribute(pos, ib); tri.c.fromBufferAttribute(pos, ic);
         if (!tri.getBarycoord(r.point, bc)) { lf = -1; return null; }
         tri.getPlane(pl);
+        // exact: the point lies over the triangle (not past an edge of the mesh, clamped onto it)
+        const pd = pl.distanceToPoint(p);
+        lExact = r.distance * r.distance - pd * pd <= (0.003 * maxD) ** 2;
         lf = f; lDist = r.distance; lt = this.target(s, mesh, this.materialIndex(geom, f));
       }
       const t = lt;
@@ -653,7 +655,7 @@ export class Painter {
       return [D[o], D[o + 1], D[o + 2]];
     };
     const at = (x, y, z) => { const q = uvAt(x, y, z); return q ? read(q.t, q.x, q.y) : null; };
-    return { uvAt, read, at };
+    return { uvAt, read, at, face: () => lf, exact: () => lExact }; // the last lookup: its triangle, and whether it lay over it
   }
 
   pickColor(h) {
