@@ -420,6 +420,7 @@ class App {
   }
 
   setMode(m) {
+    this._drop = null;
     if (!this.models.entries.length) return;
     if (m !== 'orbit' && this.meshEdit) this.exitMeshEdit(); // walking / flying ends mesh editing
     // leaving walk/fly for the 3D view keeps the camera where it is (Home / A frame the model)
@@ -826,7 +827,7 @@ class App {
         <tr><td>click</td><td>capture the mouse to look · then select what the crosshair points at</td></tr>
         <tr><td>${k('Shift')}</td><td>${fly ? 'faster + through walls' : 'run'}</td></tr>
         <tr><td>${k('Space')}</td><td>${fly ? 'up' : 'jump'}</td></tr>
-        ${fly ? `<tr><td>${k('E')} / ${k('Q')} ${k('C')}</td><td>up / down</td></tr>` : `<tr><td>${k('C')}</td><td>crouch (hold) — for tight spaces</td></tr>`}
+        ${fly ? `<tr><td>${k('E')} / ${k('Q')} ${k('C')}</td><td>up / down</td></tr>` : `<tr><td>${k('C')}</td><td>crouch (hold) — for tight spaces; hold 1 s still: drop through the floor</td></tr>`}
         <tr><td>${k('F')}</td><td>walk ↔ fly</td></tr>
         <tr><td>${k('N')}</td><td>no-clip</td></tr>
         <tr><td>${k('R')}</td><td>back to the start point</td></tr>
@@ -1108,7 +1109,7 @@ class App {
         <tr><td>Mouse</td><td>Look — click the view to capture the mouse, <kbd>Esc</kbd> to release. Dragging also works.</td></tr>
         <tr><td>${k('Space')}</td><td>Jump · fly up</td></tr>
         <tr><td>${k('F')}</td><td>Toggle fly mode</td></tr>
-        <tr><td>${k('C')}</td><td>Walking: crouch (hold) for tight spaces, at half speed · flying: down</td></tr>
+        <tr><td>${k('C')}</td><td>Walking: crouch (hold) for tight spaces, at half speed; hold 1 s standing still: drop through the floor · flying: down</td></tr>
         <tr><td>${k('Q')} · ${k('E')}</td><td>Fly down · up</td></tr>
         <tr><td>${k('Shift')}</td><td>Run · while flying: faster and through walls</td></tr>
         <tr><td>Wheel · ${k('+')} ${k('-')}</td><td>Change speed</td></tr>
@@ -1145,7 +1146,7 @@ class App {
       </table>
       <div class="section-title">Phone & tablet</div>
       <p>To move, turn or resize objects, select them with Select: a small gizmo appears at the centre of the selection (arrows, triangles and the centre dot move, the grey cubes and squares scale, the arcs rotate). The Transform section of the right panel (or W) switches between Global and Local axes, hides or shows the gizmo, and has Position, Rotation and Scale fields. Changes are saved with ⌘S and kept with the session; ⌘Z undoes each one.</p>
-      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the view stays where it is, the mesh shows a see-through normals material with a white wireframe (the texture comes back while painting and is what gets saved), the bar shows only Select, Paint and Simplify, its wireframe shows over it, the rest turns grey and see-through, Esc finishes. After each stroke, selection or dimension the tool goes back to Select (Settings → Tools); ⌘/Ctrl+drag orbits while a tool is on. Walking: hold Space (or the Jump button) to fly up while you hold it; let go to walk again. Select points (Shift+V, or M / L / P in mesh edit): Marquee, Lasso or Brush (selected points, their edges and faces light up yellow; no selection box while editing); Shift adds, Alt removes (the pointer shows + / −, also mid-drag), a click takes one point, ⌘A all; only points you can see — Through walls (X) takes hidden ones too; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Flatten removes bumps and blobs: lasso around one (Auto-mark keeps only what sticks out of the surface around it), then Flatten rebuilds it as that surface — Blend eases a few rings around it, Thin evens out the crowded points, Texture gives the patch its own texture: the ground beside it, cloned and healed so it blends into its border. If it opens holes, they are outlined in red and Fill holes closes them at the density around, with a texture to match. Then the tool is Select again: click away in the view to close the box. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Lidar scan → Heal (Selection panel, a mesh or a group): welds a shattered scan (every triangle with its own corners, a scattered texture atlas) into one continuous mesh and bakes its texture into a few large pieces — then painting and editing work across the old seams; Texture Auto keeps the scan's detail (or 2048–8192), Cancel stops it, ⌘Z undoes. Lidar scan → Align (two or more scans selected): the first selected stays (Reference), the others move onto it — refined where they already roughly lie, else found by trying every turn about the vertical; Keep level allows no tilt; the panel shows how much lies on the reference and how far apart, Distances colours them green (on it) to red (doubled); a scan without a confident match stays put, but its placements are listed to choose from; Reference picks the scan that stays; Start from: Auto / Where it is / Search all turns; Match within: how far apart surfaces still count as one; Point pairs → Pick…: click a spot on one scan, then the same spot on the other (reaches through to it behind), Backspace removes the last, Esc ends — 1 pair shifts, 2 turn, 3+ tilt; Fit surfaces too refines with the surfaces; Recalculate fits again; ⌘Z undoes. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
+      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the view stays where it is, the mesh shows a see-through normals material with a white wireframe (the texture comes back while painting and is what gets saved), the bar shows only Select, Paint and Simplify, its wireframe shows over it, the rest turns grey and see-through, Esc finishes. After each stroke, selection or dimension the tool goes back to Select (Settings → Tools); ⌘/Ctrl+drag orbits while a tool is on. Walking: hold Space (or the Jump button) to fly up while you hold it; let go to walk again. Hold C 1 s standing still to drop through the floor onto the one below. Select points (Shift+V, or M / L / P in mesh edit): Marquee, Lasso or Brush (selected points, their edges and faces light up yellow; no selection box while editing); Shift adds, Alt removes (the pointer shows + / −, also mid-drag), a click takes one point, ⌘A all; only points you can see — Through walls (X) takes hidden ones too; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Flatten removes bumps and blobs: lasso around one (Auto-mark keeps only what sticks out of the surface around it), then Flatten rebuilds it as that surface — Blend eases a few rings around it, Thin evens out the crowded points, Texture gives the patch its own texture: the ground beside it, cloned and healed so it blends into its border. If it opens holes, they are outlined in red and Fill holes closes them at the density around, with a texture to match. Then the tool is Select again: click away in the view to close the box. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Lidar scan → Heal (Selection panel, a mesh or a group): welds a shattered scan (every triangle with its own corners, a scattered texture atlas) into one continuous mesh and bakes its texture into a few large pieces — then painting and editing work across the old seams; Texture Auto keeps the scan's detail (or 2048–8192), Cancel stops it, ⌘Z undoes. Lidar scan → Align (two or more scans selected): the first selected stays (Reference), the others move onto it — refined where they already roughly lie, else found by trying every turn about the vertical; Keep level allows no tilt; the panel shows how much lies on the reference and how far apart, Distances colours them green (on it) to red (doubled); a scan without a confident match stays put, but its placements are listed to choose from; Reference picks the scan that stays; Start from: Auto / Where it is / Search all turns; Match within: how far apart surfaces still count as one; Point pairs → Pick…: click a spot on one scan, then the same spot on the other (reaches through to it behind), Backspace removes the last, Esc ends — 1 pair shifts, 2 turn, 3+ tilt; Fit surfaces too refines with the surfaces; Recalculate fits again; ⌘Z undoes. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). Several models at once (files, ZIPs or folders) each become a model of their own. With a model already open a box asks: Add to scene (Enter) keeps it and adds the new ones beside it, Replace closes it, Cancel (Esc) opens nothing; tick Don't ask again, or set it in Settings → Loading (Ask / Add to scene / Replace). You can also open <code>?model=URL</code>.</p>
@@ -2098,8 +2099,31 @@ class App {
     return a ? a.y : this.groundY ?? null;
   }
 
+  /** Hold C: fall through the floor under the feet onto the next floor below with room to stand (or the ground). */
+  startDrop() {
+    const p = this.player, feet = p.feet, col = settings.collisions ? this.collider : null;
+    let y = null;
+    if (col) {
+      const ray = new THREE.Ray(new THREE.Vector3(feet.x, feet.y - 0.05 * this.personScale, feet.z), new THREE.Vector3(0, -1, 0));
+      const nm = new THREE.Matrix3().getNormalMatrix(col.matrixWorld), n = new THREE.Vector3();
+      const hits = col.geometry.boundsTree.raycast(ray, THREE.DoubleSide).sort((a, b) => a.distance - b.distance);
+      for (const h of hits) {
+        if (!h.face || n.copy(h.face.normal).applyMatrix3(nm).normalize().y < 0.5) continue; // a floor faces up
+        const c = new THREE.Vector3(feet.x, h.point.y, feet.z);
+        if (p.isClear(col, c, p.radius + 0.02, p.height)) { y = h.point.y; break; } // room to stand there
+      }
+    }
+    const gy = this.walkGroundY();
+    if (gy != null && gy < feet.y - 0.05 && (y == null || gy > y) && (!col || p.isClear(col, new THREE.Vector3(feet.x, gy, feet.z), p.radius + 0.02, p.height))) y = gy;
+    if (y == null) { this.toast('No floor below to drop onto', '', 1400); return; }
+    this._drop = { y };
+    p.onGround = false; p.velocity.set(0, 0, 0);
+    this.toast('Dropping through the floor', '', 1000);
+  }
+
   // ------------------------------------------------------------------ Movement & camera
   respawn(entry = null) {
+    this._drop = null;
     this.updateSceneExtents();
     const box = entry ? new THREE.Box3().setFromObject(entry.wrapper) : this.models.bounds();
     if (box.isEmpty()) return;
@@ -2992,8 +3016,19 @@ class App {
     move.multiplyScalar(dt);
     if (isTouch && !this.hintDismissed && move.lengthSq() > 0) { this.hintDismissed = true; this.updateHud(); }
 
-    const collider = settings.collisions ? this.collider : null;
-    const groundY = this.walkGroundY();
+    let collider = settings.collisions ? this.collider : null;
+    let groundY = this.walkGroundY();
+    // hold C standing still (walking, on the ground) → drop through the floor to the one below
+    const still = !intent.x && !intent.y;
+    if (!flying && intent.crouch && still && this.player.onGround && !this._drop && !this._dropWait) {
+      this._cHoldT = (this._cHoldT || 0) + dt;
+      if (this._cHoldT >= 1) { this._cHoldT = 0; this._dropWait = true; this.startDrop(); }
+    } else this._cHoldT = 0;
+    if (!intent.crouch) this._dropWait = false; // let go of C before the next drop
+    if (this._drop) {
+      if (flying) this._drop = null;
+      else { collider = null; groundY = this._drop.y; move.set(0, 0, 0); this._jump = false; }
+    }
     // sub-step so fast movement doesn't tunnel through thin walls
     const steps = Math.min(12, Math.max(2, Math.ceil(move.length() / (this.player.radius * 0.5))));
     const sub = move.clone().divideScalar(steps);
@@ -3004,6 +3039,7 @@ class App {
         jump: jump && i === 0, jumpHeight: settings.jumpHeight * this.personScale,
       });
     }
+    if (this._drop && this.player.onGround) this._drop = null; // landed on the floor below
     // fell out of the world?
     if (this.groundY != null && this.player.feet.y < this.groundY - 200) { this.toast('Fell out of the world — respawning'); this.respawn(); }
 

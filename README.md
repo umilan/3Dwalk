@@ -61,7 +61,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | Space | jump · fly up. Walking: hold it (longer than a jump press, 0.4 s) to fly up while you keep holding it — let go and you walk again, falling back to the ground. The touch **Jump** button works the same |
 | F | toggle fly mode (Space only jumps, or goes up while flying) |
 | E / Space, Q / C | fly up / down |
-| C (hold, walking) | crouch: lower eye (Walk tab → Crouch eye height, 0.8 m) and a shorter body to get into tight spaces, at half speed; you stand up again only where there is room |
+| C (hold, walking) | crouch: lower eye (Walk tab → Crouch eye height, 0.8 m) and a shorter body to get into tight spaces, at half speed; you stand up again only where there is room. **Hold C for 1 s standing still** to drop through the floor you stand on, onto the next floor below with room to stand (or the ground); let go of C before the next drop. Crouch-walking (C with a move key) never drops |
 | Shift | run · while flying: faster and through walls |
 | mouse wheel, + / − | change speed |
 | N | no-clip |
