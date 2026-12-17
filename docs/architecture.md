@@ -10,7 +10,7 @@
 | Rendering | `viewer.js`, `outline.js`, `behind.js` | renderer, scene, lights, grid, ground plane, environment, ambient occlusion; selection and hover outlines; markers behind walls |
 | Models | `models.js`, `loaders.js`, `usd-worker.js`, `pointclouds.js`, `scale.js`, `demo.js` | loaded model entries, file gathering and format dispatch, USD parsing in a worker, point cloud parsers, unit and up-axis detection, the demo house |
 | Walking | `physics.js`, `input.js`, `pegman.js` | BVH collider and capsule controller, keyboard / mouse / touch / gyro, the drop-in figure |
-| Layers | `tree.js`, `obb.js` | the Layers panel, selection, show / hide / isolate, selection boxes; oriented bounding boxes |
+| Layers | `tree.js`, `obb.js`, `materials.js` | the Layers panel, selection, show / hide / isolate, selection boxes; oriented bounding boxes; the Materials tab (rows grouped by `app.materialKeys`) |
 | Transform | `gizmo.js` | the gizmo, the Transform section, typed edits, arrow-key nudges, moved layers in the session |
 | Materials | `looks.js`, `colorpicker.js` | looks, Adjust (material overrides), the inline colour picker |
 | Measure | `measure.js` | dimension lines, rescale, occlusion behind walls |

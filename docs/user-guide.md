@@ -105,6 +105,8 @@ Double-click any slider, number field, colour or checkbox to reset it to its def
 - **Enter** selects the first layer inside, **Shift+Enter** the parent. **Tab / Shift+Tab** step through layers on the same level.
 - **Alt+L** collapses, **Alt+Shift+L** expands all.
 
+**The Materials tab** (beside Layers) lists every material in the project, one row each: swatch, name, kind and the number of objects using it. Rows group what looks the same. Click a row to select all layers with that material; Shift / ⌘+click adds or removes it. When you switch to the tab, the materials of the current selection show as selected. Pointing at a row outlines its objects.
+
 **Other actions** (Actions section, with something selected): Fit, Isolate, Show all, Delete (or Delete / Backspace), Edit mesh, Reset material, Pick material (**I**), Select same material, Replace texture.
 
 **⌘⇧H** hides or shows the selected object.

@@ -54,7 +54,7 @@ export class TreePanel {
     const head = el.closest('aside')?.querySelector('.side-subhead');
     if (head) {
       // header row: title · search · expand/collapse · filter
-      head.innerHTML = `<span>Layers</span><div class="layer-head-btns">
+      head.innerHTML = `<div class="left-tabs" role="tablist"><button type="button" role="tab" data-ltab="layers" class="active" aria-selected="true" title="The model's layers (object tree)">Layers</button><button type="button" role="tab" data-ltab="materials" aria-selected="false" title="Every material in the project: click one to select its layers">Materials</button></div><div class="layer-head-btns">
         <button class="icon-btn sm" data-a="search" aria-expanded="false" title="Search layers (${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'}F)">${icon('search')}</button>
         <button class="icon-btn sm layer-filter-btn" aria-haspopup="true" aria-expanded="false" title="Filter layers…">${icon('filter')}<span class="filter-count" hidden></span></button>
         <button class="icon-btn sm layer-more-btn" aria-haspopup="true" aria-expanded="false" title="More: expand / collapse all, show all layers" aria-label="More layer actions">${icon('more')}</button></div>`;
