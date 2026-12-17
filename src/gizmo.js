@@ -330,16 +330,17 @@ export class Gizmo {
       let da = a - d.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
       d.a = a; d.angle += da;
       let th = -d.angle * d.sgn; // screen y points down: clockwise on screen
-      if (e.shiftKey) th = Math.round(th / (Math.PI / 12)) * (Math.PI / 12); // Shift: 15° steps
+      if (e.shiftKey) { const st = (settings.shiftMult || 10) * Math.PI / 180; th = Math.round(th / st) * st; } // Shift: 1° × the Shift step
       d.th = th;
       const R = new THREE.Matrix4().makeRotationAxis(d.K, th);
       D = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
       this.proxy.quaternion.setFromAxisAngle(d.K, th).multiply(d.q0);
     } else if (h.kind === 'scale' || h.kind === 'scale2') {
       const s = new THREE.Vector2(e.clientX, e.clientY).sub(d.ps).dot(d.dir);
-      const f = THREE.MathUtils.clamp(s / d.s0, 0.001, 1000);
+      let f = THREE.MathUtils.clamp(s / d.s0, 0.001, 1000);
+      if (e.shiftKey) { const st = 0.01 * (settings.shiftMult || 10); f = Math.max(Math.round(f / st) * st, st); } // Shift: 1 % × the Shift step
       let v;
-      if (e.shiftKey) v = new THREE.Vector3(f, f, f); // Shift: all three in proportion
+      if (e.altKey) v = new THREE.Vector3(f, f, f); // Alt: all three in proportion
       else if (h.kind === 'scale') v = new THREE.Vector3(1, 1, 1).setComponent(h.axis, f);
       else v = new THREE.Vector3(f, f, f).setComponent(h.axis, 1); // the square: the two axes of its plane
       const R = new THREE.Matrix4().makeRotationFromQuaternion(d.q0);
