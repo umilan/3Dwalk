@@ -1056,3 +1056,15 @@ select.align-sel { flex: 1; min-width: 0; max-width: 160px; height: 24px; paddin
 .gizmo-tip .gt-z { color: #63aaff; }
 .gizmo-tip .gt-all { color: #ffd34d; }
 .gizmo-tip .gt-note { color: #9aa0a8; font-size: 11px; }
+
+/* gizmo: click a handle to type the amount */
+.gizmo-edit { pointer-events: auto; padding: 4px 4px 4px 8px; gap: 8px; }
+.gizmo-edit input { width: 64px; height: 24px; padding: 0 8px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08); color: #fff; font: inherit; font-variant-numeric: tabular-nums; outline: none; }
+.gizmo-edit input:hover { border-color: rgba(255, 255, 255, 0.32); }
+.gizmo-edit input:focus { border-color: var(--accent, #4da3ff); background: rgba(255, 255, 255, 0.12); }
+.gizmo-edit input.bad { border-color: #ff5c6c; }
+.gizmo-edit .gt-unit { color: #9aa0a8; }
+.gizmo-edit .gt-ok { width: 24px; height: 24px; border: 0; border-radius: 4px; background: var(--accent, #4da3ff); color: #fff; cursor: pointer; font: inherit; }
+.gizmo-edit .gt-ok:hover { filter: brightness(1.1); }
+.gizmo-edit .gt-ok:active { filter: brightness(0.9); }

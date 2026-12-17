@@ -410,6 +410,87 @@ export class Gizmo {
 
   hideTip() { if (this.tipEl) this.tipEl.hidden = true; }
 
+  /**
+   * After a click on a handle: the readout as a small form — type the distance (m, cm, mm, in, ft), angle (°)
+   * or scale factor (× or %) and press Enter; Esc or a click elsewhere closes it. One undo step.
+   */
+  openEdit(h, x, y) {
+    this.closeEdit();
+    const kind = h.kind, axes = kind === 'move' || kind === 'rotate' || kind === 'scale' ? [h.axis]
+      : kind === 'plane' || kind === 'scale2' ? [0, 1, 2].filter((i) => i !== h.axis) : [0, 1, 2];
+    const len = kind === 'move' || kind === 'plane' || kind === 'free';
+    const unit = len ? 'm' : kind === 'rotate' ? '°' : '×';
+    const el = this.editEl = document.createElement('form');
+    el.className = 'gizmo-tip gizmo-edit';
+    const fields = kind === 'scale2' ? [axes.map((i) => AXN[i]).join('')] : axes.map((i) => AXN[i]);
+    const title = { move: 'Move', plane: 'Move', free: 'Move', rotate: 'Rotate', scale: 'Scale', scale2: 'Scale' }[kind];
+    el.innerHTML = `<span class="gt-note">${title}</span>` + fields.map((k) => `<label class="gt-item"><b class="gt-ax gt-${k.length === 1 ? k.toLowerCase() : 'all'}">${k}</b>`
+      + `<input data-ax="${k}" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="${unit === '×' ? '1' : '0'}" aria-label="${title} ${k}">`
+      + `<span class="gt-unit">${unit}</span></label>`).join('')
+      + (this.space === 'local' && !this.app.meshEdit ? '<span class="gt-note">local</span>' : '')
+      + '<button type="submit" class="gt-ok" title="Apply (Enter)" aria-label="Apply">↵</button>';
+    document.body.appendChild(el);
+    const w = el.offsetWidth, hh = el.offsetHeight;
+    let px = x + 16, py = y + 20;
+    if (px + w > innerWidth - 8) px = x - 16 - w;
+    if (py + hh > innerHeight - 8) py = y - 20 - hh;
+    el.style.transform = `translate(${Math.round(Math.max(8, px))}px, ${Math.round(Math.max(8, py))}px)`;
+    const inputs = [...el.querySelectorAll('input')];
+    inputs[0].focus();
+    el.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // typing here is not a shortcut
+      if (e.key === 'Escape') { e.preventDefault(); this.closeEdit(); }
+    });
+    el.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const vals = inputs.map((i) => (unit === 'm' ? parseLength(i.value) : unit === '°' ? parseNum(i.value) : parseFactor(i.value)));
+      if (vals.some((v) => v == null)) { inputs[vals.findIndex((v) => v == null)].classList.add('bad'); return; }
+      this.closeEdit();
+      this.applyTyped(kind, h.axis, axes, vals, title);
+    });
+    for (const i of inputs) i.addEventListener('input', () => i.classList.remove('bad'));
+    this._editAway = (e) => { if (!el.contains(e.target)) this.closeEdit(); };
+    setTimeout(() => window.addEventListener('pointerdown', this._editAway, true), 0);
+  }
+
+  closeEdit() {
+    if (!this.editEl) return;
+    this.editEl.remove(); this.editEl = null;
+    window.removeEventListener('pointerdown', this._editAway, true);
+  }
+
+  /** Move / turn / scale the selection (or the selected points) by typed amounts: one undo step. */
+  applyTyped(kind, axis, axes, vals, what) {
+    this.sync();
+    const P = this.proxy.position.clone(), q = this.proxy.quaternion.clone();
+    let D;
+    if (kind === 'rotate') {
+      const K = this.axis(axis), th = vals[0] * Math.PI / 180;
+      D = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(new THREE.Matrix4().makeRotationAxis(K, th)).multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
+    } else if (kind === 'scale' || kind === 'scale2') {
+      const f = Math.max(vals[0], 0.001), v = new THREE.Vector3(1, 1, 1);
+      for (const i of axes) v.setComponent(i, f);
+      const R = new THREE.Matrix4().makeRotationFromQuaternion(q);
+      D = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(R).multiply(new THREE.Matrix4().makeScale(v.x, v.y, v.z))
+        .multiply(R.clone().invert()).multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
+    } else {
+      const delta = new THREE.Vector3();
+      axes.forEach((i, k) => delta.addScaledVector(this.axis(i), vals[k]));
+      D = new THREE.Matrix4().makeTranslation(delta.x, delta.y, delta.z);
+    }
+    if (this.pts) {
+      const ps = this.startPoints();
+      this.movePoints(ps, D);
+      this.finishPoints(ps, `${what} points`, false);
+    } else {
+      const start = this.objs.map((o) => ({ o, w: o.matrixWorld.clone(), before: snap(o) }));
+      for (const st of start) setWorld(st.o, _m2.multiplyMatrices(D, st.w));
+      for (const st of start) st.after = snap(st.o);
+      this.commit(start, what);
+    }
+    this.sync();
+  }
+
   /** The dot's drag: the nearest surface under the pointer that isn't the selection itself (or the ground), or null. */
   surfaceAt(e) {
     const app = this.app, ray = this.ray(e), col = app.collider;
@@ -453,6 +534,8 @@ export class Gizmo {
     this.app.orbit.enabled = this.app.mode.orbit;
     try { this.el.releasePointerCapture(d.id); } catch { /* ignore */ }
     const what = { move: 'Move', plane: 'Move', free: 'Move', rotate: 'Rotate', scale: 'Scale', scale2: 'Scale' }[d.h.kind];
+    // a click on a handle (no drag): type how much instead
+    if (!cancel && !d.moved) setTimeout(() => this.openEdit(d.h, d.x0, d.y0), 0);
     if (d.pts) { this.finishPoints(d.pts, `${what} points`, cancel || !d.moved); this.sync(); return; }
     if (cancel) { for (const st of d.start) put(st.o, st.before); this.app.onTransformed(true); this.sync(); return; }
     for (const st of d.start) st.after = snap(st.o);
@@ -852,3 +935,29 @@ function visible(o) { for (let p = o; p; p = p.parent) if (!p.visible) return fa
 const AXN = ['X', 'Y', 'Z'];
 /** A length for the readout: signed (+ / −) unless sign is false. */
 function fmtLen(m, sign = true) { const t = formatLen(Math.abs(m)); return sign ? `${m < -5e-7 ? '−' : '+'}${t}` : t; }
+
+/** A typed length in metres: a number with an optional unit (mm, cm, m, km, in / ", ft / '); null if unreadable. */
+function parseLength(t) {
+  const m = String(t).trim().replace(',', '.').replace('−', '-').match(/^([-+]?\d*\.?\d+(?:e[-+]?\d+)?)\s*(mm|cm|m|km|in|"|ft|')?$/i);
+  if (!String(t).trim()) return 0;
+  if (!m) return null;
+  const k = { mm: 0.001, cm: 0.01, m: 1, km: 1000, in: 0.0254, '"': 0.0254, ft: 0.3048, "'": 0.3048 }[(m[2] || 'm').toLowerCase()];
+  return parseFloat(m[1]) * k;
+}
+/** A typed number (degrees), empty = 0; null if unreadable. */
+function parseNum(t) {
+  const v = String(t).trim().replace(',', '.').replace('−', '-').replace(/°$/, '');
+  if (!v) return 0;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+/** A typed scale: 1.5, ×1.5, 150 % (empty = 1); null if unreadable or not above 0. */
+function parseFactor(t) {
+  let v = String(t).trim().replace(',', '.').replace(/^[×x*]\s*/i, '');
+  if (!v) return 1;
+  const pc = /%$/.test(v);
+  const n = Number(v.replace(/%$/, '').trim());
+  if (!Number.isFinite(n)) return null;
+  const f = pc ? n / 100 : n;
+  return f > 0 ? f : null;
+}
