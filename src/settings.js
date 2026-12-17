@@ -40,6 +40,7 @@ export const DEFAULTS = {
   simpMerge: false,      // simplify: also remove a surface hidden right behind the brushed one
   simpDepth: 0.05,       // simplify: how far behind (m) a hidden layer is merged
   gizmo: true,           // the move / rotate / scale gizmo on the selection (G)
+  gizmoPivot: 'center',  // where the gizmo sits: center, bottom, top, left, right, front, back, origin, world
   gizmoSize: 100,        // px from the gizmo's centre to an arrow tip
   gizmoSpace: 'world',   // 'world' (Global) or 'local' axes for the gizmo and the Transform fields
   scaleLock: true,       // scale all axes together

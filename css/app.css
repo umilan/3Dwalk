@@ -999,3 +999,4 @@ body.walking:is(.sheets, .land) #paint-box :is(.paint-row.paint-sliders, .paint-
 body.xf-scrub, body.xf-scrub * { cursor: ew-resize !important; user-select: none; }
 body.orbit-view.gizmo-hover #viewport canvas { cursor: pointer !important; }
 html body.gizmo-drag, html body.gizmo-drag #viewport canvas { cursor: grabbing !important; }
+.xf-row select.xf-pivot { flex: 1; min-width: 0; height: 24px; padding: 0 8px; font-size: 12px; border-radius: 4px; margin-right: 32px; }

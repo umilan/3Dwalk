@@ -159,12 +159,17 @@ export class Gizmo {
 
   /** The pivot: the centre of the selection's box, turned like the (first) layer in Local. */
   place() {
-    const box = new THREE.Box3(), tmp = new THREE.Box3();
-    for (const o of this.objs) { tmp.setFromObject(o); if (!tmp.isEmpty()) box.union(tmp); }
     const p = this.proxy;
-    if (box.isEmpty()) this.objs[0]?.getWorldPosition(p.position); else box.getCenter(p.position);
-    if (this.space === 'local' && this.objs[0]) this.objs[0].getWorldQuaternion(p.quaternion); else p.quaternion.identity();
+    if (!this.objs.length) return;
+    this.frameQuat(this.objs, p.quaternion);
+    pivotOf(this.objs, p.quaternion, p.position);
     p.updateMatrixWorld(true);
+  }
+
+  /** The gizmo's axes: the scene's (Global) or the first layer's (Local). */
+  frameQuat(objs, out = new THREE.Quaternion()) {
+    if (this.space === 'local' && objs[0]) return objs[0].getWorldQuaternion(out);
+    return out.identity();
   }
 
   /** Towards the camera from the pivot (flat side views: straight back along the view). */
@@ -360,9 +365,7 @@ export class Gizmo {
     const t = this.targets();
     if (!t.length) return null;
     const o = t[0];
-    const box = new THREE.Box3(), tmp = new THREE.Box3();
-    for (const x of t) { tmp.setFromObject(x); if (!tmp.isEmpty()) box.union(tmp); }
-    const centre = box.isEmpty() ? o.getWorldPosition(new THREE.Vector3()) : box.getCenter(new THREE.Vector3());
+    const centre = pivotOf(t, this.frameQuat(t)); // the pivot: where the gizmo is (Pivot in the panel)
     const local = this.space === 'local';
     let pos;
     if (t.length > 1 || !local) pos = centre;
@@ -379,7 +382,15 @@ export class Gizmo {
     const field = (kind, ax, val, unit, title) => `<label class="xf-field" title="${title}"><span class="xf-ax ax-${ax}" data-k="${kind}" data-a="${ax}" title="Drag to change ${ax.toUpperCase()}">${ax.toUpperCase()}</span><input type="number" step="any" data-k="${kind}" data-a="${ax}" value="${num(val[ax], PREC[kind])}" aria-label="${title} ${ax.toUpperCase()}"></label>`;
     const row = (kind, label, val, unit, title, extra = '') => // unit: in the label's tooltip
       `<div class="xf-row"><span class="xf-label" title="${title}">${label} <span class="xf-unit">${unit}</span></span><div class="xf-fields">${['x', 'y', 'z'].map((a) => field(kind, a, val, unit, title)).join('')}</div>${extra}</div>`;
-    const posTitle = v.multi || !local ? 'Centre of the selection in the scene (metres)' : 'Origin of the layer in its parent (metres)';
+    const posTitle = v.multi || !local ? 'The pivot (see Pivot) in the scene (metres)' : 'Origin of the layer in its parent (metres)';
+    const pv = settings.gizmoPivot || 'center';
+    const opt = (id, label) => `<option value="${id}"${pv === id ? ' selected' : ''}>${label}</option>`;
+    const pivotRow = `<div class="xf-row"><span class="xf-label" title="Where the gizmo sits; turning and scaling happen around it. Box points follow the axes (Global / Local)">Pivot</span>
+      <select class="xf-pivot" data-pivot aria-label="Pivot">
+        ${opt('center', 'Centre of the box')}${opt('bottom', 'Bottom centre (floor)')}${opt('top', 'Top centre')}
+        <optgroup label="Sides">${opt('left', 'Left (−X)')}${opt('right', 'Right (+X)')}${opt('front', 'Front (+Z)')}${opt('back', 'Back (−Z)')}</optgroup>
+        <optgroup label="Origins">${opt('origin', 'Layer origin (its 0, 0, 0)')}${opt('world', 'Scene origin (0, 0, 0)')}</optgroup>
+      </select></div>`;
     return `<div class="divider"></div>
       <div class="section-title">Transform</div>
       <div class="xf-head">
@@ -389,6 +400,7 @@ export class Gizmo {
         </div>
         <button type="button" class="icon-btn xf-gz${settings.gizmo !== false ? ' active' : ''}" data-gz title="${settings.gizmo !== false ? 'Hide' : 'Show'} the gizmo in the view">${GZ_ICON}</button>
       </div>
+      ${pivotRow}
       ${row('pos', 'Position', v.pos, 'm', posTitle)}
       ${v.multi ? '<div class="xf-hint">Rotate and scale several layers with the gizmo</div>' : `
       ${row('rot', 'Rotation', v.rot, '°', local ? 'Rotation in its parent (degrees, XYZ order)' : 'Rotation in the scene (degrees, XYZ order)')}
@@ -398,6 +410,7 @@ export class Gizmo {
   bindPanel(el) {
     el.querySelectorAll('[data-sp]').forEach((b) => { b.onclick = () => this.setSpace(b.dataset.sp); });
     el.querySelector('[data-gz]')?.addEventListener('click', () => this.toggle());
+    el.querySelector('[data-pivot]')?.addEventListener('change', (e) => { setSetting('gizmoPivot', e.target.value); this.sync(); this.app.renderSelection(); });
     el.querySelector('[data-lock]')?.addEventListener('click', () => { setSetting('scaleLock', settings.scaleLock === false); this.app.renderSelection(); });
     el.querySelectorAll('.xf-field input').forEach((inp) => {
       inp.addEventListener('change', () => {
@@ -524,6 +537,40 @@ function setWorld(o, w) {
   if (o.parent) { o.parent.updateMatrixWorld(); _w.copy(o.parent.matrixWorld).invert().multiply(w); } else _w.copy(w);
   _w.decompose(o.position, o.quaternion, o.scale);
   o.updateMatrixWorld(true);
+}
+
+/**
+ * The pivot of objs (world point, into out): a point of their box measured along the axes q (Global: the
+ * scene's, Local: the first layer's), the first layer's origin, or the scene's origin — settings.gizmoPivot.
+ */
+function pivotOf(objs, q, out = new THREE.Vector3()) {
+  const mode = settings.gizmoPivot || 'center';
+  if (mode === 'world') return out.set(0, 0, 0);
+  if (mode === 'origin') return objs[0].getWorldPosition(out);
+  const inv = q.clone().invert(), box = new THREE.Box3(), c = new THREE.Vector3();
+  for (const o of objs) {
+    o.updateWorldMatrix(true, true);
+    o.traverse((m) => {
+      const g = m.geometry;
+      if (!g?.attributes?.position || m.userData.measurePart || m.userData.lookPart) return;
+      if (!g.boundingBox) g.computeBoundingBox();
+      const b = g.boundingBox;
+      if (b.isEmpty()) return;
+      for (let i = 0; i < 8; i++) {
+        c.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(m.matrixWorld).applyQuaternion(inv);
+        box.expandByPoint(c);
+      }
+    });
+  }
+  if (box.isEmpty()) return objs[0].getWorldPosition(out);
+  box.getCenter(out);
+  if (mode === 'bottom') out.y = box.min.y;
+  else if (mode === 'top') out.y = box.max.y;
+  else if (mode === 'left') out.x = box.min.x;
+  else if (mode === 'right') out.x = box.max.x;
+  else if (mode === 'front') out.z = box.max.z;
+  else if (mode === 'back') out.z = box.min.z;
+  return out.applyQuaternion(q);
 }
 
 /** Metres per unit of the layer's parent (the model's units). */
