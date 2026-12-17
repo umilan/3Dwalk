@@ -58,7 +58,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | W A S D | move |
 | arrow keys | look around (turn left/right, look up/down) |
 | mouse | look (click to capture, Esc to release; dragging also works) |
-| Space | jump · fly up. Walking: hold it 3 s to fly while you keep holding it (let go: walk again) |
+| Space | jump · fly up. Walking: hold it (longer than a jump press, 0.4 s) to fly up while you keep holding it — let go and you walk again, falling back to the ground. The touch **Jump** button works the same |
 | F | toggle fly mode (Space only jumps, or goes up while flying) |
 | E / Space, Q / C | fly up / down |
 | C (hold, walking) | crouch: lower eye (Walk tab → Crouch eye height, 0.8 m) and a shorter body to get into tight spaces, at half speed; you stand up again only where there is room |

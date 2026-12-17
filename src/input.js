@@ -14,7 +14,7 @@ export class Input extends EventTarget {
     this.keys = new Set();
     this.look = { dx: 0, dy: 0 };      // accumulated look delta in "mouse pixels"
     this.joy = new THREE.Vector2();      // joystick -1..1 (x right, y forward)
-    this.touchHeld = { up: false, down: false };
+    this.touchHeld = { up: false, down: false, jump: false };
     this.runToggle = false;
     this.locked = false;
     this.toolActive = false;             // when true, clicks go to the tool instead of pointer-lock
@@ -250,14 +250,14 @@ export class Input extends EventTarget {
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault(); b.classList.add('pressed');
         if (act === 'up' || act === 'down') this.touchHeld[act] = true;
-        else if (act === 'jump') this.emit('action', 'jump');
+        else if (act === 'jump') { this.touchHeld.jump = true; this.emit('action', 'jump'); }
         else if (act === 'fly') this.emit('action', 'toggleFly');
         else if (act === 'noclip') this.emit('action', 'toggleNoclip');
         else if (act === 'run') { this.runToggle = !this.runToggle; b.classList.toggle('on', this.runToggle); }
       });
       // iOS asks for motion permission only from a click (a full tap), not from pointerdown
       if (act === 'gyro') b.addEventListener('click', () => this.emit('action', 'toggleGyro'));
-      const rel = () => { b.classList.remove('pressed'); if (act === 'up' || act === 'down') this.touchHeld[act] = false; };
+      const rel = () => { b.classList.remove('pressed'); if (act === 'up' || act === 'down' || act === 'jump') this.touchHeld[act] = false; };
       b.addEventListener('pointerup', rel); b.addEventListener('pointercancel', rel); b.addEventListener('pointerleave', rel);
     }
   }
@@ -315,7 +315,7 @@ export class Input extends EventTarget {
     if (k.has('KeyS')) y -= 1;
     if (k.has('KeyD')) x += 1;
     if (k.has('KeyA')) x -= 1;
-    if (k.has('Space') || k.has('KeyE') || this.touchHeld.up) z += 1;
+    if (k.has('Space') || k.has('KeyE') || this.touchHeld.up || this.touchHeld.jump) z += 1;
     if (k.has('KeyC') || k.has('KeyQ') || k.has('ControlLeft') || this.touchHeld.down) z -= 1;
     const len = Math.hypot(x, y);
     if (len > 1) { x /= len; y /= len; }
