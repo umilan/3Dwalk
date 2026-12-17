@@ -1023,6 +1023,7 @@ class App {
     rows.push(slider('viewSnap', 'Snap to front / top / side views within', 0, 10, 0.5, '°'));
     rows.push('<div class="section-title">Tools</div>');
     rows.push(check('toolOnce', 'Back to Select after each use (stroke, selection, dimension)'));
+    rows.push(slider('gizmoSize', 'Gizmo size (centre to arrow tip)', 50, 240, 5, 'px'));
     rows.push('<div class="section-title">Panels</div>');
     rows.push(check('panelDim', 'Dim panels when not in use'));
     if (settings.panelDim) {
