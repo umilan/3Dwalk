@@ -729,6 +729,10 @@ body.no-panel-dim .side { opacity: 1 !important; background: var(--surface-solid
 .look-sub .muted { margin: 0 0 8px; }
 .look-more-btn { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .look-menu { position: fixed; max-height: 70vh; overflow: auto; }
+/* Material → Adjust: colour, texture, opacity, roughness, metalness, glow, double-sided */
+.adjust-sub { margin: 0 0 8px; }
+.adjust-sub .adj-head { display: flex; align-items: center; justify-content: space-between; }
+.adjust-sub .sub-title { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
 .menu .menu-head { padding: 8px 8px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
 .menu button[disabled] { color: var(--text-dim); cursor: default; }
 .menu button[disabled]:hover { background: transparent; }

@@ -178,13 +178,70 @@ function setMeshLook(mesh, look) {
 
 /** Re-apply looks under a model (after any change). */
 export function applyLooks(entry) {
-  const walk = (o, look) => {
+  const walk = (o, look, adj) => {
     if (o.userData.lookPart || o.userData.measure) return;
     if (o.userData.look) look = o.userData.look.mode === 'original' ? null : o.userData.look;
-    if (o.isMesh) setMeshLook(o, look);
-    for (const c of [...o.children]) walk(c, look);
+    if (o.userData.matAdj) adj = { ...(adj || {}), ...o.userData.matAdj };
+    if (o.isMesh) {
+      setMeshLook(o, look);
+      if (adj) o.material = Array.isArray(o.material) ? o.material.map((m) => adjusted(m, adj)) : adjusted(o.material, adj);
+    }
+    for (const c of [...o.children]) walk(c, look, adj);
   };
-  walk(entry.wrapper, null);
+  walk(entry.wrapper, null, null);
+}
+
+// ------------------------------------------------------------------ adjustments
+// Material section → Adjust: colour, texture on / off, opacity, roughness, metalness, glow, double-sided — on top
+// of whatever the layer shows (its own material or a look). Set on a layer, they reach every mesh below it; a
+// deeper layer's own values win, key by key.
+export const ADJ_KEYS = ['color', 'tex', 'opacity', 'rough', 'metal', 'glow', 'double'];
+
+/** The adjustments that apply to o (merged from the top layer down), or null. */
+export function effectiveAdj(o) {
+  const chain = [];
+  for (let p = o; p; p = p.parent) if (p.userData.matAdj) chain.unshift(p.userData.matAdj);
+  return chain.length ? Object.assign({}, ...chain) : null;
+}
+
+const ADJUSTABLE = (m) => m && (m.isMeshStandardMaterial || m.isMeshPhongMaterial || m.isMeshLambertMaterial || m.isMeshBasicMaterial || m.isMeshToonMaterial || m.isMeshMatcapMaterial);
+const adjCache = new WeakMap(); // source material → Map(adjustments → adjusted copy)
+
+/** A MeshStandardMaterial that looks like m (for roughness and metalness on Phong / Lambert / Basic). */
+function standardOf(m) {
+  const c = new THREE.MeshStandardMaterial({
+    name: m.name, color: m.color ? m.color.clone() : 0xffffff, map: m.map || null, normalMap: m.normalMap || null,
+    alphaMap: m.alphaMap || null, aoMap: m.aoMap || null, emissiveMap: m.emissiveMap || null,
+    emissive: m.emissive ? m.emissive.clone() : 0x000000, transparent: m.transparent, opacity: m.opacity ?? 1,
+    alphaTest: m.alphaTest || 0, side: m.side, vertexColors: !!m.vertexColors, flatShading: !!m.flatShading,
+    roughness: m.shininess != null ? Math.sqrt(2 / (m.shininess + 2)) : 0.8, metalness: 0,
+  });
+  if (m.normalScale && c.normalScale) c.normalScale.copy(m.normalScale);
+  return c;
+}
+
+/** m with the adjustments (one shared copy per material and set of values; the textures follow m's). */
+export function adjusted(m, adj) {
+  if (!ADJUSTABLE(m) || !adj || !ADJ_KEYS.some((k) => adj[k] != null)) return m;
+  const key = JSON.stringify(ADJ_KEYS.map((k) => adj[k] ?? null));
+  let per = adjCache.get(m);
+  if (!per) adjCache.set(m, (per = new Map()));
+  let c = per.get(key);
+  if (!c) {
+    c = (adj.rough != null || adj.metal != null) && !m.isMeshStandardMaterial ? standardOf(m) : m.clone();
+    if (adj.color && c.color) c.color.set(adj.color);
+    if (adj.opacity != null && adj.opacity < 1) { c.transparent = true; c.opacity = (m.opacity ?? 1) * adj.opacity; c.depthWrite = false; }
+    if (adj.rough != null && 'roughness' in c) c.roughness = adj.rough;
+    if (adj.metal != null && 'metalness' in c) c.metalness = adj.metal;
+    if (adj.glow && c.emissive) { c.emissive.set(adj.color || (c.color ? `#${c.color.getHexString()}` : '#ffffff')); c.emissiveIntensity = adj.glow; }
+    if (adj.double) c.side = THREE.DoubleSide;
+    per.set(key, c);
+  }
+  // the texture: off, or the source's current one (painting and healing may swap it)
+  const map = adj.tex === false ? null : m.map ?? null;
+  if (c.map !== map) { c.map = map; c.needsUpdate = true; }
+  if (adj.glow && c.emissive) { const em = adj.tex === false ? null : m.map ?? null; if (c.emissiveMap !== em) { c.emissiveMap = em; c.needsUpdate = true; } }
+  return c;
 }
 
 /** Look id shown for a layer: its own, else the inherited one, else original. */
@@ -208,13 +265,18 @@ function fromPath(entry, path) {
 }
 export function serializeLooks(entry) {
   const out = [];
-  entry.wrapper.traverse((o) => { if (o.userData.look && !o.userData.lookPart) out.push({ path: pathOf(entry, o), ...o.userData.look }); });
+  entry.wrapper.traverse((o) => {
+    if (o.userData.lookPart || !(o.userData.look || o.userData.matAdj)) return;
+    out.push({ path: pathOf(entry, o), ...(o.userData.look || {}), ...(o.userData.matAdj ? { adj: { ...o.userData.matAdj } } : {}) });
+  });
   return out;
 }
 export function restoreLooks(entry, list = []) {
   for (const l of list) {
     const o = fromPath(entry, l.path);
-    if (o && BY_ID.has(l.mode) && !BY_ID.get(l.mode).soon) o.userData.look = l.mode === 'copy' ? { mode: 'copy', src: l.src, file: l.file } : { mode: l.mode, color: l.color };
+    if (!o) continue;
+    if (BY_ID.has(l.mode) && !BY_ID.get(l.mode).soon) o.userData.look = l.mode === 'copy' ? { mode: 'copy', src: l.src, file: l.file } : { mode: l.mode, color: l.color };
+    if (l.adj && typeof l.adj === 'object') o.userData.matAdj = Object.fromEntries(ADJ_KEYS.filter((k) => l.adj[k] != null).map((k) => [k, l.adj[k]]));
   }
   applyLooks(entry);
 }
