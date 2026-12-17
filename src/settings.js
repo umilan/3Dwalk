@@ -73,6 +73,7 @@ export const DEFAULTS = {
   pointSize: 1.0,        // multiplier on the auto-estimated point size
   maxPoints: isTouch ? 3_000_000 : 10_000_000,
   replaceOnLoad: true,
+  loadMode: 'ask',       // opening files while a model is open: 'ask', 'add' (to the scene) or 'replace'
   playAnimations: true,
   restoreLast: true,
   leftPanel: true,

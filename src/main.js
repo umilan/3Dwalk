@@ -437,7 +437,7 @@ class App {
     $('#file-input').addEventListener('change', (e) => {
       const files = filesFromInput(e.target.files);
       e.target.value = '';
-      if (files.length) this.loadFiles(files);
+      if (files.length) this.openFiles(files);
     });
     $('#welcome-open').onclick = () => $('#file-input').click();
     $('#welcome-demo').onclick = () => this.loadDemo();
@@ -458,10 +458,13 @@ class App {
     window.addEventListener('drop', async (e) => {
       e.preventDefault(); depth = 0; overlay.hidden = true;
       const files = await filesFromDataTransfer(e.dataTransfer);
-      if (files.length) this.loadFiles(files);
+      if (files.length) this.openFiles(files);
       else {
         const url = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain');
-        if (url && /^https?:/i.test(url)) this.loadUrls([url.trim()]);
+        if (url && /^https?:/i.test(url)) {
+          const mode = await this.askOpen(1, basename(url.trim()));
+          if (mode) this.loadUrls([url.trim()], { replace: mode === 'replace', keep: mode === 'add' });
+        }
       }
     });
   }
@@ -1050,7 +1053,7 @@ class App {
     rows.push('<p class="muted">Joystick: above 1× a smaller push reaches full speed; below 1× the top speed is lower.</p>');
     rows.push(check('gyro', 'Gyroscope look'));
     rows.push('<div class="section-title">Loading</div>');
-    rows.push(check('replaceOnLoad', 'New files replace current model'));
+    rows.push(select('loadMode', 'Opening files with a model open', [['ask', 'Ask'], ['add', 'Add to scene'], ['replace', 'Replace']]));
     rows.push(check('restoreLast', 'Reopen last model & view on start'));
     rows.push(select('maxPoints', 'Max points per cloud', [[1e6, '1 M'], [3e6, '3 M'], [5e6, '5 M'], [1e7, '10 M'], [2e7, '20 M'], [5e7, '50 M']]));
     rows.push('<div class="btn-row"><button class="btn small" id="reset-settings">Reset settings</button></div>');
@@ -1145,7 +1148,7 @@ class App {
       <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the view stays where it is, the mesh shows a see-through normals material with a white wireframe (the texture comes back while painting and is what gets saved), the bar shows only Select, Paint and Simplify, its wireframe shows over it, the rest turns grey and see-through, Esc finishes. After each stroke, selection or dimension the tool goes back to Select (Settings → Tools); ⌘/Ctrl+drag orbits while a tool is on. Walking: hold Space 3 s to fly while you hold it. Select points (Shift+V, or M / L / P in mesh edit): Marquee, Lasso or Brush (selected points, their edges and faces light up yellow; no selection box while editing); Shift adds, Alt removes (the pointer shows + / −, also mid-drag), a click takes one point, ⌘A all; only points you can see — Through walls (X) takes hidden ones too; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Flatten removes bumps and blobs: lasso around one (Auto-mark keeps only what sticks out of the surface around it), then Flatten rebuilds it as that surface — Blend eases a few rings around it, Thin evens out the crowded points, Texture gives the patch its own texture: the ground beside it, cloned and healed so it blends into its border. If it opens holes, they are outlined in red and Fill holes closes them at the density around, with a texture to match. Then the tool is Select again: click away in the view to close the box. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Lidar scan → Heal (Selection panel, a mesh or a group): welds a shattered scan (every triangle with its own corners, a scattered texture atlas) into one continuous mesh and bakes its texture into a few large pieces — then painting and editing work across the old seams; Texture Auto keeps the scan's detail (or 2048–8192), Cancel stops it, ⌘Z undoes. Lidar scan → Align (two or more scans selected): the first selected stays (Reference), the others move onto it — refined where they already roughly lie, else found by trying every turn about the vertical; Keep level allows no tilt; the panel shows how much lies on the reference and how far apart, Distances colours them green (on it) to red (doubled); a scan without a confident match stays put, but its placements are listed to choose from; Reference picks the scan that stays; Start from: Auto / Where it is / Search all turns; Match within: how far apart surfaces still count as one; Point pairs → Pick…: click a spot on one scan, then the same spot on the other (reaches through to it behind), Backspace removes the last, Esc ends — 1 pair shifts, 2 turn, 3+ tilt; Fit surfaces too refines with the surfaces; Recalculate fits again; ⌘Z undoes. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
-      <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
+      <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). Several models at once (files, ZIPs or folders) each become a model of their own. With a model already open a box asks: Add to scene (Enter) keeps it and adds the new ones beside it, Replace closes it, Cancel (Esc) opens nothing; tick Don't ask again, or set it in Settings → Loading (Ask / Add to scene / Replace). You can also open <code>?model=URL</code>.</p>
       <p class="small" style="color:var(--text-dim)">Formats: ${MODEL_EXTS.join(', ')}, zip.</p>
       <div class="section-title">Size</div>
       <p>The unit is taken from the file when it says (glTF, FBX, USD, DAE, 3MF, LAS). Otherwise it is guessed from ceiling heights, named objects (door, chair…) and overall size. Fix it in the <b>Info</b> tab, or measure something with the measure tool and type its real length.</p>
@@ -1668,6 +1671,54 @@ class App {
   }
 
   // ------------------------------------------------------------------ Loading
+  /**
+   * Open files the user dropped or chose: each dropped file, zip or folder becomes a model of its own (loose
+   * textures, .bin and .mtl files go with every loose model). With a model open: Add to scene or Replace (asked,
+   * or as set in Settings → Loading).
+   */
+  async openFiles(files) {
+    if (this.busy) return;
+    const groups = groupFiles(files);
+    const mode = await this.askOpen(groups.length, groups.length === 1 ? groups[0].name : '');
+    if (!mode) return;
+    for (let i = 0; i < groups.length; i++) {
+      this._loadCancelled = false;
+      await this.loadFiles(groups[i].files, { replace: mode === 'replace' && i === 0, keep: mode === 'add' || i > 0 });
+      if (this._loadCancelled) break;
+    }
+    if (groups.length > 1) this.toast(`${groups.length} files opened as ${groups.length} models`, '', 2500);
+  }
+
+  /** 'add', 'replace' or null (cancelled): asks only when a model is open and Settings say Ask. */
+  askOpen(count, name) {
+    if (!this.models.entries.length) return Promise.resolve('replace');
+    const m = settings.loadMode;
+    if (m === 'add' || m === 'replace') return Promise.resolve(m);
+    const box = $('#open-ask');
+    $('#open-ask-title').textContent = count > 1 ? `Open ${count} files` : `Open ${name || 'file'}`;
+    const open = this.models.entries.length;
+    $('#open-ask-text').textContent = `${open === 1 ? 'A model is' : `${open} models are`} already open. Add ${count > 1 ? 'the files' : 'it'} to the scene next to ${open === 1 ? 'it' : 'them'}, or replace ${open === 1 ? 'it' : 'them'}?`;
+    $('#open-ask-remember').checked = false;
+    this.input.exitLock(); // a walk view holds the mouse: free it for the dialog
+    box.hidden = false;
+    return new Promise((resolve) => {
+      const done = (v) => {
+        box.hidden = true;
+        window.removeEventListener('keydown', key, true);
+        if (v && $('#open-ask-remember').checked) setSetting('loadMode', v);
+        resolve(v);
+      };
+      const key = (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); }
+        else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); done('add'); }
+      };
+      window.addEventListener('keydown', key, true);
+      for (const b of box.querySelectorAll('[data-open]')) b.onclick = () => done(b.dataset.open === 'cancel' ? null : b.dataset.open);
+      box.onclick = (e) => { if (e.target === box) done(null); };
+      box.querySelector('[data-open="add"]').focus();
+    });
+  }
+
   async loadFiles(files, opts = {}) {
     if (this.busy) return false;
     this.busy = true;
@@ -1680,7 +1731,7 @@ class App {
       const source = opts.source || { kind: 'files', id: newSourceId(), files, name };
       return await this.addResults(results, name, { ...opts, source, job });
     } catch (err) {
-      if (err?.name === 'AbortError' || job.cancel) return false;
+      if (err?.name === 'AbortError' || job.cancel) { this._loadCancelled = true; return false; }
       console.error(err);
       this.toast(err.message || String(err), 'error', 6000);
       return false;
@@ -1727,7 +1778,7 @@ class App {
     // replacing: the old models step aside (hidden, out of the list) until the new one is ready,
     // so cancelling while it is prepared brings them back
     let old = [];
-    if (settings.replaceOnLoad && !opts.keep && this.models.entries.length) {
+    if ((opts.replace ?? settings.replaceOnLoad) && !opts.keep && this.models.entries.length) {
       this.tree.select(null);
       old = this.models.entries.map((e) => ({ e, vis: e.wrapper.visible }));
       for (const { e } of old) e.wrapper.visible = false;
@@ -2971,3 +3022,29 @@ function isVisible(o) { for (let p = o; p; p = p.parent) if (!p.visible) return 
 console.info(`3Dwalk v${VERSION}`);
 document.getElementById('version-tag').textContent = `v${VERSION}`;
 window.app = new App();
+
+/**
+ * Split dropped files into models: each zip and each top folder on its own; loose model files each on their
+ * own too, with the loose files that aren't models (textures, .bin, .mtl…) going along with every one of them.
+ */
+function groupFiles(files) {
+  const zips = [], folders = new Map(), loose = [];
+  for (const f of files) {
+    const parts = f.path.split('/');
+    if (parts.length > 1) { const k = parts[0]; if (!folders.has(k)) folders.set(k, []); folders.get(k).push(f); }
+    else if (/\.zip$/i.test(f.path)) zips.push(f);
+    else loose.push(f);
+  }
+  const groups = [];
+  const isModel = (f) => MODEL_EXTS.includes(f.path.split('.').pop().toLowerCase());
+  let models = loose.filter(isModel);
+  // a readme or table beside a real model isn't a point cloud of its own
+  if (models.some((f) => !/\.(txt|csv)$/i.test(f.path))) models = models.filter((f) => !/\.(txt|csv)$/i.test(f.path));
+  const rest = loose.filter((f) => !models.includes(f));
+  if (models.length > 1) for (const m of models) groups.push({ name: m.path, files: [m, ...rest] });
+  else if (loose.length) groups.push({ name: models[0]?.path || loose[0].path, files: loose });
+  for (const z of zips) groups.push({ name: z.path, files: [z] });
+  for (const [k, fs] of folders) groups.push({ name: k, files: fs });
+  return groups.length ? groups : [{ name: files[0]?.path, files }];
+}
+function basename(u) { try { return decodeURIComponent(new URL(u).pathname.split('/').pop()) || u; } catch { return u; } }

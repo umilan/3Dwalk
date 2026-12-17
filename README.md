@@ -8,7 +8,7 @@ Walk through 3D models and point clouds in the browser — desktop and phone. Dr
 
 - **Formats:** glTF/GLB (Draco, Meshopt, KTX2), USDZ/USDA/USDC, OBJ+MTL, FBX, Collada (DAE), 3MF, STL, 3DS, VRML, AMF, VTK, KMZ
 - **Point clouds:** PLY, PCD, XYZ/TXT/CSV/PTS, LAS, LAZ. Large clouds are thinned (limit in Settings). Gaussian-splat PLY files are shown as coloured points.
-- **Loading:** drag & drop files, several files at once, whole folders or ZIP archives (e.g. OBJ + MTL + textures). Also the open button, or `?model=URL`.
+- **Loading:** drag & drop files, several files at once, whole folders or ZIP archives (e.g. OBJ + MTL + textures). Also the open button, or `?model=URL`. Several models at once (model files, ZIPs, folders) each load as a model of their own (an OBJ takes its .mtl and textures along). With a model already open a dialog asks: **Add to scene** (Enter) keeps it and puts the new ones beside it, **Replace** closes it, **Cancel** (Esc) opens nothing. Tick *Don't ask again*, or choose in **Settings → Loading → Opening files with a model open**: Ask / Add to scene / Replace.
 - **Walking:** capsule collision against the real geometry (BVH), gravity, jumping, stairs and ramps. For point clouds the ground is estimated from the points. Optional virtual ground plane under the model.
 - **Fly mode and no-clip, orbit overview, respawn.**
 - **Drop-in figure:** drag the little figure from the top-right controls onto the model (like Street View in Google Maps) to start walking there.

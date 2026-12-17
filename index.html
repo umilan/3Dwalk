@@ -70,6 +70,19 @@
       </div>
     </div>
 
+    <div id="open-ask" class="modal" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="open-ask-title">
+        <div class="modal-title" id="open-ask-title">Open files</div>
+        <p class="modal-text" id="open-ask-text"></p>
+        <label class="modal-check"><input type="checkbox" id="open-ask-remember"> Don't ask again <span class="muted">(Settings → Loading)</span></label>
+        <div class="modal-actions">
+          <button class="btn" data-open="cancel">Cancel</button>
+          <button class="btn" data-open="replace">Replace</button>
+          <button class="btn primary" data-open="add">Add to scene</button>
+        </div>
+      </div>
+    </div>
+
     <div id="measure-box" class="tool-box" hidden></div>
     <div id="paint-box" class="tool-box" hidden></div>
     <div id="simplify-box" class="tool-box" hidden></div>

@@ -1032,3 +1032,14 @@ select.align-sel { flex: 1; min-width: 0; max-width: 160px; height: 24px; paddin
 .align-pair-del { flex: none; width: 24px; height: 24px; border: 0; border-radius: 4px; background: none; color: var(--text-dim); font-size: 16px; line-height: 1; cursor: pointer; }
 .align-pair-del:hover { background: var(--surface-hover); color: var(--text); }
 .align-pair-del:active { background: var(--surface-active); }
+
+/* ---------- Modal question (e.g. Add / Replace when opening files) ---------- */
+.modal { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.32); }
+.modal[hidden] { display: none; }
+.modal-card { width: min(400px, calc(100% - 32px)); padding: 24px; display: flex; flex-direction: column; gap: 16px;
+  background: var(--surface-solid); border: var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+.modal-title { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-text { margin: 0; color: var(--text-dim); line-height: 1.5; }
+.modal-check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.modal-actions .btn { min-height: 32px; padding: 0 16px; }
