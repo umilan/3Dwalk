@@ -142,6 +142,7 @@ export class Gizmo {
   /** The objects the selection moves: a whole model moves its content (the app keeps its own units and axes above). */
   targets() {
     const out = [];
+    if (this.app.meshEdit) return out; // editing a mesh: the gizmo takes its selected points (pointsCtx)
     for (const o of this.app.tree?.selection || []) {
       if (o.userData.measure) continue;
       const t = o.userData.entry ? o.userData.entry.inner : o;
@@ -153,14 +154,25 @@ export class Gizmo {
   /** Where it can be used: the 3D view with Select, not while editing a mesh. */
   get usable() {
     const a = this.app;
-    return a.mode.orbit && (!a.tool || a.tool === 'pick') && !a.meshEdit && !a.matPick && !a.pegman?.armed;
+    if (!a.mode.orbit || a.matPick || a.pegman?.armed) return false;
+    return a.meshEdit ? !a.tool || a.tool === 'vsel' : !a.tool || a.tool === 'pick';
+  }
+
+  /** Mesh edit: the selected points of the edited mesh ({ mesh, v, d }) or null. */
+  pointsCtx() {
+    const a = this.app, v = a.vsel;
+    if (!a.meshEdit || v.mesh !== a.meshEdit || !v.sel || !v.count) return null;
+    const d = v.data();
+    return d && v.sel ? { mesh: a.meshEdit, v, d } : null;
   }
 
   /** Follow the selection, the mode and the settings (cheap: call it after any of them changes). */
   sync() {
     if (this.drag) return;
-    this.objs = settings.gizmo !== false && this.usable ? this.targets() : [];
-    this.root.visible = this.objs.length > 0;
+    const on = settings.gizmo !== false && this.usable;
+    this.objs = on ? this.targets() : [];
+    this.pts = on ? this.pointsCtx() : null;
+    this.root.visible = this.objs.length > 0 || !!this.pts;
     if (!this.root.visible) { this.setHover(null); return; }
     this.place();
   }
@@ -168,9 +180,14 @@ export class Gizmo {
   /** The pivot: the centre of the selection's box, turned like the (first) layer in Local. */
   place() {
     const p = this.proxy;
-    if (!this.objs.length) return;
-    this.frameQuat(this.objs, p.quaternion);
-    pivotOf(this.objs, p.quaternion, p.position);
+    if (this.pts) {
+      if (this.space === 'local') this.pts.mesh.getWorldQuaternion(p.quaternion); else p.quaternion.identity();
+      pointsPivot(this.pts, p.quaternion, p.position);
+    } else {
+      if (!this.objs.length) return;
+      this.frameQuat(this.objs, p.quaternion);
+      pivotOf(this.objs, p.quaternion, p.position);
+    }
     p.updateMatrixWorld(true);
   }
 
@@ -280,7 +297,7 @@ export class Gizmo {
     try { this.el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     const P0 = this.proxy.position.clone(), q0 = this.proxy.quaternion.clone();
     const d = this.drag = { h, id: e.pointerId, P0, q0, x0: e.clientX, y0: e.clientY, moved: false,
-      start: this.objs.map((o) => ({ o, w: o.matrixWorld.clone(), before: snap(o) })) };
+      start: this.objs.map((o) => ({ o, w: o.matrixWorld.clone(), before: snap(o) })), pts: this.pts ? this.startPoints() : null };
     const tc = this.toCam();
     if (h.kind === 'move') {
       d.A = this.axis(h.axis);
@@ -349,6 +366,7 @@ export class Gizmo {
     }
     if (!D) return;
     d.moved = true;
+    if (d.pts) { this.movePoints(d.pts, D); this.syncInputs(); return; }
     for (const st of d.start) setWorld(st.o, _m2.multiplyMatrices(D, st.w));
     this.app.onTransformed(false);
   }
@@ -361,10 +379,63 @@ export class Gizmo {
     document.body.classList.remove('gizmo-drag');
     this.app.orbit.enabled = this.app.mode.orbit;
     try { this.el.releasePointerCapture(d.id); } catch { /* ignore */ }
+    const what = { move: 'Move', plane: 'Move', free: 'Move', rotate: 'Rotate', scale: 'Scale', scale2: 'Scale' }[d.h.kind];
+    if (d.pts) { this.finishPoints(d.pts, `${what} points`, cancel || !d.moved); this.sync(); return; }
     if (cancel) { for (const st of d.start) put(st.o, st.before); this.app.onTransformed(true); this.sync(); return; }
     for (const st of d.start) st.after = snap(st.o);
-    this.commit(d.start, { move: 'Move', plane: 'Move', free: 'Move', rotate: 'Rotate', scale: 'Scale', scale2: 'Scale' }[d.h.kind]);
+    this.commit(d.start, what);
     this.sync();
+  }
+
+  // ------------------------------------------------------------------ mesh edit: moving the selected points
+
+  /** Before a drag or a field edit: the selected points as they are (and a snapshot for undo). */
+  startPoints() {
+    const { mesh, v, d } = this.pts;
+    const geom = d.geom, groups = [];
+    for (let g = 0; g < d.ng; g++) if (v.sel[g]) groups.push(g);
+    const gp0 = new Float32Array(groups.length * 3);
+    groups.forEach((g, k) => { gp0[3 * k] = d.gp[3 * g]; gp0[3 * k + 1] = d.gp[3 * g + 1]; gp0[3 * k + 2] = d.gp[3 * g + 2]; });
+    const selVerts = v.selectedVerts(d);
+    // the selected vertices and the ones sharing a triangle with them (their normals change too)
+    const near = new Set(selVerts), I = geom.index.array, nI = geom.index.count;
+    for (let i = 0; i + 2 < nI; i += 3) {
+      const a = I[i], b = I[i + 1], c = I[i + 2];
+      if (v.sel[d.gid[a]] || v.sel[d.gid[b]] || v.sel[d.gid[c]]) { near.add(a); near.add(b); near.add(c); }
+    }
+    mesh.updateWorldMatrix(true, false);
+    return { mesh, v, d, geom, groups, gp0, selVerts, near, snap: v.snapshot(geom, [...near]),
+      M: mesh.matrixWorld.clone(), Minv: mesh.matrixWorld.clone().invert() };
+  }
+
+  /** Put the points at D × where they started (D in world space), live: positions, overlays, the cache. */
+  movePoints(ps, D) {
+    const { d, geom, groups, gp0, v } = ps, pos = geom.attributes.position, P = d.P;
+    const L = new THREE.Matrix4().multiplyMatrices(ps.Minv, D).multiply(ps.M), q = new THREE.Vector3();
+    groups.forEach((g, k) => {
+      q.set(gp0[3 * k], gp0[3 * k + 1], gp0[3 * k + 2]).applyMatrix4(L);
+      d.gp[3 * g] = q.x; d.gp[3 * g + 1] = q.y; d.gp[3 * g + 2] = q.z;
+      for (let j = d.gOff[g]; j < d.gOff[g + 1]; j++) {
+        const vi = d.gItems[j];
+        pos.setXYZ(vi, q.x, q.y, q.z);
+        P[3 * vi] = q.x; P[3 * vi + 1] = q.y; P[3 * vi + 2] = q.z;
+      }
+    });
+    pos.needsUpdate = true;
+    // the points are still the same points (welded the same way): keep the cache valid for the new version
+    d.sig = `${geom.userData.editVer || 0}:${pos.version}:${geom.index.count}:${pos.count}`;
+    v.showPoints();
+  }
+
+  /** After the drag: normals, bounds, collider and one undo step (or back where they were when cancelled). */
+  finishPoints(ps, label, cancel) {
+    const { v, geom } = ps;
+    if (cancel) { this.movePoints(ps, new THREE.Matrix4()); this.syncInputs(); return; }
+    v.smoothNormals(geom, ps.near);
+    v.changed(geom);
+    v.pushUndo(geom, ps.snap, ps.selVerts, label);
+    v.selectVerts(ps.selVerts); // the cache is rebuilt for the edited mesh: select the same points again
+    this.syncInputs();
   }
 
   /** One undo step for the states (each {o, before, after}); nothing if nothing changed. */
@@ -386,6 +457,12 @@ export class Gizmo {
 
   /** The values the fields show: {pos, rot (degrees), scale} or null. Multi: the centre only. */
   values() {
+    const pts = this.app.meshEdit ? this.pointsCtx() : null;
+    if (pts) {
+      const q = this.space === 'local' ? pts.mesh.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
+      const centre = pointsPivot(pts, q);
+      return { multi: true, points: pts.v.count, centre, pos: centre.clone(), rot: new THREE.Vector3(), scale: new THREE.Vector3(1, 1, 1) };
+    }
     const t = this.targets();
     if (!t.length) return null;
     const o = t[0];
@@ -409,9 +486,9 @@ export class Gizmo {
       const ch = tg.some((o) => !o[{ pos: 'position', rot: 'quaternion', scale: 'scale' }[kind]].equals(origOf(o)[KEY[kind]]));
       return `<button type="button" class="icon-btn xf-reset" data-reset="${kind}" ${ch ? '' : 'disabled'} title="${ch ? `Reset ${NAME[kind]}: back to the file's` : `The ${NAME[kind]} is as in the file`}">${RESET_ICON}</button>`;
     };
-    const row = (kind, label, val, unit, title, extra = reset(kind)) => // unit: in the label's tooltip
+    const row = (kind, label, val, unit, title, extra = v.points ? '' : reset(kind)) => // unit: in the label's tooltip
       `<div class="xf-row"><span class="xf-label" title="${title}">${label} <span class="xf-unit">${unit}</span></span><div class="xf-fields">${['x', 'y', 'z'].map((a) => field(kind, a, val, unit, title)).join('')}</div>${extra}</div>`;
-    const posTitle = v.multi || !local ? 'The pivot (see Pivot) in the scene (metres)' : 'Origin of the layer in its parent (metres)';
+    const posTitle = v.points ? 'The pivot of the selected points (see Pivot), in the scene (metres)' : v.multi || !local ? 'The pivot (see Pivot) in the scene (metres)' : 'Origin of the layer in its parent (metres)';
     const pv = settings.gizmoPivot || 'center';
     const opt = (id, label) => `<option value="${id}"${pv === id ? ' selected' : ''}>${label}</option>`;
     const pivotRow = `<div class="xf-row"><span class="xf-label" title="Where the gizmo sits; turning and scaling happen around it. Box points follow the axes (Global / Local). Shift+W: the next one">Pivot</span>
@@ -431,7 +508,7 @@ export class Gizmo {
       </div>
       ${pivotRow}
       ${row('pos', 'Position', v.pos, 'm', posTitle)}
-      ${v.multi ? '<div class="xf-hint">Rotate and scale several layers with the gizmo</div>' : `
+      ${v.points ? `<div class="xf-hint">${v.points.toLocaleString()} point${v.points > 1 ? 's' : ''}: rotate and scale them with the gizmo</div>` : v.multi ? '<div class="xf-hint">Rotate and scale several layers with the gizmo</div>' : `
       ${row('rot', 'Rotation', v.rot, '°', local ? 'Rotation in its parent (degrees, XYZ order)' : 'Rotation in the scene (degrees, XYZ order)')}
       ${row('scale', 'Scale', v.scale, '×', 'Scale factor of the layer (1 = as in the file)')}`}`;
   }
@@ -492,9 +569,14 @@ export class Gizmo {
     }
   }
 
-  begin() { this.edit = this.targets().map((o) => ({ o, before: snap(o) })); }
+  begin() {
+    this.editPts = this.app.meshEdit && (this.pts = this.pointsCtx()) ? this.startPoints() : null;
+    if (this.editPts) this.editPivot0 = this.values().pos.clone();
+    this.edit = this.targets().map((o) => ({ o, before: snap(o) }));
+  }
 
   end() {
+    if (this.editPts) { const ps = this.editPts; this.editPts = null; this.finishPoints(ps, 'Move points', false); this.sync(); return; }
     const st = this.edit || [];
     this.edit = null;
     for (const s of st) s.after = snap(s.o);
@@ -504,6 +586,14 @@ export class Gizmo {
 
   /** A field changed: kind pos / rot / scale, axis x / y / z. Turns and sizes keep the selection's centre in place. */
   setField(kind, axis, val) {
+    if (this.editPts) { // mesh edit: the points move so that their pivot gets the value (one axis per edit)
+      if (kind !== 'pos') return;
+      const p0 = this.editPivot0, dd = new THREE.Vector3();
+      dd[axis] = val - p0[axis];
+      this.movePoints(this.editPts, new THREE.Matrix4().makeTranslation(dd.x, dd.y, dd.z));
+      this.place();
+      return;
+    }
     const t = this.targets();
     const v = this.values();
     if (!t.length || !v) return;
@@ -609,6 +699,28 @@ function pivotOf(objs, q, out = new THREE.Vector3()) {
     });
   }
   if (box.isEmpty()) return objs[0].getWorldPosition(out);
+  box.getCenter(out);
+  if (mode === 'bottom') out.y = box.min.y;
+  else if (mode === 'top') out.y = box.max.y;
+  else if (mode === 'left') out.x = box.min.x;
+  else if (mode === 'right') out.x = box.max.x;
+  else if (mode === 'front') out.z = box.max.z;
+  else if (mode === 'back') out.z = box.min.z;
+  return out.applyQuaternion(q);
+}
+
+/** The pivot of the selected points (mesh edit), like pivotOf: a point of their box along q, or an origin. */
+function pointsPivot({ mesh, v, d }, q, out = new THREE.Vector3()) {
+  const mode = settings.gizmoPivot || 'center';
+  if (mode === 'world') return out.set(0, 0, 0);
+  mesh.updateWorldMatrix(true, false);
+  if (mode === 'origin') return mesh.getWorldPosition(out);
+  const inv = q.clone().invert(), box = new THREE.Box3(), c = new THREE.Vector3(), M = mesh.matrixWorld;
+  for (let g = 0; g < d.ng; g++) {
+    if (!v.sel[g]) continue;
+    box.expandByPoint(c.set(d.gp[3 * g], d.gp[3 * g + 1], d.gp[3 * g + 2]).applyMatrix4(M).applyQuaternion(inv));
+  }
+  if (box.isEmpty()) return mesh.getWorldPosition(out);
   box.getCenter(out);
   if (mode === 'bottom') out.y = box.min.y;
   else if (mode === 'top') out.y = box.max.y;

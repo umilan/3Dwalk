@@ -417,6 +417,13 @@ export class VertexSelect {
     let n = 0;
     if (this.sel) for (let i = 0; i < this.sel.length; i++) n += this.sel[i];
     this.count = n;
+    // the gizmo follows the points; the Transform section appears / goes with them
+    const gz = this.app.gizmo;
+    if (gz) {
+      gz.sync();
+      const has = !!document.querySelector('#design-selection .xf-row [data-k="pos"]');
+      if (has !== n > 0) this.app.renderSelection(); else if (n) gz.syncInputs();
+    }
     const wasShown = !this.box.hidden;
     if (this.shown !== wasShown) { this.syncBox(); return; }
     this.showPoints();
