@@ -1119,6 +1119,7 @@ class App {
         <tr><td>${k('Delete')}</td><td>Delete the selection (layers or measurements)</td></tr>
         <tr><td>${k('⌘Z')} · ${k('⌘')}+${k('Shift')}+${k('Z')}</td><td>Undo · redo (deleted layers, paint and simplify strokes, point edits, flatten; Ctrl+Y redoes too)</td></tr>
         <tr><td>${k('M')} · ${k('L')} · ${k('P')}</td><td>Mesh edit: select points with marquee · lasso · brush</td></tr>
+        <tr><td>${k('X')}</td><td>Mesh edit: select visible points only · through walls</td></tr>
         <tr><td>${k('⌘S')}</td><td>Save as… — the edited model, in the format it came in (visible layers, replaced textures, plain looks)</td></tr>
         <tr><td>${k('§')} · ${k('Shift')}+${k('§')}</td><td>Next · previous view: front, top, left, right, back, then back to your own angled view. Front, top and side views are orthographic (no perspective; zoom and pan keep it, rotating turns perspective back on). Let go within 1° of one and it snaps to it (Settings → Display)</td></tr>
         <tr><td>${k('⌘')}+${k('F')}</td><td>Search layers (Esc closes the search)</td></tr>
@@ -1130,7 +1131,7 @@ class App {
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
       <div class="section-title">Phone & tablet</div>
-      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the view stays where it is, the mesh shows a normals material (the texture comes back while painting and is what gets saved), the bar shows only Select, Paint and Simplify, its wireframe shows over it, the rest turns grey and see-through, Esc finishes. After each stroke, selection or dimension the tool goes back to Select (Settings → Tools); ⌘/Ctrl+drag orbits while a tool is on. Walking: hold Space 3 s to fly while you hold it. Select points (Shift+V, or M / L / P in mesh edit): Marquee, Lasso or Brush (selected points, their edges and faces light up yellow; no selection box while editing); Shift adds, Alt removes (the pointer shows + / −, also mid-drag), a click takes one point, ⌘A all; only points you can see unless Through is on; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Flatten removes bumps and blobs: lasso around one (Auto-mark keeps only what sticks out of the surface around it), then Flatten rebuilds it as that surface — Blend eases a few rings around it, Thin evens out the crowded points, Texture gives the patch its own texture: the ground beside it, cloned and healed so it blends into its border. If it opens holes, they are outlined in red and Fill holes closes them at the density around, with a texture to match. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
+      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the view stays where it is, the mesh shows a normals material (the texture comes back while painting and is what gets saved), the bar shows only Select, Paint and Simplify, its wireframe shows over it, the rest turns grey and see-through, Esc finishes. After each stroke, selection or dimension the tool goes back to Select (Settings → Tools); ⌘/Ctrl+drag orbits while a tool is on. Walking: hold Space 3 s to fly while you hold it. Select points (Shift+V, or M / L / P in mesh edit): Marquee, Lasso or Brush (selected points, their edges and faces light up yellow; no selection box while editing); Shift adds, Alt removes (the pointer shows + / −, also mid-drag), a click takes one point, ⌘A all; only points you can see — Through walls (X) takes hidden ones too and makes the mesh see-through; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Flatten removes bumps and blobs: lasso around one (Auto-mark keeps only what sticks out of the surface around it), then Flatten rebuilds it as that surface — Blend eases a few rings around it, Thin evens out the crowded points, Texture gives the patch its own texture: the ground beside it, cloned and healed so it blends into its border. If it opens holes, they are outlined in red and Fill holes closes them at the density around, with a texture to match. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). You can also open <code>?model=URL</code>.</p>
@@ -2370,6 +2371,7 @@ class App {
       const shown = Array.isArray(orig) ? orig.map(editNormalsOf) : editNormalsOf(orig);
       m.material = shown;
       this._editMat = { mesh: m, orig, shown };
+      this.syncEditXray();
     } else if (!on && cur) {
       if (cur.mesh.material === cur.shown) cur.mesh.material = cur.orig;
       for (const x of [cur.shown].flat()) x.dispose();
@@ -2388,9 +2390,21 @@ class App {
       for (const x of [cur.shown].flat()) x.dispose();
       cur.orig = mat;
       cur.shown = Array.isArray(mat) ? mat.map(editNormalsOf) : editNormalsOf(mat);
+      this.syncEditXray();
       if (shows) mesh.material = cur.shown;
       else if (mesh.material === base) mesh.material = mat;
     } else if (mesh.material === base) mesh.material = mat;
+  }
+
+  /** Selecting through walls: the edited mesh turns see-through (its normals view), so what lies behind shows. */
+  syncEditXray() {
+    const cur = this._editMat;
+    if (!cur) return;
+    const on = !!settings.vselThrough;
+    for (const m of [cur.shown].flat()) {
+      if (m.transparent === on) continue;
+      m.transparent = on; m.opacity = on ? 0.35 : 1; m.depthWrite = !on; m.needsUpdate = true;
+    }
   }
 
   /** After a tool has been used once (a stroke, a selection, a dimension): back to Select (Settings → Tools). */
@@ -2522,6 +2536,7 @@ class App {
         case 'tree': this.setLeft(!this.leftOpen); break;
         case 'props': if (this.meshEdit) this.vselMode('brush'); else this.setRight(!this.rightOpen); break; // mesh edit: P = brush select
         case 'lassoKey': if (this.meshEdit) this.vselMode('lasso'); break;
+        case 'xrayKey': if (this.meshEdit) this.vsel.setThrough(!settings.vselThrough); break; // X: select through walls
         case 'togglePanels': { const any = this.leftOpen || this.rightOpen; this.setLeft(!any); this.setRight(!any); break; }
         case 'help': this.toggleRightTab('help'); break;
         case 'settings': this.toggleRightTab('settings'); break;

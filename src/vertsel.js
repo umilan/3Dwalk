@@ -74,6 +74,14 @@ export class VertexSelect {
     }
   }
 
+  /** Select only what you can see, or through walls (the mesh then turns see-through). */
+  setThrough(on) {
+    setSetting('vselThrough', !!on);
+    this.app.syncEditXray();
+    this.app.toast(on ? 'Selecting through walls — hidden points too (X: only visible ones)' : 'Selecting visible points only (X: through walls)', '', 1600);
+    if (!this.box.hidden) this.render();
+  }
+
   setActive(on) {
     this.active = on;
     if (!on) this.setMods(false, false);
@@ -110,7 +118,10 @@ export class VertexSelect {
         <div class="segmented paint-mode" role="group" aria-label="Selection shape">
           ${seg('marquee', 'Marquee', 'Drag a rectangle (M)')}${seg('lasso', 'Lasso', 'Draw around the points (L)')}${seg('brush', 'Brush', 'Paint over the points (P)')}
         </div>
-        <label class="simp-merge vsel-through" title="Also pick points hidden behind the surface (else only the ones you can see)"><input type="checkbox" data-c="vselThrough"${s.vselThrough ? ' checked' : ''}> Through</label>
+        <div class="segmented paint-mode vsel-reach" role="group" aria-label="Which points">
+          <button class="${s.vselThrough ? '' : 'active'}" data-t="0" title="Only points you can see (X toggles)">Visible</button>
+          <button class="${s.vselThrough ? 'active' : ''}" data-t="1" title="Also points behind walls and the surface — the mesh turns see-through (X toggles)">Through walls</button>
+        </div>
         ${mode === 'brush' ? `<span class="paint-sliders vsel-size"><label title="Brush size on screen ([ and ])">Size <input type="range" data-k="vselSize" min="4" max="200" step="1" value="${s.vselSize}"><output>${s.vselSize}</output></label></span>` : ''}
       </div>
       <div class="paint-row">
@@ -142,6 +153,7 @@ export class VertexSelect {
         <button class="btn small" data-p="close" title="Back to looking around the mesh">Done</button>
       </div>`;
     for (const b of this.box.querySelectorAll('[data-m]')) b.onclick = () => this.app.vselMode(b.dataset.m);
+    for (const b of this.box.querySelectorAll('[data-t]')) b.onclick = () => this.setThrough(b.dataset.t === '1');
     for (const c of this.box.querySelectorAll('[data-c]')) c.onchange = (e) => setSetting(c.dataset.c, e.target.checked);
     const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
     on('all', () => this.selectAll());

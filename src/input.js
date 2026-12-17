@@ -96,7 +96,7 @@ export class Input extends EventTarget {
         }
         const map = { KeyF: 'toggleFly', KeyN: 'toggleNoclip', KeyO: 'toggleOrbit', KeyR: 'respawn', KeyT: 'tree',
           KeyM: 'measure', KeyH: 'help', KeyG: 'grid', Escape: 'escape', Backquote: 'settings',
-          KeyP: 'props', KeyL: 'lassoKey', Backslash: 'togglePanels', KeyV: 'selectTool', KeyI: 'pickMaterial', KeyB: 'paintTool', Backspace: 'backspace', Delete: 'deleteKey' };
+          KeyP: 'props', KeyL: 'lassoKey', KeyX: 'xrayKey', Backslash: 'togglePanels', KeyV: 'selectTool', KeyI: 'pickMaterial', KeyB: 'paintTool', Backspace: 'backspace', Delete: 'deleteKey' };
         if (code === 'KeyB' && e.shiftKey) this.emit('action', 'simplifyTool');
         else if (code === 'KeyV' && e.shiftKey) this.emit('action', 'vselTool');
         else if (map[code] && !(code === 'KeyL' && e.altKey)) this.emit('action', map[code]);
