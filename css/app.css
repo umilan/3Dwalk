@@ -970,3 +970,30 @@ body.walking:is(.sheets, .land) #paint-box :is(.paint-row.paint-sliders, .paint-
 #vsel-box .btn svg { width: 16px; height: 16px; }
 #vsel-box .btn:disabled { opacity: 0.4; cursor: default; }
 .vsel-weld-out { min-width: 64px !important; }
+
+/* Selection → Transform: Global / Local, the gizmo switch, and X / Y / Z fields (drag the letter to change) */
+:root { --ax-x: #ff5f6d; --ax-y: #5fd46a; --ax-z: #4da3ff; }
+.xf-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.xf-head .xf-space { flex: 1; margin: 0; }
+.xf-head .icon-btn { flex: none; width: 32px; height: 32px; border-radius: var(--radius); color: var(--text-dim); }
+.xf-head .icon-btn:hover { color: var(--text); }
+.xf-head .icon-btn.active { background: var(--accent-soft); color: var(--accent); }
+.xf-head .icon-btn svg, .xf-row .icon-btn svg { width: 16px; height: 16px; }
+.xf-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.xf-label { flex: 0 0 64px; white-space: nowrap; font-size: 12px; color: var(--text); }
+.xf-fields { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; min-width: 0; }
+.xf-field { display: flex; align-items: center; height: 24px; min-width: 0; background: var(--surface-hover); border: 1px solid transparent; border-radius: 4px; cursor: text; }
+.xf-field:hover { border-color: var(--border-color); }
+.xf-field:focus-within { border-color: var(--accent); background: transparent; }
+.xf-ax { flex: none; width: 16px; text-align: center; font-size: 11px; font-weight: 700; cursor: ew-resize; user-select: none; touch-action: none; }
+.xf-ax.ax-x { color: var(--ax-x); } .xf-ax.ax-y { color: var(--ax-y); } .xf-ax.ax-z { color: var(--ax-z); }
+.xf-field input[type="number"] { flex: 1; width: 100%; min-width: 0; height: 22px; padding: 0 2px; border: 0; background: transparent; font-size: 12px; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+.xf-field input[type="number"]::-webkit-inner-spin-button, .xf-field input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.xf-field input[type="number"]:hover { border: 0; }
+.xf-label .xf-unit { font-size: 11px; color: var(--text-dim); }
+.xf-row .xf-lock { flex: none; width: 24px; height: 24px; border-radius: 4px; color: var(--text-dim); cursor: pointer; }
+.xf-row .xf-lock:hover { color: var(--text); }
+.xf-row .xf-lock.active { color: var(--accent); }
+.xf-row:not(:has(.xf-lock)) .xf-fields { margin-right: 32px; } /* line the fields up with the Scale row */
+.xf-hint { margin: -4px 0 8px 72px; font-size: 12px; color: var(--text-dim); }
+body.xf-scrub, body.xf-scrub * { cursor: ew-resize !important; user-select: none; }

@@ -2,6 +2,7 @@
 // Model files go to IndexedDB (they can be large); the small state goes to localStorage.
 import { settings } from './settings.js';
 import { serializeLooks } from './looks.js';
+import { movedPaths } from './gizmo.js';
 
 const DB_NAME = '3dwalk';
 const STORE = 'kv';
@@ -166,7 +167,7 @@ export class Session {
     if (!this.app.models.entries.length) return; // keep the last models' adjustments for Reopen
     const entries = this.app.models.entries.map((e) => ({
       id: e.source?.id, mpu: e.mpu, userScale: e.userScale, upAxis: e.upAxis,
-      visible: e.wrapper.visible, hidden: hiddenPaths(e), deleted: e.deleted || [], measures: this.app.measure.serialize(e), looks: serializeLooks(e),
+      visible: e.wrapper.visible, hidden: hiddenPaths(e), deleted: e.deleted || [], moved: movedPaths(e), measures: this.app.measure.serialize(e), looks: serializeLooks(e),
     }));
     const prev = this.readState();
     try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...prev, entries })); } catch { /* full/private */ }
