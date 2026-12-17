@@ -195,7 +195,7 @@ export function applyLooks(entry) {
 // Material section → Adjust: colour, texture on / off, opacity, roughness, metalness, glow, double-sided — on top
 // of whatever the layer shows (its own material or a look). Set on a layer, they reach every mesh below it; a
 // deeper layer's own values win, key by key.
-export const ADJ_KEYS = ['color', 'tex', 'opacity', 'rough', 'metal', 'glow', 'double'];
+export const ADJ_KEYS = ['color', 'tex', 'opacity', 'rough', 'metal', 'glow', 'double', 'flat'];
 
 /** The adjustments that apply to o (merged from the top layer down), or null. */
 export function effectiveAdj(o) {
@@ -229,12 +229,15 @@ export function adjusted(m, adj) {
   let c = per.get(key);
   if (!c) {
     c = (adj.rough != null || adj.metal != null) && !m.isMeshStandardMaterial ? standardOf(m) : m.clone();
+    // a look's own shader tweak (x-ray, face orientation) is not copied by clone()
+    if (c !== m && m.onBeforeCompile && !(adj.rough != null || adj.metal != null)) { c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; }
     if (adj.color && c.color) c.color.set(adj.color);
     if (adj.opacity != null && adj.opacity < 1) { c.transparent = true; c.opacity = (m.opacity ?? 1) * adj.opacity; c.depthWrite = false; }
     if (adj.rough != null && 'roughness' in c) c.roughness = adj.rough;
     if (adj.metal != null && 'metalness' in c) c.metalness = adj.metal;
     if (adj.glow && c.emissive) { c.emissive.set(adj.color || (c.color ? `#${c.color.getHexString()}` : '#ffffff')); c.emissiveIntensity = adj.glow; }
     if (adj.double) c.side = THREE.DoubleSide;
+    if (adj.flat && 'flatShading' in c) c.flatShading = true;
     per.set(key, c);
   }
   // the texture: off, or the source's current one (painting and healing may swap it)
