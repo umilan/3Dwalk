@@ -288,14 +288,43 @@ export class TreePanel {
     return `<div class="${cls.join(' ')}" data-id="${o.id}" data-depth="${depth}" style="padding-left:calc(${depth} * var(--tree-indent, 8px))" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${this.filter ? this.measureCount(o) : kids.length}</span>` : ''}${eye}</div>`;
   }
 
+  /** Which layers are shown (and what is isolated), for a visibility undo step. */
+  visState() {
+    const m = new Map();
+    for (const e of this.app.models.entries) e.wrapper.traverse((o) => m.set(o, o.visible));
+    return { m, iso: this.isolated ? [...this.isolated] : null };
+  }
+
+  /** One ⌘Z for a show / hide / isolate: before is visState() taken before the change. */
+  recordVisibility(before, label) {
+    if (this.app._replaying || !this.app.pushUndo) return;
+    const after = this.visState();
+    const sameIso = (before.iso || []).length === (after.iso || []).length && (before.iso || []).every((o, i) => after.iso[i] === o);
+    if (sameIso && [...after.m].every(([o, v]) => before.m.get(o) === v)) return; // nothing changed
+    const apply = (st, msg) => {
+      for (const [o, v] of st.m) o.visible = v;
+      this.isolated = st.iso ? [...st.iso] : null;
+      this.app.onIsolationChanged?.();
+      this.render();
+      this.app.onVisibilityChanged();
+      this.app.renderDesign?.();
+      this.app.toast?.(msg, '', 1000);
+    };
+    const undo = () => { apply(before, `Undone: ${label}`); return () => { apply(after, `Redone: ${label}`); return undo; }; };
+    this.app.pushUndo({ undo, kind: 'visibility' });
+  }
+
   setVisible(o, v) {
+    const before = this.visState();
     for (const x of Array.isArray(o) ? o : [o]) x.visible = v;
+    this.recordVisibility(before, v ? 'Show' : 'Hide');
     this.render();
     this.app.onVisibilityChanged();
     this.app.renderDesign?.();
   }
 
   isolate(target) {
+    const before = this.visState();
     const targets = Array.isArray(target) ? target : [target];
     this.isolated = targets;
     for (const e of this.app.models.entries) {
@@ -308,6 +337,7 @@ export class TreePanel {
       for (let p = t; p; p = p.parent) p.visible = true;
       this.expanded.add(t); // entering a layer opens it, like opening a folder
     }
+    this.recordVisibility(before, 'Isolate');
     this.app.onIsolationChanged?.();
     this.list.scrollTop = 0;
     this.render();
@@ -609,9 +639,11 @@ export class TreePanel {
   }
 
   showAll() {
+    const before = this.visState();
     this.isolated = null;
     this.app.onIsolationChanged?.();
     for (const e of this.app.models.entries) e.wrapper.traverse((o) => { o.visible = true; });
+    this.recordVisibility(before, 'Show all');
     this.render();
     this.app.onVisibilityChanged();
     this.app.renderDesign?.();
