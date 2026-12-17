@@ -316,7 +316,7 @@ export class Gizmo {
     } else if (h.kind === 'scale') {
       const s = new THREE.Vector2(e.clientX, e.clientY).sub(d.ps).dot(d.dir);
       const f = THREE.MathUtils.clamp(s / d.s0, 0.001, 1000);
-      const v = settings.scaleLock !== false ? new THREE.Vector3(f, f, f) : new THREE.Vector3(1, 1, 1).setComponent(h.axis, f);
+      const v = e.shiftKey ? new THREE.Vector3(f, f, f) : new THREE.Vector3(1, 1, 1).setComponent(h.axis, f); // Shift: in proportion
       const R = new THREE.Matrix4().makeRotationFromQuaternion(d.q0);
       D = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(R).multiply(new THREE.Matrix4().makeScale(v.x, v.y, v.z))
         .multiply(R.clone().invert()).multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
@@ -384,8 +384,8 @@ export class Gizmo {
       <div class="section-title">Transform</div>
       <div class="xf-head">
         <div class="segmented small xf-space" role="radiogroup" aria-label="Axes">
-          <button type="button" data-sp="world" class="${local ? '' : 'active'}" title="Global: the scene's axes (Y up)">Global</button>
-          <button type="button" data-sp="local" class="${local ? 'active' : ''}" title="Local: the layer's own axes">Local</button>
+          <button type="button" data-sp="world" class="${local ? '' : 'active'}" title="Global: the scene's axes, Y up (W switches)">Global</button>
+          <button type="button" data-sp="local" class="${local ? 'active' : ''}" title="Local: the layer's own axes (W switches)">Local</button>
         </div>
         <button type="button" class="icon-btn xf-gz${settings.gizmo !== false ? ' active' : ''}" data-gz title="${settings.gizmo !== false ? 'Hide' : 'Show'} the gizmo in the view">${GZ_ICON}</button>
       </div>
@@ -508,7 +508,7 @@ export class Gizmo {
     setSetting('gizmoSpace', sp === 'local' ? 'local' : 'world');
     this.sync();
     this.app.renderSelection();
-    this.app.toast(sp === 'local' ? 'Local axes — the layer\'s own' : 'Global axes — the scene\'s', '', 1000);
+    this.app.toast(sp === 'local' ? 'Local axes — the layer\'s own (W)' : 'Global axes — the scene\'s (W)', '', 1000);
   }
 
   toggle() {
