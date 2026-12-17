@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
 import { objectForFace } from './physics.js';
+import { formatLen } from './scale.js';
 
 const DEG = 180 / Math.PI;
 /** Where the gizmo can sit (Pivot in the panel, Shift+W steps through them in this order). */
@@ -330,7 +331,7 @@ export class Gizmo {
 
   dragMove(e) {
     const d = this.drag, h = d.h, P = d.P0;
-    let D = null;
+    let D = null, tip = null; // tip: [label, value] pairs for the little readout by the pointer
     const surf = h.kind === 'free' && !e.altKey ? this.surfaceAt(e) : null;
     if (surf) { // the dot: put the pivot on the surface under the pointer, its side of the box facing into it
       const side = sideDir(d.q0);
@@ -341,6 +342,9 @@ export class Gizmo {
         .multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
       this.proxy.position.copy(T);
       this.proxy.quaternion.copy(R).multiply(d.q0);
+      const turn = 2 * Math.acos(Math.min(1, Math.abs(R.w))) * 180 / Math.PI;
+      tip = [['', 'On surface'], ['Δ', fmtLen(T.distanceTo(P), false)]];
+      if (turn > 0.05) tip.push(['∠', `${turn.toFixed(1)}°`]);
     } else if (h.kind === 'move' || h.kind === 'plane' || h.kind === 'free') {
       const X = this.onPlane(e, d.n);
       if (!X || !d.X0) return;
@@ -353,6 +357,8 @@ export class Gizmo {
       }
       D = new THREE.Matrix4().makeTranslation(delta.x, delta.y, delta.z);
       this.proxy.position.copy(P).add(delta);
+      const axes = h.kind === 'move' ? [h.axis] : h.kind === 'plane' ? [0, 1, 2].filter((i) => i !== h.axis) : [0, 1, 2];
+      tip = axes.map((i) => [AXN[i], fmtLen(delta.dot(this.axis(i)))]);
     } else if (h.kind === 'rotate') {
       const a = Math.atan2(e.clientY - d.ps.y, e.clientX - d.ps.x);
       let da = a - d.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
@@ -360,6 +366,7 @@ export class Gizmo {
       let th = -d.angle * d.sgn; // screen y points down: clockwise on screen
       if (e.shiftKey) { const st = (settings.shiftMult || 10) * Math.PI / 180; th = Math.round(th / st) * st; } // Shift: 1° × the Shift step
       d.th = th;
+      tip = [[AXN[h.axis], `${th >= 0 ? '+' : '−'}${Math.abs(th * 180 / Math.PI).toFixed(1)}°`]];
       const R = new THREE.Matrix4().makeRotationAxis(d.K, th);
       D = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
       this.proxy.quaternion.setFromAxisAngle(d.K, th).multiply(d.q0);
@@ -371,16 +378,37 @@ export class Gizmo {
       if (e.shiftKey) v = new THREE.Vector3(f, f, f); // Shift: all three in proportion (1:1:1)
       else if (h.kind === 'scale') v = new THREE.Vector3(1, 1, 1).setComponent(h.axis, f);
       else v = new THREE.Vector3(f, f, f).setComponent(h.axis, 1); // the square: the two axes of its plane
+      const pc = (f - 1) * 100;
+      const which = e.shiftKey ? 'XYZ' : h.kind === 'scale' ? AXN[h.axis] : AXN.filter((_, i) => i !== h.axis).join('');
+      tip = [[which,
+        `×${f.toFixed(f < 10 ? 3 : 1)} (${pc >= 0 ? '+' : '−'}${Math.abs(pc).toFixed(1)} %)`]];
       const R = new THREE.Matrix4().makeRotationFromQuaternion(d.q0);
       D = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(R).multiply(new THREE.Matrix4().makeScale(v.x, v.y, v.z))
         .multiply(R.clone().invert()).multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
     }
     if (!D) return;
     d.moved = true;
+    if (tip) this.showTip(e, tip);
     if (d.pts) { this.movePoints(d.pts, D); this.syncInputs(); return; }
     for (const st of d.start) setWorld(st.o, _m2.multiplyMatrices(D, st.w));
     this.app.onTransformed(false);
   }
+
+  /** The readout by the pointer while dragging: which axis, and by how much (since the press). */
+  showTip(e, items) {
+    let el = this.tipEl;
+    if (!el) { el = this.tipEl = document.createElement('div'); el.className = 'gizmo-tip'; document.body.appendChild(el); }
+    const local = this.space === 'local' && !this.drag?.pts ? '<span class="gt-note">local</span>' : '';
+    el.innerHTML = items.map(([k, v]) => `<span class="gt-item">${k ? `<b class="gt-ax ${/^[XYZ]+$/.test(k) ? `gt-${k.length === 1 ? k.toLowerCase() : 'all'}` : ''}">${k}</b>` : ''}${v}</span>`).join('') + local;
+    el.hidden = false;
+    const w = el.offsetWidth, hgt = el.offsetHeight;
+    let x = e.clientX + 16, y = e.clientY + 20;
+    if (x + w > innerWidth - 8) x = e.clientX - 16 - w;
+    if (y + hgt > innerHeight - 8) y = e.clientY - 20 - hgt;
+    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  }
+
+  hideTip() { if (this.tipEl) this.tipEl.hidden = true; }
 
   /** The dot's drag: the nearest surface under the pointer that isn't the selection itself (or the ground), or null. */
   surfaceAt(e) {
@@ -420,6 +448,7 @@ export class Gizmo {
     if (!d || (e.pointerId != null && e.pointerId !== d.id)) return;
     e.stopPropagation?.();
     this.drag = null;
+    this.hideTip();
     document.body.classList.remove('gizmo-drag');
     this.app.orbit.enabled = this.app.mode.orbit;
     try { this.el.releasePointerCapture(d.id); } catch { /* ignore */ }
@@ -819,3 +848,7 @@ function sideDir(q) {
 }
 
 function visible(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
+
+const AXN = ['X', 'Y', 'Z'];
+/** A length for the readout: signed (+ / −) unless sign is false. */
+function fmtLen(m, sign = true) { const t = formatLen(Math.abs(m)); return sign ? `${m < -5e-7 ? '−' : '+'}${t}` : t; }

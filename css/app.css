@@ -1043,3 +1043,16 @@ select.align-sel { flex: 1; min-width: 0; max-width: 160px; height: 24px; paddin
 .modal-check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .modal-actions .btn { min-height: 32px; padding: 0 16px; }
+
+/* gizmo drag readout: axis and change since the press, beside the pointer */
+.gizmo-tip { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; display: flex; align-items: center; gap: 8px;
+  padding: 4px 8px; border-radius: 6px; background: rgba(20, 22, 26, 0.88); color: #fff; font-size: 12px; line-height: 16px;
+  font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
+.gizmo-tip[hidden] { display: none; }
+.gizmo-tip .gt-item { display: inline-flex; align-items: baseline; gap: 4px; }
+.gizmo-tip .gt-ax { font-weight: 600; color: #cfd3da; }
+.gizmo-tip .gt-x { color: #ff6b7a; }
+.gizmo-tip .gt-y { color: #7ad97a; }
+.gizmo-tip .gt-z { color: #63aaff; }
+.gizmo-tip .gt-all { color: #ffd34d; }
+.gizmo-tip .gt-note { color: #9aa0a8; font-size: 11px; }
