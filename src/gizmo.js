@@ -7,6 +7,10 @@ import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
 
 const DEG = 180 / Math.PI;
+/** Where the gizmo can sit (Pivot in the panel, Shift+W steps through them in this order). */
+const PIVOTS = [['center', 'Centre of the box'], ['bottom', 'Bottom centre (floor)'], ['top', 'Top centre'],
+  ['left', 'Left (−X)'], ['right', 'Right (+X)'], ['front', 'Front (+Z)'], ['back', 'Back (−Z)'],
+  ['origin', 'Layer origin (its 0, 0, 0)'], ['world', 'Scene origin (0, 0, 0)']];
 const PREC = { pos: 2, rot: 1, scale: 3 }; // decimals shown: centimetres, tenths of a degree
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _w = new THREE.Matrix4();
 
@@ -396,11 +400,11 @@ export class Gizmo {
     const posTitle = v.multi || !local ? 'The pivot (see Pivot) in the scene (metres)' : 'Origin of the layer in its parent (metres)';
     const pv = settings.gizmoPivot || 'center';
     const opt = (id, label) => `<option value="${id}"${pv === id ? ' selected' : ''}>${label}</option>`;
-    const pivotRow = `<div class="xf-row"><span class="xf-label" title="Where the gizmo sits; turning and scaling happen around it. Box points follow the axes (Global / Local)">Pivot</span>
+    const pivotRow = `<div class="xf-row"><span class="xf-label" title="Where the gizmo sits; turning and scaling happen around it. Box points follow the axes (Global / Local). Shift+W: the next one">Pivot</span>
       <select class="xf-pivot" data-pivot aria-label="Pivot">
-        ${opt('center', 'Centre of the box')}${opt('bottom', 'Bottom centre (floor)')}${opt('top', 'Top centre')}
-        <optgroup label="Sides">${opt('left', 'Left (−X)')}${opt('right', 'Right (+X)')}${opt('front', 'Front (+Z)')}${opt('back', 'Back (−Z)')}</optgroup>
-        <optgroup label="Origins">${opt('origin', 'Layer origin (its 0, 0, 0)')}${opt('world', 'Scene origin (0, 0, 0)')}</optgroup>
+        ${PIVOTS.slice(0, 3).map((x) => opt(...x)).join('')}
+        <optgroup label="Sides">${PIVOTS.slice(3, 7).map((x) => opt(...x)).join('')}</optgroup>
+        <optgroup label="Origins">${PIVOTS.slice(7).map((x) => opt(...x)).join('')}</optgroup>
       </select></div>`;
     return `<div class="divider"></div>
       <div class="section-title">Transform</div>
@@ -533,6 +537,16 @@ export class Gizmo {
     for (const o of this.targets()) { o[prop].copy(origOf(o)[key]); o.updateMatrixWorld(true); }
     this.end();
     this.app.toast(`${{ pos: 'Position', rot: 'Rotation', scale: 'Scale' }[kind]} reset`, '', 900);
+  }
+
+  /** Shift+W: the next pivot (the order of the Pivot list). */
+  nextPivot() {
+    const i = PIVOTS.findIndex(([id]) => id === (settings.gizmoPivot || 'center'));
+    const [id, label] = PIVOTS[(i + 1) % PIVOTS.length];
+    setSetting('gizmoPivot', id);
+    this.sync();
+    this.app.renderSelection();
+    this.app.toast(`Pivot: ${label} (Shift+W)`, '', 1000);
   }
 
   setSpace(sp) {

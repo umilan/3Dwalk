@@ -1121,7 +1121,7 @@ class App {
         <tr><td>${k('I')}</td><td>Pick material: then click an object, the selection gets its material (Esc cancels)</td></tr>
         <tr><td>${k('Delete')}</td><td>Delete the selection (layers or measurements)</td></tr>
         <tr><td>${k('⌘Z')} · ${k('⌘')}+${k('Shift')}+${k('Z')}</td><td>Undo · redo (deleted layers, moves / turns / scales, paint and simplify strokes, point edits, flatten; Ctrl+Y redoes too)</td></tr>
-        <tr><td>Gizmo</td><td>On the selection (Select tool): drag an arrow, a plate or the centre dot to move, a grey cube to scale along its axis (hold Shift: all axes in proportion), an arc or its triangle to rotate (Shift: 15° steps; Esc while dragging cancels). Right panel → Transform: Global / Local axes (W switches), Pivot (centre, bottom / floor, top, sides, the layer's or the scene's origin), Position · Rotation · Scale fields (drag the X Y Z letter to change; Shift ×10), the reset button at the end of a row puts it back as in the file</td></tr>
+        <tr><td>Gizmo</td><td>On the selection (Select tool): drag an arrow, a plate or the centre dot to move, a grey cube to scale along its axis (hold Shift: all axes in proportion), an arc or its triangle to rotate (Shift: 15° steps; Esc while dragging cancels). Right panel → Transform: Global / Local axes (W switches), Pivot (centre, bottom / floor, top, sides, the layer's or the scene's origin; Shift+W goes to the next one), Position · Rotation · Scale fields (drag the X Y Z letter to change; Shift ×10), the reset button at the end of a row puts it back as in the file</td></tr>
         <tr><td>${k('M')} · ${k('L')} · ${k('P')}</td><td>Mesh edit: select points with marquee · lasso · brush</td></tr>
         <tr><td>${k('X')}</td><td>Mesh edit: select visible points only · through walls</td></tr>
         <tr><td>${k('⌘S')}</td><td>Save as… — the edited model, in the format it came in (visible layers, replaced textures, plain looks)</td></tr>
@@ -2557,6 +2557,7 @@ class App {
         case 'props': if (this.meshEdit) this.vselMode('brush'); else this.setRight(!this.rightOpen); break; // mesh edit: P = brush select
         case 'lassoKey': if (this.meshEdit) this.vselMode('lasso'); break;
         case 'gizmoSpaceKey': if (!this.meshEdit) this.gizmo.setSpace(this.gizmo.space === 'local' ? 'world' : 'local'); break; // W: Global ↔ Local
+        case 'gizmoPivotKey': if (!this.meshEdit) this.gizmo.nextPivot(); break; // Shift+W: where the gizmo sits
         case 'xrayKey': if (this.meshEdit) this.vsel.setThrough(!settings.vselThrough); break; // X: select through walls
         case 'togglePanels': { const any = this.leftOpen || this.rightOpen; this.setLeft(!any); this.setRight(!any); break; }
         case 'help': this.toggleRightTab('help'); break;

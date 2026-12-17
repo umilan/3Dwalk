@@ -101,7 +101,7 @@ export class Input extends EventTarget {
         else if (code === 'KeyV' && e.shiftKey) this.emit('action', 'vselTool');
         else if (map[code] && !(code === 'KeyL' && e.altKey)) this.emit('action', map[code]);
         if (code === 'KeyA') this.emit('action', e.shiftKey ? 'isolateKey' : 'fitKey');
-        if (code === 'KeyW' && !e.metaKey && !e.ctrlKey && !e.altKey && this.orbitView) this.emit('action', 'gizmoSpaceKey'); // W: Global ↔ Local gizmo
+        if (code === 'KeyW' && !e.metaKey && !e.ctrlKey && !e.altKey && this.orbitView) this.emit('action', e.shiftKey ? 'gizmoPivotKey' : 'gizmoSpaceKey'); // W: Global ↔ Local · Shift+W: next pivot
         // Alt+L: collapse the selected folder (or the whole tree) · Alt+Shift+L: expand all — like Figma
         if (code === 'KeyL' && e.altKey) { e.preventDefault(); this.emit('action', e.shiftKey ? 'expandLayers' : 'collapseLayers'); }
         // Tab / Shift+Tab: next / previous sibling layer (only with a selection, so Tab still moves focus otherwise)
