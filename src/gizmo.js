@@ -305,7 +305,7 @@ export class Gizmo {
       const X = this.onPlane(e, d.n);
       if (!X || !d.X0) return;
       const delta = X.sub(d.X0);
-      if (h.kind === 'move') delta.copy(d.A).multiplyScalar(delta.dot(d.A));
+      if (h.kind === 'move') { const along = delta.dot(d.A); delta.copy(d.A).multiplyScalar(along); } // only along the axis
       D = new THREE.Matrix4().makeTranslation(delta.x, delta.y, delta.z);
       this.proxy.position.copy(P).add(delta);
     } else if (h.kind === 'rotate') {
