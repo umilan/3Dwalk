@@ -134,6 +134,15 @@ export class Gizmo {
     window.addEventListener('pointerup', (e) => this.onUp(e), { capture: true });
     window.addEventListener('pointercancel', (e) => this.onUp(e, true), { capture: true });
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.drag) { e.stopPropagation(); e.preventDefault(); this.onUp(e, true); } }, { capture: true });
+    // arrow keys: nudge the selection along the gizmo axes nearest to screen right / up (Shift: × the Shift step)
+    window.addEventListener('keydown', (e) => {
+      if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || this.drag) return;
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName) || e.target?.isContentEditable) return;
+      if (!this.root.visible || !this.usable || (!this.objs.length && !this.pts)) return;
+      e.preventDefault();
+      const sx = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, sy = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
+      this.nudge(sx, sy, e.shiftKey);
+    });
   }
 
   /** The press that just ended was on the gizmo (its click must not select or deselect). */
@@ -462,6 +471,52 @@ export class Gizmo {
     if (!this.editEl) return;
     this.editEl.remove(); this.editEl = null;
     window.removeEventListener('pointerdown', this._editAway, true);
+  }
+
+  /**
+   * Arrow keys: move by 1 cm (Shift: × the Shift step) along the gizmo axis that points most nearly along the
+   * screen's right (←/→) or up (↑/↓) — the other one of the two for up / down. Presses in a row are one undo step.
+   */
+  nudge(sx, sy, big) {
+    this.sync();
+    const cam = this.app.viewer.camera;
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+    const pick = (dir, skip) => {
+      let best = -1, bd = -1;
+      for (let i = 0; i < 3; i++) { if (i === skip) continue; const dd = Math.abs(this.axis(i).dot(dir)); if (dd > bd) { bd = dd; best = i; } }
+      return best;
+    };
+    const ax = pick(right, -1), ay = pick(up, ax);
+    const i = sx ? ax : ay, dir = sx ? right : up, k = sx || sy;
+    const a = this.axis(i), sign = Math.sign(a.dot(dir)) || 1;
+    const step = 0.01 * (big ? settings.shiftMult || 10 : 1) * k * sign;
+    const D = new THREE.Matrix4().makeTranslation(a.x * step, a.y * step, a.z * step);
+    // presses in a row (same selection, at most 1.5 s apart) add up into one undo step
+    const now = performance.now(), n = this._nudge;
+    const key = this.pts ? `pts:${this.pts.mesh.uuid}:${this.pts.v.count}` : this.objs.map((o) => o.uuid).join(',');
+    const cont = n && n.key === key && now - n.t < 1500 && this.app.undoStack?.[this.app.undoStack.length - 1] === n.entry;
+    if (this.pts) {
+      const ps = this.startPoints();
+      this.movePoints(ps, D);
+      this.finishPoints(ps, 'Move points', false);
+      this._nudge = { key, t: now, entry: this.app.undoStack?.[this.app.undoStack.length - 1], total: (cont ? n.total : new THREE.Vector3()).addScaledVector(a, step) };
+    } else if (cont) {
+      for (const st of n.states) { setWorld(st.o, _m2.multiplyMatrices(D, st.o.matrixWorld)); st.after = snap(st.o); }
+      this.app.onTransformed(true);
+      n.t = now; n.total.addScaledVector(a, step);
+    } else {
+      const states = this.objs.map((o) => ({ o, w: o.matrixWorld.clone(), before: snap(o) }));
+      for (const st of states) { setWorld(st.o, _m2.multiplyMatrices(D, st.w)); st.after = snap(st.o); }
+      this.commit(states, 'Move');
+      this._nudge = { key, t: now, states, entry: this.app.undoStack?.[this.app.undoStack.length - 1], total: new THREE.Vector3().addScaledVector(a, step) };
+    }
+    this.sync();
+    // the readout by the gizmo: the axes and the distance moved in this run of presses
+    const tot = this._nudge.total, at = this.screen(this.proxy.position);
+    const items = [0, 1, 2].map((j) => [AXN[j], tot.dot(this.axis(j))]).filter(([, v]) => Math.abs(v) > 1e-6).map(([l, v]) => [l, fmtLen(v)]);
+    this.showTip({ clientX: at.x + 24, clientY: at.y + 8 }, items.length ? items : [[AXN[i], fmtLen(0)]]);
+    clearTimeout(this._nudgeTip);
+    this._nudgeTip = setTimeout(() => this.hideTip(), 1200);
   }
 
   /** Move / turn / scale the selection (or the selected points) by typed amounts: one undo step. */
