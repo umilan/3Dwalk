@@ -355,9 +355,9 @@ export class Gizmo {
     } else if (h.kind === 'scale' || h.kind === 'scale2') {
       const s = new THREE.Vector2(e.clientX, e.clientY).sub(d.ps).dot(d.dir);
       let f = THREE.MathUtils.clamp(s / d.s0, 0.001, 1000);
-      if (e.shiftKey) { const st = 0.01 * (settings.shiftMult || 10); f = Math.max(Math.round(f / st) * st, st); } // Shift: 1 % × the Shift step
+      if (e.altKey) { const st = 0.01 * (settings.shiftMult || 10); f = Math.max(Math.round(f / st) * st, st); } // Alt: 1 % × the Shift step
       let v;
-      if (e.altKey) v = new THREE.Vector3(f, f, f); // Alt: all three in proportion
+      if (e.shiftKey) v = new THREE.Vector3(f, f, f); // Shift: all three in proportion (1:1:1)
       else if (h.kind === 'scale') v = new THREE.Vector3(1, 1, 1).setComponent(h.axis, f);
       else v = new THREE.Vector3(f, f, f).setComponent(h.axis, 1); // the square: the two axes of its plane
       const R = new THREE.Matrix4().makeRotationFromQuaternion(d.q0);
