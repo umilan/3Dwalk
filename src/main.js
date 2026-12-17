@@ -1159,7 +1159,7 @@ class App {
       </table>
       <div class="section-title">Phone & tablet</div>
       <p>To move, turn or resize objects, select them with Select: a small gizmo appears at the centre of the selection (arrows, triangles and the centre dot move, the grey cubes and squares scale, the arcs rotate). The Transform section of the right panel (or W) switches between Global and Local axes, hides or shows the gizmo, and has Position, Rotation and Scale fields. Changes are saved with ⌘S and kept with the session; ⌘Z undoes each one.</p>
-      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the view stays where it is, the mesh shows a see-through normals material with a white wireframe (the texture comes back while painting and is what gets saved), the bar shows only Select, Paint and Simplify, its wireframe shows over it, the rest turns grey and see-through, Esc finishes. After each stroke, selection or dimension the tool goes back to Select (Settings → Tools); ⌘/Ctrl+drag orbits while a tool is on. Walking: hold Space (or the Jump button) to fly up while you hold it; let go to walk again. Hold C 1 s standing still to drop through the floor onto the one below. Select points (Shift+V, or M / L / P in mesh edit): Marquee, Lasso or Brush (selected points, their edges and faces light up yellow; no selection box while editing); Shift adds, Alt removes (the pointer shows + / −, also mid-drag), a click takes a point, edge or face (with Select too: Shift+click adds, Alt+click removes; what a click would take shows under the pointer: a ringed blue dot, a blue edge or a tinted triangle), ⌘A all (with some selected: all of the pieces they are on; again: the whole mesh); only points you can see — Through walls (X) takes hidden ones too; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Flatten removes bumps and blobs: lasso around one (Auto-mark keeps only what sticks out of the surface around it), then Flatten rebuilds it as that surface — Blend eases a few rings around it, Thin evens out the crowded points, Texture gives the patch its own texture: the ground beside it, cloned and healed so it blends into its border. If it opens holes, they are outlined in red and Fill holes closes them at the density around, with a texture to match. Then the tool is Select again: click away in the view to close the box. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Lidar scan → Heal (Selection panel, a mesh or a group): welds a shattered scan (every triangle with its own corners, a scattered texture atlas) into one continuous mesh and bakes its texture into a few large pieces — then painting and editing work across the old seams; Texture Auto keeps the scan's detail (or 2048–8192), Cancel stops it, ⌘Z undoes. Lidar scan → Align (two or more scans selected): the first selected stays (Reference), the others move onto it — refined where they already roughly lie, else found by trying every turn about the vertical; Keep level allows no tilt; the panel shows how much lies on the reference and how far apart, Distances colours them green (on it) to red (doubled); a scan without a confident match stays put, but its placements are listed to choose from; Reference picks the scan that stays; Start from: Auto / Where it is / Search all turns; Match within: how far apart surfaces still count as one; Point pairs → Pick…: click a spot on one scan, then the same spot on the other (reaches through to it behind), Backspace removes the last, Esc ends — 1 pair shifts, 2 turn, 3+ tilt; Fit surfaces too refines with the surfaces; Recalculate fits again; ⌘Z undoes. Selected objects are outlined in yellow along their real edges and the one under the pointer in blue, as moving stripes of a lighter and a darker shade and the hovered one gets a slowly pulsing 25 % white veil (faint where something stands in front; Settings → Display: width, stripes on / off, both colours, hover fill and its pulse). Material changes (a look, its colour, Replace texture…, Reset / Pick material) and showing / hiding / isolating layers are one ⌘Z each. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
+      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the view stays where it is, the mesh shows a see-through normals material with a white wireframe (the texture comes back while painting and is what gets saved), the bar shows only Select, Paint and Simplify, its wireframe shows over it, the rest turns grey and see-through, Esc finishes. After each stroke, selection or dimension the tool goes back to Select (Settings → Tools); ⌘/Ctrl+drag orbits while a tool is on. Walking: hold Space (or the Jump button) to fly up while you hold it; let go to walk again. Hold C 1 s standing still to drop through the floor onto the one below. Select points (Shift+V, or M / L / P in mesh edit): Marquee, Lasso or Brush (selected points, their edges and faces light up yellow; no selection box while editing); Shift adds, Alt removes (the pointer shows + / −, also mid-drag), a click takes a point, edge or face (with Select too: Shift+click adds, Alt+click removes; what a click would take shows under the pointer: a ringed blue dot, a blue edge or a tinted triangle), ⌘A all (with some selected: all of the pieces they are on; again: the whole mesh); only points you can see — Through walls (X) takes hidden ones too; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Flatten removes bumps and blobs: lasso around one (Auto-mark keeps only what sticks out of the surface around it), then Flatten rebuilds it as that surface — Blend eases a few rings around it, Thin evens out the crowded points, Texture gives the patch its own texture: the ground beside it, cloned and healed so it blends into its border. If it opens holes, they are outlined in red and Fill holes closes them at the density around, with a texture to match. Then the tool is Select again: click away in the view to close the box. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Lidar scan → Heal (Selection panel, a mesh or a group): welds a shattered scan (every triangle with its own corners, a scattered texture atlas) into one continuous mesh and bakes its texture into a few large pieces — then painting and editing work across the old seams; Texture Auto keeps the scan's detail (or 2048–8192), Cancel stops it, ⌘Z undoes. Lidar scan → Align (two or more scans selected): the first selected stays (Reference), the others move onto it — refined where they already roughly lie, else found by trying every turn about the vertical; Keep level allows no tilt; the panel shows how much lies on the reference and how far apart, Distances colours them green (on it) to red (doubled); a scan without a confident match stays put, but its placements are listed to choose from; Reference picks the scan that stays; Start from: Auto / Where it is / Search all turns; Match within: how far apart surfaces still count as one; Point pairs → Pick…: click a spot on one scan, then the same spot on the other (reaches through to it behind), Backspace removes the last, Esc ends — 1 pair shifts, 2 turn, 3+ tilt; Fit surfaces too refines with the surfaces; Recalculate fits again; ⌘Z undoes. Selected objects are outlined in yellow along their real edges and the one under the pointer in blue, as moving stripes of a lighter and a darker shade and the hovered one gets a slowly pulsing 25 % white veil (faint where something stands in front; Settings → Display: width, stripes on / off, both colours, hover fill and its pulse). Material changes (a look, its colour, Replace texture…, Reset / Pick material) showing / hiding / isolating layers, the Model section (units, scale, up axis, Remove) and making or deleting dimension lines are one ⌘Z each. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). Several models at once (files, ZIPs or folders) each become a model of their own. With a model already open a box asks: Add to scene (Enter) keeps it and adds the new ones beside it, Replace closes it, Cancel (Esc) opens nothing; tick Don't ask again, or set it in Settings → Loading (Ask / Add to scene / Replace). You can also open <code>?model=URL</code>.</p>
@@ -1657,15 +1657,17 @@ class App {
     el.querySelectorAll('.model-card').forEach((card) => {
       const e = this.models.entries.find((x) => x.id === +card.dataset.id);
       const f = (n) => card.querySelector(`[data-f="${n}"]`);
-      f('unit').onchange = () => { this.models.setUnit(e, +f('unit').value); this.respawn(); };
-      f('scale').onchange = () => { const v = +f('scale').value; if (v > 0) { this.models.setUserScale(e, v); this.respawn(); } };
+      // each change is one ⌘Z
+      const rec = (label, fn) => { const before = this.modelState(e); fn(); this.respawn(); this.recordModelState(e, before, label); };
+      f('unit').onchange = () => rec('File units', () => this.models.setUnit(e, +f('unit').value));
+      f('scale').onchange = () => { const v = +f('scale').value; if (v > 0) rec('Scale', () => this.models.setUserScale(e, v)); };
       f('scale').addEventListener('keydown', (ev) => ev.stopPropagation());
-      f('half').onclick = () => { this.models.setUserScale(e, e.userScale / 2); this.respawn(); };
-      f('double').onclick = () => { this.models.setUserScale(e, e.userScale * 2); this.respawn(); };
-      f('up').onchange = () => { this.models.setUpAxis(e, f('up').value); this.respawn(); };
-      f('reset').onclick = () => { e.mpu = e.detected.mpu; this.models.setUserScale(e, 1); this.respawn(); };
+      f('half').onclick = () => rec('Half size', () => this.models.setUserScale(e, e.userScale / 2));
+      f('double').onclick = () => rec('Double size', () => this.models.setUserScale(e, e.userScale * 2));
+      f('up').onchange = () => rec('Up axis', () => this.models.setUpAxis(e, f('up').value));
+      f('reset').onclick = () => rec('Reset scale', () => { e.mpu = e.detected.mpu; this.models.setUserScale(e, 1); });
       f('goto').onclick = () => { this.respawn(e); };
-      f('remove').onclick = () => { this.models.remove(e); this.updateHud(); };
+      f('remove').onclick = () => this.removeModel(e);
     });
     el.insertAdjacentHTML('beforeend', `<div class="row"><label for="m-gridAlign" title="Turn the ground grid (and the § views) to the model's walls when they are not along the world axes">Align grid to model</label><input id="m-gridAlign" type="checkbox" data-default="${DEFAULTS.gridAlignModel}" ${settings.gridAlignModel ? 'checked' : ''}></div>`);
     el.querySelector('#m-gridAlign').onchange = (ev) => setSetting('gridAlignModel', ev.target.checked);
@@ -2193,8 +2195,11 @@ class App {
       && !sel.some((p) => p !== o && p.getObjectById(o.id)));
     if (!meas.length && !parts.length) { this.toast('Remove a whole model in the Model section', '', 2000); return; }
     this.tree.setSelection([], null);
-    if (meas.length) this.measure.remove(meas);
-    if (parts.length) this.pushUndo({ undo: this.layersUndo(this.removeLayers(parts)) });
+    const mUndo = meas.length ? this.measure.detach(meas) : null;
+    const lUndo = parts.length ? this.layersUndo(this.removeLayers(parts)) : null;
+    // one ⌘Z brings back the layers and the dimension lines
+    const both = (a, b) => () => { const ra = a?.(), rb = b?.(); return () => { const ua = ra?.(), ub = rb?.(); return both(ua, ub); }; };
+    if (mUndo || lUndo) this.pushUndo({ undo: both(mUndo, lUndo) });
     this.tree.render();
     this.renderDesign();
     const n = meas.length + parts.length;
@@ -2245,10 +2250,47 @@ class App {
     this.renderSelection();
   }
 
+  /** A model's units, scale and up axis (the Model section), for undo. */
+  modelState(e) { return { mpu: e.mpu, userScale: e.userScale, upAxis: e.upAxis }; }
+
+  /** One ⌘Z for a change in the Model section (units, scale, up axis) or a rescale from a measurement. */
+  recordModelState(e, before, label) {
+    if (this._replaying) return;
+    const after = this.modelState(e);
+    if (after.mpu === before.mpu && after.userScale === before.userScale && after.upAxis === before.upAxis) return;
+    const put = (st, msg) => {
+      if (!this.models.entries.includes(e)) return;
+      e.mpu = st.mpu; e.userScale = st.userScale;
+      if (e.upAxis !== st.upAxis) { e.upAxis = st.upAxis; this.models.applyOrientation(e); }
+      this.models.layout(); this.models.emitChange();
+      this.respawn();
+      this.gizmo?.sync?.();
+      this.renderSelection();
+      this.toast(msg, '', 1000);
+    };
+    const undo = () => { put(before, `Undone: ${label}`); return () => { put(after, `Redone: ${label}`); return undo; }; };
+    this.pushUndo({ undo });
+  }
+
+  /** Model section → Remove: the model leaves the scene; ⌘Z brings it back as it was. */
+  removeModel(e) {
+    const inIt = (o) => this.models.entryOf(o) === e;
+    if (this.tree.selection.some(inIt)) this.tree.setSelection(this.tree.selection.filter((o) => !inIt(o)), null);
+    const index = this.models.detach(e);
+    if (index < 0) return;
+    this.updateHud();
+    this.toast(`Removed ${e.name} — ⌘Z brings it back`, '', 2000);
+    const out = () => { this.models.detach(e); this.updateHud(); this.toast(`Redone: Remove ${e.name}`, '', 1000); };
+    const back = () => { this.models.reattach(e, index); this.updateHud(); this.toast(`Undone: Remove ${e.name}`, '', 1000); };
+    const undo = () => { back(); return () => { out(); return undo; }; };
+    // the model's memory is freed once this step falls off the end of the history
+    this.pushUndo({ undo, drop: () => { if (!this.models.entries.includes(e)) { this.models.entries.push(e); this.models.remove(e); } } });
+  }
+
   /** Every undoable change goes here: a new change clears what could be redone. */
   pushUndo(entry) {
     (this.undoStack ||= []).push(entry);
-    if (this.undoStack.length > 50) this.undoStack.shift();
+    if (this.undoStack.length > 50) this.undoStack.shift().drop?.();
     this.redoStack = [];
   }
 

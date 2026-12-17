@@ -167,6 +167,26 @@ export class ModelManager extends EventTarget {
   /** Multiply the model's scale so that a measured length becomes `actual`. */
   rescaleByFactor(entry, factor) { this.setUserScale(entry, entry.userScale * factor); }
 
+  /** Take a model out of the scene without throwing it away (Remove model: ⌘Z puts it back). */
+  detach(entry) {
+    const index = this.entries.indexOf(entry);
+    if (index < 0) return -1;
+    this.viewer.content.remove(entry.wrapper);
+    this.entries = this.entries.filter((e) => e !== entry);
+    this.layout();
+    this.emitChange();
+    return index;
+  }
+
+  /** Put a detached model back where it was in the list. */
+  reattach(entry, index) {
+    if (this.entries.includes(entry)) return;
+    this.viewer.content.add(entry.wrapper);
+    this.entries.splice(Math.max(0, Math.min(index, this.entries.length)), 0, entry);
+    this.layout();
+    this.emitChange();
+  }
+
   remove(entry) {
     this.viewer.content.remove(entry.wrapper);
     entry.mixer?.stopAllAction();

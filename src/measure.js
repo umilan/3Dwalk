@@ -145,6 +145,9 @@ export class MeasureTool {
     const item = this.build(anchor, [a.point, b.point].map((p) => anchor.worldToLocal(p.clone())), `Measure ${++this.count}`);
     this.app.tree?.revealAdded(item);
     this.app.session?.saveState();
+    // one ⌘Z: the line goes (⌘⇧Z: back)
+    const undo = () => { this.detach([item]); return () => { this.attach([{ item, parent: anchor }]); return undo; }; };
+    this.app.pushUndo?.({ undo, measure: item });
     return item;
   }
 
@@ -219,15 +222,36 @@ export class MeasureTool {
     this.app.session?.saveState();
   }
 
-  /** Remove the half-placed point, or else the last line made with the tool. */
+  /**
+   * Take dimension lines out of the scene, kept for ⌘Z: returns the undo that puts them back (which returns
+   * the redo that takes them out again).
+   */
+  detach(list) {
+    const tree = this.app.tree;
+    if (list.some((i) => tree?.selection.includes(i))) tree.setSelection(tree.selection.filter((o) => !list.includes(o)), null);
+    const was = list.filter((item) => item.parent).map((item) => ({ item, parent: item.parent }));
+    for (const { item } of was) { item.parent.remove(item); item.userData.label.hidden = true; }
+    this.recent = this.recent.filter((i) => !list.includes(i));
+    tree?.render();
+    this.app.session?.saveState();
+    return () => { this.attach(was); return () => this.detach(was.map((w) => w.item)); };
+  }
+
+  /** Put detached dimension lines back under the objects they were on. */
+  attach(was) {
+    for (const { item, parent } of was) if (!item.parent) parent.add(item);
+    this.app.tree?.render();
+    this.app.session?.saveState();
+  }
+
+  /** Remove the half-placed point, or else the last line made with the tool (the same as ⌘Z for it). */
   undo() {
     if (this.points.length) this.points = [];
     else if (this.recent.length) {
-      const item = this.recent.pop();
-      const tree = this.app.tree;
-      if (tree.selection.includes(item)) tree.select(null);
-      this.remove([item]);
-      tree.render();
+      const item = this.recent[this.recent.length - 1];
+      const stack = this.app.undoStack || [];
+      if (stack[stack.length - 1]?.measure === item) this.app.undoDelete();
+      else { this.recent.pop(); this.detach([item]); }
     }
     this.rebuildPending();
     this.renderBox();
@@ -278,7 +302,9 @@ export class MeasureTool {
         const entry = this.app.models.entryOf(last.parent) || this.app.models.entries[0];
         if (!entry) return;
         const factor = real / d;
+        const before = this.app.modelState(entry);
         this.app.models.rescaleByFactor(entry, factor);
+        this.app.recordModelState(entry, before, 'Rescale');
         this.app.toast(`Rescaled "${entry.name}" ×${factor.toPrecision(4)}`);
         this.points = [];
         this.rebuildPending();
@@ -302,7 +328,7 @@ export class MeasureTool {
       const lab = item.userData.label;
       let inScene = false, visible = true;
       for (let p = item; p; p = p.parent) { if (!p.visible) visible = false; if (p === root) inScene = true; }
-      if (!inScene) { gone.push(item); continue; }
+      if (!inScene) { lab.hidden = true; continue; } // taken out (deleted, or its layer / model): ⌘Z may bring it back
       if (!visible) { lab.hidden = true; continue; }
       const [a, b] = this.endsOf(item);
       const v = a.clone().add(b).multiplyScalar(0.5).project(cam);
