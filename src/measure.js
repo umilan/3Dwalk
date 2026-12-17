@@ -3,6 +3,7 @@
 // and the last one can rescale the model to a typed real length.
 import * as THREE from 'three';
 import { formatLen } from './scale.js';
+import { settings } from './settings.js';
 
 /** Round dot texture for the end points (drawn at a fixed size on screen). */
 function dotTexture() {
@@ -316,6 +317,25 @@ export class MeasureTool {
     }
   }
 
+  /** Is every one of these world points hidden from the camera by the scene (the walk collider)? */
+  behind(points) {
+    const col = this.app.collider, bvh = col?.geometry?.boundsTree;
+    if (!bvh) return false;
+    const cam = this.app.viewer.camera, rc = (this._rc ||= new THREE.Raycaster()), ndc = new THREE.Vector2();
+    const inv = (this._inv ||= new THREE.Matrix4()).copy(col.matrixWorld).invert();
+    for (const p of points) {
+      const v = p.clone().project(cam);
+      if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) continue; // off screen: does not count
+      rc.setFromCamera(ndc.set(v.x, v.y), cam);
+      if (cam.isOrthographicCamera) rc.ray.origin.copy(p).addScaledVector(rc.ray.direction, -1e4);
+      const d = rc.ray.origin.distanceTo(p);
+      const ray = rc.ray.clone().applyMatrix4(inv), scale = col.matrixWorld.getMaxScaleOnAxis() || 1;
+      const hit = bvh.raycastFirst(ray, THREE.DoubleSide, 0, (d - Math.max(0.03, d * 0.01)) / scale);
+      if (!hit) return false; // nothing in front of this one
+    }
+    return true;
+  }
+
   /** Each frame: place the length labels; drop lines whose model was removed. */
   update() {
     this.updatePreview();
@@ -331,6 +351,10 @@ export class MeasureTool {
       if (!inScene) { lab.hidden = true; continue; } // taken out (deleted, or its layer / model): ⌘Z may bring it back
       if (!visible) { lab.hidden = true; continue; }
       const [a, b] = this.endsOf(item);
+      // behind a wall: hidden (line and label) unless one of its ends or its middle can be seen; selected ones stay
+      const hide = settings.measureThrough !== true && !sel.includes(item) && this.behind([a, b, a.clone().add(b).multiplyScalar(0.5)]);
+      for (const c of item.children) if (c.userData.measurePart) c.visible = !hide;
+      if (hide) { lab.hidden = true; continue; }
       const v = a.clone().add(b).multiplyScalar(0.5).project(cam);
       if (v.z > 1) { lab.hidden = true; continue; }
       lab.hidden = false;

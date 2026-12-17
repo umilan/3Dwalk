@@ -42,6 +42,7 @@ export const DEFAULTS = {
   gizmo: true,           // the move / rotate / scale gizmo on the selection (G)
   gizmoPivot: 'bottom',  // where the gizmo sits: center, bottom, top, left, right, front, back, origin, world
   shiftMult: 10,         // Shift: gizmo moves in steps of 1 cm × this; field scrubbing goes this much faster
+  measureThrough: false, // dimension lines behind walls stay visible
   outlineWidth: 4,       // px: the selection / hover outline
   outlineStripes: true,
   outlineSelColor: '#ffcc33', // the selection's outline
