@@ -55,6 +55,7 @@ class QuarterArc extends THREE.Curve {
 function plate(pts, color, edge = EDGE) {
   const g = new THREE.BufferGeometry().setFromPoints(pts);
   g.setIndex(pts.length === 3 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]);
+  g.computeVertexNormals();
   const m = new THREE.Mesh(g, mat(color));
   const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: edge, depthTest: false, depthWrite: false, transparent: true, fog: false }));
   m.add(line);
@@ -73,10 +74,12 @@ function buildHandles() {
     const q = upTo(AX[i]);
     // move: a line with a cone at the tip
     const mv = new THREE.Group();
-    const line = new THREE.Mesh(new THREE.CylinderGeometry(LINE, LINE, 0.78, 6).translate(0, 0.09 + 0.39, 0), mat(COL[i]));
+    // the shaft starts at the scale cube: the middle stays clear for the dot
+    const s0 = CUBE_AT + 0.0425, sl = TIP - 0.13 - s0;
+    const line = new THREE.Mesh(new THREE.CylinderGeometry(LINE, LINE, sl, 6).translate(0, s0 + sl / 2, 0), mat(COL[i]));
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 20).translate(0, TIP - 0.07, 0), mat(COL[i], true));
     mv.add(line, cone); mv.quaternion.copy(q);
-    const mp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.86, 0.11).translate(0, 0.57, 0), PICK); mp.quaternion.copy(q);
+    const mp = new THREE.Mesh(new THREE.BoxGeometry(0.11, TIP - s0, 0.11).translate(0, (TIP + s0) / 2, 0), PICK); mp.quaternion.copy(q);
     add('move', i, mv, mp, 1001);
     // scale: a small grey cube on the axis
     const cube = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.085), mat(GREY, true));
@@ -123,6 +126,7 @@ export class Gizmo {
     this.handles = buildHandles();
     for (const h of this.handles) { this.root.add(h.vis, h.pick); }
     v.helpers.add(this.root);
+    v.overlays?.add(this.root);
     v.updaters.push(() => this.update());
     this.objs = [];
     this.pressAt = 0;

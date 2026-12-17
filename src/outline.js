@@ -69,9 +69,10 @@ export class Outliner {
     Object.assign(this.quad, { frustumCulled: false, renderOrder: 997, visible: false });
     this.quad.raycast = () => {};
     viewer.helpers.add(this.quad);
+    viewer.overlays?.add(this.quad);
     // the outline is not part of the scene's other passes (ambient occlusion, the mask's own depth pass)
     const prev = viewer.scene.onBeforeRender;
-    viewer.scene.onBeforeRender = (...a) => { this.quad.visible = this.active && !viewer.scene.overrideMaterial && !this.masking; prev?.apply(viewer.scene, a); };
+    viewer.scene.onBeforeRender = (...a) => { this.quad.visible = this.active && !viewer.scene.overrideMaterial && !this.masking && !viewer.inAO; prev?.apply(viewer.scene, a); };
   }
 
   /** What to outline: the selected and the hovered layers (each with everything inside). */

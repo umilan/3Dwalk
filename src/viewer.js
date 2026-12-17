@@ -47,6 +47,8 @@ export class Viewer {
 
     this.helpers = new THREE.Group();
     this.scene.add(this.helpers);
+    // drawn on top after ambient occlusion (the gizmo, the outline): AO would shade them as scene geometry
+    this.overlays = new Set();
     this.grid = null;
 
     this.updaters = [];
@@ -309,13 +311,33 @@ export class Viewer {
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   }
 
+  /** The frame with ambient occlusion: the scene through the composer, then the overlays on top, unshaded. */
+  renderAO(dt) {
+    const ov = [...this.overlays].filter((o) => o.visible);
+    this.inAO = true;
+    for (const o of ov) o.visible = false;
+    try { this.composer.render(dt); } finally { this.inAO = false; for (const o of ov) o.visible = true; }
+    if (!ov.length && !this.overlays.size) return;
+    // only the overlays (and the lights) this time, over what is already on the screen
+    const r = this.renderer, scene = this.scene, hidden = [];
+    const hide = (o) => { if (o.visible) { o.visible = false; hidden.push(o); } };
+    for (const c of scene.children) if (c !== this.helpers && !c.isLight) hide(c);
+    for (const c of this.helpers.children) if (!this.overlays.has(c)) hide(c);
+    const bg = scene.background, auto = r.autoClear;
+    scene.background = null; r.autoClear = false;
+    try { r.setRenderTarget(null); r.render(scene, this.camera); } finally {
+      scene.background = bg; r.autoClear = auto;
+      for (const o of hidden) o.visible = true;
+    }
+  }
+
   tick() {
     this.timer.update();
     const dt = Math.min(this.timer.getDelta(), 0.1);
     for (const fn of this.updaters) fn(dt);
     if (this.ortho) this.applyOrtho();
     this.outliner?.render();
-    if (settings.ao && this.composer && !this.ortho) this.composer.render(dt); // (AO expects perspective)
+    if (settings.ao && this.composer && !this.ortho) this.renderAO(dt); // (AO expects perspective)
     else this.renderer.render(this.scene, this.camera);
     this.frames++; this.fpsTime += dt;
     if (this.fpsTime >= 0.5) { this.fps = Math.round(this.frames / this.fpsTime); this.frames = 0; this.fpsTime = 0; }
