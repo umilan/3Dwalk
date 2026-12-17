@@ -432,7 +432,46 @@ export class VertexSelect {
     else if (wasShown) { const c = this.box.querySelector('.vsel-count'); if (c) c.innerHTML = n ? `<b>${n.toLocaleString()}</b> point${n > 1 ? 's' : ''} selected` : 'No points selected'; }
   }
 
-  selectAll() { this.syncMesh(); const d = this.data(); if (!d) return; this.sel = d.used.slice(); this.lastWeld = null; this.recount(); this.recordSel(); }
+  /**
+   * ⌘A: with some points selected, every point of the pieces (connected sheets) they lie on — pieces with no
+   * selected point stay out; pressed again (or with none selected), every point of the mesh.
+   */
+  selectAll() {
+    this.syncMesh(); const d = this.data(); if (!d) return;
+    const sel = this.sel && this.sel.length === d.ng && this.count ? this.sel : null;
+    let next = d.used.slice();
+    if (sel) {
+      const comp = this.pieces(d), hit = new Uint8Array(comp.n);
+      for (let g = 0; g < d.ng; g++) if (sel[g]) hit[comp.of[g]] = 1;
+      const grown = new Uint8Array(d.ng);
+      let same = true;
+      for (let g = 0; g < d.ng; g++) if (d.used[g] && hit[comp.of[g]]) { grown[g] = 1; if (!sel[g]) same = false; }
+      if (!same) next = grown; // else: the pieces are full already → the whole mesh
+      const real = new Uint8Array(comp.n);
+      for (let g = 0; g < d.ng; g++) if (d.used[g]) real[comp.of[g]] = 1;
+      const total = real.reduce((a, b) => a + b, 0), pieces = hit.reduce((a, b) => a + b, 0);
+      if (!same && total > 1) this.app.toast(`Selected ${pieces} of ${total} pieces · ⌘A again: all`, '', 1400);
+    }
+    this.sel = next; this.lastWeld = null; this.recount(); this.recordSel();
+  }
+
+  /** The mesh's connected pieces (points joined by triangles): {n, of: piece per welded point}; cached per mesh data. */
+  pieces(d) {
+    if (d.pieces) return d.pieces;
+    const parent = new Int32Array(d.ng);
+    for (let i = 0; i < d.ng; i++) parent[i] = i;
+    const find = (a) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+    const join = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[a] = b; };
+    const geom = d.geom, gid = d.gid;
+    const I = geom.index ? geom.index.array : null, n = geom.index ? geom.index.count : geom.attributes.position.count;
+    for (let i = 0; i + 2 < n; i += 3) {
+      const a = gid[I ? I[i] : i], b = gid[I ? I[i + 1] : i + 1], c = gid[I ? I[i + 2] : i + 2];
+      join(a, b); join(b, c);
+    }
+    const of = new Int32Array(d.ng), ids = new Map();
+    for (let g = 0; g < d.ng; g++) { const r = find(g); let k = ids.get(r); if (k == null) { k = ids.size; ids.set(r, k); } of[g] = k; }
+    return (d.pieces = { n: ids.size, of });
+  }
   invert() { this.syncMesh(); const d = this.data(); if (!d) return; const s = this.sel || new Uint8Array(d.ng); for (let i = 0; i < d.ng; i++) s[i] = d.used[i] && !s[i] ? 1 : 0; this.sel = s; this.lastWeld = null; this.recount(); this.recordSel(); }
   clear() { if (this.sel) this.sel.fill(0); this.lastWeld = null; this.recount(); this.recordSel(); }
 
