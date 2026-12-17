@@ -29,13 +29,13 @@ export class VertexSelect {
     this.count = 0;
     this.drag = null;
     this.lastWeld = null; // { entry, verts } — moving the slider right after Weld redoes it
-    this.points = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xff9f1a, size: 6, sizeAttenuation: false, depthTest: false, transparent: true }));
+    this.points = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffd84d, size: 6, sizeAttenuation: false, depthTest: false, transparent: true }));
     this.points.matrixAutoUpdate = false; this.points.matrixWorldAutoUpdate = false;
     this.points.renderOrder = 3; this.points.raycast = () => {}; this.points.visible = false;
     app.viewer.helpers.add(this.points);
     // the selection's edges (both ends selected) and faces (all three corners) light up too
-    this.selFaces = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xff9f1a, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    this.selEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.9, depthTest: false }));
+    this.selFaces = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffcc33, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    this.selEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.9, depthTest: false }));
     for (const o of [this.selFaces, this.selEdges]) {
       o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; o.raycast = () => {}; o.visible = false; o.frustumCulled = false;
       app.viewer.helpers.add(o);

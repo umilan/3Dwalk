@@ -179,7 +179,7 @@ export class TreePanel {
   setHover(o) {
     if (o === this.hovered) return;
     this.hovered = o || null;
-    if (!o || this.selection.includes(o)) { this.hoverBox.visible = false; return; }
+    if (!o || this.selection.includes(o) || this.app.meshEdit) { this.hoverBox.visible = false; return; } // mesh edit: no boxes
     this.hoverBox.visible = this.hoverBox.setObject(o); // turned objects get a box in their own axes
   }
 
@@ -733,7 +733,7 @@ export class TreePanel {
 
   refreshHighlight(force = false) {
     const h = this.hovered; this.hovered = 0; this.setHover(h); // re-measure (or hide if now selected)
-    const sel = this.selection;
+    const sel = this.app.meshEdit ? [] : this.selection; // mesh edit: the mesh shows its points, not a box
     const hide = (from = 0) => { for (let i = from; i < this.itemBoxes.length; i++) this.itemBoxes[i].visible = false; };
     if (!sel.length) { this.highlight.visible = this.wrapBox.visible = false; hide(); this.shown = false; return; }
     if (!force && !this.shown) return;
