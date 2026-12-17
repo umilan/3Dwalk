@@ -914,6 +914,10 @@ body.sheets :is(#paint-box, #simplify-box, #vsel-box) .btn { min-height: 40px; f
 #paint-src span::before { width: 16px; height: 2px; margin: -1px 0 0 -8px; }
 #paint-src span::after { width: 2px; height: 16px; margin: -8px 0 0 -1px; }
 body:is(.tool-paint, .tool-simplify, .tool-vsel) #viewport canvas { cursor: crosshair !important; }
+/* Select points: Shift adds (+), Alt takes away (−) */
+body.tool-vsel.vsel-add #viewport canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Cpath d='M10 2v6M10 12v6M2 10h6M12 10h6' stroke='%23000' stroke-opacity='.55' stroke-width='3'/%3E%3Cpath d='M10 2v6M10 12v6M2 10h6M12 10h6' stroke='%23fff' stroke-width='1.25'/%3E%3Ccircle cx='17' cy='19' r='4.75' fill='%23ff9f1a' stroke='%23fff' stroke-width='1'/%3E%3Cpath d='M14.5 19h5M17 16.5v5' stroke='%23fff' stroke-width='1.75'/%3E%3C/svg%3E") 10 10, crosshair !important; }
+body.tool-vsel.vsel-sub #viewport canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Cpath d='M10 2v6M10 12v6M2 10h6M12 10h6' stroke='%23000' stroke-opacity='.55' stroke-width='3'/%3E%3Cpath d='M10 2v6M10 12v6M2 10h6M12 10h6' stroke='%23fff' stroke-width='1.25'/%3E%3Ccircle cx='17' cy='19' r='4.75' fill='%23ff6b6b' stroke='%23fff' stroke-width='1'/%3E%3Cpath d='M14.5 19h5' stroke='%23fff' stroke-width='1.75'/%3E%3C/svg%3E") 10 10, crosshair !important; }
+body.tool-vsel.vsel-sub #vsel-ring { border-color: #ff6b6b; }
 #simplify-ring { border: 2px dashed #ffb547; }
 .paint-sliders label.simp-merge { flex: 0 0 auto; cursor: pointer; color: var(--text); }
 .paint-sliders label.simp-merge input { flex: none; cursor: pointer; }

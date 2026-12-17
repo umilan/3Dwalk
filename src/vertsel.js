@@ -41,11 +41,34 @@ export class VertexSelect {
     app.viewer.helpers.add(this.holeLines);
     this.bind();
     bindBrushKeys(this, 'vselSize', 4, 200, { alt: false });
+    // Shift adds to the selection, Alt takes away — the cursor shows it, and it can change during a drag
+    this.mod = '';
+    const mods = (e) => this.setMods(e.shiftKey, e.altKey);
+    window.addEventListener('keydown', (e) => { if (e.key === 'Shift' || e.key === 'Alt') { if (e.key === 'Alt' && this.active) e.preventDefault(); mods(e); } });
+    window.addEventListener('keyup', (e) => { if (e.key === 'Shift' || e.key === 'Alt') mods(e); });
+    window.addEventListener('blur', () => this.setMods(false, false));
+    window.addEventListener('pointermove', mods, true);
     new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.box.offsetHeight}px`); }).observe(this.box);
+  }
+
+  /** Shift / Alt held: + or − cursor, and the drag under way adds / takes away (let go: as it started). */
+  setMods(shift, alt) {
+    const m = this.active ? (alt ? 'sub' : shift ? 'add' : '') : '';
+    if (m === this.mod) return;
+    this.mod = m;
+    document.body.classList.toggle('vsel-add', m === 'add');
+    document.body.classList.toggle('vsel-sub', m === 'sub');
+    const g = this.drag;
+    if (g) {
+      g.op = m || g.op0;
+      this.rect.classList.toggle('sub', g.op === 'sub');
+      this.lasso.classList.toggle('sub', g.op === 'sub');
+    }
   }
 
   setActive(on) {
     this.active = on;
+    if (!on) this.setMods(false, false);
     if (!on) { this.cancelDrag(); this.ring.hidden = true; }
     this.syncMesh();
     document.body.classList.toggle('tool-vsel', on);
@@ -260,7 +283,7 @@ export class VertexSelect {
       try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
       const op = e.altKey ? 'sub' : e.shiftKey ? 'add' : settings.vselMode === 'brush' ? 'add' : 'set';
       const scr = this.project(d);
-      this.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, pts: [[e.clientX, e.clientY]], op, d, scr, vis: this.visibility(d), moved: false, last: [e.clientX, e.clientY] };
+      this.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, pts: [[e.clientX, e.clientY]], op, op0: e.altKey || e.shiftKey ? (settings.vselMode === 'brush' ? 'add' : 'set') : op, d, scr, vis: this.visibility(d), moved: false, last: [e.clientX, e.clientY] };
       if (!this.sel || this.sel.length !== d.ng) { this.sel = new Uint8Array(d.ng); this.count = 0; }
       if (settings.vselMode === 'brush') { this.drag.before = this.sel.slice(); if (op === 'set') this.apply(new Set(), 'set'); this.brushAt(e.clientX, e.clientY); }
     }, true);
