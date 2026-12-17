@@ -43,7 +43,10 @@ export const DEFAULTS = {
   gizmoPivot: 'bottom',  // where the gizmo sits: center, bottom, top, left, right, front, back, origin, world
   shiftMult: 10,         // Shift: gizmo moves in steps of 1 cm × this; field scrubbing goes this much faster
   outlineWidth: 4,       // px: the selection / hover outline
-  outlineStripes: true,  // the outline as moving stripes (lighter and darker shade)
+  outlineStripes: true,
+  outlineSelColor: '#ffcc33', // the selection's outline
+  outlineHovColor: '#4da3ff', // the hovered object's outline
+  hoverFill: 25,         // % white laid over the hovered object  // the outline as moving stripes (lighter and darker shade)
   gizmoSize: 100,        // px from the gizmo's centre to an arrow tip
   gizmoSpace: 'world',   // 'world' (Global) or 'local' axes for the gizmo and the Transform fields
   alignStart: 'auto',    // Lidar align: 'auto', 'current' (only refine) or 'search' (try every turn)

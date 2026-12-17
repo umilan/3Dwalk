@@ -30,13 +30,13 @@ export class Outliner {
         mask: { value: this.rt.texture }, px: { value: new THREE.Vector2(1, 1) }, width: { value: 4 },
         time: { value: 0 }, stripe: { value: 8 }, stripes: { value: 1 },
         // sRGB as written (the pass writes straight to the screen): a lighter and a darker shade of each
-        selA: { value: raw(0xffe27a) }, selB: { value: raw(0xc98a00) },
-        hovA: { value: raw(0x9fd0ff) }, hovB: { value: raw(0x1f6fd6) },
+        selA: { value: new THREE.Color() }, selB: { value: new THREE.Color() },
+        hovA: { value: new THREE.Color() }, hovB: { value: new THREE.Color() }, fill: { value: 0.25 },
       },
       vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D mask; uniform vec2 px; uniform float width; uniform float time; uniform float stripe; uniform float stripes;
-        uniform vec3 selA; uniform vec3 selB; uniform vec3 hovA; uniform vec3 hovB;
+        uniform vec3 selA; uniform vec3 selB; uniform vec3 hovA; uniform vec3 hovB; uniform float fill;
         void main() {
           vec2 uv = gl_FragCoord.xy * px;
           vec4 c = texture2D(mask, uv);
@@ -49,10 +49,15 @@ export class Outliner {
             m = max(m, texture2D(mask, uv + d * width * 0.33));
           }
           float s = step(0.5, m.r) * (1.0 - step(0.5, c.r));         // just outside the selected shape
-          float h = step(0.5, m.b) * (1.0 - step(0.5, c.b)) * (1.0 - step(0.5, c.r)) * (1.0 - s);
+          float h = step(0.5, m.b) * (1.0 - step(0.5, c.b)) * (1.0 - s);
           float sv = mix(0.4, 1.0, step(0.5, m.g)), hv = mix(0.4, 1.0, step(0.5, m.a));
           float alpha = max(s * sv, h * hv);
-          if (alpha <= 0.0) discard;
+          if (alpha <= 0.0) { // inside: the hovered object's visible part gets a white veil
+            float f = step(0.5, c.a) * (1.0 - step(0.5, c.g)) * fill;
+            if (f <= 0.0) discard;
+            gl_FragColor = vec4(1.0, 1.0, 1.0, f);
+            return;
+          }
           // barber-pole stripes: diagonal bands in screen space that slide along
           float k = fract((gl_FragCoord.x + gl_FragCoord.y) / (2.0 * stripe) - time);
           float b = stripes > 0.5 ? smoothstep(-0.25, 0.25, sin(6.2831853 * k)) : 0.0; // half light, half dark, soft edges
@@ -109,6 +114,9 @@ export class Outliner {
     u.width.value = Math.max(1, Math.round((settings.outlineWidth ?? 4) * pr));
     u.stripe.value = Math.max(3, Math.round(5 * pr));
     u.stripes.value = settings.outlineStripes === false ? 0 : 1;
+    shades(settings.outlineSelColor || '#ffcc33', u.selA.value, u.selB.value);
+    shades(settings.outlineHovColor || '#4da3ff', u.hovA.value, u.hovB.value);
+    u.fill.value = THREE.MathUtils.clamp((settings.hoverFill ?? 25) / 100, 0, 1);
     u.time.value = (performance.now() / 1000) * 0.6 % 1; // bands move ~0.6 stripe pairs a second
     const keep = { target: r.getRenderTarget(), bg: scene.background, layers: cam.layers.mask, helpers: v.helpers.visible,
       clear: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha(), auto: r.autoClear };
@@ -136,5 +144,13 @@ export class Outliner {
   }
 }
 
-/** A colour whose numbers are the sRGB values themselves (no conversion to linear). */
-function raw(hex) { return new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace); }
+/**
+ * The stripes' two shades of a colour: a lighter one (towards white) and a darker one (towards black), as
+ * sRGB numbers (the pass writes straight to the screen, so no conversion to linear).
+ */
+function shades(css, light, dark) {
+  const c = new THREE.Color().setStyle(css, THREE.LinearSRGBColorSpace);
+  light.copy(c).lerp(_white, 0.35);
+  dark.copy(c).multiplyScalar(0.72);
+}
+const _white = new THREE.Color(1, 1, 1);
