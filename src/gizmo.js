@@ -136,12 +136,13 @@ export class Gizmo {
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.drag) { e.stopPropagation(); e.preventDefault(); this.onUp(e, true); } }, { capture: true });
     // arrow keys: nudge the selection along the gizmo axes nearest to screen right / up (Shift: × the Shift step)
     window.addEventListener('keydown', (e) => {
-      if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || this.drag) return;
+      const scale = (e.metaKey || e.ctrlKey) && e.shiftKey; // ⌘⇧ + arrows: scale along that axis
+      if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || ((e.metaKey || e.ctrlKey) && !scale) || e.altKey || this.drag) return;
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName) || e.target?.isContentEditable) return;
       if (!this.root.visible || !this.usable || (!this.objs.length && !this.pts)) return;
       e.preventDefault();
       const sx = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, sy = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
-      this.nudge(sx, sy, e.shiftKey);
+      this.nudge(sx, sy, e.shiftKey && !scale, scale);
     });
   }
 
@@ -477,7 +478,7 @@ export class Gizmo {
    * Arrow keys: move by 1 cm (Shift: × the Shift step) along the gizmo axis that points most nearly along the
    * screen's right (←/→) or up (↑/↓) — the other one of the two for up / down. Presses in a row are one undo step.
    */
-  nudge(sx, sy, big) {
+  nudge(sx, sy, big, scale = false) {
     this.sync();
     const cam = this.app.viewer.camera;
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
@@ -490,16 +491,23 @@ export class Gizmo {
     const i = sx ? ax : ay, dir = sx ? right : up, k = sx || sy;
     const a = this.axis(i), sign = Math.sign(a.dot(dir)) || 1;
     const step = 0.01 * (big ? settings.shiftMult || 10 : 1) * k * sign;
-    const D = new THREE.Matrix4().makeTranslation(a.x * step, a.y * step, a.z * step);
+    let D, f = 1;
+    if (scale) { // 1 % bigger (→ / ↑) or smaller (← / ↓) along that axis, around the pivot
+      f = k > 0 ? 1.01 : 1 / 1.01;
+      const P = this.proxy.position, R = new THREE.Matrix4().makeRotationFromQuaternion(this.proxy.quaternion);
+      const v = new THREE.Vector3(1, 1, 1).setComponent(i, f);
+      D = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(R).multiply(new THREE.Matrix4().makeScale(v.x, v.y, v.z))
+        .multiply(R.clone().invert()).multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
+    } else D = new THREE.Matrix4().makeTranslation(a.x * step, a.y * step, a.z * step);
     // presses in a row (same selection, at most 1.5 s apart) add up into one undo step
     const now = performance.now(), n = this._nudge;
-    const key = this.pts ? `pts:${this.pts.mesh.uuid}:${this.pts.v.count}` : this.objs.map((o) => o.uuid).join(',');
+    const key = (scale ? 's:' : 'm:') + (this.pts ? `pts:${this.pts.mesh.uuid}:${this.pts.v.count}` : this.objs.map((o) => o.uuid).join(','));
     const cont = n && n.key === key && now - n.t < 1500 && this.app.undoStack?.[this.app.undoStack.length - 1] === n.entry;
     if (this.pts) {
       const ps = this.startPoints();
       this.movePoints(ps, D);
-      this.finishPoints(ps, 'Move points', false);
-      this._nudge = { key, t: now, entry: this.app.undoStack?.[this.app.undoStack.length - 1], total: (cont ? n.total : new THREE.Vector3()).addScaledVector(a, step) };
+      this.finishPoints(ps, scale ? 'Scale points' : 'Move points', false);
+      this._nudge = { key, t: now, entry: this.app.undoStack?.[this.app.undoStack.length - 1], total: (cont ? n.total : new THREE.Vector3()).addScaledVector(a, step), fac: (cont ? n.fac : new THREE.Vector3(1, 1, 1)) };
     } else if (cont) {
       for (const st of n.states) { setWorld(st.o, _m2.multiplyMatrices(D, st.o.matrixWorld)); st.after = snap(st.o); }
       this.app.onTransformed(true);
@@ -507,14 +515,25 @@ export class Gizmo {
     } else {
       const states = this.objs.map((o) => ({ o, w: o.matrixWorld.clone(), before: snap(o) }));
       for (const st of states) { setWorld(st.o, _m2.multiplyMatrices(D, st.w)); st.after = snap(st.o); }
-      this.commit(states, 'Move');
-      this._nudge = { key, t: now, states, entry: this.app.undoStack?.[this.app.undoStack.length - 1], total: new THREE.Vector3().addScaledVector(a, step) };
+      this.commit(states, scale ? 'Scale' : 'Move');
+      this._nudge = { key, t: now, states, entry: this.app.undoStack?.[this.app.undoStack.length - 1], total: new THREE.Vector3().addScaledVector(a, step), fac: new THREE.Vector3(1, 1, 1) };
     }
+    if (scale) this._nudge.fac.setComponent(i, this._nudge.fac.getComponent(i) * f);
     this.sync();
-    // the readout by the gizmo: the axes and the distance moved in this run of presses
-    const tot = this._nudge.total, at = this.screen(this.proxy.position);
-    const items = [0, 1, 2].map((j) => [AXN[j], tot.dot(this.axis(j))]).filter(([, v]) => Math.abs(v) > 1e-6).map(([l, v]) => [l, fmtLen(v)]);
-    this.showTip({ clientX: at.x + 24, clientY: at.y + 8 }, items.length ? items : [[AXN[i], fmtLen(0)]]);
+    // the readout by the gizmo: the axes and how much in this run of presses (distance, or scale factor)
+    const at = this.screen(this.proxy.position);
+    let items;
+    if (scale) {
+      const fac = this._nudge.fac;
+      items = [0, 1, 2].filter((j) => Math.abs(fac.getComponent(j) - 1) > 1e-6).map((j) => {
+        const pc = (fac.getComponent(j) - 1) * 100;
+        return [AXN[j], `×${fac.getComponent(j).toFixed(3)} (${pc >= 0 ? '+' : '−'}${Math.abs(pc).toFixed(1)} %)`];
+      });
+    } else {
+      const tot = this._nudge.total;
+      items = [0, 1, 2].map((j) => [AXN[j], tot.dot(this.axis(j))]).filter(([, v]) => Math.abs(v) > 1e-6).map(([l, v]) => [l, fmtLen(v)]);
+    }
+    this.showTip({ clientX: at.x + 24, clientY: at.y + 8 }, items.length ? items : [[AXN[i], scale ? '×1.000' : fmtLen(0)]]);
     clearTimeout(this._nudgeTip);
     this._nudgeTip = setTimeout(() => this.hideTip(), 1200);
   }
