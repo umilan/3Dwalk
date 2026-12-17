@@ -440,6 +440,11 @@ export class Gizmo {
     el.addEventListener('keydown', (e) => {
       e.stopPropagation(); // typing here is not a shortcut
       if (e.key === 'Escape') { e.preventDefault(); this.closeEdit(); }
+      else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.target.tagName === 'INPUT') {
+        e.preventDefault(); // ↑ / ↓: one step (1 cm, 1°, 1 %) · Shift: 10
+        e.target.value = stepValue(e.target.value, unit, (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1));
+        e.target.classList.remove('bad');
+      }
     });
     el.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -960,4 +965,25 @@ function parseFactor(t) {
   if (!Number.isFinite(n)) return null;
   const f = pc ? n / 100 : n;
   return f > 0 ? f : null;
+}
+
+/**
+ * ↑ / ↓ in a typed field: change the number by n steps, keeping what was typed after it. A step is one of the
+ * unit written (mm, cm, in), 1 cm in metres, 1° for angles, 1 % for a factor (0.01, or 1 when written as %).
+ */
+function stepValue(text, unit, n) {
+  const t = String(text).trim().replace(',', '.').replace('−', '-');
+  const m = t.match(/^([-+]?\d*\.?\d*)\s*(.*)$/);
+  const num = m && m[1] && m[1] !== '-' && m[1] !== '+' && m[1] !== '.' ? parseFloat(m[1]) : (unit === '×' ? 1 : 0);
+  const suffix = m ? m[2] : '';
+  const sx = suffix.toLowerCase();
+  let step;
+  if (unit === 'm') step = { mm: 1, cm: 1, in: 1, '"': 1, ft: 0.1, "'": 0.1, km: 0.001 }[sx] ?? 0.01;
+  else if (unit === '°') step = 1;
+  else step = sx === '%' ? 1 : 0.01;
+  const dec = Math.max(0, Math.ceil(-Math.log10(step) - 1e-9), (m?.[1]?.split('.')[1] || '').length);
+  let v = num + n * step;
+  if (unit === '×' && v <= 0) v = step; // a factor stays above 0
+  const out = v.toFixed(dec).replace(/^-0(\.0+)?$/, '0$1');
+  return out + suffix;
 }
