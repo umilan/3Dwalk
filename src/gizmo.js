@@ -533,7 +533,7 @@ export class Gizmo {
     const row = (kind, label, val, unit, title, extra = v.points ? '' : reset(kind)) => // unit: in the label's tooltip
       `<div class="xf-row"><span class="xf-label" title="${title}">${label} <span class="xf-unit">${unit}</span></span><div class="xf-fields">${['x', 'y', 'z'].map((a) => field(kind, a, val, unit, title)).join('')}</div>${extra}</div>`;
     const posTitle = v.points ? 'The pivot of the selected points (see Pivot), in the scene (metres)' : v.multi || !local ? 'The pivot (see Pivot) in the scene (metres)' : 'Origin of the layer in its parent (metres)';
-    const pv = settings.gizmoPivot || 'center';
+    const pv = settings.gizmoPivot || 'bottom';
     const opt = (id, label) => `<option value="${id}"${pv === id ? ' selected' : ''}>${label}</option>`;
     const pivotRow = `<div class="xf-row"><span class="xf-label" title="Where the gizmo sits; turning and scaling happen around it. Box points follow the axes (Global / Local). Shift+W: the next one">Pivot</span>
       <select class="xf-pivot" data-pivot aria-label="Pivot">
@@ -689,7 +689,7 @@ export class Gizmo {
 
   /** Shift+W: the next pivot (the order of the Pivot list). */
   nextPivot() {
-    const i = PIVOTS.findIndex(([id]) => id === (settings.gizmoPivot || 'center'));
+    const i = PIVOTS.findIndex(([id]) => id === (settings.gizmoPivot || 'bottom'));
     const [id, label] = PIVOTS[(i + 1) % PIVOTS.length];
     setSetting('gizmoPivot', id);
     this.sync();
@@ -725,7 +725,7 @@ function setWorld(o, w) {
  * scene's, Local: the first layer's), the first layer's origin, or the scene's origin — settings.gizmoPivot.
  */
 function pivotOf(objs, q, out = new THREE.Vector3()) {
-  const mode = settings.gizmoPivot || 'center';
+  const mode = settings.gizmoPivot || 'bottom';
   if (mode === 'world') return out.set(0, 0, 0);
   if (mode === 'origin') return objs[0].getWorldPosition(out);
   const inv = q.clone().invert(), box = new THREE.Box3(), c = new THREE.Vector3();
@@ -756,7 +756,7 @@ function pivotOf(objs, q, out = new THREE.Vector3()) {
 
 /** The pivot of the selected points (mesh edit), like pivotOf: a point of their box along q, or an origin. */
 function pointsPivot({ mesh, v, d }, q, out = new THREE.Vector3()) {
-  const mode = settings.gizmoPivot || 'center';
+  const mode = settings.gizmoPivot || 'bottom';
   if (mode === 'world') return out.set(0, 0, 0);
   mesh.updateWorldMatrix(true, false);
   if (mode === 'origin') return mesh.getWorldPosition(out);
@@ -814,7 +814,7 @@ export function applyMovedPaths(entry, list = []) {
 
 /** The outward direction of the box side the pivot sits on (Pivot: bottom, top, a side), in world, or null. */
 function sideDir(q) {
-  const v = { bottom: [0, -1, 0], top: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0], front: [0, 0, 1], back: [0, 0, -1] }[settings.gizmoPivot || 'center'];
+  const v = { bottom: [0, -1, 0], top: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0], front: [0, 0, 1], back: [0, 0, -1] }[settings.gizmoPivot || 'bottom'];
   return v ? new THREE.Vector3(...v).applyQuaternion(q) : null;
 }
 

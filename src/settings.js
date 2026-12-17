@@ -40,7 +40,7 @@ export const DEFAULTS = {
   simpMerge: false,      // simplify: also remove a surface hidden right behind the brushed one
   simpDepth: 0.05,       // simplify: how far behind (m) a hidden layer is merged
   gizmo: true,           // the move / rotate / scale gizmo on the selection (G)
-  gizmoPivot: 'center',  // where the gizmo sits: center, bottom, top, left, right, front, back, origin, world
+  gizmoPivot: 'bottom',  // where the gizmo sits: center, bottom, top, left, right, front, back, origin, world
   shiftMult: 10,         // Shift: gizmo moves in steps of 1 cm × this; field scrubbing goes this much faster
   gizmoSize: 100,        // px from the gizmo's centre to an arrow tip
   gizmoSpace: 'world',   // 'world' (Global) or 'local' axes for the gizmo and the Transform fields
@@ -97,6 +97,8 @@ export const DEFAULTS = {
 function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
+    // v0.189: the gizmo's default pivot became the bottom centre (once, for settings saved before)
+    if (!raw.pivotBottom) { if (raw.gizmoPivot === 'center') delete raw.gizmoPivot; raw.pivotBottom = true; }
     return { ...DEFAULTS, ...raw };
   } catch {
     return { ...DEFAULTS };
