@@ -33,6 +33,14 @@ export class VertexSelect {
     this.points.matrixAutoUpdate = false; this.points.matrixWorldAutoUpdate = false;
     this.points.renderOrder = 3; this.points.raycast = () => {}; this.points.visible = false;
     app.viewer.helpers.add(this.points);
+    // the selection's edges (both ends selected) and faces (all three corners) light up too
+    this.selFaces = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xff9f1a, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    this.selEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.9, depthTest: false }));
+    for (const o of [this.selFaces, this.selEdges]) {
+      o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; o.raycast = () => {}; o.visible = false; o.frustumCulled = false;
+      app.viewer.helpers.add(o);
+    }
+    this.selFaces.renderOrder = 2; this.selEdges.renderOrder = 3;
     // the outline of holes an edit left
     this.holes = null;
     this.holeLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xff4d4d, depthTest: false, transparent: true }));
@@ -413,7 +421,9 @@ export class VertexSelect {
     const pts = this.points;
     const d = this.mesh && this.sel && this.count ? cache.get(this.mesh.geometry) : null;
     pts.visible = !!(this.shown && d);
+    this.selFaces.visible = this.selEdges.visible = pts.visible;
     if (!pts.visible) return;
+    this.showEdgesFaces(d);
     const arr = new Float32Array(this.count * 3);
     let k = 0;
     for (let g = 0; g < this.sel.length; g++) if (this.sel[g]) { arr[k++] = d.gp[3 * g]; arr[k++] = d.gp[3 * g + 1]; arr[k++] = d.gp[3 * g + 2]; }
@@ -424,10 +434,35 @@ export class VertexSelect {
     this.update();
   }
 
+  /** Faces with all three corners selected and edges with both ends selected (by welded point: the point
+   *  positions are shared, the index lists points). */
+  showEdgesFaces(d) {
+    const sel = this.sel, I = d.geom.index.array, nI = d.geom.index.count, gid = d.gid;
+    const F = [], E = [];
+    for (let i = 0; i + 2 < nI; i += 3) {
+      const a = gid[I[i]], b = gid[I[i + 1]], c = gid[I[i + 2]];
+      const sa = sel[a], sb = sel[b], sc = sel[c];
+      if (!(sa + sb + sc >= 2)) continue;
+      if (sa && sb && sc) F.push(a, b, c);
+      if (sa && sb) E.push(a, b);
+      if (sb && sc) E.push(b, c);
+      if (sc && sa) E.push(c, a);
+    }
+    const pos = new THREE.BufferAttribute(d.gp, 3);
+    const big = d.ng > 65535;
+    for (const [o, list] of [[this.selFaces, F], [this.selEdges, E]]) {
+      o.geometry.dispose();
+      o.geometry = new THREE.BufferGeometry();
+      o.geometry.setAttribute('position', pos);
+      o.geometry.setIndex(new THREE.BufferAttribute(big ? new Uint32Array(list) : new Uint16Array(list), 1));
+    }
+    this.selEdges.material.opacity = E.length > 60000 ? 0.5 : 0.9; // many edges: lighter, the mesh still shows
+  }
+
   update() {
     if ((this.points.visible || this.holeLines.visible) && this.mesh) {
       this.mesh.updateWorldMatrix(true, false);
-      this.points.matrixWorld.copy(this.mesh.matrixWorld); this.holeLines.matrixWorld.copy(this.mesh.matrixWorld);
+      for (const o of [this.points, this.holeLines, this.selFaces, this.selEdges]) o.matrixWorld.copy(this.mesh.matrixWorld);
     }
   }
 
