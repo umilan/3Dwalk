@@ -1,0 +1,306 @@
+# 3Dwalk user guide
+
+3Dwalk opens 3D models and point clouds in the browser and lets you walk through them in first person. You can also edit them: move, turn and scale parts, change materials, measure, paint, simplify and repair scans, and save the result. Files stay on your device; nothing is uploaded.
+
+The in-app **Help** tab (press **H**) has the same information in short form, and the version number at its bottom.
+
+## Contents
+
+1. [Opening models](#1-opening-models)
+2. [The screen](#2-the-screen)
+3. [Moving around](#3-moving-around)
+4. [Layers and selection](#4-layers-and-selection)
+5. [Move, rotate and scale (the gizmo)](#5-move-rotate-and-scale-the-gizmo)
+6. [Materials](#6-materials)
+7. [Measuring and real size](#7-measuring-and-real-size)
+8. [Mesh edit](#8-mesh-edit)
+9. [Brushes: Paint, Clone, Simplify](#9-brushes-paint-clone-simplify)
+10. [Lidar scans: Heal and Align](#10-lidar-scans-heal-and-align)
+11. [Undo and history](#11-undo-and-history)
+12. [Saving and sessions](#12-saving-and-sessions)
+13. [Settings](#13-settings)
+14. [Phones and tablets](#14-phones-and-tablets)
+15. [Keyboard shortcuts](#15-keyboard-shortcuts)
+
+---
+
+## 1. Opening models
+
+**Ways to open**
+- Drag files, several files, whole folders or ZIP archives onto the page.
+- Use **Open files…** on the start screen or the open button at the top of the left panel.
+- Try **the demo house** from the start screen, or open `index.html?demo`.
+- Link to a file: `index.html?model=models/house.glb`, or several with `?model=a.glb|b.glb`. Files on other servers need CORS.
+
+**Formats**
+- Meshes: glTF / GLB (Draco, Meshopt, KTX2), USDZ / USDA / USDC, OBJ + MTL, FBX, Collada (DAE), 3MF, STL, 3DS, VRML, AMF, VTK, KMZ.
+- Point clouds: PLY, PCD, XYZ / TXT / CSV / PTS, LAS, LAZ. Large clouds are thinned (limit in Settings). Gaussian-splat PLY files show as coloured points.
+- An OBJ needs its `.mtl` and textures dropped with it (or zipped together).
+
+**Adding to an open scene.** With a model already open, a box asks:
+- **Add to scene** (Enter): keeps the open model and places the new ones beside it.
+- **Replace**: closes the open model.
+- **Cancel** (Esc): opens nothing.
+
+Tick *Don't ask again*, or set it in **Settings → Loading** (Ask / Add to scene / Replace).
+
+**Loading progress.** A card shows each step with a **Cancel** button. Cancelling keeps the model you had. USD files are parsed in a background worker, so Cancel is instant for them.
+
+**Units and size.** The app reads the unit from the file (glTF, FBX, USD, Collada, 3MF, LAS). It then checks it against clues (ceiling heights, named objects such as doors and chairs, overall size). Exporters are often off by ×10, ×100 or ×1000; when the clues clearly disagree, the size is corrected and a warning says why. The Model section shows what was detected, why, and how sure it is.
+
+## 2. The screen
+
+The layout follows Figma:
+
+- **Left panel (T):** the file name, the open and save buttons, and **Layers** (the object tree).
+- **Right panel (P):** tabs **Design** (the selection, the models, the scene), **Settings** and **Help**. While walking a **Walk** tab appears.
+- **Bottom bar:** tools (Select, Measure), then the modes (3D view, Walk, Fly) and a ⋯ menu.
+- **Top right:** home, zoom in / out, fit, and the walking figure. The ˄ button collapses them into one.
+- **⌘\\** (or **\\**) hides and shows both panels. Drag a panel's inner edge to resize it; double-click the edge to reset.
+
+Double-click any slider, number field, colour or checkbox to reset it to its default.
+
+## 3. Moving around
+
+**Modes**
+
+| Mode | Keys | What it does |
+|---|---|---|
+| Select / 3D view | Shift+1 | Orbit (drag), pan (Space+drag or right-drag), zoom (wheel). Select and edit objects. |
+| Walk | Shift+2 | First person with gravity, collisions, jumping, stairs and ramps. |
+| Fly | Shift+3 or F | Free flight. Shift goes faster and through walls. |
+
+**Walking**
+- **W A S D** move, the mouse looks (click to capture it, Esc to release), arrow keys also look.
+- **Space** jumps. Hold it (over 0.4 s) to fly up while you hold it; let go to walk again.
+- **C** crouches (lower eye, shorter body, half speed). Hold **C 1 s standing still** to drop through the floor onto the next floor below.
+- **Shift** runs. The mouse wheel or **+ / −** change speed. **N** is no-clip.
+- **R** goes back to the start point, **O** shows an overview.
+- Trackpad pinch changes your size, from ant to giant.
+- **Esc** first releases the mouse; Esc again (or ×) goes back to Select with the camera where it is. Double-clicking the sky does the same.
+
+**Starting somewhere.** Drag the little figure (top right) onto the model to start walking there, like Street View. Or click it and then click the model.
+
+**The Walk tab** (right panel while walking) holds walk / fly, no-clip, speed and run, eye and jump height, person scale, collisions, the virtual ground, look sensitivity and invert look.
+
+**Views.** In the 3D view, **§** steps through front · top · left · right · back and back to your own angle (Shift+§ goes backwards). Front, top and side views are orthographic. Letting go of the view within 1° of one of them snaps to it (Settings → Display; 0 turns it off). The views line up with the ground grid, which turns with the model when its walls are not along the world axes (Model section → *Align grid to model*).
+
+**A** fits the selection (or everything) in view and orbits around it.
+
+## 4. Layers and selection
+
+**The Layers panel** shows the model's hierarchy.
+- The eye shows or hides a layer. Hidden parts stop colliding.
+- **⌘F** (or the magnifier) searches; the filter picks kinds of objects; the **…** menu has Expand all, Collapse all and **Show all layers**.
+- **Shift+A** isolates the selection: only that branch shows, the ground grid moves under it, and a “..” row goes up a level. Shift+A again (or ×) shows everything.
+- Double-click a group row to open or close it, an object row to fit it in view.
+
+**Selecting in the view (like Figma)**
+- Click selects the group, double-click goes one level deeper, ⌘-click takes the deepest object. Shift adds or removes.
+- Pointing at an object outlines it in blue along its real edges; the selection is outlined in yellow. Both are moving stripes of a lighter and a darker shade, with a slowly pulsing white veil over the hovered object (all of this is set in Settings → Display).
+- Points, lines and empties get a box instead of an outline. Several selected layers each get a box, with a dashed box around them all.
+
+**Selecting in Layers**
+- Shift+click selects a range, ⌘-click adds or removes one layer, ⌘A selects all on the same level.
+- **Enter** selects the first layer inside, **Shift+Enter** the parent. **Tab / Shift+Tab** step through layers on the same level.
+- **Alt+L** collapses, **Alt+Shift+L** expands all.
+
+**Other actions** (Actions section, with something selected): Fit, Isolate, Show all, Delete (or Delete / Backspace), Edit mesh, Reset material, Pick material (**I**), Select same material, Replace texture.
+
+**⌘⇧H** hides or shows the selected object.
+
+## 5. Move, rotate and scale (the gizmo)
+
+Select one or more layers in the 3D view and a gizmo appears, by default at the bottom centre of the selection. It always has the same size on screen (Settings → Tools → *Gizmo size*).
+
+| Handle | Drag to | With Shift | With Alt |
+|---|---|---|---|
+| Arrow | move along an axis | snap the pivot to the grid | — |
+| Triangle (outside an arc) | move in that plane | snap to the grid | — |
+| Centre dot | place the selection on the surface under the pointer, like a sticker | snap along the surface, keeping its height | move in the screen's plane instead |
+| Grey cube | scale along its axis | scale all three axes 1:1:1 | snap the scale to 1 % steps |
+| Square (inside an arc) | scale along two axes | all three axes 1:1:1 | snap the scale |
+| Arc | rotate | 10° steps | — |
+
+- Snapping steps are 1 cm, 1° and 1 % × **Settings → Tools → Shift step** (default ×10, so 10 cm, 10° and 0.1×). Moves snap the pivot onto the grid, so it ends on whole steps such as 3.60 m.
+- With *Pivot* set to a side of the box (default *Bottom centre*), the dot turns the selection so that side lies against the surface: drag a rug along the floor and up onto a wall.
+- While dragging, a readout beside the pointer shows the axis and the change (distance, angle, scale factor). **Esc** cancels the drag.
+- **Click** a handle without dragging to type the amount: a distance (2, 50cm, 5 mm, 2ft), degrees or a factor (1.5, ×2, 150 %). **↑ / ↓** step the value, **Shift+↑ / ↓** by ten steps, Tab moves between fields, Enter applies.
+- **Arrow keys** nudge the selection 1 cm (Shift: one grid step) along the gizmo axes that point most nearly along the screen's right and up. **⌘⇧ + arrows** scale by 1 % a press. Presses in a row are one undo step.
+
+**The Transform section** (right panel)
+- **Global / Local** (or **W**): the scene's axes or the layer's own.
+- **Pivot** (or **Shift+W** for the next one): bottom centre, centre, top centre, a side, the layer's own origin, or the scene's origin. Turning and scaling happen around it.
+- **Position, Rotation, Scale** fields: type a value or drag the axis letter (1 cm / 1° / 1 % per pixel; Shift × the Shift step). The reset button at the end of each row puts it back as in the file.
+
+In mesh edit the gizmo moves, turns and scales the selected points instead.
+
+## 6. Materials
+
+The **Material** section shows how the selected layers are drawn. A look set on a layer applies to everything inside it, unless a deeper layer has its own.
+
+**Kinds**
+- **Solid:** Lit, Flat (unlit) or Clay, with a colour picker.
+- **Texture:** Original (the file's own materials), UV grid or Vertex colours.
+- **Shader:** Matcap, Rim, Toon or X-ray.
+- **…:** Wireframe, Wireframe + fill, Normals, Face orientation (front blue, back red).
+
+**Adjust** (under Texture, Solid and Shader) fine-tunes what the layer shows:
+
+| Option | Texture / Solid | Shader looks |
+|---|---|---|
+| Colour | tints the texture; with the texture off it is the fill (Texture only) | Matcap only |
+| Texture on / off | yes, when there is a texture | — |
+| Opacity | yes | yes |
+| Roughness, Metalness | yes | — |
+| Glow | yes | Toon only |
+| Double-sided | yes | — |
+| Flat shading | — | Matcap, Rim, X-ray |
+
+Values set on a group reach everything inside it; a deeper layer's own values win, one by one. Double-click a slider for the file's value, **Reset** clears them all. Adjustments are saved with the session and written by Save as….
+
+**Other material actions**
+- **Reset material:** back to the file's material.
+- **Pick material… (I):** click any object in the view; the selection takes its material (or its look).
+- **Select same material:** selects every object that looks the same.
+- **Replace texture…:** any image becomes the texture of the selection.
+
+## 7. Measuring and real size
+
+**Measure (M):** every two clicks make a dimension line. It works while walking too, at the crosshair.
+- After the first point, a dashed preview follows the pointer with its length. Shift snaps it to the X / Y / Z axes and 15° steps.
+- Backspace removes the last point or line.
+- Lines stay as layers under the object the first point was on, so they move and hide with it. Select them in Layers or by clicking the length label; Delete removes them.
+- **Rescale:** type the real length of the last line and the model is scaled so it matches.
+- Lines behind walls are hidden (Settings → Display → *Behind walls* → Dimension lines: Show / Faint / Hide). A selected line always shows.
+
+**Model section** (Design tab): File units, Scale (with ÷2 and ×2), Up axis, Reset scale, Walk here and Remove. Each change is one undo step.
+
+## 8. Mesh edit
+
+Open it for one mesh: double-click it in Layers, double-click it in the view once selected, press Enter, or use **Edit mesh**. The bar becomes **× Esc** plus Select, Paint and Simplify. The mesh shows a see-through normals material with a white wireframe; every other object turns grey and see-through. Esc finishes.
+
+**Selecting points**
+- **Select:** a click takes a point (within 12 px), else an edge (8 px), else a face. A blue dot, band or tinted triangle shows what a click would take (red when Alt would remove it). Shift adds, Alt removes.
+- **Marquee (M), Lasso (L), Brush (P)** or Shift+V: drag to select many. Shift adds, Alt removes (the pointer shows + or −).
+- **⌘A** selects every point of the pieces that already have selected points; again selects the whole mesh. **Invert**, **None**, Esc clears.
+- Only visible points are taken; **X** (Visible | Through walls) takes hidden ones too.
+
+**Actions on the selected points**
+- **Delete:** removes the points and their triangles.
+- **Weld:** merges points closer than the slider; at the right end, all into one point. Moving the slider right after Weld redoes it live.
+- **Flatten:** removes bumps and blobs. Lasso around the bump with some ground, optionally **Auto-mark**, then Flatten. **Blend** eases rings around it, **Thin** evens out crowded points, **Texture** gives the patch its own texture cloned from the ground beside it and healed into its border.
+- **Fill holes:** holes an edit opened are outlined in red; Fill closes them at the density around them, textured to match.
+- The gizmo, arrow keys and Transform fields move, turn and scale the selected points.
+
+## 9. Brushes: Paint, Clone, Simplify
+
+**Paint (B):** spray colour onto the model's texture, in the 3D view or while walking (hold the button at the crosshair).
+- The paint box has the colour, recent colours, **Pick** (or Alt+click), Size, Strength and Softness.
+- The brush works in 3D, so on scans with scattered texture atlases paint lands only where you brush.
+- Objects without a texture get one. KTX2 textures can't be painted.
+
+**Clone** (Spray | Clone in the paint box): a clone stamp. Alt+click (or **Set source**) the spot to copy from, then paint where it should go.
+
+**Simplify (Shift+B):** brush over a dense area to thin its mesh to the density around it.
+- **Pick spacing** (or Alt+click) takes the density from an area you like; **Coarser** multiplies it.
+- **Keep shape** (default 1 cm) protects curved detail.
+- **Merge layers** (with **Depth**) also removes a surface hidden right behind the brushed one, e.g. doubled scan layers.
+
+For all brushes: **[ / ]** change the size, holding **Alt** arms the picker, ⌘-drag orbits and Space+drag pans while the tool stays on.
+
+## 10. Lidar scans: Heal and Align
+
+Both are in the Selection panel under **Lidar scan**.
+
+**Heal** (a mesh or a group): for "shattered" scans (Scaniverse, Polycam), where every triangle has its own corners and the texture is thousands of scraps.
+- Welds the mesh into one surface, cuts it into a few large charts, packs them into one atlas and bakes the old texture into it on the GPU.
+- **Texture**: Auto (keeps the scan's detail, up to 8192) or 2048 / 4096 / 8192.
+- Afterwards Paint, Clone, Simplify and Flatten work across the old seams.
+
+**Align** (two or more scans): the first selected is the **Reference** and stays; the others move onto it.
+- **Start from**: Auto, *Where it is* (only refine), or *Search all turns*.
+- **Keep level** (on) only turns about the vertical; off also allows tilt.
+- **Match within** sets how far apart surfaces still count as one.
+- **Point pairs → Pick…:** click a spot on one scan, then the same spot on the other. One pair shifts, two also turn, three or more also tilt. *Fit surfaces too* refines with the surfaces.
+- The panel shows how much lies on the reference and how far apart; up to three placements to choose from. **Distances** colours the moved scans green (on it) to red (far). **Recalculate** fits again.
+
+Both run with progress and **Cancel**, and each is one undo step.
+
+## 11. Undo and history
+
+**⌘Z** undoes and **⌘⇧Z** (Ctrl+Y) redoes, up to 50 steps. In the history:
+
+- selections (layers, and points in mesh edit);
+- show, hide, isolate, Show all;
+- moves, turns and scales (gizmo drags, typed values, arrow-key nudges, Transform fields and their reset buttons);
+- deleting layers and dimension lines; making dimension lines;
+- materials: looks, look colours, Adjust, Replace texture, Reset and Pick material;
+- the Model section: units, scale, up axis, Reset scale, Remove model, rescale from a measurement;
+- mesh edit: Delete, Weld, Flatten, Fill holes, moving points;
+- paint and clone strokes, simplify strokes;
+- Heal and Align.
+
+Not in the history: the camera, modes, tool and view settings, and opening files.
+
+## 12. Saving and sessions
+
+**Save as… (⌘S)** writes the edited model in the format it came in, where the browser can write it: glb, glTF, OBJ, STL, PLY and USDZ. Others are saved as GLB.
+- Saved: visible layers, moves / turns / scales, replaced and painted textures, plain looks and Adjust values. OBJ and STL keep geometry only. Measurements are not saved into the file.
+- The Save dialog suggests a name ending in “-edited”. Browsers without one download the file.
+
+**Sessions.** The last models (dropped files too, kept in the browser's IndexedDB), their units, scale, up axis, hidden and deleted parts, moves, looks, adjustments, measurements and your viewpoint come back when you reopen the page. After closing a model, the start screen offers **Reopen …**. Turn it off in Settings → Loading.
+
+## 13. Settings
+
+Settings are saved in the browser. Walking settings are in the **Walk** tab, shown while walking.
+
+- **Display:** back faces, point size, animations, FPS, outline width and stripes, selection and hover colours, hover fill and pulse, view snapping.
+- **Behind walls** (where a surface is in front), each Show / Faint / Hide: dimension lines (default Hide), selection outline (default Faint), other markers such as point pairs, hole outlines and boxes (default Show).
+- **Tools:** back to Select after each use, gizmo size, Shift step.
+- **Panels, Layers, Phones, Loading.**
+- **Design tab → Scene:** background colour, ground grid, ground plane (colour, opacity, size, double-sided, lit), perspective, lighting presets, fog, ambient occlusion.
+
+## 14. Phones and tablets
+
+- **Portrait:** the bar sits at the bottom between the two panel buttons; panels open as bottom sheets (drag the grab bar to resize, pull down to close).
+- **Landscape:** both panels open on the right; the bar stands upright beside them.
+- **Walking:** a move stick, Jump (▲▼ when flying), Shift, Fly, No-clip and Gyro; drag elsewhere to look. In landscape a look stick sits on the right.
+- Long-press an object to fit it to the view. Double-tap a layer row to open it.
+- The app can be installed to the home screen.
+
+## 15. Keyboard shortcuts
+
+⌘ is Ctrl on Windows and Linux.
+
+| Keys | Action |
+|---|---|
+| Shift+1 · Shift+2 · Shift+3 | 3D view · walk · fly |
+| W A S D, arrows, mouse | move and look (walking) |
+| Space (hold) · F · N | jump / fly up while held · fly mode · no-clip |
+| E / Q, C | fly up / down, crouch (hold 1 s still: drop a floor) |
+| Shift · wheel, + / − | run · speed |
+| R · O | start point · overview |
+| A | fit the selection (mesh edit: the selected points) |
+| § · Shift+§ | step through front / top / side views |
+| T · P · ⌘\\ | left panel · right panel · both panels |
+| H | help |
+| G · ⌘' | ground grid |
+| M | measure |
+| B · Shift+B | paint · simplify |
+| [ · ] · hold Alt | brush smaller · larger · pick |
+| I | pick material |
+| W · Shift+W | Global / Local axes · next pivot |
+| arrows · Shift+arrows · ⌘⇧+arrows | nudge 1 cm · one grid step · scale 1 % |
+| Enter · Shift+Enter | first layer inside · parent (mesh: Enter opens mesh edit) |
+| Tab · Shift+Tab | next · previous layer on the level |
+| ⌘A | select all on the level (mesh edit: points) |
+| ⌘F | search layers |
+| Shift+A | isolate / show everything |
+| Alt+L · Alt+Shift+L | collapse · expand all |
+| ⌘⇧H | hide / show the selection |
+| Delete · Backspace | delete the selection |
+| ⌘Z · ⌘⇧Z | undo · redo |
+| ⌘S | save as… |
+| Shift+V · M · L · P · X | (mesh edit) select points · marquee · lasso · brush · through walls |
+| Esc | cancel, deselect, release the mouse, leave a mode |

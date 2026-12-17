@@ -145,6 +145,8 @@ OBJ files load their `.mtl` and textures from next to the URL. glTF does the sam
 
 ## Development
 
+More documentation is in [`docs/`](docs/README.md): a [user guide](docs/user-guide.md), the [architecture](docs/architecture.md) and [development notes](docs/development.md). Claude Code skills for the recurring workflows (shipping a change, headless testing, undo, settings, panel UI) are in [`.claude/skills/`](.claude/skills/).
+
 Plain ES modules; just serve the folder:
 
 ```bash
