@@ -44,6 +44,7 @@ export const DEFAULTS = {
   shiftMult: 10,         // Shift: gizmo moves in steps of 1 cm × this; field scrubbing goes this much faster
   gizmoSize: 100,        // px from the gizmo's centre to an arrow tip
   gizmoSpace: 'world',   // 'world' (Global) or 'local' axes for the gizmo and the Transform fields
+  alignLevel: true,      // Lidar align: only turn about the vertical and shift (scans are level)
   healSize: 'auto',      // Lidar heal: the new texture's size ('auto' keeps the scan's detail, or 2048 / 4096 / 8192)
   toolOnce: true,        // tools (paint, simplify, select points, measure) go back to Select after each use
   vselMode: 'marquee',   // select points (mesh edit): 'marquee', 'lasso' or 'brush'

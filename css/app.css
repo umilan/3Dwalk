@@ -1006,3 +1006,6 @@ html body.gizmo-drag, html body.gizmo-drag #viewport canvas { cursor: grabbing !
 .heal-text { color: var(--text-dim); font-size: 12px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .heal-fill { height: 100%; width: 0; background: var(--accent); transition: width 0.15s; }
 .heal-job .btn-row { margin-top: 0; }
+.sub-divider { height: 1px; margin: 16px 0 8px; background: var(--surface-hover); }
+.align-res { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 0; font-size: 12px; color: var(--text-dim); line-height: 1.4; }
+.align-res .bad { color: var(--warn); }

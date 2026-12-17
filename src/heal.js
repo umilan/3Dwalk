@@ -68,23 +68,25 @@ export class Healer {
 
   // ---------------------------------------------------------------- panel
   panelHtml(sel) {
-    const meshes = this.healable(sel);
-    if (!meshes.length && !this.job) return '';
+    const meshes = this.healable(sel), alignRows = this.app.aligner.rowsHtml(sel);
+    if (!meshes.length && !this.job && !alignRows) return '';
     const j = this.job;
     const again = meshes.length && meshes.every((m) => [this.baseMaterial(m)].flat().every((x) => x?.userData?.healed));
     const sizes = [['auto', 'Auto'], ['2048', '2048'], ['4096', '4096'], ['8192', '8192']];
     const max = this.app.viewer.renderer.capabilities.maxTextureSize;
     return `<div class="divider"></div><div class="section-title">Lidar scan</div>
-      ${j ? `<div class="heal-job"><div class="heal-text">${j.label}</div><div class="bar"><div class="heal-fill" style="width:${Math.round(j.frac * 100)}%"></div></div>
+      ${!meshes.length && !j ? '' : j ? `<div class="heal-job"><div class="heal-text">${j.label}</div><div class="bar"><div class="heal-fill" style="width:${Math.round(j.frac * 100)}%"></div></div>
         <div class="btn-row"><button class="btn small" data-heal-cancel>Cancel</button></div></div>`
         : `<div class="row"><label for="heal-size" title="Size of the new texture. Auto keeps about as much detail as the scan's own textures">Texture</label>
         <select id="heal-size">${sizes.filter(([v]) => v === 'auto' || +v <= max).map(([v, t]) => `<option value="${v}"${String(settings.healSize) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
-        <div class="btn-row"><button class="btn small" data-heal title="Weld the shattered scan into one continuous mesh and bake its texture into a few large pieces, so painting and editing work across the old seams (⌘Z undoes)">${again ? 'Heal again' : 'Heal'}${meshes.length > 1 ? ` ${meshes.length} meshes` : ''}</button></div>`}`;
+        <div class="btn-row"><button class="btn small" data-heal title="Weld the shattered scan into one continuous mesh and bake its texture into a few large pieces, so painting and editing work across the old seams (⌘Z undoes)">${again ? 'Heal again' : 'Heal'}${meshes.length > 1 ? ` ${meshes.length} meshes` : ''}</button></div>`}
+      ${alignRows ? `${meshes.length || j ? '<div class="sub-divider"></div>' : ''}${alignRows}` : ''}`;
   }
 
   bindPanel(el, sel) {
     el.querySelector('#heal-size')?.addEventListener('change', (e) => setSetting('healSize', e.target.value));
     el.querySelector('[data-heal]')?.addEventListener('click', () => this.run(this.healable(sel)));
+    this.app.aligner.bindRows(el, sel);
     el.querySelector('[data-heal-cancel]')?.addEventListener('click', () => { if (this.job) { this.job.cancelled = true; this.progress('Cancelling…', this.job.frac); } });
   }
 
@@ -97,7 +99,7 @@ export class Healer {
 
   async run(meshes) {
     const app = this.app;
-    if (this.job || !meshes.length) return;
+    if (this.job || this.app.aligner.job || !meshes.length) return;
     this.job = { label: 'Starting…', frac: 0, cancelled: false };
     app.renderSelection();
     const done = [];
