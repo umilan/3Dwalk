@@ -212,7 +212,8 @@ body.walking #map-ctrls .sep { background: rgba(255, 255, 255, 0.5); }
 /* While the welcome card shows, the progress card replaces its buttons (no overlay on top) */
 .welcome.busy :is(.welcome-actions, .welcome-reopen) { display: none; }
 .welcome .loading-card { width: 100%; margin: 0 0 24px; padding: 0; background: none; border: 0; box-shadow: none; text-align: left; }
-.welcome .loading-foot { margin-top: 16px; }
+.welcome .loading-foot { margin-top: 16px; flex-direction: column; justify-content: center; } /* the percentage above, the button centred */
+.loading-foot #loading-pct:empty { display: none; }
 .welcome #loading-cancel { min-height: 40px; padding: 0 24px; font-size: 14px; }
 @keyframes indet { from { transform: translateX(-100%); } to { transform: translateX(320%); } }
 
