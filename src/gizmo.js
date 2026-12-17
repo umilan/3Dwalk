@@ -348,6 +348,12 @@ export class Gizmo {
       const R = new THREE.Quaternion();
       if (side) R.setFromUnitVectors(side, surf.n.clone().negate());
       const T = surf.p;
+      if (e.shiftKey) { // Shift: on the grid along the surface (the axis across it keeps the surface's height)
+        const step = 0.01 * (settings.shiftMult || 10);
+        let across = 0, best = -1;
+        for (let i = 0; i < 3; i++) { const dd = Math.abs(AX[i].dot(surf.n)); if (dd > best) { best = dd; across = i; } }
+        for (let i = 0; i < 3; i++) if (i !== across) T.setComponent(i, Math.round(T.getComponent(i) / step) * step);
+      }
       D = new THREE.Matrix4().makeTranslation(T.x, T.y, T.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(R))
         .multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
       this.proxy.position.copy(T);
@@ -360,9 +366,13 @@ export class Gizmo {
       if (!X || !d.X0) return;
       const delta = X.sub(d.X0);
       if (h.kind === 'move') { const along = delta.dot(d.A); delta.copy(d.A).multiplyScalar(along); } // only along the axis
-      if (e.shiftKey) { // Shift: in steps of 1 cm × the Shift multiplier (Settings), along the gizmo's axes
+      if (e.shiftKey) { // Shift: the pivot lands on the grid — whole steps of 1 cm × the Shift multiplier (Settings) along the gizmo's axes
         const step = 0.01 * (settings.shiftMult || 10), out = new THREE.Vector3();
-        for (let i = 0; i < 3; i++) { const a = this.axis(i); out.addScaledVector(a, Math.round(delta.dot(a) / step) * step); }
+        for (let i = 0; i < 3; i++) {
+          if ((h.kind === 'move' && i !== h.axis) || (h.kind === 'plane' && i === h.axis)) continue; // stay on the axis / in the plane
+          const a = this.axis(i), p0 = P.dot(a);
+          out.addScaledVector(a, Math.round((p0 + delta.dot(a)) / step) * step - p0);
+        }
         delta.copy(out);
       }
       D = new THREE.Matrix4().makeTranslation(delta.x, delta.y, delta.z);
@@ -490,7 +500,12 @@ export class Gizmo {
     const ax = pick(right, -1), ay = pick(up, ax);
     const i = sx ? ax : ay, dir = sx ? right : up, k = sx || sy;
     const a = this.axis(i), sign = Math.sign(a.dot(dir)) || 1;
-    const step = 0.01 * (big ? settings.shiftMult || 10 : 1) * k * sign;
+    let step = 0.01 * (big ? settings.shiftMult || 10 : 1) * k * sign;
+    if (big && !scale) { // Shift: to the next whole step on the grid along that axis
+      const st = 0.01 * (settings.shiftMult || 10), p0 = this.proxy.position.dot(a), dir = k * sign;
+      const t = dir > 0 ? (Math.floor(p0 / st + 1e-6) + 1) * st : (Math.ceil(p0 / st - 1e-6) - 1) * st;
+      step = t - p0;
+    }
     let D, f = 1;
     if (scale) { // 1 % bigger (→ / ↑) or smaller (← / ↓) along that axis, around the pivot
       f = k > 0 ? 1.01 : 1 / 1.01;
