@@ -161,10 +161,10 @@ export class VertexSelect {
     on('none', () => this.clear());
     on('weld', () => this.weld());
     on('delete', () => this.deletePoints());
-    on('flatten', () => flatten(this));
+    on('flatten', () => { flatten(this); this.app.toolDone(); }); // then Select: a click away closes the box
     on('automark', () => autoMark(this));
     on('undo', () => this.app.undoDelete());
-    on('fillholes', () => this.fillHoles());
+    on('fillholes', () => { this.fillHoles(); this.app.toolDone(); });
     on('leaveholes', () => this.setHoles(null));
     on('close', () => this.app.setTool(null));
     for (const r of this.box.querySelectorAll('input[type=range]')) {
