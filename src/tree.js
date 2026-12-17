@@ -639,6 +639,7 @@ export class TreePanel {
   }
 
   setSelection(list, primary, reveal = false) {
+    const before = this.selection, prim0 = this.selected;
     this.selection = list;
     this.selected = list.length ? (primary && list.includes(primary) ? primary : list[list.length - 1]) : null;
     this.refreshHighlight(true);
@@ -649,6 +650,16 @@ export class TreePanel {
     if (this.selected) this.app.onSelect?.();
     this.app.renderDesign?.();
     if (this.selected && reveal) this.list.querySelector('.tnode.selected')?.scrollIntoView({ block: 'center' });
+    if (!this.app._replaying && !sameList(before, list)) this.recordSelection(before, prim0, list.slice(), this.selected);
+  }
+
+  /** A change of selection is a step of ⌘Z / ⌘⇧Z too (layers that were deleted since are left out). */
+  recordSelection(a, pa, b, pb) {
+    const scene = this.app.viewer.scene;
+    const live = (l) => l.filter((o) => { for (let p = o; p; p = p.parent) if (p === scene) return true; return false; });
+    const go = (l, p) => { const k = live(l); this.setSelection(k, k.includes(p) ? p : null, true); this.anchor = this.selected; };
+    const undo = () => { go(a, pa); return () => { go(b, pb); return undo; }; };
+    this.app.pushUndo({ undo, noop: () => sameList(live(a), this.selection), kind: 'selection' });
   }
 
   /** Bounding box of the whole selection. */
@@ -786,3 +797,5 @@ function parseFilter(v) {
 function isAncestor(a, b) { for (let p = b.parent; p; p = p.parent) if (p === a) return true; return false; }
 function effectiveVisible(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function sameList(a, b) { return a.length === b.length && a.every((x) => b.includes(x)); }

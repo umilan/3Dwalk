@@ -358,6 +358,7 @@ export class VertexSelect {
       this.drag = null;
       this.rect.hidden = true; this.lasso.toggleAttribute('hidden', true);
       this.render();
+      if (e.type === 'pointerup') this.recordSel();
     };
     window.addEventListener('pointerup', end, true);
     window.addEventListener('pointercancel', end, true);
@@ -431,9 +432,34 @@ export class VertexSelect {
     else if (wasShown) { const c = this.box.querySelector('.vsel-count'); if (c) c.innerHTML = n ? `<b>${n.toLocaleString()}</b> point${n > 1 ? 's' : ''} selected` : 'No points selected'; }
   }
 
-  selectAll() { this.syncMesh(); const d = this.data(); if (!d) return; this.sel = d.used.slice(); this.lastWeld = null; this.recount(); }
-  invert() { this.syncMesh(); const d = this.data(); if (!d) return; const s = this.sel || new Uint8Array(d.ng); for (let i = 0; i < d.ng; i++) s[i] = d.used[i] && !s[i] ? 1 : 0; this.sel = s; this.lastWeld = null; this.recount(); }
-  clear() { if (this.sel) this.sel.fill(0); this.lastWeld = null; this.recount(); }
+  selectAll() { this.syncMesh(); const d = this.data(); if (!d) return; this.sel = d.used.slice(); this.lastWeld = null; this.recount(); this.recordSel(); }
+  invert() { this.syncMesh(); const d = this.data(); if (!d) return; const s = this.sel || new Uint8Array(d.ng); for (let i = 0; i < d.ng; i++) s[i] = d.used[i] && !s[i] ? 1 : 0; this.sel = s; this.lastWeld = null; this.recount(); this.recordSel(); }
+  clear() { if (this.sel) this.sel.fill(0); this.lastWeld = null; this.recount(); this.recordSel(); }
+
+  /** A change of the point selection is a step of ⌘Z / ⌘⇧Z (on the same mesh, while its points are unchanged). */
+  recordSel() {
+    const g = this.mesh?.geometry;
+    if (!g) { this._rec = null; return; }
+    const d = this.data(); if (!d) return;
+    const idx = [];
+    if (this.sel && this.sel.length === d.ng) for (let i = 0; i < d.ng; i++) if (this.sel[i]) idx.push(i);
+    const cur = { g, ng: d.ng, idx: Uint32Array.from(idx) };
+    let prev = this._rec;
+    this._rec = cur;
+    if (this.app._replaying) return;
+    if (!prev || prev.g !== g || prev.ng !== d.ng) prev = { g, ng: d.ng, idx: new Uint32Array(0) }; // another mesh or edited points: from none
+    if (prev.idx.length === cur.idx.length && prev.idx.every((v, i) => v === cur.idx[i])) return;
+    const ok = (r) => this.mesh?.geometry === r.g && this.data()?.ng === r.ng;
+    const go = (r) => {
+      if (!ok(r)) return;
+      this.sel = new Uint8Array(r.ng);
+      for (const i of r.idx) this.sel[i] = 1;
+      this.lastWeld = null; this._rec = r;
+      this.recount(); this.render();
+    };
+    const undo = () => { go(prev); return () => { go(cur); return undo; }; };
+    this.app.pushUndo({ undo, noop: () => !ok(prev), kind: 'points' });
+  }
 
   /** The orange dots on the selected points (they follow the mesh, see update). */
   showPoints() {

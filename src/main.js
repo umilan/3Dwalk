@@ -1130,7 +1130,7 @@ class App {
         <tr><td>${k('Shift')}+${k('A')}</td><td>Isolate the selection (again: show everything)</td></tr>
         <tr><td>${k('I')}</td><td>Pick material: then click an object, the selection gets its material (Esc cancels)</td></tr>
         <tr><td>${k('Delete')}</td><td>Delete the selection (layers or measurements)</td></tr>
-        <tr><td>${k('⌘Z')} · ${k('⌘')}+${k('Shift')}+${k('Z')}</td><td>Undo · redo (deleted layers, moves / turns / scales, paint and simplify strokes, point edits, flatten; Ctrl+Y redoes too)</td></tr>
+        <tr><td>${k('⌘Z')} · ${k('⌘')}+${k('Shift')}+${k('Z')}</td><td>Undo · redo (deleted layers, moves / turns / scales, paint and simplify strokes, point edits, flatten, and selections of layers or points; Ctrl+Y redoes too)</td></tr>
         <tr><td>Gizmo</td><td>On the selection (Select tool): drag an arrow, a triangle (two axes) or the centre dot to move, a grey cube to scale along its axis, a square to scale along two axes (hold Shift: all axes 1:1:1), an arc to rotate. Hold Shift to snap moves and turns: 1 cm and 1° × the Shift step in Settings (10 cm, 10° by default); scaling snaps with Alt (1 % × the step, 0.1×). Esc while dragging cancels. In mesh edit it moves, turns and scales the selected points. Right panel → Transform: Global / Local axes (W switches), Pivot (centre, bottom / floor, top, sides, the layer's or the scene's origin; Shift+W goes to the next one), Position · Rotation · Scale fields (drag the X Y Z letter to change; Shift: × the Shift step), the reset button at the end of a row puts it back as in the file</td></tr>
         <tr><td>${k('M')} · ${k('L')} · ${k('P')}</td><td>Mesh edit: select points with marquee · lasso · brush</td></tr>
         <tr><td>${k('X')}</td><td>Mesh edit: select visible points only · through walls</td></tr>
@@ -2237,9 +2237,12 @@ class App {
 
   /** ⌘Z: undo the last change (a layer delete, a paint or simplify stroke, a point edit…). */
   undoDelete() {
-    const entry = this.undoStack?.pop();
+    let entry = this.undoStack?.pop();
+    while (entry?.noop?.()) entry = this.undoStack.pop(); // a selection of layers that are gone: skip it
     if (!entry) { this.toast('Nothing to undo', '', 1000); return; }
-    const redo = entry.undo();
+    this._replaying = true;
+    let redo;
+    try { redo = entry.undo(); } finally { this._replaying = false; }
     if (typeof redo === 'function') (this.redoStack ||= []).push(redo);
   }
 
@@ -2247,7 +2250,9 @@ class App {
   redo() {
     const fn = this.redoStack?.pop();
     if (!fn) { this.toast('Nothing to redo', '', 1000); return; }
-    const undo = fn();
+    this._replaying = true;
+    let undo;
+    try { undo = fn(); } finally { this._replaying = false; }
     if (typeof undo === 'function') { (this.undoStack ||= []).push({ undo }); if (this.undoStack.length > 50) this.undoStack.shift(); }
   }
 
