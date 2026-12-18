@@ -2,6 +2,7 @@
 // move), so they could be merged without doubled surfaces. The search and fit run in a worker (aligncore.js);
 // here: the samples, the move (one undo step, through the gizmo's commit), the distance view and the panel.
 import * as THREE from 'three';
+import { formatLen } from './scale.js';
 import { followBehind } from './behind.js';
 import { settings, setSetting } from './settings.js';
 import { samplePoints, distances } from './aligncore.js';
@@ -411,7 +412,7 @@ function visibleUp(o) { for (let p = o; p; p = p.parent) if (!p.visible) return 
 function isInside(a, b) { for (let p = a.parent; p; p = p.parent) if (p === b) return true; return false; }
 function sigOf(t) { return t.map((o) => o.uuid).join(','); }
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-function fmtLen(m) { return m < 0.01 ? `${(m * 1000).toFixed(1)} mm` : m < 1 ? `${(m * 100).toFixed(1)} cm` : `${m.toFixed(2)} m`; }
+function fmtLen(m) { return formatLen(m); }
 function merge(A, B) {
   const p = new Float32Array(A.p.length + B.p.length), n = new Float32Array(A.n.length + B.n.length);
   p.set(A.p); p.set(B.p, A.p.length); n.set(A.n); n.set(B.n, A.n.length);

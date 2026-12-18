@@ -11,6 +11,7 @@
 //     texture (flat chart, new material slot) with the ground next to it cloned in and healed into its border.
 import { openVerts, findHoles } from './holes.js';
 import * as THREE from 'three';
+import { formatLen } from './scale.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { settings } from './settings.js';
 import { geometryEdited } from './simplify.js';
@@ -928,5 +929,5 @@ export function autoMark(vs) {
 
 function fmt(v, vs) {
   const m = v * (vs.mesh.matrixWorld.getMaxScaleOnAxis() || 1);
-  return m < 0.01 ? `${(m * 1000).toFixed(1)} mm` : m < 1 ? `${(m * 100).toFixed(1)} cm` : `${m.toFixed(2)} m`;
+  return formatLen(m);
 }

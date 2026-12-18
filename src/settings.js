@@ -51,7 +51,7 @@ export const DEFAULTS = {
   hoverFill: 25,
   hoverPulse: true,      // the hover fill slowly pulses         // % white laid over the hovered object  // the outline as moving stripes (lighter and darker shade)
   gizmoSize: 100,        // px from the gizmo's centre to an arrow tip
-  sizeUnit: 'cm',        // Transform → Size: 'mm', 'cm' or 'm'
+  units: 'cm',           // lengths in the whole app (dimensions, sizes, positions, readouts): 'mm', 'cm' or 'm'
   sizeLock: false,       // Transform → Size: one dimension changes the others in proportion
   gizmoSpace: 'world',   // 'world' (Global) or 'local' axes for the gizmo and the Transform fields
   alignStart: 'auto',    // Lidar align: 'auto', 'current' (only refine) or 'search' (try every turn)
@@ -112,6 +112,7 @@ function load() {
     const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
     // v0.189: the gizmo's default pivot became the bottom centre (once, for settings saved before)
     if (raw.measureThrough != null) { if (raw.measureThrough === true) raw.behindMeasure = 'show'; delete raw.measureThrough; }
+    if (raw.sizeUnit) { raw.units ??= raw.sizeUnit; delete raw.sizeUnit; } // v0.219: one unit for the whole app
     if (!raw.pivotBottom) { if (raw.gizmoPivot === 'center') delete raw.gizmoPivot; raw.pivotBottom = true; }
     return { ...DEFAULTS, ...raw };
   } catch {

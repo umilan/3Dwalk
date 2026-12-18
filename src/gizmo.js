@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
 import { objectForFace } from './physics.js';
-import { formatLen } from './scale.js';
+import { formatLen, lenUnit, LEN_UNITS } from './scale.js';
 
 const DEG = 180 / Math.PI;
 /** Where the gizmo can sit (Pivot in the panel, Shift+W steps through them in this order). */
@@ -450,7 +450,7 @@ export class Gizmo {
     const title = { move: 'Move', plane: 'Move', free: 'Move', rotate: 'Rotate', scale: 'Scale', scale2: 'Scale' }[kind];
     el.innerHTML = `<span class="gt-note">${title}</span>` + fields.map((k) => `<label class="gt-item"><b class="gt-ax gt-${k.length === 1 ? k.toLowerCase() : 'all'}">${k}</b>`
       + `<input data-ax="${k}" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="${unit === '×' ? '1' : '0'}" aria-label="${title} ${k}">`
-      + `<span class="gt-unit">${unit}</span></label>`).join('')
+      + `<span class="gt-unit">${unit === 'm' ? sizeUnit() : unit}</span></label>`).join('')
       + (this.space === 'local' && !this.app.meshEdit ? '<span class="gt-note">local</span>' : '')
       + '<button type="submit" class="gt-ok" title="Apply (Enter)" aria-label="Apply">↵</button>';
     document.body.appendChild(el);
@@ -733,7 +733,7 @@ export class Gizmo {
     const v = this.values();
     if (!v) return '';
     const local = this.space === 'local';
-    const field = (kind, ax, val, unit, title) => `<label class="xf-field" title="${title}"><span class="xf-ax ax-${ax}" data-k="${kind}" data-a="${ax}" title="Drag to change ${ax.toUpperCase()}">${ax.toUpperCase()}</span><input type="number" step="any" data-k="${kind}" data-a="${ax}" value="${num(val[ax], PREC[kind])}" aria-label="${title} ${ax.toUpperCase()}"></label>`;
+    const field = (kind, ax, val, unit, title) => `<label class="xf-field" title="${title}"><span class="xf-ax ax-${ax}" data-k="${kind}" data-a="${ax}" title="Drag to change ${ax.toUpperCase()}">${ax.toUpperCase()}</span><input type="number" step="any" data-k="${kind}" data-a="${ax}" value="${kind === 'pos' ? posIn(val[ax]) : num(val[ax], PREC[kind])}" aria-label="${title} ${ax.toUpperCase()}"></label>`;
     const KEY = { pos: 'p', rot: 'q', scale: 's' }, NAME = { pos: 'position', rot: 'rotation', scale: 'scale' };
     const tg = this.targets();
     const reset = (kind) => {
@@ -742,7 +742,8 @@ export class Gizmo {
     };
     const row = (kind, label, val, unit, title, extra = v.points ? '' : reset(kind)) => // unit: in the label's tooltip
       `<div class="xf-row"><span class="xf-label" title="${title}">${label} <span class="xf-unit">${unit}</span></span><div class="xf-fields">${['x', 'y', 'z'].map((a) => field(kind, a, val, unit, title)).join('')}</div>${extra}</div>`;
-    const posTitle = v.points ? 'The pivot of the selected points (see Pivot), in the scene (metres)' : v.multi || !local ? 'The pivot (see Pivot) in the scene (metres)' : 'Origin of the layer in its parent (metres)';
+    const pu = sizeUnit();
+    const posTitle = v.points ? `The pivot of the selected points (see Pivot), in the scene (${pu})` : v.multi || !local ? `The pivot (see Pivot) in the scene (${pu})` : `Origin of the layer in its parent (${pu})`;
     const pv = settings.gizmoPivot || 'bottom';
     const opt = (id, label) => `<option value="${id}"${pv === id ? ' selected' : ''}>${label}</option>`;
     const pivotRow = `<div class="xf-row"><span class="xf-label" title="Where the gizmo sits; turning and scaling happen around it. Box points follow the axes (Global / Local). Shift+W: the next one">Pivot</span>
@@ -761,11 +762,11 @@ export class Gizmo {
         <button type="button" class="icon-btn xf-gz${settings.gizmo !== false ? ' active' : ''}" data-gz title="${settings.gizmo !== false ? 'Hide' : 'Show'} the gizmo in the view">${GZ_ICON}</button>
       </div>
       ${pivotRow}
-      ${row('pos', 'Position', v.pos, 'm', posTitle)}
-      ${v.points ? '' : this.sizeRow(v, local)}
+      ${row('pos', 'Position', v.pos, sizeUnit(), posTitle)}
       ${v.points ? `<div class="xf-hint">${v.points.toLocaleString()} point${v.points > 1 ? 's' : ''}: rotate and scale them with the gizmo</div>` : v.multi ? '<div class="xf-hint">Rotate and scale several layers with the gizmo</div>' : `
       ${row('rot', 'Rotation', v.rot, '°', local ? 'Rotation in its parent (degrees, XYZ order)' : 'Rotation in the scene (degrees, XYZ order)')}
-      ${row('scale', 'Scale', v.scale, '×', 'Scale factor of the layer (1 = as in the file)')}`}`;
+      ${row('scale', 'Scale', v.scale, '×', 'Scale factor of the layer (1 = as in the file)')}`}
+      ${v.points ? '' : this.sizeRow(v, local)}`;
   }
 
   /** Transform → Size: the real size of the selection along the axes (Global: the scene's, Local: its own). */
@@ -773,8 +774,10 @@ export class Gizmo {
     const u = sizeUnit(), lock = !!settings.sizeLock;
     const title = `${v.multi ? 'Size of the selection' : 'Size of the layer'} along the ${local ? 'layer\'s own' : 'scene\'s'} axes — type a size to scale it (a number is in ${u}; 120cm, 1.2m, 45" work too). ↑ / ↓: 1 ${u}, Shift ×10`;
     const field = (ax) => `<label class="xf-field xf-size" title="${title}"><span class="xf-ax ax-${ax}" data-k="size" data-a="${ax}" title="Drag to change ${ax.toUpperCase()}">${ax.toUpperCase()}</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-k="size" data-a="${ax}" value="${fmtSize(v.size[ax])}" aria-label="Size ${ax.toUpperCase()} in ${u}"></label>`;
-    return `<div class="xf-row"><span class="xf-label" title="${title}">Size <button type="button" class="xf-unit xf-unit-btn" data-size-unit title="Unit: ${u} — click for ${SIZE_UNITS[(SIZE_UNITS.indexOf(u) + 1) % SIZE_UNITS.length]}">${u}</button></span><div class="xf-fields">${['x', 'y', 'z'].map(field).join('')}</div>
-      <button type="button" class="icon-btn xf-reset xf-lock${lock ? ' active' : ''}" data-size-lock aria-pressed="${lock}" title="${lock ? 'Proportions locked: one size changes the others with it — click to unlock' : 'Lock proportions: one size changes the others with it'}">${lock ? LOCK_ICON : UNLOCK_ICON}</button></div>`;
+    return `<div class="xf-row"><span class="xf-label" title="${title}">Size <span class="xf-unit">${u}</span></span><div class="xf-fields">${['x', 'y', 'z'].map(field).join('')}</div>
+      <button type="button" class="icon-btn xf-reset xf-lock${lock ? ' active' : ''}" data-size-lock aria-pressed="${lock}" title="${lock ? 'Proportions locked: one size changes the others with it — click to unlock' : 'Lock proportions: one size changes the others with it'}">${lock ? LOCK_ICON : UNLOCK_ICON}</button></div>
+      <div class="xf-row"><span class="xf-label" title="Units for lengths in the whole app: sizes, positions, dimension lines, readouts (also in Settings → Display)">Units</span>
+        <div class="segmented small xf-units" role="radiogroup" aria-label="Units">${SIZE_UNITS.map((x) => `<button type="button" role="radio" aria-checked="${x === u}" class="${x === u ? 'active' : ''}" data-units="${x}" title="${{ mm: 'Millimetres', cm: 'Centimetres', m: 'Metres' }[x]} — everywhere in the app">${x}</button>`).join('')}</div></div>`;
   }
 
   bindPanel(el) {
@@ -782,15 +785,11 @@ export class Gizmo {
     el.querySelector('[data-gz]')?.addEventListener('click', () => this.toggle());
     el.querySelector('[data-pivot]')?.addEventListener('change', (e) => { setSetting('gizmoPivot', e.target.value); this.sync(); this.app.renderSelection(); });
     el.querySelectorAll('[data-reset]').forEach((b) => { b.onclick = () => this.resetPart(b.dataset.reset); });
-    el.querySelector('[data-size-unit]')?.addEventListener('click', () => {
-      const u = SIZE_UNITS[(SIZE_UNITS.indexOf(sizeUnit()) + 1) % SIZE_UNITS.length];
-      setSetting('sizeUnit', u);
-      this.app.renderSelection();
-    });
+    el.querySelectorAll('[data-units]').forEach((b) => { b.onclick = () => { setSetting('units', b.dataset.units); this.app.toast(`Units: ${b.dataset.units} (whole app)`, '', 900); }; });
     el.querySelector('[data-size-lock]')?.addEventListener('click', () => { setSetting('sizeLock', !settings.sizeLock); this.app.renderSelection(); });
     el.querySelectorAll('.xf-size input').forEach((inp) => {
       inp.addEventListener('change', () => {
-        const val = parseLength(/[a-z"']\s*$/i.test(inp.value.trim()) ? inp.value : `${inp.value}${sizeUnit()}`);
+        const val = parseLength(inp.value);
         if (val == null || !(val > 0)) { this.syncInputs(); return; }
         this.begin();
         this.setField('size', inp.dataset.a, val);
@@ -803,7 +802,7 @@ export class Gizmo {
         else if (e.key === 'Escape') { this.syncInputs(true); inp.blur(); }
         else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { // a step of the shown unit (Shift ×10)
           e.preventDefault();
-          const cur = parseLength(/[a-z"']\s*$/i.test(inp.value.trim()) ? inp.value : `${inp.value}${sizeUnit()}`);
+          const cur = parseLength(inp.value);
           if (cur == null) return;
           const step = UNIT_M[sizeUnit()] * (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1);
           const nv = Math.max(UNIT_M[sizeUnit()] / 10, cur + step);
@@ -815,8 +814,9 @@ export class Gizmo {
     });
     el.querySelectorAll('.xf-field:not(.xf-size) input').forEach((inp) => {
       inp.addEventListener('change', () => {
-        const val = parseFloat(inp.value);
+        let val = parseFloat(String(inp.value).replace(',', '.'));
         if (!Number.isFinite(val)) { this.syncInputs(); return; }
+        if (inp.dataset.k === 'pos') val *= UNIT_M[sizeUnit()];
         this.begin();
         this.setField(inp.dataset.k, inp.dataset.a, val);
         this.end();
@@ -837,11 +837,11 @@ export class Gizmo {
         ax.setPointerCapture(e.pointerId);
         document.body.classList.add('xf-scrub');
         const move = (ev) => {
-          const step = (k === 'size' ? UNIT_M[sizeUnit()] : { pos: 0.01, rot: 1, scale: 0.01 }[k]) * (ev.shiftKey ? settings.shiftMult || 10 : 1);
+          const step = (k === 'size' ? UNIT_M[sizeUnit()] : k === 'pos' ? unitStep() : { rot: 1, scale: 0.01 }[k]) * (ev.shiftKey ? settings.shiftMult || 10 : 1);
           let val = start + Math.round(ev.clientX - x0) * step;
           if (k === 'scale' || k === 'size') val = Math.max(val, k === 'size' ? UNIT_M[sizeUnit()] / 10 : 1e-4);
           this.setField(k, a, val);
-          inp.value = k === 'size' ? fmtSize(val) : num(val, PREC[k]);
+          inp.value = k === 'size' ? fmtSize(val) : k === 'pos' ? posIn(val) : num(val, PREC[k]);
           if (k === 'size') this.syncInputs();
         };
         const stop = () => {
@@ -862,7 +862,7 @@ export class Gizmo {
     for (const inp of el.querySelectorAll('.xf-field input')) {
       if (inp === document.activeElement && !all) continue;
       const val = v[inp.dataset.k]?.[inp.dataset.a];
-      if (val != null) inp.value = inp.dataset.k === 'size' ? fmtSize(val) : num(val, PREC[inp.dataset.k]);
+      if (val != null) inp.value = inp.dataset.k === 'size' ? fmtSize(val) : inp.dataset.k === 'pos' ? posIn(val) : num(val, PREC[inp.dataset.k]);
     }
   }
 
@@ -1062,8 +1062,13 @@ function sizeOf(objs, q) {
   return box.isEmpty() ? new THREE.Vector3() : box.getSize(new THREE.Vector3());
 }
 
-const SIZE_UNITS = ['mm', 'cm', 'm'], UNIT_M = { mm: 0.001, cm: 0.01, m: 1 };
-const sizeUnit = () => (UNIT_M[settings.sizeUnit] ? settings.sizeUnit : 'cm');
+const SIZE_UNITS = ['mm', 'cm', 'm'], UNIT_M = LEN_UNITS;
+const sizeUnit = lenUnit;
+const POS_DEC = { mm: 0, cm: 1, m: 3 };
+/** A position (metres) in the app's unit, for a number field. */
+const posIn = (m) => num(m / UNIT_M[sizeUnit()], POS_DEC[sizeUnit()]);
+/** A field step of one unit (in metres; 1 cm when the unit is m). */
+const unitStep = () => (sizeUnit() === 'm' ? 0.01 : UNIT_M[sizeUnit()]);
 /** A size in metres, in the chosen unit, without the unit (mm whole, cm to 0.1, m to 1 mm); the user's decimal mark. */
 function fmtSize(m) {
   const u = sizeUnit(), d = { mm: 0, cm: 1, m: 3 }[u];
@@ -1126,7 +1131,7 @@ function parseLength(t) {
   const m = String(t).trim().replace(',', '.').replace('−', '-').match(/^([-+]?\d*\.?\d+(?:e[-+]?\d+)?)\s*(mm|cm|m|km|in|"|ft|')?$/i);
   if (!String(t).trim()) return 0;
   if (!m) return null;
-  const k = { mm: 0.001, cm: 0.01, m: 1, km: 1000, in: 0.0254, '"': 0.0254, ft: 0.3048, "'": 0.3048 }[(m[2] || 'm').toLowerCase()];
+  const k = { mm: 0.001, cm: 0.01, m: 1, km: 1000, in: 0.0254, '"': 0.0254, ft: 0.3048, "'": 0.3048 }[(m[2] || sizeUnit()).toLowerCase()]; // a bare number: the app's unit
   return parseFloat(m[1]) * k;
 }
 /** A typed number (degrees), empty = 0; null if unreadable. */
@@ -1158,7 +1163,7 @@ function stepValue(text, unit, n) {
   const suffix = m ? m[2] : '';
   const sx = suffix.toLowerCase();
   let step;
-  if (unit === 'm') step = { mm: 1, cm: 1, in: 1, '"': 1, ft: 0.1, "'": 0.1, km: 0.001 }[sx] ?? 0.01;
+  if (unit === 'm') step = { mm: 1, cm: 1, in: 1, '"': 1, ft: 0.1, "'": 0.1, km: 0.001, m: 0.01 }[sx] ?? (sizeUnit() === 'm' ? 0.01 : 1);
   else if (unit === '°') step = 1;
   else step = sx === '%' ? 1 : 0.01;
   const dec = Math.max(0, Math.ceil(-Math.log10(step) - 1e-9), (m?.[1]?.split('.')[1] || '').length);

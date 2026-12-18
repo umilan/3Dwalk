@@ -2,7 +2,7 @@
 // (placed under the object the first point was on), can be selected, hidden and deleted,
 // and the last one can rescale the model to a typed real length.
 import * as THREE from 'three';
-import { formatLen } from './scale.js';
+import { formatLen, lenUnit, LEN_UNITS } from './scale.js';
 import { settings } from './settings.js';
 import { FAINT } from './behind.js';
 
@@ -286,7 +286,7 @@ export class MeasureTool {
         <button class="btn small" data-m="close">Done</button>`;
     } else {
       this.box.innerHTML = `<span>${n > 1 ? `${n} lines · last` : 'Distance'} <span class="dist">${formatLen(d)}</span></span>
-        <label>Real length <input type="number" step="any" min="0" placeholder="${d.toFixed(3)}" aria-label="Real length of the last line in metres"> m</label>
+        <label>Real length <input type="number" step="any" min="0" placeholder="${+(d / LEN_UNITS[lenUnit()]).toFixed(lenUnit() === 'm' ? 3 : 1)}" aria-label="Real length of the last line in ${lenUnit()}"> ${lenUnit()}</label>
         <button class="btn small primary" data-m="apply" title="Rescale so the last line has the real length">Rescale model</button>
         <button class="btn small" data-m="undo" title="Remove the last point or line (Backspace)">Undo</button>
         <button class="btn small" data-m="close" title="Lines stay in the scene, under Layers">Done</button>`;
@@ -298,8 +298,8 @@ export class MeasureTool {
     if (apply) {
       const input = this.box.querySelector('input');
       const go = () => {
-        const real = parseFloat(input.value);
-        if (!(real > 0)) { this.app.toast('Enter the real length in metres', 'warn'); return; }
+        const real = parseFloat(input.value) * LEN_UNITS[lenUnit()]; // typed in the app's unit
+        if (!(real > 0)) { this.app.toast(`Enter the real length in ${lenUnit()}`, 'warn'); return; }
         const last = this.recent[this.recent.length - 1];
         const entry = this.app.models.entryOf(last.parent) || this.app.models.entries[0];
         if (!entry) return;

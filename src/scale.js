@@ -1,5 +1,6 @@
 // Unit / size detection: file metadata first, then visual heuristics.
 import * as THREE from 'three';
+import { settings } from './settings.js';
 
 export const UNITS = [
   { id: 'm', label: 'metres', mpu: 1 },
@@ -288,11 +289,15 @@ export function guessUpAxis(object, hint) {
   return 'Y';
 }
 
+export const LEN_UNITS = { mm: 0.001, cm: 0.01, m: 1 };
+/** The length unit of the whole app (Settings → Display → Units, or the Transform section's switch). */
+export const lenUnit = () => (LEN_UNITS[settings.units] ? settings.units : 'cm');
+
+/** A length in metres, written in the app's unit (Settings → Units): 2 450 mm, 245 cm or 2.45 m. */
 export function formatLen(m) {
   if (!Number.isFinite(m)) return '–';
-  const a = Math.abs(m);
-  if (a >= 1000) return (m / 1000).toFixed(a >= 10000 ? 1 : 2) + ' km';
-  if (a >= 1) return m.toFixed(a >= 100 ? 0 : 2) + ' m';
-  if (a >= 0.01) return (m * 100).toFixed(1) + ' cm';
-  return (m * 1000).toFixed(1) + ' mm';
+  const u = lenUnit(), v = m / LEN_UNITS[u], a = Math.abs(v);
+  if (a > 0 && a < 0.01) return `${+v.toPrecision(2)} ${u}`; // tiny (tolerances): still readable
+  if (u === 'm') return `${v.toFixed(2)} ${u}`;              // 2.45 m (to the centimetre)
+  return `${u === 'mm' ? Math.round(v) : +v.toFixed(1)} ${u}`; // 2450 mm · 245 cm, 24.5 cm
 }

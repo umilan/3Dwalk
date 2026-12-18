@@ -1,6 +1,7 @@
 // "Pegman": drag the little figure from the toolbar onto the model to start walking there
 // (like Street View in Google Maps). A tap on the button arms it; the next tap on the model drops it.
 import * as THREE from 'three';
+import { formatLen } from './scale.js';
 import { icon } from './icons.js';
 import { settings } from './settings.js';
 
@@ -164,6 +165,6 @@ export class Pegman {
     // a sensible walking speed again (no carry-over from orbit/flying around)
     app.speedMult = 1;
     app.updateHud();
-    app.toast(`Walking — eye height ${app.eyeHeight.toFixed(2)} m`, '', 1500);
+    app.toast(`Walking — eye height ${formatLen(app.eyeHeight)}`, '', 1500);
   }
 }

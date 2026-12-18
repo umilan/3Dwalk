@@ -144,6 +144,12 @@ class App {
       if (k === 'fov') this.applyFov(settings.fov);
       if (k === 'grid' && this.rightOpen && this.rightTab === 'design') this.renderScene();
       if (k === 'showFps') $('#fps').hidden = !settings.showFps;
+      if (k === 'units') { // lengths everywhere: panels, layer list, settings (dimension labels follow each frame)
+        this.renderDesign();
+        this.tree?.render();
+        const su = document.querySelector('#s-units');
+        if (su) su.value = settings.units;
+      }
     });
     $('#fps').hidden = !settings.showFps;
 
@@ -1032,6 +1038,7 @@ class App {
     // walking settings (speed, run, eye/jump height, person scale, look, physics) live in the Walk tab
     rows.push(`<p class="muted">Walking settings (speed, eye and jump height, person scale, look, gravity, collisions) are in the <b>Walk</b> tab, shown while you walk or fly.</p>`);
     rows.push('<div class="section-title">Display</div>');
+    rows.push(select('units', 'Units (sizes, positions, dimension lines)', [['mm', 'Millimetres (mm)'], ['cm', 'Centimetres (cm)'], ['m', 'Metres (m)']]));
     rows.push(check('doubleSided', 'Show back faces'));
     rows.push(slider('pointSize', 'Point size', 0.2, 5, 0.1, '×'));
     rows.push(check('playAnimations', 'Play animations'));
@@ -1153,7 +1160,7 @@ class App {
         <tr><td>${k('I')}</td><td>Pick material: then click an object, the selection gets its material (Esc cancels)</td></tr>
         <tr><td>${k('Delete')}</td><td>Delete the selection (layers or measurements)</td></tr>
         <tr><td>${k('⌘Z')} · ${k('⌘')}+${k('Shift')}+${k('Z')}</td><td>Undo · redo (deleted layers, moves / turns / scales, paint and simplify strokes, point edits, flatten, and selections of layers or points; Ctrl+Y redoes too)</td></tr>
-        <tr><td>Gizmo</td><td>On the selection (Select tool): drag an arrow, a triangle (two axes) or the centre dot to move (the dot places it on the surface under the pointer — floor, wall, another object — turned to lie on it when Pivot is a side such as Bottom; Alt: in the screen's plane), a grey cube to scale along its axis, a square to scale along two axes (hold Shift: all axes 1:1:1), an arc to rotate. Hold Shift to snap: moves put the pivot on the grid of 1 cm × the Shift step in Settings (10 cm by default; the dot on a surface too, and Shift+arrows step to the next grid line), turns go in 1° × the step (10°); scaling snaps with Alt (1 % × the step, 0.1×). While dragging, a readout by the pointer shows the axis and the change (distance, angle or scale factor). Arrow keys nudge the selection 1 cm (Shift: 10 cm) along the gizmo axes nearest to the screen's right / up; ⌘⇧+arrows scale 1 % along them (→ ↑ bigger, ← ↓ smaller). Click a handle without dragging to type the amount (50cm, 90, 150 %; ↑ / ↓ step 1 cm, 1° or 1 %, Shift ×10) and press Enter. Esc while dragging cancels. In mesh edit it moves, turns and scales the selected points. Right panel → Transform: Global / Local axes (W switches), Pivot (centre, bottom / floor, top, sides, the layer's or the scene's origin; Shift+W goes to the next one), Position · Size · Rotation · Scale fields (drag the X Y Z letter to change; Shift: × the Shift step), Size is the real size along the axes: type one to scale (a number is in the shown unit — click mm / cm / m to switch; 120cm, 1.2m, 45" work too; ↑ / ↓ one unit, Shift ×10), the lock keeps the proportions, the reset button at the end of a row puts it back as in the file</td></tr>
+        <tr><td>Gizmo</td><td>On the selection (Select tool): drag an arrow, a triangle (two axes) or the centre dot to move (the dot places it on the surface under the pointer — floor, wall, another object — turned to lie on it when Pivot is a side such as Bottom; Alt: in the screen's plane), a grey cube to scale along its axis, a square to scale along two axes (hold Shift: all axes 1:1:1), an arc to rotate. Hold Shift to snap: moves put the pivot on the grid of 1 cm × the Shift step in Settings (10 cm by default; the dot on a surface too, and Shift+arrows step to the next grid line), turns go in 1° × the step (10°); scaling snaps with Alt (1 % × the step, 0.1×). While dragging, a readout by the pointer shows the axis and the change (distance, angle or scale factor). Arrow keys nudge the selection 1 cm (Shift: 10 cm) along the gizmo axes nearest to the screen's right / up; ⌘⇧+arrows scale 1 % along them (→ ↑ bigger, ← ↓ smaller). Click a handle without dragging to type the amount (50cm, 90, 150 %; ↑ / ↓ step 1 cm, 1° or 1 %, Shift ×10) and press Enter. Esc while dragging cancels. In mesh edit it moves, turns and scales the selected points. Right panel → Transform: Global / Local axes (W switches), Pivot (centre, bottom / floor, top, sides, the layer's or the scene's origin; Shift+W goes to the next one), Position · Size · Rotation · Scale fields (drag the X Y Z letter to change; Shift: × the Shift step), Size (last) is the real size along the axes: type one to scale (a number is in the app's unit — the Units switch below it, also in Settings → Display, sets mm / cm / m for every length in the app; 120cm, 1.2m, 45" work too; ↑ / ↓ one unit, Shift ×10), the lock keeps the proportions, the reset button at the end of a row puts it back as in the file</td></tr>
         <tr><td>${k('M')} · ${k('L')} · ${k('P')}</td><td>Mesh edit: select points with marquee · lasso · brush</td></tr>
         <tr><td>${k('X')}</td><td>Mesh edit: select visible points only · through walls</td></tr>
         <tr><td>${k('⌘S')}</td><td>Save as… — the edited model, in the format it came in (visible layers, replaced textures, plain looks)</td></tr>

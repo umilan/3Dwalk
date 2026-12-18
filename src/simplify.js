@@ -8,6 +8,7 @@
 // removed first, so doubled scan layers or two sheets lying on each other become one surface.
 import { bindBrushKeys } from './brushkeys.js';
 import * as THREE from 'three';
+import { formatLen } from './scale.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { settings, setSetting } from './settings.js';
 import { icon } from './icons.js';
@@ -781,7 +782,5 @@ function tolToSlider(v) { return Math.round((Math.log(Math.max(0.0005, v) / 0.00
 
 export function fmtLen(m) {
   if (!(m > 0)) return '0';
-  if (m < 0.01) return `${(m * 1000).toFixed(m < 0.001 ? 2 : 1)} mm`;
-  if (m < 1) return `${(m * 100).toFixed(m < 0.1 ? 1 : 0)} cm`;
-  return `${m.toFixed(2)} m`;
+  return formatLen(m);
 }
