@@ -311,8 +311,14 @@ export class Gizmo {
     this.pressAt = performance.now();
     this.setHover(h);
     try { this.el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    // Alt + a move handle: duplicate the selection first and move the copies (like Figma); one ⌘Z for both
+    let dup = null;
+    if (e.altKey && !this.pts && !this.app.meshEdit && (h.kind === 'move' || h.kind === 'plane' || h.kind === 'free')) {
+      dup = this.app.duplicateSelected({ quiet: true }) || null;
+      if (dup) this.sync();
+    }
     const P0 = this.proxy.position.clone(), q0 = this.proxy.quaternion.clone();
-    const d = this.drag = { h, id: e.pointerId, P0, q0, x0: e.clientX, y0: e.clientY, moved: false,
+    const d = this.drag = { h, id: e.pointerId, P0, q0, x0: e.clientX, y0: e.clientY, moved: false, dup,
       start: this.objs.map((o) => ({ o, w: o.matrixWorld.clone(), before: snap(o) })), pts: this.pts ? this.startPoints() : null };
     const tc = this.toCam();
     if (h.kind === 'move') {
@@ -412,6 +418,7 @@ export class Gizmo {
     }
     if (!D) return;
     d.moved = true;
+    if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 3) d.far = true; // a real drag, not a click's jitter
     if (tip) this.showTip(e, tip);
     if (d.pts) { this.movePoints(d.pts, D); this.syncInputs(); return; }
     for (const st of d.start) setWorld(st.o, _m2.multiplyMatrices(D, st.w));
@@ -632,12 +639,30 @@ export class Gizmo {
     this.app.orbit.enabled = this.app.mode.orbit;
     try { this.el.releasePointerCapture(d.id); } catch { /* ignore */ }
     const what = { move: 'Move', plane: 'Move', free: 'Move', rotate: 'Rotate', scale: 'Scale', scale2: 'Scale' }[d.h.kind];
+    if (d.dup && (cancel || !d.far)) { // Alt-click without a drag (or Esc): no copies after all
+      for (const st of d.start) put(st.o, st.before);
+      const stack = this.app.undoStack || [];
+      if (stack[stack.length - 1] === d.dup) stack.pop();
+      d.dup.take();
+      this.sync();
+      return;
+    }
     // a click on a handle (no drag): type how much instead
     if (!cancel && !d.moved) setTimeout(() => this.openEdit(d.h, d.x0, d.y0), 0);
     if (d.pts) { this.finishPoints(d.pts, `${what} points`, cancel || !d.moved); this.sync(); return; }
     if (cancel) { for (const st of d.start) put(st.o, st.before); this.app.onTransformed(true); this.sync(); return; }
     for (const st of d.start) st.after = snap(st.o);
     this.commit(d.start, what);
+    if (d.dup) { // the copy and its move: one undo step
+      const stack = this.app.undoStack || [], i = stack.indexOf(d.dup);
+      if (i >= 0 && i === stack.length - 2) {
+        const move = stack.pop(); stack.pop();
+        const pair = (top, below) => () => { const rt = top(), rb = below(); return () => { const ub = rb(), ut = rt(); return pair(ut, ub); }; };
+        stack.push({ undo: pair(move.undo, d.dup.undo) });
+      }
+      const n = d.start.length;
+      this.app.toast(`${n > 1 ? `${n} copies` : 'Copy'} made (Alt) — ⌘Z to undo`, '', 1200);
+    }
     this.sync();
   }
 

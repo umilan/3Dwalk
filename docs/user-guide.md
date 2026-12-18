@@ -128,6 +128,7 @@ Select one or more layers in the 3D view and a gizmo appears, by default at the 
 - With *Pivot* set to a side of the box (default *Bottom centre*), the dot turns the selection so that side lies against the surface: drag a rug along the floor and up onto a wall.
 - While dragging, a readout beside the pointer shows the axis and the change (distance, angle, scale factor). **Esc** cancels the drag.
 - **Click** a handle without dragging to type the amount: a distance (2, 50cm, 5 mm, 2ft), degrees or a factor (1.5, ×2, 150 %). **↑ / ↓** step the value, **Shift+↑ / ↓** by ten steps, Tab moves between fields, Enter applies.
+- **Alt + drag** an arrow, a triangle or the centre dot: the selection is duplicated (as with ⌘D) and the copy moves, the original stays. One ⌘Z takes back both. An Alt-click without dragging makes no copy.
 - **Arrow keys** nudge the selection 1 cm (Shift: one grid step) along the gizmo axes that point most nearly along the screen's right and up. **⌘⇧ + arrows** scale by 1 % a press. Presses in a row are one undo step.
 
 **The Transform section** (right panel)
