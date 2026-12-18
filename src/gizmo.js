@@ -726,7 +726,7 @@ export class Gizmo {
     if (t.length > 1 || !local) pos = centre;
     else pos = o.position.clone().multiplyScalar(parentScale(o)); // in its parent, in metres
     const e = new THREE.Euler().setFromQuaternion(local ? o.quaternion : o.getWorldQuaternion(new THREE.Quaternion()));
-    return { multi: t.length > 1, centre, pos, rot: new THREE.Vector3(e.x * DEG, e.y * DEG, e.z * DEG), scale: o.scale.clone() };
+    return { multi: t.length > 1, centre, pos, size: sizeOf(t, this.frameQuat(t)), rot: new THREE.Vector3(e.x * DEG, e.y * DEG, e.z * DEG), scale: o.scale.clone() };
   }
 
   panelHtml() {
@@ -762,9 +762,19 @@ export class Gizmo {
       </div>
       ${pivotRow}
       ${row('pos', 'Position', v.pos, 'm', posTitle)}
+      ${v.points ? '' : this.sizeRow(v, local)}
       ${v.points ? `<div class="xf-hint">${v.points.toLocaleString()} point${v.points > 1 ? 's' : ''}: rotate and scale them with the gizmo</div>` : v.multi ? '<div class="xf-hint">Rotate and scale several layers with the gizmo</div>' : `
       ${row('rot', 'Rotation', v.rot, '°', local ? 'Rotation in its parent (degrees, XYZ order)' : 'Rotation in the scene (degrees, XYZ order)')}
       ${row('scale', 'Scale', v.scale, '×', 'Scale factor of the layer (1 = as in the file)')}`}`;
+  }
+
+  /** Transform → Size: the real size of the selection along the axes (Global: the scene's, Local: its own). */
+  sizeRow(v, local) {
+    const u = sizeUnit(), lock = !!settings.sizeLock;
+    const title = `${v.multi ? 'Size of the selection' : 'Size of the layer'} along the ${local ? 'layer\'s own' : 'scene\'s'} axes — type a size to scale it (a number is in ${u}; 120cm, 1.2m, 45" work too). ↑ / ↓: 1 ${u}, Shift ×10`;
+    const field = (ax) => `<label class="xf-field xf-size" title="${title}"><span class="xf-ax ax-${ax}" data-k="size" data-a="${ax}" title="Drag to change ${ax.toUpperCase()}">${ax.toUpperCase()}</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-k="size" data-a="${ax}" value="${fmtSize(v.size[ax])}" aria-label="Size ${ax.toUpperCase()} in ${u}"></label>`;
+    return `<div class="xf-row"><span class="xf-label" title="${title}">Size <button type="button" class="xf-unit xf-unit-btn" data-size-unit title="Unit: ${u} — click for ${SIZE_UNITS[(SIZE_UNITS.indexOf(u) + 1) % SIZE_UNITS.length]}">${u}</button></span><div class="xf-fields">${['x', 'y', 'z'].map(field).join('')}</div>
+      <button type="button" class="icon-btn xf-reset xf-lock${lock ? ' active' : ''}" data-size-lock aria-pressed="${lock}" title="${lock ? 'Proportions locked: one size changes the others with it — click to unlock' : 'Lock proportions: one size changes the others with it'}">${lock ? LOCK_ICON : UNLOCK_ICON}</button></div>`;
   }
 
   bindPanel(el) {
@@ -772,7 +782,38 @@ export class Gizmo {
     el.querySelector('[data-gz]')?.addEventListener('click', () => this.toggle());
     el.querySelector('[data-pivot]')?.addEventListener('change', (e) => { setSetting('gizmoPivot', e.target.value); this.sync(); this.app.renderSelection(); });
     el.querySelectorAll('[data-reset]').forEach((b) => { b.onclick = () => this.resetPart(b.dataset.reset); });
-    el.querySelectorAll('.xf-field input').forEach((inp) => {
+    el.querySelector('[data-size-unit]')?.addEventListener('click', () => {
+      const u = SIZE_UNITS[(SIZE_UNITS.indexOf(sizeUnit()) + 1) % SIZE_UNITS.length];
+      setSetting('sizeUnit', u);
+      this.app.renderSelection();
+    });
+    el.querySelector('[data-size-lock]')?.addEventListener('click', () => { setSetting('sizeLock', !settings.sizeLock); this.app.renderSelection(); });
+    el.querySelectorAll('.xf-size input').forEach((inp) => {
+      inp.addEventListener('change', () => {
+        const val = parseLength(/[a-z"']\s*$/i.test(inp.value.trim()) ? inp.value : `${inp.value}${sizeUnit()}`);
+        if (val == null || !(val > 0)) { this.syncInputs(); return; }
+        this.begin();
+        this.setField('size', inp.dataset.a, val);
+        this.end();
+        this.app.renderSelection(); // with the lock the other two change too
+      });
+      inp.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') inp.blur();
+        else if (e.key === 'Escape') { this.syncInputs(true); inp.blur(); }
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { // a step of the shown unit (Shift ×10)
+          e.preventDefault();
+          const cur = parseLength(/[a-z"']\s*$/i.test(inp.value.trim()) ? inp.value : `${inp.value}${sizeUnit()}`);
+          if (cur == null) return;
+          const step = UNIT_M[sizeUnit()] * (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1);
+          const nv = Math.max(UNIT_M[sizeUnit()] / 10, cur + step);
+          this.begin(); this.setField('size', inp.dataset.a, nv); this.end();
+          inp.value = fmtSize(nv);
+          this.syncInputs();
+        }
+      });
+    });
+    el.querySelectorAll('.xf-field:not(.xf-size) input').forEach((inp) => {
       inp.addEventListener('change', () => {
         const val = parseFloat(inp.value);
         if (!Number.isFinite(val)) { this.syncInputs(); return; }
@@ -790,16 +831,18 @@ export class Gizmo {
         const k = ax.dataset.k, a = ax.dataset.a;
         const v0 = this.values();
         if (!v0) return;
+        if (k === 'size' && !(v0.size[a] > 0)) return;
         const start = v0[k][a], x0 = e.clientX;
         this.begin();
         ax.setPointerCapture(e.pointerId);
         document.body.classList.add('xf-scrub');
         const move = (ev) => {
-          const step = { pos: 0.01, rot: 1, scale: 0.01 }[k] * (ev.shiftKey ? settings.shiftMult || 10 : 1);
+          const step = (k === 'size' ? UNIT_M[sizeUnit()] : { pos: 0.01, rot: 1, scale: 0.01 }[k]) * (ev.shiftKey ? settings.shiftMult || 10 : 1);
           let val = start + Math.round(ev.clientX - x0) * step;
-          if (k === 'scale') val = Math.max(val, 1e-4);
+          if (k === 'scale' || k === 'size') val = Math.max(val, k === 'size' ? UNIT_M[sizeUnit()] / 10 : 1e-4);
           this.setField(k, a, val);
-          inp.value = num(val, PREC[k]);
+          inp.value = k === 'size' ? fmtSize(val) : num(val, PREC[k]);
+          if (k === 'size') this.syncInputs();
         };
         const stop = () => {
           ax.removeEventListener('pointermove', move); ax.removeEventListener('pointerup', stop); ax.removeEventListener('pointercancel', stop);
@@ -812,14 +855,14 @@ export class Gizmo {
   }
 
   /** Put the current values in the fields (while dragging the gizmo; not the one being typed in). */
-  syncInputs() {
+  syncInputs(all = false) {
     const el = document.querySelector('#design-selection');
     const v = this.values();
     if (!el || !v) return;
     for (const inp of el.querySelectorAll('.xf-field input')) {
-      if (inp === document.activeElement) continue;
+      if (inp === document.activeElement && !all) continue;
       const val = v[inp.dataset.k]?.[inp.dataset.a];
-      if (val != null) inp.value = num(val, PREC[inp.dataset.k]);
+      if (val != null) inp.value = inp.dataset.k === 'size' ? fmtSize(val) : num(val, PREC[inp.dataset.k]);
     }
   }
 
@@ -852,6 +895,22 @@ export class Gizmo {
     const v = this.values();
     if (!t.length || !v) return;
     const local = this.space === 'local';
+    if (kind === 'size') { // scale along the frame's axis (all three with the lock) about the pivot
+      const old = v.size[axis];
+      if (!(old > 1e-9) || !(val > 0)) return;
+      const f = val / old, s = new THREE.Vector3(1, 1, 1);
+      if (settings.sizeLock) s.setScalar(f); else s[axis] = f;
+      const q = this.frameQuat(t), c = v.centre;
+      const M = new THREE.Matrix4().makeTranslation(c.x, c.y, c.z)
+        .multiply(new THREE.Matrix4().makeRotationFromQuaternion(q))
+        .multiply(new THREE.Matrix4().makeScale(s.x, s.y, s.z))
+        .multiply(new THREE.Matrix4().makeRotationFromQuaternion(q.clone().invert()))
+        .multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z));
+      for (const o of t) setWorld(o, _m2.multiplyMatrices(M, o.matrixWorld));
+      this.app.onTransformed(false);
+      this.place();
+      return;
+    }
     if (kind === 'pos') {
       if (t.length === 1 && local) {
         const o = t[0];
@@ -985,6 +1044,34 @@ function pointsPivot({ mesh, v, d }, q, out = new THREE.Vector3()) {
   else if (mode === 'back') out.z = box.min.z;
   return out.applyQuaternion(q);
 }
+
+/** The size (metres) of objs' box along the axes q, as a vector (x, y, z). */
+function sizeOf(objs, q) {
+  const inv = q.clone().invert(), box = new THREE.Box3(), c = new THREE.Vector3();
+  for (const o of objs) {
+    o.updateWorldMatrix(true, true);
+    o.traverse((m) => {
+      const g = m.geometry;
+      if (!g?.attributes?.position || m.userData.measurePart || m.userData.lookPart) return;
+      if (!g.boundingBox) g.computeBoundingBox();
+      const b = g.boundingBox;
+      if (b.isEmpty()) return;
+      for (let i = 0; i < 8; i++) box.expandByPoint(c.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(m.matrixWorld).applyQuaternion(inv));
+    });
+  }
+  return box.isEmpty() ? new THREE.Vector3() : box.getSize(new THREE.Vector3());
+}
+
+const SIZE_UNITS = ['mm', 'cm', 'm'], UNIT_M = { mm: 0.001, cm: 0.01, m: 1 };
+const sizeUnit = () => (UNIT_M[settings.sizeUnit] ? settings.sizeUnit : 'cm');
+/** A size in metres, in the chosen unit, without the unit (mm whole, cm to 0.1, m to 1 mm); the user's decimal mark. */
+function fmtSize(m) {
+  const u = sizeUnit(), d = { mm: 0, cm: 1, m: 3 }[u];
+  const r = +(m / UNIT_M[u]).toFixed(d);
+  return (Object.is(r, -0) ? 0 : r).toLocaleString(undefined, { maximumFractionDigits: d, useGrouping: false });
+}
+const LOCK_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
+const UNLOCK_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.8-1"/></svg>';
 
 /** Metres per unit of the layer's parent (the model's units). */
 function parentScale(o) {

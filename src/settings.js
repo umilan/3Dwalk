@@ -51,6 +51,8 @@ export const DEFAULTS = {
   hoverFill: 25,
   hoverPulse: true,      // the hover fill slowly pulses         // % white laid over the hovered object  // the outline as moving stripes (lighter and darker shade)
   gizmoSize: 100,        // px from the gizmo's centre to an arrow tip
+  sizeUnit: 'cm',        // Transform → Size: 'mm', 'cm' or 'm'
+  sizeLock: false,       // Transform → Size: one dimension changes the others in proportion
   gizmoSpace: 'world',   // 'world' (Global) or 'local' axes for the gizmo and the Transform fields
   alignStart: 'auto',    // Lidar align: 'auto', 'current' (only refine) or 'search' (try every turn)
   alignTol: 0,           // Lidar align: how far apart surfaces still match (m); 0 = auto
