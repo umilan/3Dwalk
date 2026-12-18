@@ -3,6 +3,7 @@
 // kind of shading, or the look). A click selects every layer with that material; Shift / ⌘ adds or removes it.
 // Rows of the materials in the current selection show as selected.
 import { lookInfo } from './looks.js';
+import { settings, setSetting } from './settings.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const isMesh = (m) => m.isMesh && !m.userData.lookPart && !m.userData.measurePart;
@@ -32,9 +33,30 @@ export class MaterialsPanel {
     this.el = el;
     this.rows = [];       // [{ key, name, meshes, swatch, sub }]
     this.dirty = true;
-    el.innerHTML = '<div class="mat-list" role="listbox" aria-multiselectable="true" aria-label="Materials"></div>';
+    el.innerHTML = `<div class="mat-head" role="toolbar" aria-label="Sort materials">
+        <span class="mat-head-label">Sort</span>
+        <button type="button" class="mat-sort mat-sort-name" data-sort="name">Name</button>
+        <button type="button" class="mat-sort mat-sort-type" data-sort="type">Type</button>
+        <button type="button" class="mat-sort mat-sort-count" data-sort="count" title="Objects using the material">Used</button>
+      </div><div class="mat-list" role="listbox" aria-multiselectable="true" aria-label="Materials"></div>`;
     this.list = el.querySelector('.mat-list');
+    // a column header sorts by it; again: the other way round
+    el.querySelector('.mat-head').addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-sort]');
+      if (!b) return;
+      const by = b.dataset.sort;
+      setSetting('matSortDir', settings.matSort === by ? -settings.matSortDir : by === 'count' ? -1 : 1); // most used first
+      setSetting('matSort', by);
+      this.sortRows();
+      this.render();
+    });
+    // double-click a name to rename the material
+    this.list.addEventListener('dblclick', (ev) => {
+      const name = ev.target.closest('.mat-name'), row = name?.closest('.mat-row');
+      if (row) this.rename(row, this.rows[+row.dataset.i]);
+    });
     this.list.addEventListener('click', (ev) => {
+      if (ev.target.closest('.mat-rename')) return;
       const row = ev.target.closest('.mat-row');
       if (row) this.pick(this.rows[+row.dataset.i], ev.shiftKey || ev.metaKey || ev.ctrlKey);
     });
@@ -72,16 +94,51 @@ export class MaterialsPanel {
       const [kind, a, b] = r.key.split('|');
       const m = r.mat?.userData?.dimOf ?? r.mat;
       let name = m?.name || '', swatch = '', sub = '';
+      const type = kind === 'look' ? 'Look' : kind === 'tex' ? 'Texture' : m?.vertexColors ? 'Vertex colours' : 'Colour';
       if (kind === 'look') { name = lookInfo(a).label; swatch = b || '#9aa0a8'; sub = 'Look'; }
       else if (kind === 'tex') { const t = thumbOf(m?.map); swatch = t ? `url(${t})` : '#6b7280'; name ||= m?.map?.name || 'Texture'; sub = 'Texture'; }
       else { swatch = m?.color ? `#${m.color.getHexString()}` : '#ffffff'; sub = m?.vertexColors ? 'Vertex colours' : a === 'flat' ? 'Flat colour' : name ? swatch : ''; name ||= swatch; }
       const own = r.key.indexOf('|n:');
       if (own >= 0) name = r.key.slice(own + 3); // a material of its own (unlinked), with its own name
       if (kind !== 'look' && m?.transparent && (m.opacity ?? 1) < 1) sub = [sub, `${Math.round(m.opacity * 100)} %`].filter(Boolean).join(' · ');
-      return { key: r.key, name, meshes: [...r.meshes], swatch, sub };
+      return { key: r.key, name, meshes: [...r.meshes], swatch, sub, type };
     });
-    rows.sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: 'base' }));
-    return rows;
+    return this.sortRows(rows);
+  }
+
+  /** Order the rows as the header says: by name, type (then name) or number of objects (then name). */
+  sortRows(rows = this.rows) {
+    const by = settings.matSort, dir = settings.matSortDir === -1 ? -1 : 1;
+    const name = (x, y) => x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: 'base' });
+    const cmp = by === 'count' ? (x, y) => (x.meshes.length - y.meshes.length) * dir || name(x, y)
+      : by === 'type' ? (x, y) => x.type.localeCompare(y.type) * dir || name(x, y)
+      : (x, y) => name(x, y) * dir;
+    return rows.sort(cmp);
+  }
+
+  /** Rename a material in place: Enter or leaving the field keeps it, Esc cancels, empty goes back to the file's name. */
+  rename(rowEl, r) {
+    if (!r || rowEl.querySelector('.mat-rename')) return;
+    const nameEl = rowEl.querySelector('.mat-name');
+    const input = Object.assign(document.createElement('input'), { type: 'text', className: 'mat-rename', value: r.name, spellcheck: false });
+    input.setAttribute('aria-label', 'Material name');
+    nameEl.replaceWith(input);
+    input.focus(); input.select();
+    let done = false;
+    const finish = (keep) => {
+      if (done) return;
+      done = true;
+      const v = input.value.trim();
+      input.replaceWith(nameEl);
+      if (keep && v !== r.name) this.app.renameMaterial(r, v);
+    };
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // typing is not a shortcut
+      if (e.key === 'Enter') finish(true);
+      else if (e.key === 'Escape') finish(false);
+    });
+    input.addEventListener('blur', () => finish(true));
+    input.addEventListener('dblclick', (e) => e.stopPropagation());
   }
 
   /** Every material row, up to date (also while the tab is closed). */
@@ -99,6 +156,14 @@ export class MaterialsPanel {
 
   render() {
     if (this.dirty) { this.rows = this.collect(); this.dirty = false; }
+    this.el.querySelectorAll('.mat-sort').forEach((b) => {
+      const on = b.dataset.sort === settings.matSort, up = settings.matSortDir !== -1;
+      b.classList.toggle('active', on);
+      b.dataset.dir = on ? (up ? 'up' : 'down') : '';
+      b.setAttribute('aria-pressed', on);
+      b.title = `${b.dataset.sort === 'count' ? 'Sort by how many objects use it' : `Sort by ${b.dataset.sort}`}${on ? ' — click again to reverse' : ''}`;
+    });
+    if (this.list.querySelector('.mat-rename')) return; // don't pull the field away while typing
     if (!this.rows.length) { this.list.innerHTML = `<div class="empty">${this.app.models.entries.length ? 'No materials (points or lines only).' : 'No model loaded.'}</div>`; return; }
     const sel = this.selectedKeys();
     this.list.innerHTML = this.rows.map((r, i) => {
@@ -106,7 +171,7 @@ export class MaterialsPanel {
       const bg = r.swatch.startsWith('url(') ? `background-image:${r.swatch}` : `background:${r.swatch}`;
       return `<div class="mat-row${on ? ' selected' : ''}" role="option" aria-selected="${on}" data-i="${i}" title="${esc(r.name)} — ${n} object${n === 1 ? '' : 's'}. Click: select them · Shift / ⌘: add or remove">
         <span class="mat-swatch" style="${bg}"></span>
-        <span class="mat-name">${esc(r.name)}</span>
+        <span class="mat-name" title="Double-click to rename">${esc(r.name)}</span>
         <span class="mat-sub">${esc(r.sub)}</span>
         <span class="mat-count">${n}</span></div>`;
     }).join('');

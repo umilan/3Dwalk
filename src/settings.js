@@ -89,6 +89,8 @@ export const DEFAULTS = {
   bgColor: '',
   treeIndent: 8,         // px: Layers indent per level
   leftTab: 'layers',     // left panel: 'layers' or 'materials'
+  matSort: 'name',       // Materials tab order: 'name', 'type' or 'count'
+  matSortDir: 1,         // 1 ascending (A–Z, fewest first), -1 descending
   layersFilter: 'all',   // Layers filter: 'all', or the kinds listed (in their folders): 'measure,camera,light'
   treeGap: 8,
   zoomCtrlsOpen: false,  // top-right view controls: collapsed into one button by default, or the full bar            // px: Layers gap between chevron, icon and name

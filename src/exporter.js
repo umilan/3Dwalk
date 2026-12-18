@@ -64,6 +64,13 @@ function toStandard(m) {
 
 /** A copy of the model to write: only visible layers, without the app's own parts. */
 function exportCopy(entry, ext) {
+  const named = new Map(); // material + own name → its renamed copy (shared, like the original)
+  const rename = (m, name) => {
+    if (!name || !m || m.name === name) return m;
+    const k = `${m.uuid}|${name}`;
+    if (!named.has(k)) { const c = m.clone(); c.name = name; named.set(k, c); }
+    return named.get(k);
+  };
   const skip = (o) => !o.visible || o.userData.measure || o.userData.measurePart || o.userData.lookPart;
   const copy = (o) => {
     const c = o.clone(false);
@@ -71,6 +78,8 @@ function exportCopy(entry, ext) {
       c.material = materialFor(o);
       if (o.isMesh) c.geometry = compactGeometry(o.geometry); // simplified: drop the vertices no triangle uses
       if (ext === 'usdz' && o.isMesh) c.material = toStandard(c.material);
+      if (o.userData.matName && !Array.isArray(c.material)) c.material = rename(c.material, o.userData.matName); // renamed in the Materials tab
+      delete c.userData.matName;
       delete c.userData.origMaterial; delete c.userData.look;
     }
     for (const k of o.children) if (!skip(k)) c.add(copy(k));
