@@ -107,7 +107,7 @@ Double-click any slider, number field, colour or checkbox to reset it to its def
 
 **The Materials tab** (beside Layers) lists every material in the project, one row each: swatch, name, kind and the number of objects using it. Rows group what looks the same. Click a row to select all layers with that material; Shift / ⌘+click adds or removes it. When you switch to the tab, the materials of the current selection show as selected. Pointing at a row outlines its objects.
 
-**Other actions** (Actions section, with something selected): Fit, Isolate, Show all, Delete (or Delete / Backspace), Edit mesh, Reset material, Pick material (**I**), Select same material, Replace texture.
+**Other actions** (Actions section, with something selected): Fit, Isolate, Show all, Delete (or Delete / Backspace), Edit mesh, Select same material, Replace texture.
 
 **⌘⇧H** hides or shows the selected object.
 
@@ -161,9 +161,11 @@ The **Material** section shows how the selected layers are drawn. A look set on 
 
 Values set on a group reach everything inside it; a deeper layer's own values win, one by one. Double-click a slider for the file's value, **Reset** clears them all. Adjustments are saved with the session and written by Save as….
 
-**Other material actions**
-- **Reset material:** back to the file's material.
-- **Pick material… (I):** click any object in the view; the selection takes its material (or its look).
+**The material field** (top of the Material section) shows the selection's material: swatch and name, **Mixed (n)** when the selection has several. Click it for a menu of every material in the project (swatch, name, number of objects; the current one is ticked): pick one and the selection gets it. On its right:
+- **Reset material** (↺): back to the file's material; greyed out when nothing changed.
+- **Pick material (I)** (eyedropper): click any object in the view; the selection takes its material (or its look).
+
+**Other material actions** (Actions section)
 - **Select same material:** selects every object that looks the same.
 - **Replace texture…:** any image becomes the texture of the selection.
 
@@ -237,7 +239,7 @@ Both run with progress and **Cancel**, and each is one undo step.
 - show, hide, isolate, Show all;
 - moves, turns and scales (gizmo drags, typed values, arrow-key nudges, Transform fields and their reset buttons);
 - deleting layers and dimension lines; making dimension lines;
-- materials: looks, look colours, Adjust, Replace texture, Reset and Pick material;
+- materials: looks, look colours, Adjust, Replace texture, the material field's menu, Reset and Pick material;
 - the Model section: units, scale, up axis, Reset scale, Remove model, rescale from a measurement;
 - mesh edit: Delete, Weld, Flatten, Fill holes, moving points;
 - paint and clone strokes, simplify strokes;

@@ -82,10 +82,16 @@ export class MaterialsPanel {
     return rows;
   }
 
-  /** The material keys of the current selection (and everything inside it). */
-  selectedKeys() {
+  /** Every material row, up to date (also while the tab is closed). */
+  rowsNow() {
+    if (this.dirty) { this.rows = this.collect(); this.dirty = false; }
+    return this.rows;
+  }
+
+  /** The material keys of the selection (default: the current one) and everything inside it. */
+  selectedKeys(sel = this.app.tree.selection) {
     const keys = new Set();
-    for (const o of this.app.tree.selection) o.traverse((m) => { if (isMesh(m)) for (const k of this.app.materialKeys(m)) keys.add(k); });
+    for (const o of sel) o.traverse((m) => { if (isMesh(m)) for (const k of this.app.materialKeys(m)) keys.add(k); });
     return keys;
   }
 

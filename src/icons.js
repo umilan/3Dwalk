@@ -42,6 +42,8 @@ const P = {
   home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
   more: '<circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/>',
   check: '<path d="m5 12 5 5 9-10"/>',
+  reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 3.8v3.4h3.4"/>',
+  caret: '<path d="m7 10 5 5 5-5"/>',
   // object-tree type icons
   tFile: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="m9 13 3-1.6 3 1.6v3.4L12 18l-3-1.6z"/>',
   tFolder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
