@@ -1114,7 +1114,7 @@ select.align-sel { flex: 1; min-width: 0; max-width: 160px; height: 24px; paddin
 .mat-act:hover:not(:disabled) { color: var(--text); background: var(--surface-hover); }
 .mat-act:active:not(:disabled) { background: var(--surface-active); }
 .mat-act.active { color: var(--accent); background: var(--surface-active); }
-.mat-act:disabled { opacity: 0.4; cursor: default; }
+.mat-act:disabled, .mat-act:disabled:hover { opacity: 0.4; cursor: default; background: none; color: var(--text-dim); }
 .mat-act svg { width: 16px; height: 16px; }
 .mat-menu { position: fixed; max-height: 60vh; overflow: auto; }
 .mat-menu button { display: flex; align-items: center; gap: 8px; }

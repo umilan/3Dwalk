@@ -1168,7 +1168,7 @@ class App {
       </table>
       <div class="section-title">Phone & tablet</div>
       <p>To move, turn or resize objects, select them with Select: a small gizmo appears at the centre of the selection (arrows, triangles and the centre dot move, the grey cubes and squares scale, the arcs rotate). The Transform section of the right panel (or W) switches between Global and Local axes, hides or shows the gizmo, and has Position, Rotation and Scale fields. Changes are saved with ⌘S and kept with the session; ⌘Z undoes each one.</p>
-      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the view stays where it is, the mesh shows a see-through normals material with a white wireframe (the texture comes back while painting and is what gets saved), the bar shows only Select, Paint and Simplify, its wireframe shows over it, the rest turns grey and see-through, Esc finishes. After each stroke, selection or dimension the tool goes back to Select (Settings → Tools); ⌘/Ctrl+drag orbits while a tool is on. Walking: hold Space (or the Jump button) to fly up while you hold it; let go to walk again. Hold C 1 s standing still to drop through the floor onto the one below. Select points (Shift+V, or M / L / P in mesh edit): Marquee, Lasso or Brush (selected points, their edges and faces light up yellow; no selection box while editing); Shift adds, Alt removes (the pointer shows + / −, also mid-drag), a click takes a point, edge or face (with Select too: Shift+click adds, Alt+click removes; what a click would take shows under the pointer: a ringed blue dot, a blue edge or a tinted triangle), ⌘A all (with some selected: all of the pieces they are on; again: the whole mesh); only points you can see — Through walls (X) takes hidden ones too; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Flatten removes bumps and blobs: lasso around one (Auto-mark keeps only what sticks out of the surface around it), then Flatten rebuilds it as that surface — Blend eases a few rings around it, Thin evens out the crowded points, Texture gives the patch its own texture: the ground beside it, cloned and healed so it blends into its border. If it opens holes, they are outlined in red and Fill holes closes them at the density around, with a texture to match. Then the tool is Select again: click away in the view to close the box. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Lidar scan → Heal (Selection panel, a mesh or a group): welds a shattered scan (every triangle with its own corners, a scattered texture atlas) into one continuous mesh and bakes its texture into a few large pieces — then painting and editing work across the old seams; Texture Auto keeps the scan's detail (or 2048–8192), Cancel stops it, ⌘Z undoes. Lidar scan → Align (two or more scans selected): the first selected stays (Reference), the others move onto it — refined where they already roughly lie, else found by trying every turn about the vertical; Keep level allows no tilt; the panel shows how much lies on the reference and how far apart, Distances colours them green (on it) to red (doubled); a scan without a confident match stays put, but its placements are listed to choose from; Reference picks the scan that stays; Start from: Auto / Where it is / Search all turns; Match within: how far apart surfaces still count as one; Point pairs → Pick…: click a spot on one scan, then the same spot on the other (reaches through to it behind), Backspace removes the last, Esc ends — 1 pair shifts, 2 turn, 3+ tilt; Fit surfaces too refines with the surfaces; Recalculate fits again; ⌘Z undoes. Selected objects are outlined in yellow along their real edges and the one under the pointer in blue, as moving stripes of a lighter and a darker shade and the hovered one gets a slowly pulsing 25 % white veil (faint where something stands in front; Settings → Display: width, stripes on / off, both colours, hover fill and its pulse). Dimension lines behind walls hide (selected ones stay). Settings → Display → Behind walls: Show / Faint / Hide for dimension lines, the selection outline and other markers (point pairs, hole outlines, boxes). Left panel → Materials: every material in the project; click a row to select its layers (Shift / ⌘ adds or removes); the selection's materials show selected. Material → Adjust (Texture / Solid): colour, texture on / off, opacity, roughness, metalness, glow, double-sided; (Shader) opacity, matcap colour, toon glow, flat shading; Reset clears them. The Material section's top field shows the selection's material: click it to give the selection any material in the project; ↺ on its right resets to the file's material, the eyedropper (I) picks one from the view. Material changes (a look, its colour, Replace texture…, a material from the field, Reset / Pick material), showing / hiding / isolating layers, the Model section (units, scale, up axis, Remove) and making or deleting dimension lines are one ⌘Z each. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
+      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the view stays where it is, the mesh shows a see-through normals material with a white wireframe (the texture comes back while painting and is what gets saved), the bar shows only Select, Paint and Simplify, its wireframe shows over it, the rest turns grey and see-through, Esc finishes. After each stroke, selection or dimension the tool goes back to Select (Settings → Tools); ⌘/Ctrl+drag orbits while a tool is on. Walking: hold Space (or the Jump button) to fly up while you hold it; let go to walk again. Hold C 1 s standing still to drop through the floor onto the one below. Select points (Shift+V, or M / L / P in mesh edit): Marquee, Lasso or Brush (selected points, their edges and faces light up yellow; no selection box while editing); Shift adds, Alt removes (the pointer shows + / −, also mid-drag), a click takes a point, edge or face (with Select too: Shift+click adds, Alt+click removes; what a click would take shows under the pointer: a ringed blue dot, a blue edge or a tinted triangle), ⌘A all (with some selected: all of the pieces they are on; again: the whole mesh); only points you can see — Through walls (X) takes hidden ones too; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Flatten removes bumps and blobs: lasso around one (Auto-mark keeps only what sticks out of the surface around it), then Flatten rebuilds it as that surface — Blend eases a few rings around it, Thin evens out the crowded points, Texture gives the patch its own texture: the ground beside it, cloned and healed so it blends into its border. If it opens holes, they are outlined in red and Fill holes closes them at the density around, with a texture to match. Then the tool is Select again: click away in the view to close the box. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Lidar scan → Heal (Selection panel, a mesh or a group): welds a shattered scan (every triangle with its own corners, a scattered texture atlas) into one continuous mesh and bakes its texture into a few large pieces — then painting and editing work across the old seams; Texture Auto keeps the scan's detail (or 2048–8192), Cancel stops it, ⌘Z undoes. Lidar scan → Align (two or more scans selected): the first selected stays (Reference), the others move onto it — refined where they already roughly lie, else found by trying every turn about the vertical; Keep level allows no tilt; the panel shows how much lies on the reference and how far apart, Distances colours them green (on it) to red (doubled); a scan without a confident match stays put, but its placements are listed to choose from; Reference picks the scan that stays; Start from: Auto / Where it is / Search all turns; Match within: how far apart surfaces still count as one; Point pairs → Pick…: click a spot on one scan, then the same spot on the other (reaches through to it behind), Backspace removes the last, Esc ends — 1 pair shifts, 2 turn, 3+ tilt; Fit surfaces too refines with the surfaces; Recalculate fits again; ⌘Z undoes. Selected objects are outlined in yellow along their real edges and the one under the pointer in blue, as moving stripes of a lighter and a darker shade and the hovered one gets a slowly pulsing 25 % white veil (faint where something stands in front; Settings → Display: width, stripes on / off, both colours, hover fill and its pulse). Dimension lines behind walls hide (selected ones stay). Settings → Display → Behind walls: Show / Faint / Hide for dimension lines, the selection outline and other markers (point pairs, hole outlines, boxes). Left panel → Materials: every material in the project; click a row to select its layers (Shift / ⌘ adds or removes); the selection's materials show selected. Material → Adjust (Texture / Solid): colour, texture on / off, opacity, roughness, metalness, glow, double-sided; (Shader) opacity, matcap colour, toon glow, flat shading; Reset clears them. The Material section's top field shows the selection's material: click it to give the selection any material in the project. The link icon means other objects use the material too, so editing it (look, colour, Adjust, Reset, Replace texture) changes them all; click it to break the link and give the selection its own copy ("Wood 2"). ↺ resets to the file's material, the eyedropper (I) picks one from the view. Material changes (a look, its colour, Replace texture…, a material from the field, Reset / Pick material), showing / hiding / isolating layers, the Model section (units, scale, up axis, Remove) and making or deleting dimension lines are one ⌘Z each. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). Several models at once (files, ZIPs or folders) each become a model of their own. With a model already open a box asks: Add to scene (Enter) keeps it and adds the new ones beside it, Replace closes it, Cancel (Esc) opens nothing; tick Don't ask again, or set it in Settings → Loading (Ask / Add to scene / Replace). You can also open <code>?model=URL</code>. On the start screen, <b>Restore previous session</b> loads the last model(s) as you left them (greyed out when there is none).</p>
@@ -1412,7 +1412,7 @@ class App {
     for (const o of sel) {
       if (effectiveLook(o).mode !== 'original') return true;
       let found = false;
-      o.traverse((x) => { if (!found && x.userData.look && x.userData.look.mode !== 'original') found = true; });
+      o.traverse((x) => { if (!found && ((x.userData.look && x.userData.look.mode !== 'original') || x.userData.matName)) found = true; });
       if (found) return true;
     }
     return false;
@@ -1420,9 +1420,10 @@ class App {
 
   /** Actions → Reset material: the selection (and everything inside it) goes back to the material from the file. */
   resetMaterial(sel) {
+    sel = this.matTargets(sel);
     const entries = new Set(), before = this.matState(sel);
     for (const o of sel) {
-      o.traverse((x) => { if (x.userData.look && !x.userData.lookPart) delete x.userData.look; });
+      o.traverse((x) => { if (x.userData.lookPart) return; delete x.userData.look; delete x.userData.matName; });
       // a look set on a group above still reaches it: say "original" here explicitly
       if (effectiveLook(o).mode !== 'original') o.userData.look = { mode: 'original' };
       const e = this.models.entryOf(o);
@@ -1453,7 +1454,18 @@ class App {
     const look = own.mode !== 'original' ? { ...own } : copyLook(src);
     if (!look) return;
     const entries = new Set(), before = this.matState(sel);
-    for (const o of sel) { o.userData.look = { ...look }; const e = this.models.entryOf(o); if (e) entries.add(e); }
+    const srcName = src.userData.matName, srcAdj = effectiveAdj(src); // the whole material: its Adjust values too
+    for (const o of sel) {
+      o.userData.look = { ...look };
+      o.traverse((x) => {
+        if (x.userData.lookPart) return;
+        delete x.userData.matAdj;
+        if (x.isMesh) { if (srcName) x.userData.matName = srcName; else delete x.userData.matName; }
+      });
+      if (srcAdj && Object.keys(srcAdj).length) o.userData.matAdj = { ...srcAdj };
+      const e = this.models.entryOf(o);
+      if (e) entries.add(e);
+    }
     for (const e of entries) applyLooks(e);
     this.recordMaterial(sel, before, 'Pick material');
     this.session.saveState();
@@ -1484,6 +1496,11 @@ class App {
 
   /** How a mesh looks, as comparable keys (one per material slot). */
   materialKeys(mesh) {
+    const own = mesh.userData.matName ? `|n:${mesh.userData.matName}` : ''; // unlinked: its own material, whatever it looks like
+    return this.lookKeys(mesh).map((k) => k + own);
+  }
+
+  lookKeys(mesh) {
     const look = effectiveLook(mesh);
     if (look.mode !== 'original' && look.mode !== 'copy') return [`look|${look.mode}|${look.color || ''}`];
     let mat = mesh.userData.origMaterial ?? mesh.material;
@@ -1540,6 +1557,52 @@ class App {
   }
 
   /**
+   * Is the selection's material linked, i.e. used by objects outside the selection too? Returns those objects
+   * (meshes) — an edit of a linked material (look, colour, Adjust, Reset, Replace texture) changes them as well.
+   */
+  linkedOthers(sel) {
+    const keys = this.materialsPanel.selectedKeys(sel), inside = new Set();
+    for (const o of sel) o.traverse((x) => inside.add(x));
+    const out = new Set();
+    for (const r of this.materialsPanel.rowsNow()) if (keys.has(r.key)) for (const m of r.meshes) if (!inside.has(m) && this.models.entryOf(m)) out.add(m);
+    return [...out];
+  }
+
+  /** What a material edit of sel changes: sel, and every object linked to its material. */
+  matTargets(sel) { return [...sel, ...this.linkedOthers(sel)]; }
+
+  /**
+   * Break the link: the selection gets a material of its own (one per material it has), named after the old one
+   * with the next free number ("Wood" → "Wood 2"); from then on its edits stay on the selection. One ⌘Z.
+   */
+  unlinkMaterial(sel) {
+    const rows = this.materialsPanel.rowsNow(), keys = this.materialsPanel.selectedKeys(sel);
+    const names = new Set(rows.map((r) => r.name.toLowerCase()));
+    const before = this.matState(sel), newName = new Map();
+    for (const r of rows) {
+      if (!keys.has(r.key)) continue;
+      const m = /^(.*?)\s+(\d+)$/.exec(r.name);
+      const base = m ? m[1] : r.name;
+      let n = m ? +m[2] + 1 : 2;
+      while (names.has(`${base} ${n}`.toLowerCase())) n++;
+      names.add(`${base} ${n}`.toLowerCase());
+      newName.set(r.key, `${base} ${n}`);
+    }
+    let made = 0;
+    for (const o of sel) o.traverse((x) => {
+      if (!x.isMesh || x.userData.lookPart || x.userData.measurePart) return;
+      const k = this.materialKeys(x).find((kk) => newName.has(kk));
+      if (k) { x.userData.matName = newName.get(k); made++; }
+    });
+    if (!made) return;
+    this.recordMaterial(sel, before, 'Unlink material');
+    this.session.saveState();
+    const list = [...new Set(newName.values())];
+    this.toast(list.length === 1 ? `New material ${list[0]} — edits now change only the selection` : `${list.length} new materials — edits now change only the selection`, '', 2200);
+    this.renderSelection();
+  }
+
+  /**
    * Top of the Material section: the selection's material as a field (swatch + name; Mixed when it has several),
    * a menu of every material in the project to give it, then Reset material and Pick material (I).
    */
@@ -1550,16 +1613,21 @@ class App {
     const bg = (r) => (r.swatch.startsWith('url(') ? `background-image:${r.swatch}` : `background:${r.swatch}`);
     const label = one ? `<span class="mat-swatch" style="${bg(one)}"></span><span class="mat-field-name">${esc(one.name)}</span>`
       : `<span class="mat-swatch mixed"></span><span class="mat-field-name muted">${mine.length ? `Mixed (${mine.length})` : 'No material'}</span>`;
-    const changed = this.materialChanged(sel);
+    const changed = this.materialChanged(sel), others = mine.length ? this.linkedOthers(sel).length : 0;
+    const linkBtn = others
+      ? `<button type="button" class="icon-btn mat-act" data-m="unlink" title="Linked: ${mine.length > 1 ? 'these materials are' : 'this material is'} also used by ${others} other object${others === 1 ? '' : 's'} — edits change them too. Click to break the link: the selection gets a material of its own" aria-label="Break the material link">${icon('link')}</button>`
+      : `<button type="button" class="icon-btn mat-act" data-m="unlink" disabled title="Not linked: only the selection uses ${mine.length > 1 ? 'these materials' : 'this material'}" aria-label="Material not linked">${icon('unlink')}</button>`;
     return `<div class="mat-field-row">
       <button type="button" class="mat-field" aria-haspopup="menu" aria-expanded="false" ${rows.length ? '' : 'disabled'} title="The selection's material — click to give it another one from the project">${label}<span class="mat-caret">${icon('caret')}</span></button>
-      <button type="button" class="icon-btn mat-act" data-m="reset" ${changed ? '' : 'disabled'} title="${changed ? 'Reset material: back to the material from the file (also for everything inside the selection)' : 'Already the material from the file'}" aria-label="Reset material">${icon('reset')}</button>
+      ${linkBtn}
+      <button type="button" class="icon-btn mat-act" data-m="reset" ${changed ? '' : 'disabled'} title="${changed ? `Reset material: back to the material from the file (also for everything inside the selection${others ? ' and the linked objects' : ''})` : 'Already the material from the file'}" aria-label="Reset material">${icon('reset')}</button>
       <button type="button" class="icon-btn mat-act${this.matPick ? ' active' : ''}" data-m="pick" aria-pressed="${!!this.matPick}" title="Pick material (I): click this, then click any object in the view — the selection gets its material (Esc cancels)" aria-label="Pick material">${icon('eyedropper')}</button>
     </div>`;
   }
 
   bindMaterialRow(el, sel) {
     el.querySelector('.mat-act[data-m="reset"]')?.addEventListener('click', () => this.resetMaterial(sel));
+    el.querySelector('.mat-act[data-m="unlink"]')?.addEventListener('click', () => this.unlinkMaterial(sel));
     el.querySelector('.mat-act[data-m="pick"]')?.addEventListener('click', () => this.setMatPick(!this.matPick));
     el.querySelector('.mat-field')?.addEventListener('click', (ev) => this.showMaterialMenu(ev.currentTarget, sel));
   }
@@ -1633,6 +1701,8 @@ class App {
   /** Wire the Adjust rows: each change is applied live and is one ⌘Z (a slider drag is one step). */
   bindAdjustRows(el, sel) {
     if (!el.querySelector('.adjust-sub')) return;
+    const shown = sel;
+    sel = this.matTargets(sel); // a linked material: its other objects change too
     const mode = effectiveLook(sel[0]).mode, shader = lookCategory(mode) === 'shader';
     const m = (shader ? { color: new THREE.Color(0xffffff) } : this.sampleMaterial(sel)) || {};
     const set = (key, value) => {
@@ -1647,7 +1717,7 @@ class App {
       for (const e of entries) applyLooks(e);
       this.recordMaterial(sel, before, 'Adjust material', `adj|${key}|${sel.map((o) => o.uuid).join()}`);
       const rb = el.querySelector('[data-adj="reset"]');
-      if (rb) rb.disabled = !sel.some((o) => { let y = false; o.traverse((x) => { if (x.userData.matAdj) y = true; }); return y; });
+      if (rb) rb.disabled = !shown.some((o) => { let y = false; o.traverse((x) => { if (x.userData.matAdj) y = true; }); return y; });
       this.session.saveState();
     };
     const near = (v, d) => Math.abs(v - d) < 1e-6;
@@ -1676,7 +1746,9 @@ class App {
   }
 
   bindLookRows(el, sel) {
+    const targets = this.matTargets(sel); // a linked material: its other objects change too
     const set = (mode, color) => {
+      const sel = targets;
       const entries = new Set(), before = this.matState(sel);
       for (const o of sel) {
         // "Original" on a layer inside a styled group must say so explicitly; otherwise just drop the look
@@ -2538,7 +2610,7 @@ class App {
       seen.add(x);
       const u = x.userData;
       out.push({ x, look: 'look' in u ? (u.look ? { ...u.look } : u.look) : undefined, has: 'look' in u, orig: x.isMesh ? (u.origMaterial ?? x.material) : undefined,
-        adj: u.matAdj ? { ...u.matAdj } : null });
+        adj: u.matAdj ? { ...u.matAdj } : null, name: u.matName });
     });
     return out;
   }
@@ -2560,6 +2632,7 @@ class App {
         const u = s.x.userData;
         if (s.has) u.look = s.look ? { ...s.look } : s.look; else delete u.look;
         if (s.adj) u.matAdj = { ...s.adj }; else delete u.matAdj;
+        if (s.name) u.matName = s.name; else delete u.matName;
         if (s.x.isMesh) u.origMaterial = s.orig;
         const e = this.models.entryOf(s.x);
         if (e) entries.add(e);
@@ -2578,6 +2651,7 @@ class App {
 
   /** Actions → Replace texture…: an image file becomes the texture of the selected objects. */
   replaceTexture(sel) {
+    sel = this.matTargets(sel);
     const input = document.createElement('input');
     input.type = 'file'; input.accept = 'image/*';
     input.onchange = async () => {

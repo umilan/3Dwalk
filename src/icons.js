@@ -44,6 +44,9 @@ const P = {
   check: '<path d="m5 12 5 5 9-10"/>',
   reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 3.8v3.4h3.4"/>',
   caret: '<path d="m7 10 5 5 5-5"/>',
+  // material field: linked to a material other objects use too / its own material
+  link: '<path d="M10 13.5a4 4 0 0 0 5.7.3l2.8-2.8a4 4 0 0 0-5.7-5.7l-1.3 1.3"/><path d="M14 10.5a4 4 0 0 0-5.7-.3L5.5 13a4 4 0 0 0 5.7 5.7l1.3-1.3"/>',
+  unlink: '<path d="M14.5 8.2 15.8 7a2.6 2.6 0 0 1 3.7 3.7l-1.6 1.6M9.5 15.8 8.2 17a2.6 2.6 0 0 1-3.7-3.7l1.6-1.6"/><path d="M8 3.5V6M3.5 8H6M16 20.5V18M20.5 16H18"/>',
   // object-tree type icons
   tFile: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="m9 13 3-1.6 3 1.6v3.4L12 18l-3-1.6z"/>',
   tFolder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',

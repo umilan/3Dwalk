@@ -75,6 +75,8 @@ export class MaterialsPanel {
       if (kind === 'look') { name = lookInfo(a).label; swatch = b || '#9aa0a8'; sub = 'Look'; }
       else if (kind === 'tex') { const t = thumbOf(m?.map); swatch = t ? `url(${t})` : '#6b7280'; name ||= m?.map?.name || 'Texture'; sub = 'Texture'; }
       else { swatch = m?.color ? `#${m.color.getHexString()}` : '#ffffff'; sub = m?.vertexColors ? 'Vertex colours' : a === 'flat' ? 'Flat colour' : name ? swatch : ''; name ||= swatch; }
+      const own = r.key.indexOf('|n:');
+      if (own >= 0) name = r.key.slice(own + 3); // a material of its own (unlinked), with its own name
       if (kind !== 'look' && m?.transparent && (m.opacity ?? 1) < 1) sub = [sub, `${Math.round(m.opacity * 100)} %`].filter(Boolean).join(' · ');
       return { key: r.key, name, meshes: [...r.meshes], swatch, sub };
     });
