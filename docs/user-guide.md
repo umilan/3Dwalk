@@ -107,7 +107,7 @@ Double-click any slider, number field, colour or checkbox to reset it to its def
 
 **The Materials tab** (beside Layers) lists every material in the project, one row each: swatch, name, kind and the number of objects using it. Rows group what looks the same. Click a row to select all layers with that material; Shift / ⌘+click adds or removes it. When you switch to the tab, the materials of the current selection show as selected. Pointing at a row outlines its objects. **Sort** at the top orders the list by **Name**, **Type** (colour, texture, look…) or **Used** (how many objects use it); click the current one again to reverse the order (remembered). **Double-click a name to rename the material**: Enter or clicking away keeps it, Esc cancels, an empty name goes back to the file's name. The new name shows everywhere (the Material field, its menu), is saved with the session, is written as the material's name by Save as… and is one ⌘Z.
 
-**Other actions** (Actions section, with something selected): Fit, Isolate, Show all, Delete (or Delete / Backspace), Edit mesh, Select same material, Replace texture.
+**Other actions** (Actions section, with something selected): Fit, Isolate, Show all, Delete (or Delete / Backspace), Edit mesh, **Flip normals** (turns the faces inside out, so a one-sided material shows its other side — e.g. look into a closed box; a shape shared with unselected objects gets its own copy; one ⌘Z, ⌘S saves it into the file), Select same material, Replace texture.
 
 **⌘⇧H** hides or shows the selected object.
 
