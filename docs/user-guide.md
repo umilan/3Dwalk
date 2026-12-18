@@ -251,7 +251,7 @@ Not in the history: the camera, modes, tool and view settings, and opening files
 - Saved: visible layers, moves / turns / scales, replaced and painted textures, plain looks and Adjust values. OBJ and STL keep geometry only. Measurements are not saved into the file.
 - The Save dialog suggests a name ending in “-edited”. Browsers without one download the file.
 
-**Sessions.** The last models (dropped files too, kept in the browser's IndexedDB), their units, scale, up axis, hidden and deleted parts, moves, looks, adjustments, measurements and your viewpoint come back when you reopen the page. After closing a model, the start screen offers **Reopen …**. Turn it off in Settings → Loading.
+**Sessions.** The last models (dropped files too, kept in the browser's IndexedDB), their units, scale, up axis, hidden and deleted parts, moves, looks, adjustments, measurements and your viewpoint come back when you reopen the page. The start screen's **Restore previous session** loads them again as you left them; it is disabled when there is none. Turn it off in Settings → Loading.
 
 ## 13. Settings
 

@@ -179,10 +179,7 @@ body.walking #map-ctrls .sep { background: rgba(255, 255, 255, 0.5); }
 .welcome-card h1 { margin: 0 0 8px; font-size: 40px; letter-spacing: -0.02em; }
 .welcome-card h1 span { color: var(--accent); }
 .welcome-version { margin: -8px 0 16px; font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
-.welcome-reopen { margin: -8px auto 16px; max-width: 100%; background: transparent; border-color: transparent; color: var(--accent); }
-.welcome-reopen:hover { background: var(--accent-soft); }
-.welcome-reopen span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.welcome-reopen svg { width: 16px; height: 16px; flex: none; }
+.welcome-reopen:disabled { pointer-events: auto; cursor: not-allowed; } /* keeps its tooltip: why it is off */
 .welcome-card p { margin: 0 0 16px; color: var(--text-dim); }
 .welcome-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 24px; }
 .welcome-actions .btn { min-height: 40px; }
