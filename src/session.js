@@ -1,5 +1,6 @@
 // Remembers the last loaded model(s), their adjustments and the viewpoint between visits.
 // Model files go to IndexedDB (they can be large); the small state goes to localStorage.
+import { duplicateNode } from './duplicate.js';
 import { settings } from './settings.js';
 import { serializeLooks } from './looks.js';
 import { movedPaths } from './gizmo.js';
@@ -56,12 +57,19 @@ function hiddenPaths(entry) {
   return out;
 }
 
-/** Layers deleted in the app (paths taken at the time, replayed in the same order). */
+/**
+ * Layer edits made in the app, replayed in the same order (paths taken at the time): a path string is a deleted
+ * layer, { dup: path } a duplicated one (⌘D: the copy goes right after it).
+ */
 export function applyDeletedPaths(entry, paths = []) {
   for (const p of paths) {
+    const path = typeof p === 'string' ? p : p?.dup;
+    if (typeof path !== 'string') continue;
     let o = entry.inner;
-    for (const i of p.split('/')) { o = o?.children[+i]; if (!o) break; }
-    if (o && o !== entry.inner) { o.parent.remove(o); entry.deleted.push(p); }
+    for (const i of path.split('/')) { o = o?.children[+i]; if (!o) break; }
+    if (!o || o === entry.inner) continue;
+    if (typeof p === 'string') { o.parent.remove(o); entry.deleted.push(p); }
+    else if (duplicateNode(o)) entry.deleted.push({ dup: path });
   }
 }
 

@@ -1,4 +1,5 @@
 // 3Dwalk — app wiring: loading, walking, UI.
+import { duplicateNode } from './duplicate.js';
 import * as THREE from 'three';
 import { orientedBox } from './obb.js';
 import { colorPicker } from './colorpicker.js';
@@ -1154,6 +1155,7 @@ class App {
         <tr><td>${k('Tab')} · ${k('Shift')}+${k('Tab')}</td><td>Select the next · previous layer on the same level</td></tr>
         <tr><td>${k('Shift')}+click · ${k('⌘')}+click</td><td>Layers: select a range · add / remove one layer</td></tr>
         <tr><td>click · double-click · ${k('⌘')}+click</td><td>In the view: select the group (folder) · go one level deeper · select the deepest object. ${k('Shift')} adds / removes</td></tr>
+        <tr><td>${k('⌘')}+${k('D')} (Ctrl+${k('D')})</td><td>Duplicate the selection: each copy goes right after its original, on the same level of Layers (also in Actions); ⌘Z undoes it</td></tr>
         <tr><td>${k('Alt')}+${k('1')} · ${k('2')}</td><td>Left panel: Layers · Materials (the tab already showing: close the panel)</td></tr>
         <tr><td>${k('Alt')}+${k('7')} · ${k('8')} · ${k('9')}</td><td>Right panel: Design · Settings · Help (the tab already showing: close the panel)</td></tr>
         <tr><td>${k('Alt')}+${k('L')}</td><td>Collapse the selected folder (nothing selected or not open: collapse all layers)</td></tr>
@@ -1398,9 +1400,11 @@ class App {
         ${meshes ? `<button class="btn small" data-s="sameMat" title="Select every object that uses the same material as the selection (same material, or same material name)">Select same material</button>` : ''}
         ${meshes && !this.meshEdit ? `<button class="btn small" data-s="flipNormals" title="Turn the faces of the selection (and everything inside it) inside out: what showed its back now shows its front — e.g. see into a box whose material is one-sided. ⌘S saves it into the file">Flip normals</button>` : ''}
         ${meshes ? `<button class="btn small" data-s="replaceTex" title="Choose an image: it becomes the texture of the selection (and everything inside it). ⌘S saves it into the file">Replace texture…</button>` : ''}
+        ${this.dupParts(sel).length && !this.meshEdit ? `<button class="btn small" data-s="duplicate" title="Duplicate ${multi ? 'the selection' : 'this layer'} (⌘D): the copy goes right after the original, on the same level of Layers, with its own shape and the same (linked) materials">Duplicate <kbd>⌘D</kbd></button>` : ''}
         ${meas.length || sel.some((x) => !x.userData.entry && !x.userData.measure) ? `<button class="btn small danger" data-s="delete" title="Delete ${multi ? 'the selection' : 'this layer'} (Delete) — ⌘Z brings it back">Delete</button>` : ''}
       </div>`;
     el.querySelector('[data-s="delete"]')?.addEventListener('click', () => this.deleteSelected());
+    el.querySelector('[data-s="duplicate"]')?.addEventListener('click', () => this.duplicateSelected());
     this.bindLookRows(el, sel);
     this.bindAdjustRows(el, sel);
     this.gizmo.bindPanel(el);
@@ -2488,6 +2492,66 @@ class App {
     this.toast(`${what} deleted${parts.length ? ' — ⌘Z to undo' : ''}`, '', 1600);
   }
 
+  /** The selected layers a duplicate can be made of: not whole models, dimension lines or layers inside another selected one. */
+  dupParts(sel) {
+    return sel.filter((o) => !o.userData.measure && !o.userData.entry && this.models.entryOf(o) && o !== this.models.entryOf(o).inner
+      && !sel.some((p) => p !== o && p.getObjectById(o.id)));
+  }
+
+  /**
+   * ⌘D / Actions → Duplicate: a copy of each selected layer, right after it under the same parent (layers from
+   * different places stay on their own levels). The copies get selected. One ⌘Z; kept with the session.
+   */
+  duplicateSelected() {
+    const parts = this.dupParts(this.tree.selection);
+    if (!parts.length) { this.toast(this.tree.selection.length ? 'Whole models and dimension lines can\'t be duplicated' : 'Select layers to duplicate them (⌘D)', '', 1800); return; }
+    const made = []; // { c, parent, index, e, op }
+    for (const o of parts) {
+      const e = this.models.entryOf(o), path = [];
+      for (let x = o; x && x !== e.inner; x = x.parent) path.unshift(x.parent.children.indexOf(x));
+      const c = duplicateNode(o);
+      if (!c) continue;
+      const op = { dup: path.join('/') };
+      e.deleted.push(op); // replayed with the session, in order with deletes
+      made.push({ c, parent: c.parent, index: c.parent.children.indexOf(c), e, op });
+    }
+    if (!made.length) return;
+    const after = () => {
+      for (const e of new Set(made.map((m) => m.e))) applyLooks(e);
+      this.scheduleColliderRebuild();
+      this.session.saveState();
+      this.materialsPanel.invalidate();
+      this.tree.render();
+      this.renderDesign();
+    };
+    const put = () => { // (re)insert the copies where they were made, newest last
+      for (const m of made) {
+        m.parent.add(m.c);
+        m.parent.children.splice(m.parent.children.indexOf(m.c), 1);
+        m.parent.children.splice(Math.min(m.index, m.parent.children.length), 0, m.c);
+        m.e.deleted.push(m.op);
+      }
+      this.tree.setSelection(made.map((m) => m.c), made[0].c);
+      after();
+    };
+    const take = () => {
+      if (made.some((m) => m.c === this.meshEdit || m.c.getObjectById(this.meshEdit?.id ?? -1))) this.exitMeshEdit();
+      for (const m of [...made].reverse()) {
+        m.parent.remove(m.c);
+        const i = m.e.deleted.lastIndexOf(m.op);
+        if (i >= 0) m.e.deleted.splice(i, 1);
+      }
+      this.tree.setSelection(parts, parts[0]);
+      after();
+    };
+    this.tree.setSelection(made.map((m) => m.c), made[0].c);
+    after();
+    const n = made.length;
+    this.toast(`${n > 1 ? `${n} layers` : parts[0].name || 'Layer'} duplicated — ⌘Z to undo`, '', 1400);
+    const undo = () => { take(); this.toast('Undone: duplicate', '', 1000); return () => { put(); this.toast('Redone: duplicate', '', 1000); return undo; }; };
+    this.pushUndo({ undo });
+  }
+
   /** Take model layers out (kept for undo): returns the batch. */
   removeLayers(parts) {
     const batch = [];
@@ -3161,6 +3225,7 @@ class App {
         }
         case 'viewNext': this.cycleView(1); break;
         case 'viewPrev': this.cycleView(-1); break;
+        case 'duplicate': if (!this.meshEdit) this.duplicateSelected(); break;
         case 'selectAllLayers':
           if (this.meshEdit) { this.vsel.syncMesh(); this.vsel.selectAll(); break; }
           if (this.mode.orbit) { const n = this.tree.selectAllSiblings(); if (n) { this.setLeft(true, 'layers'); this.toast(`${n} layers selected`, '', 900); } }

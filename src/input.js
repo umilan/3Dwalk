@@ -67,6 +67,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', e.code === 'KeyS' ? 'save' : 'undo');
         return;
       }
+      // Cmd+D (Ctrl+D): duplicate the selection (not the browser's bookmark)
+      if (e.code === 'KeyD' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping(e)) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', 'duplicate');
+        return;
+      }
       // Cmd+A (Ctrl+A): select all layers on the level of the selection (not the page text)
       if (e.code === 'KeyA' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping(e)) {
         e.preventDefault();
