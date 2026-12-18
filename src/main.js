@@ -1155,6 +1155,7 @@ class App {
         <tr><td>${k('Tab')} · ${k('Shift')}+${k('Tab')}</td><td>Select the next · previous layer on the same level</td></tr>
         <tr><td>${k('Shift')}+click · ${k('⌘')}+click</td><td>Layers: select a range · add / remove one layer</td></tr>
         <tr><td>click · double-click · ${k('⌘')}+click</td><td>In the view: select the group (folder) · go one level deeper · select the deepest object. ${k('Shift')} adds / removes</td></tr>
+        <tr><td>${k('⌘')}+${k(',')} (Ctrl+${k(',')})</td><td>Settings (again: close the panel); also ${k('`')} or ${k('Alt')}+${k('8')}</td></tr>
         <tr><td>${k('⌘')}+${k('D')} (Ctrl+${k('D')})</td><td>Duplicate the selection: each copy goes right after its original, on the same level of Layers (also in Actions); ⌘Z undoes it</td></tr>
         <tr><td>${k('Alt')}+${k('1')} · ${k('2')}</td><td>Left panel: Layers · Materials (the tab already showing: close the panel)</td></tr>
         <tr><td>${k('Alt')}+${k('7')} · ${k('8')} · ${k('9')}</td><td>Right panel: Design · Settings · Help (the tab already showing: close the panel)</td></tr>

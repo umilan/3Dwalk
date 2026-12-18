@@ -67,6 +67,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', e.code === 'KeyS' ? 'save' : 'undo');
         return;
       }
+      // Cmd+, (Ctrl+,): the app's Settings (again: close them), like a Mac app's preferences — also while typing
+      if (e.code === 'Comma' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', 'settings');
+        return;
+      }
       // Cmd+D (Ctrl+D): duplicate the selection (not the browser's bookmark)
       if (e.code === 'KeyD' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping(e)) {
         e.preventDefault();

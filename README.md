@@ -105,6 +105,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | ⌘+Shift+H (Ctrl+Shift+H) | hide / show the selected object |
 | Enter · Shift+Enter | select the first layer inside the selection · select its parent (like Figma) |
 | Tab · Shift+Tab | select the next · previous layer on the same level |
+| ⌘, (Ctrl+,) | Settings (again: close the panel) |
 | ⌘D (Ctrl+D) | duplicate the selection: each copy right after its original, on the same level of Layers (layers from different places stay on their own levels); its own shape, the same linked materials; selected afterwards; kept with the session; one ⌘Z (also Actions → Duplicate) |
 | Alt+1 · Alt+2 | left panel: Layers · Materials (the tab already showing closes the panel) |
 | Alt+7 · Alt+8 · Alt+9 | right panel: Design · Settings · Help (the tab already showing closes the panel) |
