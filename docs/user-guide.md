@@ -81,7 +81,7 @@ Double-click any slider, number field, colour or checkbox to reset it to its def
 
 **Starting somewhere.** Drag the little figure (top right) onto the model to start walking there, like Street View. Or click it and then click the model.
 
-**The Walk tab** (right panel while walking) holds walk / fly, no-clip, speed and run, eye and jump height, person scale, collisions, the virtual ground, look sensitivity and invert look.
+**Settings → Walk** (right panel, ⌘,) holds walk / fly, no-clip, speed and run, eye and jump height, person scale, collisions, the virtual ground, look sensitivity and invert look.
 
 **Views.** In the 3D view, **§** steps through front · top · left · right · back and back to your own angle (Shift+§ goes backwards). Front, top and side views are orthographic. Letting go of the view within 1° of one of them snaps to it (Settings → Display; 0 turns it off). The views line up with the ground grid, which turns with the model when its walls are not along the world axes (Model section → *Align grid to model*).
 

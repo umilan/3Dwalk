@@ -4,12 +4,12 @@ const KEY = '3dwalk.settings.v1';
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 
 export const DEFAULTS = {
-  walkSpeed: 3.0,        // m/s
-  sprintMult: 2.2,
+  walkSpeed: 5,        // m/s
+  sprintMult: 5,
   flySpeed: 6.0,         // m/s
-  eyeHeight: 1.65,       // m
-  crouchEye: 0.8,        // m — eye height while crouching (hold C when walking)
-  jumpHeight: 1.0,       // m
+  eyeHeight: 1.8,       // m
+  crouchEye: 0.5,        // m — eye height while crouching (hold C when walking)
+  jumpHeight: 1.5,       // m
   mouseSens: 1.0,
   touchSens: 1.0,       // one-finger drag look speed (phones)
   joySens: 1.0,         // joystick: deflection × this, capped at full speed
@@ -17,7 +17,7 @@ export const DEFAULTS = {
   gyro: false,
   collisions: true,
   groundPlane: true,
-  gravity: 22,         // m/s² — a bit stronger than Earth (9.81) feels snappier in games
+  gravity: 50,         // m/s² — a bit stronger than Earth (9.81) feels snappier in games
   doubleSided: true,
   envPreset: 'day',
   presetMix: 100,        // light mix: 0 = pure ambient, 50 = 1:1, 100 = pure preset

@@ -379,7 +379,7 @@ class App {
     this._panelsBeforeWalk = null;
     if (p) {
       this.setLeft(p.l, false);
-      this.setRight(p.r, this.rightTab === 'walk' ? 'design' : null, false);
+      this.setRight(p.r, null, false);
     }
     this.updateToolbarState();
   }
@@ -787,31 +787,25 @@ class App {
     for (const b of document.querySelectorAll('#panel-tabs button')) b.classList.toggle('active', b.dataset.tab === this.rightTab);
     for (const sct of document.querySelectorAll('#right-panel .tab')) sct.classList.toggle('active', sct.id === `tab-${this.rightTab}`);
     if (tab === 'design') this.renderDesign();
-    if (tab === 'walk') this.renderWalk();
     if (tab === 'settings') this.renderSettings();
   }
 
-  /** The Walk tab exists only while walking or flying; it comes to the front when you start walking. */
+  /** Keep the walking part of Settings in step with the mode and speed (keys, wheel, pinch). */
   syncWalkTab() {
-    const walking = this.models.entries.length > 0 && !this.mode.orbit;
-    const btn = $('#panel-tabs [data-tab="walk"]');
-    if (walking === this._walkTabOn) { if (walking && this.rightTab === 'walk') this.updateWalkTab(); return; }
-    this._walkTabOn = walking;
-    btn.hidden = !walking;
-    if (walking) this.showRightTab('walk');
-    else if (this.rightTab === 'walk') this.showRightTab('design');
+    if (this.rightOpen && this.rightTab === 'settings') this.updateWalkTab();
   }
 
-  /** Walk tab: walk/fly switch, speed, and the keyboard shortcuts (instead of a hint over the view). */
+  /** Settings → Walk: walk/fly switch, speed, body, physics, looking and the walking shortcuts. */
   renderWalk() {
-    const el = $('#tab-walk');
+    const el = $('#walk-settings');
+    if (!el) return;
     const k = (s) => s.split(' ').map((x) => `<kbd>${x}</kbd>`).join(' ');
     const fly = this.mode.fly || this.mode.noclip;
     const base = fly ? settings.flySpeed : settings.walkSpeed;
     // settings shared with the Settings tab (same keys, same defaults)
     const sset = (key, label, min, max, step, unit) => `<div class="row"><label for="w-${key}">${label}</label>${this.sliderField(`w-${key}`, { min, max, step, value: settings[key], def: DEFAULTS[key], unit, attrs: `data-wset="${key}"` })}</div>`;
     const scheck = (key, label) => `<div class="row"><label for="w-${key}">${label}</label><input id="w-${key}" type="checkbox" data-wcheck="${key}" data-default="${DEFAULTS[key]}" ${settings[key] ? 'checked' : ''}></div>`;
-    el.innerHTML = `<div class="section-title">Mode</div>
+    el.innerHTML = `<div class="section-title">Walk</div>
       <div class="segmented" role="radiogroup" aria-label="Walk or fly">
         <button data-w="walk" role="radio" aria-checked="${!fly}" class="${fly ? '' : 'active'}">${icon('walk')}Walk</button>
         <button data-w="fly" role="radio" aria-checked="${fly}" class="${fly ? 'active' : ''}">${icon('fly')}Fly</button>
@@ -835,7 +829,7 @@ class App {
       <div class="section-title">Physics</div>
       ${scheck('collisions', 'Collide with model')}
       ${scheck('groundPlane', 'Virtual ground under model')}
-      ${sset('gravity', '<span title="Earth = 9.81 m/s². Jump height stays the same; lower gravity makes jumps and falls slower.">Gravity</span>', 1, 50, 0.1, 'm/s²')}
+      ${sset('gravity', '<span title="Earth = 9.81 m/s². Jump height stays the same; lower gravity makes jumps and falls slower.">Gravity</span>', 1, 250, 0.1, 'm/s²')}
       <div class="divider"></div>
       <div class="section-title">Looking</div>
       ${isTouch ? sset('touchSens', 'Look speed (drag)', 0.2, 3, 0.1, '×') + sset('joySens', 'Joystick sensitivity', 0.3, 3, 0.1, '×') : sset('mouseSens', 'Mouse sensitivity', 0.2, 3, 0.1, '')}
@@ -854,7 +848,8 @@ class App {
         <tr><td>${k('R')}</td><td>back to the start point</td></tr>
         <tr><td>trackpad pinch</td><td>person scale (giant / ant)</td></tr>
         <tr><td>${k('Esc')} · double-click sky</td><td>back to Select</td></tr>
-      </table>`;
+      </table>
+      <div class="divider"></div>`;
     el.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => { this.setTool(null); this.setMode(b.dataset.w); }; });
     el.querySelector('#w-noclip').onchange = (e) => { this.mode.noclip = e.target.checked; if (this.mode.noclip) this.mode.fly = true; this.updateHud(); this.renderWalk(); };
     this.bindSliderField(el, 'w-speed', (v) => { this.speedMult = Math.max(0.01, v / base); this.updateHud(); });
@@ -864,9 +859,10 @@ class App {
     this._walkTabState = `${fly}|${this.mode.noclip}`;
   }
 
-  /** Refresh the Walk tab when mode or speed changed elsewhere (keys, wheel), without rebuilding while typing. */
+  /** Refresh Settings → Walk when mode or speed changed elsewhere (keys, wheel), without rebuilding while typing. */
   updateWalkTab() {
     const fly = this.mode.fly || this.mode.noclip;
+    if (!$('#walk-settings')) return;
     if (this._walkTabState !== `${fly}|${this.mode.noclip}`) { this.renderWalk(); return; }
     const r = $('#w-speed'), n = $('#w-speed-num');
     if (!r || document.activeElement === n || document.activeElement === r) return;
@@ -884,7 +880,6 @@ class App {
     for (const sct of document.querySelectorAll('#right-panel .tab')) sct.classList.toggle('active', sct.id === `tab-${this.rightTab}`);
     if (open) {
       if (this.rightTab === 'design') this.renderDesign();
-      if (this.rightTab === 'walk') this.renderWalk();
       if (this.rightTab === 'settings') this.renderSettings();
       if (this.narrow) this.setLeft(false, false);
       this.input.exitLock();
@@ -1024,7 +1019,7 @@ class App {
     else if (this.mode.orbit) hint.hidden = true; // select mode: no hint over the view (see Help)
     else if (this.tool === 'pick') { hint.hidden = false; hint.innerHTML = `${isTouch ? 'Tap' : 'Click'} an object to select it`; }
     else if (isTouch) { hint.hidden = this.hintDismissed; hint.innerHTML = 'Left stick: move · drag: look · buttons: jump · Shift run · fly · no-clip · gyro'; }
-    else hint.hidden = true; // walking on desktop: shortcuts are in the Walk tab of the right panel
+    else hint.hidden = true; // walking on desktop: shortcuts are in Settings → Walk
     this.updateToolbarState();
     this.syncWalkTab();
   }
@@ -1040,8 +1035,8 @@ class App {
     // unit shown after each slider's number field
     const fmts = { walkSpeed: 'm/s', flySpeed: 'm/s', sprintMult: '×', eyeHeight: 'm', jumpHeight: 'm', mouseSens: '', touchSens: '×', joySens: '×', pointSize: '×' };
     this.settingFmts = fmts;
-    // walking settings (speed, run, eye/jump height, person scale, look, physics) live in the Walk tab
-    rows.push(`<p class="muted">Walking settings (speed, eye and jump height, person scale, look, gravity, collisions) are in the <b>Walk</b> tab, shown while you walk or fly.</p>`);
+    // walking settings (speed, run, eye/jump height, person scale, look, physics) live in Settings → Walk (top)
+    rows.push('<div id="walk-settings"></div>');
     rows.push('<div class="section-title">Display</div>');
     rows.push(select('units', 'Units (sizes, positions, dimension lines)', [['mm', 'Millimetres (mm)'], ['cm', 'Centimetres (cm)'], ['m', 'Metres (m)']]));
     rows.push(check('doubleSided', 'Show back faces'));
@@ -1091,6 +1086,7 @@ class App {
     rows.push(select('maxPoints', 'Max points per cloud', [[1e6, '1 M'], [3e6, '3 M'], [5e6, '5 M'], [1e7, '10 M'], [2e7, '20 M'], [5e7, '50 M']]));
     rows.push('<div class="btn-row"><button class="btn small" id="reset-settings">Reset settings</button></div>');
     el.innerHTML = rows.join('');
+    this.renderWalk();
     for (const [key, label] of [['outlineSelColor', 'Selection outline colour'], ['outlineHovColor', 'Hover outline colour']]) {
       this.bindColorTile(el, `s-${key}`, { value: settings[key], def: DEFAULTS[key], label, onInput: (hex) => setSetting(key, hex), rerender: () => this.renderSettings() });
     }

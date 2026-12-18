@@ -163,7 +163,7 @@ export class Player {
     this.onGround = false;
     this.groundTime = 0;                 // for coyote time
     this.stepHeight = 0.4;
-    this.gravity = 22;
+    this.gravity = 50;
   }
 
   /**
