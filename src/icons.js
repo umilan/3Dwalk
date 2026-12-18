@@ -33,6 +33,8 @@ const P = {
   // simplify: a dense mesh corner thinning out into a big triangle
   simplify: '<path d="M3 20 12 4l9 16z"/><path d="M7.5 12h3M5.3 16h6M8.2 16 6.5 12.7M9 12l-.8 4"/>',
   // select points: a dashed marquee around three vertices
+  // Select area (objects): a dashed box with a pointer
+  osel: '<path d="M3 7V5a2 2 0 0 1 2-2h2M11 3h2M17 3h2a2 2 0 0 1 2 2v2M3 13v-2M7 21H5a2 2 0 0 1-2-2v-2M11 21h1"/><path d="m13 13 8 3-3.5 1.5L16 21z"/>',
   vsel: '<path d="M3 7V5a2 2 0 0 1 2-2h2M11 3h2M17 3h2a2 2 0 0 1 2 2v2M21 11v2M21 17v2a2 2 0 0 1-2 2h-2M13 21h-2M7 21H5a2 2 0 0 1-2-2v-2M3 13v-2"/><circle cx="8.5" cy="15" r="1.5"/><circle cx="15.5" cy="15.5" r="1.5"/><circle cx="12" cy="8.5" r="1.5"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',

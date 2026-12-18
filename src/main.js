@@ -1,5 +1,6 @@
 // 3Dwalk — app wiring: loading, walking, UI.
 import { duplicateNode } from './duplicate.js';
+import { ObjectSelect } from './objsel.js';
 import * as THREE from 'three';
 import { orientedBox } from './obb.js';
 import { colorPicker } from './colorpicker.js';
@@ -111,6 +112,7 @@ class App {
     this.painter = new Painter(this);
     this.simplifier = new Simplifier(this);
     this.vsel = new VertexSelect(this);
+    this.osel = new ObjectSelect(this);
     this.gizmo = new Gizmo(this);
     this.healer = new Healer(this);
     this.aligner = new Aligner(this);
@@ -167,6 +169,7 @@ class App {
     // Bottom bar: tools (select · measure) | modes (edit · walk · fly) | ⋯ menu
     const items = [
       ['pick', 'pick', 'Select (V) — click objects, drag to orbit, Space/right-drag to pan'],
+      ['osel', 'osel', 'Select area (Shift+M marquee · Shift+L lasso · Shift+P brush) — select objects in a rectangle, a loop or by painting over them'],
       ['measure', 'measure', 'Measure / rescale (M)'],
       ['paint', 'brush', 'Paint (B) — spray colour onto the texture'],
       ['simplify', 'simplify', 'Simplify (Shift+B) — brush over dense mesh to thin it out'],
@@ -298,6 +301,7 @@ class App {
       case 'walkPaint': this.setTool(this.tool === 'paint' ? null : 'paint'); break;
       case 'simplify': this.setTool('simplify'); break;
       case 'vsel': this.setTool('vsel'); break;
+      case 'osel': this.setTool(this.tool === 'osel' ? null : 'osel'); break;
       case 'zoomIn': this.zoom(1); break;
       case 'zoomOut': this.zoom(-1); break;
       case 'resetView': this.resetView(); break;
@@ -902,12 +906,12 @@ class App {
     // portrait phones: the walk sheet takes the bottom, so a panel sheet closes when walking starts
     if (walking && (this.sheets || document.body.classList.contains('land')) && (this.leftOpen || this.rightOpen)) queueMicrotask(() => { this.setLeft(false, false); this.setRight(false, null, false); });
     // two groups: the tool (select / measure) and the mode (edit = the 3D view / walk / fly)
-    const toolId = ['measure', 'paint', 'simplify', 'vsel'].includes(this.tool) ? this.tool : 'pick';
+    const toolId = ['measure', 'paint', 'simplify', 'vsel', 'osel'].includes(this.tool) ? this.tool : 'pick';
     const modeId = this.mode.orbit ? 'edit' : this.mode.fly ? 'fly' : 'walk';
     for (const b of document.querySelectorAll('#toolbar .icon-btn, #walkbar .icon-btn, #map-ctrls .icon-btn, .side-toggle .icon-btn')) {
       const id = b.dataset.id;
       let on = false;
-      if (id === 'pick' || id === 'measure' || id === 'paint' || id === 'simplify' || id === 'vsel') on = id === toolId;
+      if (id === 'pick' || id === 'measure' || id === 'paint' || id === 'simplify' || id === 'vsel' || id === 'osel') on = id === toolId;
       if (id === 'walkPaint') on = this.tool === 'paint';
       if (id === 'edit' || id === 'walk' || id === 'fly') on = id === modeId;
       if (id === 'walkPick') on = !this.tool;
@@ -1166,7 +1170,8 @@ class App {
         <tr><td>${k('Delete')}</td><td>Delete the selection (layers or measurements)</td></tr>
         <tr><td>${k('⌘Z')} · ${k('⌘')}+${k('Shift')}+${k('Z')}</td><td>Undo · redo (deleted layers, moves / turns / scales, paint and simplify strokes, point edits, flatten, and selections of layers or points; Ctrl+Y redoes too)</td></tr>
         <tr><td>Gizmo</td><td>On the selection (Select tool): hold Alt as you start dragging an arrow, a triangle or the centre dot to duplicate the selection and move the copy (one ⌘Z; Alt-click alone makes nothing). Drag an arrow, a triangle (two axes) or the centre dot to move (the dot places it on the surface under the pointer — floor, wall, another object — turned to lie on it when Pivot is a side such as Bottom; Alt: in the screen's plane), a grey cube to scale along its axis, a square to scale along two axes (hold Shift: all axes 1:1:1), an arc to rotate. Hold Shift to snap: moves put the pivot on the grid of 1 cm × the Shift step in Settings (10 cm by default; the dot on a surface too, and Shift+arrows step to the next grid line), turns go in 1° × the step (10°); scaling snaps with Alt (1 % × the step, 0.1×). While dragging, a readout by the pointer shows the axis and the change (distance, angle or scale factor). Arrow keys nudge the selection 1 cm (Shift: 10 cm) along the gizmo axes nearest to the screen's right / up; ⌘⇧+arrows scale 1 % along them (→ ↑ bigger, ← ↓ smaller). Click a handle without dragging to type the amount (50cm, 90, 150 %; ↑ / ↓ step 1 cm, 1° or 1 %, Shift ×10) and press Enter. Esc while dragging cancels. In mesh edit it moves, turns and scales the selected points. Right panel → Transform: Global / Local axes (W switches), Pivot (centre, bottom / floor, top, sides, the layer's or the scene's origin; Shift+W goes to the next one), Position · Size · Rotation · Scale fields (drag the X Y Z letter to change; Shift: × the Shift step), Size (last) is the real size along the axes: type one to scale (a number is in the app's unit — the Units switch below it, also in Settings → Display, sets mm / cm / m for every length in the app; 120cm, 1.2m, 45" work too; ↑ / ↓ one unit, Shift ×10), the lock keeps the proportions, the reset button at the end of a row puts it back as in the file</td></tr>
-        <tr><td>${k('M')} · ${k('L')} · ${k('P')}</td><td>Mesh edit: select points with marquee · lasso · brush</td></tr>
+        <tr><td>${k('Shift')}+${k('M')} · ${k('L')} · ${k('P')}</td><td>Select area: select objects with a marquee · lasso · brush (Shift adds, Alt removes; X through walls; Groups or Objects level; again: back to Select)</td></tr>
+        <tr><td>${k('M')} · ${k('L')} · ${k('P')}</td><td>Mesh edit: select points with marquee · lasso · brush (with Select area on: switch its shape)</td></tr>
         <tr><td>${k('X')}</td><td>Mesh edit: select visible points only · through walls</td></tr>
         <tr><td>${k('⌘S')}</td><td>Save as… — the edited model, in the format it came in (visible layers, replaced textures, plain looks)</td></tr>
         <tr><td>${k('§')} · ${k('Shift')}+${k('§')}</td><td>Next · previous view: front, top, left, right, back, then back to your own angled view. Front, top and side views are orthographic (no perspective; zoom and pan keep it, rotating turns perspective back on). Let go within 1° of one and it snaps to it (Settings → Display)</td></tr>
@@ -3042,6 +3047,15 @@ class App {
     setTimeout(() => { if (this.tool === t) this.setTool(null); }, 0); // after this press's own click handling
   }
 
+  /** Shift+M / L / P: Select area in object mode (marquee, lasso, brush); in mesh edit the point tools. Again: Select. */
+  oselKey(m) {
+    if (this.meshEdit) { this.vselMode(m); return; }
+    if (this.tool === 'osel' && settings.oselMode === m) { this.setTool(null); return; }
+    if (!this.mode.orbit) this.setMode('orbit');
+    setSetting('oselMode', m);
+    this.setTool('osel');
+  }
+
   /** M / L / P in mesh edit (and the box's buttons): select points with a marquee, lasso or brush. */
   vselMode(m) {
     setSetting('vselMode', m);
@@ -3120,6 +3134,7 @@ class App {
     this.painter.setActive(t === 'paint');
     this.simplifier.setActive(t === 'simplify');
     this.vsel.setActive(t === 'vsel');
+    this.osel?.setActive(t === 'osel');
     if (this.meshEdit) this.setEditNormals(t !== 'paint'); // painting shows the real material
     this.updateHud();
     this.updateToolbarState();
@@ -3164,15 +3179,16 @@ class App {
           this.panelTabKey(+a.slice(-1)); break;
         case 'respawn': this.respawn(); break;
         case 'tree': this.setLeft(!this.leftOpen); break;
-        case 'props': if (this.meshEdit) this.vselMode('brush'); else this.setRight(!this.rightOpen); break; // mesh edit: P = brush select
-        case 'lassoKey': if (this.meshEdit) this.vselMode('lasso'); break;
+        case 'props': if (this.meshEdit) this.vselMode('brush'); else if (this.tool === 'osel') this.osel.setMode('brush'); else this.setRight(!this.rightOpen); break; // mesh edit: P = brush select
+        case 'lassoKey': if (this.meshEdit) this.vselMode('lasso'); else if (this.tool === 'osel') this.osel.setMode('lasso'); break;
+        case 'oselMarquee': case 'oselLasso': case 'oselBrush': this.oselKey({ oselMarquee: 'marquee', oselLasso: 'lasso', oselBrush: 'brush' }[a]); break;
         case 'gizmoSpaceKey': this.gizmo.setSpace(this.gizmo.space === 'local' ? 'world' : 'local'); break; // W: Global ↔ Local
         case 'gizmoPivotKey': this.gizmo.nextPivot(); break; // Shift+W: where the gizmo sits
-        case 'xrayKey': if (this.meshEdit) this.vsel.setThrough(!settings.vselThrough); break; // X: select through walls
+        case 'xrayKey': if (this.meshEdit) this.vsel.setThrough(!settings.vselThrough); else if (this.tool === 'osel') this.osel.setThrough(!settings.oselThrough); break; // X: select through walls
         case 'togglePanels': { const any = this.leftOpen || this.rightOpen; this.setLeft(!any); this.setRight(!any); break; }
         case 'help': this.toggleRightTab('help'); break;
         case 'settings': this.toggleRightTab('settings'); break;
-        case 'measure': if (this.meshEdit) this.vselMode('marquee'); else this.setTool(this.tool === 'measure' ? null : 'measure'); break; // mesh edit: M = marquee
+        case 'measure': if (this.meshEdit) this.vselMode('marquee'); else if (this.tool === 'osel') this.osel.setMode('marquee'); else this.setTool(this.tool === 'measure' ? null : 'measure'); break; // mesh edit: M = marquee
         case 'grid': setSetting('grid', !settings.grid); break;
         case 'selectChild': {
           const o = this.tree.selected;

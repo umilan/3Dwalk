@@ -51,6 +51,10 @@ export const DEFAULTS = {
   hoverFill: 25,
   hoverPulse: true,      // the hover fill slowly pulses         // % white laid over the hovered object  // the outline as moving stripes (lighter and darker shade)
   gizmoSize: 100,        // px from the gizmo's centre to an arrow tip
+  oselMode: 'marquee',   // Select area (object mode): 'marquee', 'lasso' or 'brush'
+  oselThrough: false,    // Select area: also objects behind walls
+  oselDeep: false,       // Select area: the objects themselves instead of the level a click picks
+  oselSize: 24,          // Select area: brush radius (px)
   units: 'cm',           // lengths in the whole app (dimensions, sizes, positions, readouts): 'mm', 'cm' or 'm'
   sizeLock: false,       // Transform → Size: one dimension changes the others in proportion
   gizmoSpace: 'world',   // 'world' (Global) or 'local' axes for the gizmo and the Transform fields

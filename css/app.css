@@ -407,7 +407,7 @@ body.touch .tnode .teye { visibility: visible; }
 kbd { display: inline-block; min-width: 16px; padding: 0 4px; border: var(--border); border-bottom-width: 2px; border-radius: 4px; font: 12px/18px var(--font); text-align: center; background: var(--surface-hover); }
 
 /* Measure */
-:is(#measure-box, #paint-box, #simplify-box, #vsel-box) {
+:is(#measure-box, #paint-box, #simplify-box, #vsel-box, #osel-box) {
   position: absolute; left: 50%; top: calc(16px + var(--safe-top)); transform: translateX(-50%);
   padding: 8px 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
   background: var(--surface-solid); border: var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
@@ -504,7 +504,7 @@ body.touch #toasts { top: calc(80px + var(--safe-top)); }
 }
 .pegman-ghost.ok { opacity: 0.95; transform: translate(-50%, -190%) scale(0.75); } /* hangs on the beam above the target */
 .pegman-ghost svg { width: 48px; height: 48px; }
-body.touch :is(#measure-box, #paint-box, #simplify-box, #vsel-box) { top: calc(72px + var(--safe-top)); }
+body.touch :is(#measure-box, #paint-box, #simplify-box, #vsel-box, #osel-box) { top: calc(72px + var(--safe-top)); }
 body.touch #map-ctrls { top: calc(72px + var(--safe-top)); }
 /* Phones in landscape: the bottom bar at the top centre leaves the right column free */
 @media (max-height: 480px) and (min-width: 600px) {
@@ -765,7 +765,7 @@ body.sheets .side.right { width: auto; }
 body.sheets .side-head { padding-top: 0; min-height: 40px; }
 body.sheets .resize-handle { display: none; }
 body.sheets .sheet-grab { display: block; position: relative; flex: none; height: 16px; cursor: ns-resize; touch-action: none; }
-body.sheets .sheet-grab::after, body.sheets :is(#measure-box, #paint-box, #simplify-box, #vsel-box)::before {
+body.sheets .sheet-grab::after, body.sheets :is(#measure-box, #paint-box, #simplify-box, #vsel-box, #osel-box)::before {
   content: ''; position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px;
   border-radius: 2px; background: rgba(255, 255, 255, 0.28);
 }
@@ -800,12 +800,12 @@ body.sheets #joystick { grid-area: joy; }
 body.sheets #touch-buttons { grid-area: btns; justify-self: end; }
 body.sheets #touch-row { grid-area: row; }
 /* Measure: a sheet with its controls (step or distance, real length + Rescale, Undo, Done) */
-body.sheets :is(#measure-box, #paint-box, #simplify-box, #vsel-box) {
+body.sheets :is(#measure-box, #paint-box, #simplify-box, #vsel-box, #osel-box) {
   top: auto; left: 0; right: 0; bottom: var(--mb-b, 0px); transform: none; max-width: none;
   justify-content: flex-start; gap: 8px; padding: 24px calc(16px + var(--safe-right)) 16px calc(16px + var(--safe-left));
   border-width: 1px 0 0; border-radius: 16px 16px 0 0; font-size: 14px; box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.32);
 }
-body.sheets.sheet-at-bottom :is(#measure-box, #paint-box, #simplify-box, #vsel-box) { padding-bottom: calc(16px + var(--safe-bottom)); }
+body.sheets.sheet-at-bottom :is(#measure-box, #paint-box, #simplify-box, #vsel-box, #osel-box) { padding-bottom: calc(16px + var(--safe-bottom)); }
 body.sheets #measure-box > span:first-of-type { flex: 1 0 100%; }
 body.sheets #measure-box label { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; }
 body.sheets #measure-box input { flex: 1; min-height: 40px; }
@@ -838,7 +838,7 @@ body.land [data-id^="panel"].open { background: var(--accent-soft); color: var(-
 body.land #map-ctrls { top: calc(8px + var(--safe-top)); right: auto; left: calc(8px + var(--safe-left)); }
 body.land #status-line { top: calc(4px + var(--safe-top)); }
 body.land #toasts { top: calc(16px + var(--safe-top)); }
-body.land :is(#measure-box, #paint-box, #simplify-box, #vsel-box) { top: calc(8px + var(--safe-top)); }
+body.land :is(#measure-box, #paint-box, #simplify-box, #vsel-box, #osel-box) { top: calc(8px + var(--safe-top)); }
 body.land .hint { bottom: calc(16px + var(--safe-bottom)); }
 body.land.walking .hint { bottom: calc(16px + var(--safe-bottom)); left: calc(50% - var(--walk-w) / 2 + 72px); }
 /* short screens (e.g. iPhone SE on its side): slimmer buttons so the bar and both panel buttons fit */
@@ -887,7 +887,7 @@ body.land #touch-buttons { top: calc(16px + 104px + 12px + var(--safe-top)); bot
 }
 
 /* ---------- Paint tool (src/paint.js) ---------- */
-#paint-box, #simplify-box, #vsel-box { flex-direction: column; align-items: stretch; gap: 8px; width: min(560px, calc(100% - 16px)); }
+#paint-box, #simplify-box, #vsel-box, #osel-box { flex-direction: column; align-items: stretch; gap: 8px; width: min(560px, calc(100% - 16px)); }
 .paint-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .paint-color { position: relative; width: 40px; height: 40px; border-radius: var(--radius); overflow: hidden; border: var(--border-strong); cursor: pointer; flex: none; }
 .paint-color input { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); border: 0; padding: 0; cursor: pointer; }
@@ -901,8 +901,8 @@ body.land #touch-buttons { top: calc(16px + 104px + 12px + var(--safe-top)); bot
 .paint-sliders input { flex: 1; min-width: 0; }
 .paint-sliders output { min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
 .paint-tip { flex: 1; font-size: 12px; color: var(--text-dim); }
-body.sheets :is(#paint-box, #simplify-box, #vsel-box) { width: auto; }
-body.sheets :is(#paint-box, #simplify-box, #vsel-box) .btn { min-height: 40px; font-size: 14px; }
+body.sheets :is(#paint-box, #simplify-box, #vsel-box, #osel-box) { width: auto; }
+body.sheets :is(#paint-box, #simplify-box, #vsel-box, #osel-box) .btn { min-height: 40px; font-size: 14px; }
 /* the brush on the view */
 #paint-ring, #simplify-ring, #vsel-ring {
   position: fixed; z-index: 30; pointer-events: none; border-radius: 50%;
@@ -916,7 +916,7 @@ body.sheets :is(#paint-box, #simplify-box, #vsel-box) .btn { min-height: 40px; f
 #paint-src span::before, #paint-src span::after { content: ''; position: absolute; left: 50%; top: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); }
 #paint-src span::before { width: 16px; height: 2px; margin: -1px 0 0 -8px; }
 #paint-src span::after { width: 2px; height: 16px; margin: -8px 0 0 -1px; }
-body:is(.tool-paint, .tool-simplify, .tool-vsel) #viewport canvas { cursor: crosshair !important; }
+body:is(.tool-paint, .tool-simplify, .tool-vsel, .tool-osel) #viewport canvas { cursor: crosshair !important; }
 /* Select points: Shift adds (+), Alt takes away (−) */
 body.tool-vsel.vsel-add #viewport canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Cpath d='M10 2v6M10 12v6M2 10h6M12 10h6' stroke='%23000' stroke-opacity='.55' stroke-width='3'/%3E%3Cpath d='M10 2v6M10 12v6M2 10h6M12 10h6' stroke='%23fff' stroke-width='1.25'/%3E%3Ccircle cx='17' cy='19' r='4.75' fill='%23ffcc33' stroke='%233a2e00' stroke-width='1'/%3E%3Cpath d='M14.5 19h5M17 16.5v5' stroke='%233a2e00' stroke-width='1.75'/%3E%3C/svg%3E") 10 10, crosshair !important; }
 body.tool-vsel.vsel-sub #viewport canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Cpath d='M10 2v6M10 12v6M2 10h6M12 10h6' stroke='%23000' stroke-opacity='.55' stroke-width='3'/%3E%3Cpath d='M10 2v6M10 12v6M2 10h6M12 10h6' stroke='%23fff' stroke-width='1.25'/%3E%3Ccircle cx='17' cy='19' r='4.75' fill='%23ff6b6b' stroke='%23fff' stroke-width='1'/%3E%3Cpath d='M14.5 19h5' stroke='%23fff' stroke-width='1.75'/%3E%3C/svg%3E") 10 10, crosshair !important; }
@@ -935,9 +935,9 @@ body.tool-vsel.vsel-sub #vsel-ring { border-color: #ff6b6b; }
 }
 @media (max-height: 360px) { body.land :is(#toolbar, #walkbar) .icon-btn, body.land .side-toggle .icon-btn { height: 30px; } }
 @media (max-height: 330px) { body.land #toolbar .icon-btn, body.land .side-toggle .icon-btn { height: 28px; } body.land #toolbar .sep { margin: 1px 0; } }
-body:is(.tool-paint, .tool-simplify, .tool-vsel):not(.sheets) #toasts { top: calc(var(--toolbox-h, 0px) + 32px + var(--safe-top)); }
-body.land :is(#paint-box, #simplify-box, #vsel-box) { left: calc(8px + var(--safe-left)); right: calc(var(--bar-r, 8px) + 58px); transform: none; width: auto; max-width: 560px; }
-body.land :is(#paint-box, #simplify-box, #vsel-box) .paint-tip { display: none; }
+body:is(.tool-paint, .tool-simplify, .tool-vsel, .tool-osel):not(.sheets) #toasts { top: calc(var(--toolbox-h, 0px) + 32px + var(--safe-top)); }
+body.land :is(#paint-box, #simplify-box, #vsel-box, #osel-box) { left: calc(8px + var(--safe-left)); right: calc(var(--bar-r, 8px) + 58px); transform: none; width: auto; max-width: 560px; }
+body.land :is(#paint-box, #simplify-box, #vsel-box, #osel-box) .paint-tip { display: none; }
 body.sheets #toolbar .icon-btn { width: 38px; }
 @media (max-width: 360px) { body.sheets :is(#toolbar, #walkbar) .icon-btn { width: 31px; } }
 /* walking on a phone: a compact paint box (colour, Pick, Undo, Done); size / strength / softness are set in the 3D view */
@@ -1154,3 +1154,4 @@ select.align-sel { flex: 1; min-width: 0; max-width: 160px; height: 24px; paddin
 /* Transform → Units: as wide as the fields (like Pivot), one third each */
 .xf-row .xf-units { flex: 1; min-width: 0; margin: 0 32px 0 0; }
 .xf-row .xf-units button { flex: 1; }
+#osel-box .segmented button { white-space: nowrap; }
