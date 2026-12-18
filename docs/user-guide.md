@@ -92,7 +92,7 @@ Double-click any slider, number field, colour or checkbox to reset it to its def
 **The Layers panel** shows the model's hierarchy.
 - The eye shows or hides a layer. Hidden parts stop colliding.
 - **⌘F** (or the magnifier) searches; the filter picks kinds of objects; the **…** menu has Expand all, Collapse all and **Show all layers**.
-- **Shift+A** isolates the selection: only that branch shows, the ground grid moves under it, and a “..” row goes up a level. Shift+A again (or ×) shows everything.
+- **Shift+A** isolates the selection: only that branch shows, on its own like a freshly opened file — standing on the grid at 0, 0, without the turn and scale it has in the scene (the view comes back when you leave; Settings → Display → Isolate on its own turns this off, then the grid moves under it instead), and a “..” row goes up a level. Shift+A again (or ×) shows everything.
 - Double-click a group row to open or close it, an object row to fit it in view.
 
 **Selecting in the view (like Figma)**
