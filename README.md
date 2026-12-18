@@ -105,6 +105,8 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | ⌘+Shift+H (Ctrl+Shift+H) | hide / show the selected object |
 | Enter · Shift+Enter | select the first layer inside the selection · select its parent (like Figma) |
 | Tab · Shift+Tab | select the next · previous layer on the same level |
+| Alt+1 · Alt+2 | left panel: Layers · Materials (the tab already showing closes the panel) |
+| Alt+7 · Alt+8 · Alt+9 | right panel: Design · Settings · Help (the tab already showing closes the panel) |
 | Alt+L · Alt+Shift+L | collapse the selected folder (otherwise all layers) · expand all layers |
 | Shift+A | isolate the selection (again: show everything) — the ground grid moves under it and is the ground you walk on (centred, at its bottom, and turned with it when the object is rotated; § views then line up with that grid), Layers shows only that branch, with a “..” row on top to go up one level (or Backspace) and × to leave |
 | double-click a layer row | group: open / close it · object: fit it in view |

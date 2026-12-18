@@ -304,6 +304,8 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 | ⌘A | select all on the level (mesh edit: points) |
 | ⌘F | search layers |
 | Shift+A | isolate / show everything |
+| Alt+1 · Alt+2 | left panel: Layers · Materials (again: close it) |
+| Alt+7 · Alt+8 · Alt+9 | right panel: Design · Settings · Help (again: close it) |
 | Alt+L · Alt+Shift+L | collapse · expand all |
 | ⌘⇧H | hide / show the selection |
 | Delete · Backspace | delete the selection |

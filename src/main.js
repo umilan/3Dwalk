@@ -1154,6 +1154,8 @@ class App {
         <tr><td>${k('Tab')} · ${k('Shift')}+${k('Tab')}</td><td>Select the next · previous layer on the same level</td></tr>
         <tr><td>${k('Shift')}+click · ${k('⌘')}+click</td><td>Layers: select a range · add / remove one layer</td></tr>
         <tr><td>click · double-click · ${k('⌘')}+click</td><td>In the view: select the group (folder) · go one level deeper · select the deepest object. ${k('Shift')} adds / removes</td></tr>
+        <tr><td>${k('Alt')}+${k('1')} · ${k('2')}</td><td>Left panel: Layers · Materials (the tab already showing: close the panel)</td></tr>
+        <tr><td>${k('Alt')}+${k('7')} · ${k('8')} · ${k('9')}</td><td>Right panel: Design · Settings · Help (the tab already showing: close the panel)</td></tr>
         <tr><td>${k('Alt')}+${k('L')}</td><td>Collapse the selected folder (nothing selected or not open: collapse all layers)</td></tr>
         <tr><td>${k('Alt')}+${k('Shift')}+${k('L')}</td><td>Expand all layers</td></tr>
         <tr><td>${k('Shift')}+${k('A')}</td><td>Isolate the selection (again: show everything)</td></tr>
@@ -2610,6 +2612,23 @@ class App {
     }
   }
 
+  /**
+   * Alt+1 / 2 / 3: the left panel's tabs (Layers, Materials) · Alt+7 / 8 / 9: the right panel's (Design, Settings,
+   * Help). Opens the panel on that tab; the key of the tab already showing closes the panel.
+   */
+  panelTabKey(n) {
+    if (n <= 3) {
+      const tab = ['layers', 'materials'][n - 1];
+      if (!tab) { this.toast('The left panel has two tabs: Alt+1 Layers · Alt+2 Materials', '', 1500); return; }
+      const cur = settings.leftTab === 'materials' ? 'materials' : 'layers';
+      if (this.leftOpen && cur === tab) { this.setLeft(false); return; }
+      this.setLeftTab(tab);
+      if (!this.leftOpen) this.setLeft(true);
+      return;
+    }
+    this.toggleRightTab(['design', 'settings', 'help'][n - 7]);
+  }
+
   /** Left panel: show the Layers or the Materials tab (remembered). */
   setLeftTab(tab) {
     const mat = tab === 'materials';
@@ -3001,6 +3020,8 @@ class App {
           break;
         }
         case 'expandLayers': this.tree.expandAll(); break;
+        case 'panelTab1': case 'panelTab2': case 'panelTab3': case 'panelTab7': case 'panelTab8': case 'panelTab9':
+          this.panelTabKey(+a.slice(-1)); break;
         case 'respawn': this.respawn(); break;
         case 'tree': this.setLeft(!this.leftOpen); break;
         case 'props': if (this.meshEdit) this.vselMode('brush'); else this.setRight(!this.rightOpen); break; // mesh edit: P = brush select

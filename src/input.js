@@ -81,6 +81,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', e.shiftKey ? 'viewPrev' : 'viewNext');
         return;
       }
+      // Alt+1 / 2 / 3: left panel tabs · Alt+7 / 8 / 9: right panel tabs (by key position: Alt+digit types ¡ ™ £… on a Mac)
+      if (e.altKey && !e.shiftKey && /^(Digit|Numpad)[1-9]$/.test(code)) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', `panelTab${code.slice(-1)}`);
+        return;
+      }
       // Shift+1 / 2 / 3: orbit (3D view) / walk / fly
       if (e.shiftKey && /^(Digit|Numpad)[123]$/.test(code)) {
         e.preventDefault();
