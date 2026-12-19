@@ -273,6 +273,7 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 - **Behind walls** (where a surface is in front), each Show / Faint / Hide: dimension lines (default Hide), selection outline (default Faint), other markers such as point pairs, hole outlines and boxes (default Show).
 - **Tools:** back to Select after each use, gizmo size, Shift step.
 - **Panels, Layers, Phones, Loading.**
+- **Settings → Advanced:** Icon line thickness (the app's icons are Lucide's; 2 px is theirs).
 - **Design tab → Scene:** background colour, ground grid, ground plane (colour, opacity, size, double-sided, lit), perspective, lighting presets, fog, ambient occlusion.
 
 ## 14. Phones and tablets

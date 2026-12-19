@@ -55,6 +55,7 @@ export const DEFAULTS = {
   oselThrough: false,    // Select area: also objects behind walls
   oselDeep: false,       // Select area: the objects themselves instead of the level a click picks
   oselSize: 24,          // Select area: brush radius (px)
+  iconStroke: 2,         // px (of 24): line thickness of the icons (Lucide's own is 2)
   isoLocal: true,        // isolating shows the layer on its own: at the origin, its own frame (not the scene's turn / scale)
   units: 'cm',           // lengths in the whole app (dimensions, sizes, positions, readouts): 'mm', 'cm' or 'm'
   sizeLock: false,       // Transform → Size: one dimension changes the others in proportion

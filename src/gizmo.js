@@ -3,6 +3,7 @@
 // screen's plane, the grey cubes scale, the arcs (and their triangles) rotate. It opens towards the camera
 // (the octant you look into), in world (Global) or the layer's own (Local) axes. The Transform section of the right panel shows and edits the same values.
 // Every change is one undo step (⌘Z / ⌘⇧Z).
+import { icon } from './icons.js';
 import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
 import { objectForFace } from './physics.js';
@@ -764,7 +765,7 @@ export class Gizmo {
     const tg = this.targets();
     const reset = (kind) => {
       const ch = tg.some((o) => !o[{ pos: 'position', rot: 'quaternion', scale: 'scale' }[kind]].equals(origOf(o)[KEY[kind]]));
-      return `<button type="button" class="icon-btn xf-reset" data-reset="${kind}" ${ch ? '' : 'disabled'} title="${ch ? `Reset ${NAME[kind]}: back to the file's` : `The ${NAME[kind]} is as in the file`}">${RESET_ICON}</button>`;
+      return `<button type="button" class="icon-btn xf-reset" data-reset="${kind}" ${ch ? '' : 'disabled'} title="${ch ? `Reset ${NAME[kind]}: back to the file's` : `The ${NAME[kind]} is as in the file`}">${icon('reset')}</button>`;
     };
     const row = (kind, label, val, unit, title, extra = v.points ? '' : reset(kind)) => // unit: in the label's tooltip
       `<div class="xf-row"><span class="xf-label" title="${title}">${label} <span class="xf-unit">${unit}</span></span><div class="xf-fields">${['x', 'y', 'z'].map((a) => field(kind, a, val, unit, title)).join('')}</div>${extra}</div>`;
@@ -785,7 +786,7 @@ export class Gizmo {
           <button type="button" data-sp="world" class="${local ? '' : 'active'}" title="Global: the scene's axes, Y up (W switches)">Global</button>
           <button type="button" data-sp="local" class="${local ? 'active' : ''}" title="Local: the layer's own axes (W switches)">Local</button>
         </div>
-        <button type="button" class="icon-btn xf-gz${settings.gizmo !== false ? ' active' : ''}" data-gz title="${settings.gizmo !== false ? 'Hide' : 'Show'} the gizmo in the view">${GZ_ICON}</button>
+        <button type="button" class="icon-btn xf-gz${settings.gizmo !== false ? ' active' : ''}" data-gz title="${settings.gizmo !== false ? 'Hide' : 'Show'} the gizmo in the view">${icon('gizmo')}</button>
       </div>
       ${pivotRow}
       ${row('pos', 'Position', v.pos, sizeUnit(), posTitle)}
@@ -801,7 +802,7 @@ export class Gizmo {
     const title = `${v.multi ? 'Size of the selection' : 'Size of the layer'} along the ${local ? 'layer\'s own' : 'scene\'s'} axes — type a size to scale it (a number is in ${u}; 120cm, 1.2m, 45" work too). ↑ / ↓: 1 ${u}, Shift ×10`;
     const field = (ax) => `<label class="xf-field xf-size" title="${title}"><span class="xf-ax ax-${ax}" data-k="size" data-a="${ax}" title="Drag to change ${ax.toUpperCase()}">${ax.toUpperCase()}</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-k="size" data-a="${ax}" value="${fmtSize(v.size[ax])}" aria-label="Size ${ax.toUpperCase()} in ${u}"></label>`;
     return `<div class="xf-row"><span class="xf-label" title="${title}">Size <span class="xf-unit">${u}</span></span><div class="xf-fields">${['x', 'y', 'z'].map(field).join('')}</div>
-      <button type="button" class="icon-btn xf-reset xf-lock${lock ? ' active' : ''}" data-size-lock aria-pressed="${lock}" title="${lock ? 'Proportions locked: one size changes the others with it — click to unlock' : 'Lock proportions: one size changes the others with it'}">${lock ? LOCK_ICON : UNLOCK_ICON}</button></div>
+      <button type="button" class="icon-btn xf-reset xf-lock${lock ? ' active' : ''}" data-size-lock aria-pressed="${lock}" title="${lock ? 'Proportions locked: one size changes the others with it — click to unlock' : 'Lock proportions: one size changes the others with it'}">${icon(lock ? 'lock' : 'unlock')}</button></div>
       <div class="xf-row"><span class="xf-label" title="Units for lengths in the whole app: sizes, positions, dimension lines, readouts (also in Settings → Display)">Units</span>
         <div class="segmented small xf-units" role="radiogroup" aria-label="Units">${SIZE_UNITS.map((x) => `<button type="button" role="radio" aria-checked="${x === u}" class="${x === u ? 'active' : ''}" data-units="${x}" title="${{ mm: 'Millimetres', cm: 'Centimetres', m: 'Metres' }[x]} — everywhere in the app">${x}</button>`).join('')}</div></div>`;
   }
@@ -1156,8 +1157,6 @@ function fmtSize(m) {
   const r = +(m / UNIT_M[u]).toFixed(d);
   return (Object.is(r, -0) ? 0 : r).toLocaleString(undefined, { maximumFractionDigits: d, useGrouping: false });
 }
-const LOCK_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
-const UNLOCK_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.8-1"/></svg>';
 
 /** Metres per unit of the layer's parent (the model's units). */
 function parentScale(o) {
@@ -1166,8 +1165,6 @@ function parentScale(o) {
   return _v2.x || 1;
 }
 
-const GZ_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8V2.5M6.5 4L8 2.5 9.5 4M8 8l4.8 2.8M11.2 11.3l1.6-.5-.4-1.6M8 8l-4.8 2.8M3.6 9.2l-.4 1.6 1.6.5"/><circle cx="8" cy="8" r="1.2"/></svg>';
-const RESET_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.6"/><path d="M3 2.5v2.8h2.8"/></svg>';
 
 // ------------------------------------------------------------------ remembered between sessions
 

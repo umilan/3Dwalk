@@ -143,6 +143,7 @@ class App {
       this.updateSceneExtents();
       this.onIsolationChanged(); // the model's turn may have changed (loaded, removed, up axis)
     });
+    document.documentElement.style.setProperty('--icon-stroke', settings.iconStroke ?? 2);
     onSettingChange((k) => {
       if (k === 'gridAlignModel' || k === 'isoLocal') this.onIsolationChanged();
       if (k === 'groundPlane' || k === 'collisions') this.updateHud();
@@ -150,6 +151,7 @@ class App {
       if (k === 'fov') this.applyFov(settings.fov);
       if (k === 'grid' && this.rightOpen && this.rightTab === 'design') this.renderScene();
       if (k === 'showFps') $('#fps').hidden = !settings.showFps;
+      if (!k || k === 'iconStroke') document.documentElement.style.setProperty('--icon-stroke', settings.iconStroke ?? 2); // Settings → Advanced
       if (k === 'doubleSided') { for (const e of this.models.entries) applyLooks(e); this.renderDesign?.(); } // adjusted copies follow
       if (k === 'units') { // lengths everywhere: panels, layer list, settings (dimension labels follow each frame)
         this.renderDesign();
@@ -1259,6 +1261,8 @@ class App {
     rows.push(select('loadMode', 'Opening files with a model open', [['ask', 'Ask'], ['add', 'Add to scene'], ['replace', 'Replace']]));
     rows.push(check('restoreLast', 'Reopen last model & view on start'));
     rows.push(select('maxPoints', 'Max points per cloud', [[1e6, '1 M'], [3e6, '3 M'], [5e6, '5 M'], [1e7, '10 M'], [2e7, '20 M'], [5e7, '50 M']]));
+    rows.push('<div class="section-title">Advanced</div>');
+    rows.push(slider('iconStroke', 'Icon line thickness', 1, 3, 0.25, 'px'));
     rows.push('<div class="btn-row"><button class="btn small" id="reset-settings">Reset settings</button></div>');
     el.innerHTML = rows.join('');
     this.renderWalk();

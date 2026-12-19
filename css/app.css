@@ -575,7 +575,7 @@ body.pegman-armed #viewport canvas { cursor: url("data:image/svg+xml,%3Csvg xmln
 
 /* Layers: type icon before the name (file, group, mesh, points…) */
 .ticon { width: 16px; height: 16px; flex: none; display: inline-flex; color: var(--text-dim); margin-right: 4px; }
-.ticon svg { width: 16px; height: 16px; stroke-width: 1.75; }
+.ticon svg { width: 16px; height: 16px; }
 .ticon.tFile { color: var(--text); }
 .ticon.tMesh, .ticon.tInstanced, .ticon.tSkinned { color: #8fb8ff; }
 .ticon.tPoints { color: #7ee0b5; }
@@ -662,7 +662,7 @@ body.touch #status-line { top: calc(58px + var(--safe-top)); }
 #tab-walk .keys td:first-child { width: 45%; padding-right: 8px; }
 
 /* Tree chevron: same visual size and stroke as the type icons */
-.tcaret svg { width: 16px; height: 16px; stroke-width: 2; transition: transform 0.12s; }
+.tcaret svg { width: 16px; height: 16px; transition: transform 0.12s; }
 .tcaret.open svg { transform: rotate(90deg); }
 
 /* Layers: counts aligned on the right; the eye appears there on hover and pushes the count left */
@@ -1183,3 +1183,5 @@ body.walking #map-ctrls .icon-btn.on { color: var(--accent); background: rgba(25
 .pv-ball.on { background: #ffbf47; }
 .pv-ball::after { content: attr(data-label); position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; scale: calc(1 / 1.3); transform-origin: 50% 100%; padding: 4px 8px; border-radius: var(--radius); background: var(--surface-solid); border: var(--border); color: var(--text); font-size: 12px; white-space: nowrap; box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity .1s; }
 .pv-ball:hover::after, .pv-ball:focus-visible::after { opacity: 1; }
+/* Lucide icons: one line thickness for the whole app (Settings → Advanced → Icon line thickness) */
+svg.lc { stroke-width: var(--icon-stroke, 2); }

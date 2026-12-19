@@ -48,6 +48,7 @@ Walk through 3D models and point clouds in the browser — desktop and phone. Dr
 - **Cancel loading:** the loading card has a **Cancel** button through every step (reading, parsing, preparing, collision). With no model open, the progress and a full-size Cancel sit inside the welcome card, in place of its buttons. Cancelling drops the new file and keeps the model you had. USD / USDZ files are unzipped and parsed in a background worker, so the page stays responsive and Cancel stops at once; with other formats a big parse keeps the page busy and the cancel takes effect as soon as that step pauses.
 - **Remembers your last session:** the last loaded model(s), including dropped local files (kept in the browser's IndexedDB), their units / scale / up axis / hidden parts, and your viewpoint come back when you reopen the page. The start screen always has **Restore previous session**: it loads the last model(s) again as you left them (disabled, with a tooltip saying so, when there is no previous session). Can be switched off in Settings.
 - **Settings** are saved in the browser: speeds, eye height, sensitivity (mouse; on phones: one-finger drag look speed and joystick sensitivity, under Settings → Phones and Settings → Walk), invert Y, lighting presets, grid, ground plane, fog (start, end, colour), ambient occlusion (radius, strength, quality, preview), smooth or instant stopping, point size…
+- **Icons** are [Lucide](https://lucide.dev) (ISC licence), built into `src/icons.js`; Settings → Advanced → **Icon line thickness** (1–3 px, Lucide's own is 2) changes every icon in the app.
 
 Files are read locally in the browser; nothing is uploaded.
 
@@ -179,4 +180,4 @@ Then open <http://localhost:8000>.
 | `src/measure.js` | measure / rescale tool |
 | `src/demo.js` | procedural demo house |
 
-Vendored library versions are listed in `vendor/README.md`, along with small local fixes to the USD loader (objects inside components were placed ~1 m off).
+Vendored library versions are listed in `vendor/README.md` (icons: Lucide v1.94.0, ISC, copied into `src/icons.js`), along with small local fixes to the USD loader (objects inside components were placed ~1 m off).
