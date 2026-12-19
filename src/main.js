@@ -174,8 +174,7 @@ class App {
     const tb = $('#toolbar');
     // Bottom bar: tools | ⋯ menu (the modes edit · walk · fly are in the view controls, top right)
     const items = [
-      ['pick', 'pick', 'Select (V) — click objects, drag to orbit, Space/right-drag to pan'],
-      ['osel', 'osel', 'Select area (M marquee · L lasso · P brush) — select objects in a rectangle, a loop or by painting over them'],
+      ['pick', 'pick', 'Select (V) — click objects, drag to orbit, Space/right-drag to pan · rest the pointer here for Marquee (M), Lasso (L), Brush (P)'],
       ['add', 'plus', 'Add — a cube, sphere, cylinder… (1 m, placed where you look)'],
       ['measure', 'measure', 'Measure / rescale (Shift+M)'],
       ['paint', 'brush', 'Paint (B) — spray colour onto the texture'],
@@ -256,7 +255,7 @@ class App {
     document.addEventListener('pointerdown', (e) => {
       if (!$('#more-menu').hidden && !e.target.closest('#more-menu, [data-id="more"]')) this.showMoreMenu(false);
       if (!$('#add-menu').hidden && !e.target.closest('#add-menu, [data-id="add"]')) this.showAddMenu(false);
-      if (!$('#osel-menu').hidden && !e.target.closest('#osel-menu, [data-id="osel"]')) this.showToolMenu('osel', false);
+      if (!$('#osel-menu').hidden && !e.target.closest('#osel-menu, [data-id="pick"]')) this.showToolMenu('pick', false);
     }, true);
     $('#file-open').innerHTML = icon('open');
     $('#file-open').onclick = () => $('#file-input').click();
@@ -296,7 +295,7 @@ class App {
       case 'panelR': this.setRight(!this.rightOpen); break;
       case 'more': this.showMoreMenu($('#more-menu').hidden); break;
       case 'add': this.showToolMenu('add', $('#add-menu').hidden || !$('#add-menu').contains(document.activeElement), true); break; // opened by hover: a click keeps it and takes the keyboard
-      case 'pick': this.setTool(null); break;
+      case 'pick': if (isTouch && !this.meshEdit && (!this.tool || this.tool === 'osel')) this.showToolMenu('pick', $('#osel-menu').hidden); else this.setTool(null); break; // touch (no hover): a tap on the active Select opens its menu
       case 'edit': this.setMode('orbit'); break; // the 3D view (keeps the tool)
       case 'measure': this.setTool('measure'); break;
       // switching walk ↔ fly keeps the walk-mode tool (select / measure)
@@ -309,7 +308,6 @@ class App {
       case 'walkPaint': this.setTool(this.tool === 'paint' ? null : 'paint'); break;
       case 'simplify': this.setTool('simplify'); break;
       case 'vsel': this.setTool('vsel'); break;
-      case 'osel': if (isTouch) this.showToolMenu('osel', $('#osel-menu').hidden); else this.setTool(this.tool === 'osel' ? null : 'osel'); break; // touch: no hover, a tap opens the menu
       case 'zoomIn': this.zoom(1); break;
       case 'zoomOut': this.zoom(-1); break;
       case 'resetView': this.resetView(); break;
@@ -357,14 +355,19 @@ class App {
         items: () => PRIMITIVES.map(([kind, label, ic]) => ({ id: kind, label, ic })),
         pick: (kind) => this.addPrimitive(kind),
       },
-      osel: {
-        el: $('#osel-menu'), title: 'Select area',
-        items: () => OSEL_MODES.map(([m, label, t]) => ({ id: m, label, ic: OSEL_ICON[m], key: { marquee: 'M', lasso: 'L', brush: 'P' }[m], on: this.tool === 'osel' && settings.oselMode === m, title: t })),
-        pick: (m) => { setSetting('oselMode', m); if (this.meshEdit) this.exitMeshEdit(); if (!this.mode.orbit) this.setMode('orbit'); if (this.tool !== 'osel') this.setTool('osel'); else this.osel.setMode(m); this.syncOselButton(); },
+      pick: { // Select hosts the area selections
+        el: $('#osel-menu'), title: 'Select',
+        items: () => [{ id: 'select', label: 'Select', ic: 'pick', key: 'V', on: !this.tool, title: 'Click objects, drag to orbit' },
+          ...OSEL_MODES.map(([m, label, t]) => ({ id: m, label, ic: OSEL_ICON[m], key: { marquee: 'M', lasso: 'L', brush: 'P' }[m], on: this.tool === 'osel' && settings.oselMode === m, title: t }))],
+        pick: (m) => {
+          if (m === 'select') { this.setTool(null); return; }
+          setSetting('oselMode', m); if (this.meshEdit) this.exitMeshEdit(); if (!this.mode.orbit) this.setMode('orbit');
+          if (this.tool !== 'osel') this.setTool('osel'); else this.osel.setMode(m);
+        },
       },
     };
     for (const [id, tm] of Object.entries(this.toolMenus)) {
-      const btn = $(`#toolbar [data-id="${id}"]`);
+      const btn = this.toolBtn(id);
       if (!btn) continue;
       btn.classList.add('has-menu'); btn.setAttribute('aria-haspopup', 'menu');
       const later = (fn, ms) => { clearTimeout(tm.timer); tm.timer = setTimeout(fn, ms); };
@@ -380,7 +383,7 @@ class App {
   showToolMenu(id, open, focus = false) {
     const tm = this.toolMenus?.[id];
     if (!tm) return;
-    const menu = tm.el, btnEl = $(`#toolbar [data-id="${id}"]`);
+    const menu = tm.el, btnEl = this.toolBtn(id);
     if (open) for (const k of Object.keys(this.toolMenus)) if (k !== id && !this.toolMenus[k].el.hidden) this.showToolMenu(k, false);
     clearTimeout(tm.timer);
     menu.hidden = !open;
@@ -406,15 +409,11 @@ class App {
     if (focus) btns[0].focus({ preventScroll: true });
   }
 
-  /** The Select area button shows the current shape (marquee, lasso or brush). */
-  syncOselButton() {
-    const b = $('#toolbar [data-id="osel"]');
-    if (!b) return;
-    const m = OSEL_MODES.some(([x]) => x === settings.oselMode) ? settings.oselMode : 'marquee';
-    const label = { marquee: 'Marquee (M)', lasso: 'Lasso (L)', brush: 'Brush (P)' }[m];
-    const t = `Select area — ${label}: select objects in a rectangle, a loop or by painting over them (M · L · P)`;
-    b.innerHTML = icon(OSEL_ICON[m]); b.title = t; b.setAttribute('aria-label', t);
-  }
+  /** The bottom bar's own button (not the mesh-edit bar's twin with the same id). */
+  toolBtn(id) { return $(`#toolbar .norm-only[data-id="${id}"]`) || $(`#toolbar [data-id="${id}"]`); }
+
+  syncOselButton() { /* Select keeps its own icon; the menu shows which shape is on */ }
+
 
   /** Where Add puts a new shape: in the selected group, next to the selected object, else in the first model. */
   addTarget() {
@@ -1084,6 +1083,7 @@ class App {
       const id = b.dataset.id;
       let on = false;
       if (id === 'pick' || id === 'measure' || id === 'paint' || id === 'simplify' || id === 'vsel' || id === 'osel') on = id === toolId;
+      if (id === 'pick' && toolId === 'osel' && b.classList.contains('norm-only')) on = true; // Select hosts the area selections
       if (id === 'walkPaint') on = this.tool === 'paint';
       if (id === 'edit' || id === 'walk' || id === 'fly') on = id === modeId;
       if (id === 'walkPick') on = !this.tool;
@@ -1347,7 +1347,7 @@ class App {
         <tr><td>${k('Delete')}</td><td>Delete the selection (layers or measurements)</td></tr>
         <tr><td>${k('⌘Z')} · ${k('⌘')}+${k('Shift')}+${k('Z')}</td><td>Undo · redo (deleted layers, moves / turns / scales, paint and simplify strokes, point edits, flatten, and selections of layers or points; Ctrl+Y redoes too)</td></tr>
         <tr><td>Gizmo</td><td>On the selection (Select tool): hold Alt as you start dragging an arrow, a triangle or the centre dot to duplicate the selection and move the copy (one ⌘Z; Alt-click alone makes nothing). Drag an arrow, a triangle (two axes) or the centre dot to move (the dot places it on the surface under the pointer — floor, wall, another object — turned to lie on it when Pivot is a side such as Bottom; Alt: in the screen's plane), a grey cube to scale along its axis, a square to scale along two axes (hold Shift: all axes 1:1:1), an arc to rotate. Hold Shift to snap: moves put the pivot on the grid of 1 cm × the Shift step in Settings (10 cm by default; the dot on a surface too, and Shift+arrows step to the next grid line), turns go in 1° × the step (10°); scaling snaps with Alt (1 % × the step, 0.1×). While dragging, a readout by the pointer shows the axis and the change (distance, angle or scale factor). Arrow keys nudge the selection 1 cm (Shift: 10 cm) along the gizmo axes nearest to the screen's right / up; ⌘⇧+arrows scale 1 % along them (→ ↑ bigger, ← ↓ smaller). Click a handle without dragging to type the amount (50cm, 90, 150 %; ↑ / ↓ step 1 cm, 1° or 1 %, Shift ×10) and press Enter. Esc while dragging cancels. In mesh edit it moves, turns and scales the selected points. Right panel → Transform: Global / Local axes (W switches), Pivot (centre, bottom / floor, top, sides, the layer's or the scene's origin; Shift+W goes to the next one), Position · Size · Rotation · Scale fields (drag the X Y Z letter to change; Shift: × the Shift step), Size (last) is the real size along the axes: type one to scale (a number is in the app's unit — the Units switch below it, also in Settings → Display, sets mm / cm / m for every length in the app; 120cm, 1.2m, 45" work too; ↑ / ↓ one unit, Shift ×10), the lock keeps the proportions, the reset button at the end of a row puts it back as in the file</td></tr>
-        <tr><td>${k('M')} · ${k('L')} · ${k('P')}</td><td>Select area: select objects with a marquee · lasso · brush (also the menu of its button: rest the pointer on it) (Shift adds, Alt removes; X through walls; Groups or Objects level; again: back to Select)</td></tr>
+        <tr><td>${k('M')} · ${k('L')} · ${k('P')}</td><td>Select area: select objects with a marquee · lasso · brush (also the menu of the Select button: rest the pointer on it) (Shift adds, Alt removes; X through walls; Groups or Objects level; again: back to Select)</td></tr>
         <tr><td>${k('M')} · ${k('L')} · ${k('P')}</td><td>Mesh edit: select points with marquee · lasso · brush</td></tr>
         <tr><td>${k('X')}</td><td>Mesh edit: select visible points only · through walls</td></tr>
         <tr><td>${k('⌘S')}</td><td>Save as… — the edited model, in the format it came in (visible layers, replaced textures, plain looks)</td></tr>

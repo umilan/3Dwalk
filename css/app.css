@@ -1185,3 +1185,4 @@ body.walking #map-ctrls .icon-btn.on { color: var(--accent); background: rgba(25
 .pv-ball:hover::after, .pv-ball:focus-visible::after { opacity: 1; }
 /* Lucide icons: one line thickness for the whole app (Settings → Advanced → Icon line thickness) */
 svg.lc { stroke-width: var(--icon-stroke, 2); }
+.tool-menu kbd { min-width: 24px; text-align: center; }
