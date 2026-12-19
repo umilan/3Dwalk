@@ -107,6 +107,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | Tab · Shift+Tab | select the next · previous layer on the same level |
 | ⌘, (Ctrl+,) | Settings (again: close the panel) |
 | Shift+M · Shift+L · Shift+P | Select area (bar button next to Select): select objects with a marquee, a lasso or a brush — Visible (what you see in the area) or Through walls (X); Groups (the level a click picks) or Objects (the deepest layers); a drag replaces the selection, Shift adds, Alt removes; M / L / P switch the shape while it is on; [ ] brush size; one ⌘Z |
+| ⇧⌘L (Shift+Ctrl+L) | lock (non-selectable): the lock beside a layer's eye in Layers (or Actions → Lock, ⇧⌘L) stops it and everything inside it from being picked in the view — clicks, hover, Select area and ⌘A pass through it to what is behind; Layers still selects it; a duplicate (also of a folder around it) is a copy that is locked too; kept with the session; one ⌘Z |
 | ⌘D (Ctrl+D) | duplicate the selection: each copy right after its original, on the same level of Layers (layers from different places stay on their own levels); its own shape, the same linked materials; selected afterwards; kept with the session; one ⌘Z (also Actions → Duplicate) |
 | Alt+1 · Alt+2 | left panel: Layers · Materials (the tab already showing closes the panel) |
 | Alt+7 · Alt+8 · Alt+9 | right panel: Design · Settings · Help (the tab already showing closes the panel) |

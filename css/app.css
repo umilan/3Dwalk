@@ -395,6 +395,13 @@ input[type="number"] { width: 96px; }
 body.touch .tnode .teye { visibility: visible; }
 .teye:hover { background: var(--surface-active); color: var(--text); }
 .teye svg { width: 16px; height: 16px; }
+/* lock: left of the eye, on hover; stays while the layer is locked (dimmer inside a locked layer) */
+.tlock { width: 24px; height: 24px; display: none; align-items: center; justify-content: center; border-radius: 4px; flex: none; color: var(--text-dim); margin-left: 4px; cursor: pointer; }
+.tnode:hover .tlock, .tnode.own-locked .tlock, .tnode.in-locked .tlock, .tnode .tlock:focus-visible, body.touch .tnode .tlock { display: inline-flex; }
+.tnode.own-locked .tlock { color: var(--text); }
+.tnode.in-locked .tlock { opacity: 0.45; }
+.tlock:hover { background: var(--surface-active); color: var(--text); opacity: 1; }
+.tlock svg { width: 16px; height: 16px; }
 .tname { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tnode .ttype { flex: none; }
 .ttype { color: var(--text-dim); font-size: 11px; margin-left: 4px; }
@@ -1155,3 +1162,4 @@ select.align-sel { flex: 1; min-width: 0; max-width: 160px; height: 24px; paddin
 .xf-row .xf-units { flex: 1; min-width: 0; margin: 0 32px 0 0; }
 .xf-row .xf-units button { flex: 1; }
 #osel-box .segmented button { white-space: nowrap; }
+.btn[data-s="lock"] svg { width: 16px; height: 16px; flex: none; }

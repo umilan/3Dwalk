@@ -73,6 +73,29 @@ export function applyDeletedPaths(entry, paths = []) {
   }
 }
 
+/** Paths of locked layers (Layers → lock: not selectable in the view). */
+function lockedPaths(entry) {
+  const out = [];
+  const walk = (o, path) => {
+    o.children.forEach((c, i) => {
+      if (c.userData.measure || c.userData.lookPart) return;
+      const p = path ? `${path}/${i}` : String(i);
+      if (c.userData.locked) out.push(p);
+      walk(c, p);
+    });
+  };
+  walk(entry.inner, '');
+  return out;
+}
+
+export function applyLockedPaths(entry, paths = []) {
+  for (const p of paths) {
+    let o = entry.inner;
+    for (const i of p.split('/')) { o = o?.children[+i]; if (!o) break; }
+    if (o && o !== entry.inner) o.userData.locked = true;
+  }
+}
+
 export function applyHiddenPaths(entry, paths = []) {
   for (const p of paths) {
     let o = entry.inner;
@@ -175,7 +198,7 @@ export class Session {
     if (!this.app.models.entries.length) return; // keep the last models' adjustments for Reopen
     const entries = this.app.models.entries.map((e) => ({
       id: e.source?.id, mpu: e.mpu, userScale: e.userScale, upAxis: e.upAxis,
-      visible: e.wrapper.visible, hidden: hiddenPaths(e), deleted: e.deleted || [], moved: movedPaths(e), measures: this.app.measure.serialize(e), looks: serializeLooks(e),
+      visible: e.wrapper.visible, hidden: hiddenPaths(e), locked: lockedPaths(e), fileLocked: !!e.wrapper.userData.locked, deleted: e.deleted || [], moved: movedPaths(e), measures: this.app.measure.serialize(e), looks: serializeLooks(e),
     }));
     const prev = this.readState();
     try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...prev, entries })); } catch { /* full/private */ }

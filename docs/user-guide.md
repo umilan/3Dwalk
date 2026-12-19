@@ -109,7 +109,7 @@ Double-click any slider, number field, colour or checkbox to reset it to its def
 
 **Select area** (bar button next to Select, or **Shift+M** marquee · **Shift+L** lasso · **Shift+P** brush): select objects in the 3D view by dragging a rectangle, drawing a loop or painting over them (objects light up as the brush passes). **Visible** takes what you can see in the area, **Through walls** (X) every object with a part in it. **Groups** selects the level a click would pick; **Objects** the deepest layers (like ⌘+click). A drag replaces the selection, Shift adds, Alt removes; a click selects the object under it. While it is on, M / L / P switch the shape and [ ] change the brush size; ⌘/Ctrl+drag orbits. Each selection is one ⌘Z. The same key again (or Esc) goes back to Select.
 
-**Other actions** (Actions section, with something selected): Fit, Isolate, Show all, Delete (or Delete / Backspace), Edit mesh, **Duplicate** (**⌘D**: each selected layer gets a copy right after it, on the same level of Layers — layers from different places stay on their own levels; the copy has its own shape and the same, linked materials; the copies get selected; kept with the session; one ⌘Z), **Flip normals** (turns the faces inside out, so a one-sided material shows its other side — e.g. look into a closed box; a shape shared with unselected objects gets its own copy; one ⌘Z, ⌘S saves it into the file), Select same material, Replace texture.
+**Other actions** (Actions section, with something selected): Fit, Isolate, Show all, Delete (or Delete / Backspace), Edit mesh, **Duplicate** (**⌘D**: each selected layer gets a copy right after it, on the same level of Layers — layers from different places stay on their own levels; the copy has its own shape and the same, linked materials; the copies get selected; kept with the session; one ⌘Z), **Flip normals** (turns the faces inside out, so a one-sided material shows its other side — e.g. look into a closed box; a shape shared with unselected objects gets its own copy; one ⌘Z, ⌘S saves it into the file), Select same material, Replace texture, **Lock** (**⇧⌘L**, or the lock beside the eye in Layers: the layer and everything inside it can no longer be picked in the view — clicks, hover, Select area and ⌘A go through it to what is behind; Layers still selects it; duplicating it, or a folder it is in, makes a copy that is locked too; kept with the session; one ⌘Z).
 
 **⌘⇧H** hides or shows the selected object.
 
@@ -309,6 +309,7 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 | Shift+A | isolate / show everything |
 | ⌘, | Settings (again: close them) |
 | Shift+M · Shift+L · Shift+P | Select area: objects by marquee · lasso · brush |
+| ⇧⌘L | lock / unlock the selection |
 | ⌘D | duplicate the selection |
 | Alt+1 · Alt+2 | left panel: Layers · Materials (again: close it) |
 | Alt+7 · Alt+8 · Alt+9 | right panel: Design · Settings · Help (again: close it) |

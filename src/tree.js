@@ -27,6 +27,13 @@ function typeIcon(o, hasKids) {
 const typeLabel = (o, app) => o.userData.measure ? formatLen(app.measure.lengthOf(o)).replace(/\s*[a-zµ]+$/i, '') /* number only; the unit is on the label in the view */ : o.isInstancedMesh ? `×${o.count}`
   : o.isPoints ? `${o.geometry.attributes.position.count.toLocaleString()} pts` : '';
 
+
+/** Locked: the layer or one of the layers it is in is locked (not selectable in the view). */
+export function isLocked(o) {
+  for (let p = o; p; p = p.parent) if (p.userData?.locked) return true;
+  return false;
+}
+
 export class TreePanel {
   constructor(el, app) {
     this.el = el;
@@ -89,12 +96,14 @@ export class TreePanel {
       const obj = this.byId.get(+row.dataset.id);
       if (!obj) return;
       // second click of a double-click: leave the selection alone (dblclick opens / fits)
-      if (ev.detail > 1 && !ev.target.closest('.tcaret, .teye')) { clearTimeout(this._deselectTimer); return; }
+      if (ev.detail > 1 && !ev.target.closest('.tcaret, .teye, .tlock')) { clearTimeout(this._deselectTimer); return; }
       if (ev.target.closest('.tcaret')) {
         if (this.expanded.has(obj)) this.expanded.delete(obj); else this.expanded.add(obj);
         this.render();
       } else if (ev.target.closest('.teye')) {
         this.setVisible(obj, !obj.visible);
+      } else if (ev.target.closest('.tlock')) {
+        this.setLocked(obj, !obj.userData.locked);
       } else if (ev.metaKey || ev.ctrlKey) {
         this.toggle(obj); // Cmd+click: add / remove one layer
       } else if (ev.shiftKey && this.anchor) {
@@ -112,7 +121,7 @@ export class TreePanel {
       if (ev.pointerType === 'mouse') return;
       const row = ev.target.closest('.tnode');
       const obj = row && this.byId.get(+row.dataset.id);
-      if (!obj || ev.target.closest('.tcaret, .teye')) return;
+      if (!obj || ev.target.closest('.tcaret, .teye, .tlock')) return;
       const now = performance.now();
       if (this._tap && this._tap.obj === obj && now - this._tap.t < 500) {
         this._tap = null; this._tapDbl = now;
@@ -122,7 +131,7 @@ export class TreePanel {
     this.list.addEventListener('dblclick', (ev) => {
       const row = ev.target.closest('.tnode');
       const obj = row && this.byId.get(+row.dataset.id);
-      if (!obj || ev.target.closest('.tcaret, .teye')) return;
+      if (!obj || ev.target.closest('.tcaret, .teye, .tlock')) return;
       if (performance.now() - (this._tapDbl || 0) < 600) return; // already handled as a double tap
       this.openRow(obj);
     });
@@ -282,11 +291,15 @@ export class TreePanel {
     if (o.userData.measure) cls.push('tmeasure');
     const caret = `<span class="tcaret ${leaf ? 'leaf' : ''} ${open ? 'open' : ''}">${icon('chevron')}</span>`;
     if (!o.visible) cls.push('own-hidden');
+    const own = !!o.userData.locked, inLocked = !own && isLocked(o);
+    if (own) cls.push('own-locked'); else if (inLocked) cls.push('in-locked');
+    const lt = own ? 'Unlock — selectable in the view again' : inLocked ? 'Inside a locked layer' : 'Lock — not selectable in the view';
+    const lock = `<span class="tlock" title="${lt}" role="button" aria-label="${own ? 'Unlock' : 'Lock'}" aria-pressed="${own}">${icon(own || inLocked ? 'lock' : 'unlock')}</span>`;
     const eye = `<span class="teye" title="${o.visible ? 'Hide' : 'Show'}" role="button" aria-label="${o.visible ? 'Hide' : 'Show'}">${icon(o.visible ? 'eye' : 'eyeOff')}</span>`;
     const t = typeLabel(o, this.app);
     const [ti, tt] = typeIcon(o, kids.length > 0);
     const tico = `<span class="ticon ${ti}" title="${tt}">${icon(ti)}</span>`;
-    return `<div class="${cls.join(' ')}" data-id="${o.id}" data-depth="${depth}" style="padding-left:calc(${depth} * var(--tree-indent, 8px))" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${this.filter ? this.measureCount(o) : kids.length}</span>` : ''}${eye}</div>`;
+    return `<div class="${cls.join(' ')}" data-id="${o.id}" data-depth="${depth}" style="padding-left:calc(${depth} * var(--tree-indent, 8px))" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${this.filter ? this.measureCount(o) : kids.length}</span>` : ''}${lock}${eye}</div>`;
   }
 
   /** Which layers are shown (and what is isolated), for a visibility undo step. */
@@ -313,6 +326,26 @@ export class TreePanel {
     };
     const undo = () => { apply(before, `Undone: ${label}`); return () => { apply(after, `Redone: ${label}`); return undo; }; };
     this.app.pushUndo({ undo, kind: 'visibility' });
+  }
+
+  /** Lock / unlock layers: a locked layer (and everything in it) cannot be selected in the view; Layers still can. One ⌘Z. */
+  setLocked(o, v) {
+    const list = (Array.isArray(o) ? o : [o]).filter((x) => !!x.userData.locked !== v);
+    if (!list.length) return;
+    const apply = (on, msg) => {
+      for (const x of list) { if (on) x.userData.locked = true; else delete x.userData.locked; }
+      this.app._lockMemo = null;
+      this.render();
+      this.setHover(null);
+      this.app.session?.saveState();
+      if (msg) this.app.toast?.(msg, '', 1000);
+    };
+    const label = v ? 'Lock' : 'Unlock';
+    apply(v, `${label === 'Lock' ? 'Locked' : 'Unlocked'}${list.length > 1 ? `: ${list.length} layers` : ''}`);
+    if (!this.app._replaying && this.app.pushUndo) {
+      const undo = () => { apply(!v, `Undone: ${label}`); return () => { apply(v, `Redone: ${label}`); return undo; }; };
+      this.app.pushUndo({ undo, kind: 'lock' });
+    }
   }
 
   setVisible(o, v) {
@@ -771,8 +804,9 @@ export class TreePanel {
   /** Cmd+A: select every layer on the level of the selection; with nothing selected, the top level. Like Figma. */
   selectAllSiblings() {
     const o = this.selected;
-    const list = o ? [...new Set(this.selection.flatMap((x) => this.siblingsOf(x)))]
+    let list = o ? [...new Set(this.selection.flatMap((x) => this.siblingsOf(x)))]
       : this.isoRoots() || this.app.models.entries.map((e) => e.wrapper);
+    if (list.some((x) => !isLocked(x))) list = list.filter((x) => !isLocked(x)); // like Figma: locked layers stay out
     if (!list.length) return 0;
     this.setSelection(list, o || list[0], true);
     this.anchor = o || list[0];

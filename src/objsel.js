@@ -3,6 +3,7 @@
 // with a part in it. A drag replaces the selection, Shift adds, Alt removes; the brush paints objects in as it
 // goes (outlined live). The level is the one a click picks (the group), or the objects themselves (Deepest).
 // Shares the marquee / lasso / ring overlays with mesh edit's Select points.
+import { isLocked } from './tree.js';
 import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
 import { bindBrushKeys } from './brushkeys.js';
@@ -96,14 +97,14 @@ export class ObjectSelect {
   /** The layer a found mesh stands for: itself (Objects), or the level a click picks (Groups). */
   target(o) { return settings.oselDeep ? o : this.app.tree.pickTarget(o, false); }
 
-  ok(o) { return o && !o.userData.lookPart && !o.userData.measurePart && !o.userData.measure && this.app.models.entryOf(o); }
+  ok(o) { return o && !isLocked(o) && !o.userData.lookPart && !o.userData.measurePart && !o.userData.measure && this.app.models.entryOf(o); }
 
   /** Visible objects in the region: a grid of rays over its box (bx0..by1) that pass test. */
   visibleIn(bx0, by0, bx1, by1, test, out) {
     const area = Math.max(1, (bx1 - bx0) * (by1 - by0)), step = Math.max(3, Math.sqrt(area / 5000));
     for (let y = by0 + step / 2; y <= by1; y += step) for (let x = bx0 + step / 2; x <= bx1; x += step) {
       if (!test(x, y)) continue;
-      const h = this.app.pick({ x, y });
+      const h = this.app.pick({ x, y }, { select: true });
       if (this.ok(h?.object)) out.add(h.object);
     }
     return out;
@@ -174,7 +175,7 @@ export class ObjectSelect {
     else { // rays across the brush: its centre and rings
       const pts = [[x, y]];
       for (const [rr, k] of [[r * 0.5, 6], [r * 0.95, 12]]) for (let i = 0; i < k; i++) pts.push([x + rr * Math.cos(2 * Math.PI * i / k), y + rr * Math.sin(2 * Math.PI * i / k)]);
-      for (const [px, py] of pts) { const h = this.app.pick({ x: px, y: py }); if (this.ok(h?.object)) g.found.add(h.object); }
+      for (const [px, py] of pts) { const h = this.app.pick({ x: px, y: py }, { select: true }); if (this.ok(h?.object)) g.found.add(h.object); }
     }
     this.preview(g.found);
   }
@@ -192,7 +193,7 @@ export class ObjectSelect {
       if (!this.active || this.drag || app.spacePan || app.meshEdit) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return; // right / middle: orbit, pan as usual
       if (e.metaKey || e.ctrlKey) return; // ⌘/Ctrl+drag: orbit the view
-      if (e.pointerType !== 'mouse' && !this.ok(app.pick({ x: e.clientX, y: e.clientY })?.object)) return; // touch: start on an object
+      if (e.pointerType !== 'mouse' && !this.ok(app.pick({ x: e.clientX, y: e.clientY }, { select: true })?.object)) return; // touch: start on an object
       e.preventDefault(); e.stopImmediatePropagation();
       try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
       const op = e.altKey ? 'sub' : e.shiftKey ? 'add' : 'set';
@@ -237,7 +238,7 @@ export class ObjectSelect {
       const mode = this.mode;
       let found = null;
       if (!g.moved && mode !== 'brush') { // a click: the object under it
-        const h = app.pick({ x: g.x0, y: g.y0 });
+        const h = app.pick({ x: g.x0, y: g.y0 }, { select: true });
         found = new Set(this.ok(h?.object) ? [h.object] : []);
       } else if (mode === 'marquee') {
         const x0 = Math.min(g.x0, e.clientX), x1 = Math.max(g.x0, e.clientX), y0 = Math.min(g.y0, e.clientY), y1 = Math.max(g.y0, e.clientY);

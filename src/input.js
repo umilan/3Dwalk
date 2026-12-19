@@ -79,6 +79,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', 'duplicate');
         return;
       }
+      // Shift+Cmd+L (Shift+Ctrl+L): lock / unlock the selection, like Figma
+      if (e.code === 'KeyL' && (e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && !isTyping(e)) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', 'lockSel');
+        return;
+      }
       // Cmd+A (Ctrl+A): select all layers on the level of the selection (not the page text)
       if (e.code === 'KeyA' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping(e)) {
         e.preventDefault();
