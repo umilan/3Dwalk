@@ -79,8 +79,9 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | ˄ on top of the view controls (top right) | collapse home · zoom · fit · walk figure into one button — collapsed by default; click it to open them again (remembered) |
 | figure icon (top right) | drag onto the model to walk from that spot (or click it, then click the model) |
 | home / + / − / fit (top right) | reset view to everything visible · smooth zoom in / out (field of view while walking) · fit the selection, or everything (A) |
-| bottom bar | tools: select, measure — then modes: edit (the 3D view), walk, fly — then ⋯ menu for the panels |
-| walk bar (while walking/flying) | × (Esc) · walk / fly · select (V: click an object to select it and leave walk mode) / measure (M) |
+| bottom bar | tools: select, select area, add, measure, paint, simplify — then ⋯ menu for the panels |
+| view controls (top right) | home, zoom in / out, fit, walk figure — then the modes: edit (the 3D view), walk, fly (they stay when the column is folded) |
+| walk bar (while walking/flying) | × (Esc) · select (V: click an object to select it and leave walk mode) / measure (M) |
 | R | back to start point |
 | T | left panel: open button + file name on top, then Layers (object tree) |
 | P | right panel: Design tab (selection, model units/scale/up axis, scene: background colour, ground grid, ground plane (colour, opacity, size, double-sided, lit), perspective · lighting · effects: fog, ambient occlusion) · Settings (display: back faces, point size, animations, FPS · panels · layers · phones · loading) · Help |

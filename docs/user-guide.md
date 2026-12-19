@@ -54,7 +54,8 @@ The layout follows Figma:
 
 - **Left panel (T):** the file name, the open and save buttons, and **Layers** (the object tree).
 - **Right panel (P):** tabs **Design** (the selection, the models, the scene), **Settings** and **Help**. While walking a **Walk** tab appears.
-- **Bottom bar:** tools (Select, Measure), then the modes (3D view, Walk, Fly) and a ⋯ menu.
+- **Bottom bar:** tools (Select, Select area, Add, Measure, Paint, Simplify) and a ⋯ menu.
+- **View controls** (top right): home, zoom, fit, the walk figure, then the modes — 3D view, Walk, Fly (these stay when you fold the column).
 - **Top right:** home, zoom in / out, fit, and the walking figure. The ˄ button collapses them into one.
 - **⌘\\** (or **\\**) hides and shows both panels. Drag a panel's inner edge to resize it; double-click the edge to reset.
 

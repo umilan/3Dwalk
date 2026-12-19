@@ -532,7 +532,7 @@ body.touch #map-ctrls { top: calc(72px + var(--safe-top)); }
 #map-ctrls .sep { width: 24px; height: 1px; background: var(--border-color); }
 #map-ctrls [data-id="viewCtrls"] { color: var(--text-dim); }
 #map-ctrls [data-id="viewCtrls"]:hover { color: var(--text); }
-#map-ctrls.collapsed > :not([data-id="viewCtrls"]) { display: none; }
+#map-ctrls.collapsed > :not([data-id="viewCtrls"]):not(.keep) { display: none; }
 #map-ctrls [data-id="pegman"].on { background: var(--accent-soft); }
 #app:not(.has-model) #map-ctrls { display: none; }
 
@@ -1170,3 +1170,4 @@ select.align-sel { flex: 1; min-width: 0; max-width: 160px; height: 24px; paddin
 #add-menu .mi-ico svg { width: 16px; height: 16px; }
 #add-menu button:hover .mi-ico, #add-menu button:focus-visible .mi-ico { color: var(--text); }
 #add-menu button:focus-visible { outline: none; background: var(--surface-hover); }
+body.walking #map-ctrls .icon-btn.on { color: var(--accent); background: rgba(255, 255, 255, 0.18); }

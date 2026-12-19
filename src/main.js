@@ -168,7 +168,7 @@ class App {
   // ------------------------------------------------------------------ UI
   buildToolbar() {
     const tb = $('#toolbar');
-    // Bottom bar: tools (select · measure) | modes (edit · walk · fly) | ⋯ menu
+    // Bottom bar: tools | ⋯ menu (the modes edit · walk · fly are in the view controls, top right)
     const items = [
       ['pick', 'pick', 'Select (V) — click objects, drag to orbit, Space/right-drag to pan'],
       ['osel', 'osel', 'Select area (Shift+M marquee · Shift+L lasso · Shift+P brush) — select objects in a rectangle, a loop or by painting over them'],
@@ -176,10 +176,6 @@ class App {
       ['measure', 'measure', 'Measure / rescale (M)'],
       ['paint', 'brush', 'Paint (B) — spray colour onto the texture'],
       ['simplify', 'simplify', 'Simplify (Shift+B) — brush over dense mesh to thin it out'],
-      ['sep'],
-      ['edit', 'modeEdit', 'Edit (Shift+1) — the 3D view: orbit around the model and work on it'],
-      ['walk', 'modeWalk', 'Walk — WASD (Shift+2)'],
-      ['fly', 'modeFly', 'Fly (Shift+3, F)'],
       ['sep'],
       ['more', 'more', 'More…'],
     ];
@@ -213,7 +209,7 @@ class App {
       ]) mk(tb, id, ic, title).classList.add('me-only');
     }
     // Walk bar: shown instead of the bottom bar while walking or flying — two small boards:
-    // [× Esc]  [select · measure | edit · walk · fly]
+    // [× Esc]  [select · measure · paint]
     const wb = $('#walkbar');
     const board = (label) => { const d = document.createElement('div'); d.className = 'mini-bar'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', label); wb.appendChild(d); return d; };
     const exit = document.createElement('button');
@@ -222,17 +218,12 @@ class App {
     exit.innerHTML = `${icon('close')}<kbd>Esc</kbd>`; exit.setAttribute('aria-label', 'Exit walk mode');
     exit.onclick = (e) => { e.stopPropagation(); this.setTool(null); this.setMode('orbit'); };
     board('Exit').appendChild(exit);
-    // same layout as the bottom bar: tools (select · measure) | modes (edit · walk · fly)
+    // tools (select · measure · paint)
     const tools = board('Tools');
     mk(tools, 'walkPick', 'pick', 'Select (V) — click an object to select it and leave walk mode');
     mk(tools, 'walkMeasure', 'measure', 'Measure (M) — click to place points; every two make a dimension line');
     mk(tools, 'walkPaint', 'brush', 'Paint (B) — hold the mouse button to spray at the crosshair');
-    { // the mode switch (edit · walk · fly), on phones too
-      const sep = document.createElement('div'); sep.className = 'sep'; tools.appendChild(sep);
-      mk(tools, 'edit', 'modeEdit', 'Edit (Shift+1) — back to the 3D view, keeping the tool');
-      mk(tools, 'walk', 'modeWalk', 'Walk — WASD (Shift+2)');
-      mk(tools, 'fly', 'modeFly', 'Fly (Shift+3, F) · hold Shift to go through walls');
-    }
+    // the mode switch (edit · walk · fly) is in the view controls, top right
     // Panel toggles: floating next to each panel (bottom corners of the view; top corners on touch)
     for (const [id, ic, title, side] of [['panelL', 'panelLeft', 'Show / hide the layers panel (T)', 'left'], ['panelR', 'panelRight', 'Show / hide the properties panel (P)', 'right']]) {
       const w = document.createElement('div');
@@ -250,6 +241,12 @@ class App {
     mk(mc, 'zoomOut', 'minus', 'Zoom out');
     mk(mc, 'fitView', 'fit', 'Fit to view — the selection, or everything (A)');
     mk(mc, 'pegman', 'pegman', 'Drag onto the model to walk there (or click, then click the model)');
+    { // the mode switch: stays when the view controls are folded
+      const s2 = document.createElement('div'); s2.className = 'sep keep'; mc.appendChild(s2);
+      mk(mc, 'edit', 'modeEdit', 'Edit (Shift+1) — the 3D view: orbit around the model and work on it (keeps the tool)').classList.add('keep');
+      mk(mc, 'walk', 'modeWalk', 'Walk — WASD (Shift+2)').classList.add('keep');
+      mk(mc, 'fly', 'modeFly', 'Fly (Shift+3, F) · hold Shift to go through walls').classList.add('keep');
+    }
     this.setViewCtrls(settings.zoomCtrlsOpen);
     document.addEventListener('pointerdown', (e) => {
       if (!$('#more-menu').hidden && !e.target.closest('#more-menu, [data-id="more"]')) this.showMoreMenu(false);
@@ -281,7 +278,7 @@ class App {
     const mc = $('#map-ctrls');
     mc.classList.toggle('collapsed', !open);
     const b = mc.querySelector('[data-id="viewCtrls"]');
-    const t = open ? 'Hide the view controls' : 'Show the view controls (home, zoom, fit, walk figure)';
+    const t = open ? 'Hide the view controls' : 'Show the view controls (home, zoom, fit, walk figure, modes)';
     b.innerHTML = icon(open ? 'collapseUp' : 'viewCtrls'); b.title = t; b.setAttribute('aria-label', t);
     b.setAttribute('aria-expanded', String(open));
   }
