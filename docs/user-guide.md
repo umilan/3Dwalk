@@ -138,6 +138,7 @@ Select one or more layers in the 3D view and a gizmo appears, by default at the 
 
 **The Transform section** (right panel)
 - **Global / Local** (or **W**): the scene's axes or the layer's own.
+- **Pivot in the view:** Click the gizmo's centre dot (without dragging) to see a ball at every place the pivot can go — hover one for its name, click it to put the pivot there (Esc or a click away closes; the current one is orange).
 - **Pivot** (or **Shift+W** for the next one): bottom centre, centre, top centre, a side, the layer's own origin, or the scene's origin. Turning and scaling happen around it.
 - **Size**: the real size along the axes (Global: the scene's, Local: the layer's own), in the app's unit. Type a size to scale the selection to it: a plain number is in the shown unit, 120cm, 1.2m, 45" or 3ft work too; ↑ / ↓ change it by one unit (Shift ×10); drag the axis letter too. The **lock** at the end keeps the proportions (one size changes all three). Scaling happens around the pivot, so with Bottom the object stays on the floor. One ⌘Z each. Size is the last row.
 - **Units** (below Size): mm · cm · m for every length in the app — sizes, positions, dimension lines, the Distance box and its Real length field, gizmo readouts, typed amounts (a bare number is in this unit) and the info boxes. The same switch is in **Settings → Display → Units**; the choice is remembered.

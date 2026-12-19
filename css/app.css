@@ -1176,3 +1176,10 @@ body.walking #map-ctrls .icon-btn.on { color: var(--accent); background: rgba(25
 .icon-btn.has-menu::after { content: ''; position: absolute; right: 4px; bottom: 4px; width: 0; height: 0; border-style: solid; border-width: 0 0 5px 5px; border-color: transparent transparent currentColor transparent; opacity: 0.6; pointer-events: none; }
 .icon-btn.has-menu.menu-open:not(.on) { background: var(--surface-active); }
 #tab-materials { padding-left: 0; padding-right: 0; } /* the list and its rows bring their own 8 px each, like Layers */
+/* Pivot picker (click the gizmo's centre ball): a ball at each place the pivot can go */
+.pivot-pick { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+.pv-ball { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: rgba(77, 163, 255, 0.55); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); pointer-events: auto; cursor: pointer; transition: background .12s, scale .12s; }
+.pv-ball:hover, .pv-ball:focus-visible { background: var(--accent); scale: 1.3; outline: none; z-index: 1; }
+.pv-ball.on { background: #ffbf47; }
+.pv-ball::after { content: attr(data-label); position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; scale: calc(1 / 1.3); transform-origin: 50% 100%; padding: 4px 8px; border-radius: var(--radius); background: var(--surface-solid); border: var(--border); color: var(--text); font-size: 12px; white-space: nowrap; box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity .1s; }
+.pv-ball:hover::after, .pv-ball:focus-visible::after { opacity: 1; }

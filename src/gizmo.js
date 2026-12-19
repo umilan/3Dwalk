@@ -224,6 +224,7 @@ export class Gizmo {
 
   /** Every frame: the same size on screen, opened towards the camera, handles seen edge-on hidden. */
   update() {
+    if (this.pickEl) this.updatePivotPick();
     if (!this.root.visible) return;
     const cam = this.app.viewer.camera, P = this.proxy.position;
     const d = this.app.viewer.ortho && this.app.viewer.orthoTarget ? cam.position.distanceTo(this.app.viewer.orthoTarget)
@@ -647,8 +648,8 @@ export class Gizmo {
       this.sync();
       return;
     }
-    // a click on a handle (no drag): type how much instead
-    if (!cancel && !d.moved) setTimeout(() => this.openEdit(d.h, d.x0, d.y0), 0);
+    // a click on a handle (no drag): type how much instead — on the centre ball: pick the pivot among balls
+    if (!cancel && !d.moved) setTimeout(() => (d.h.kind === 'free' ? this.openPivotPick() : this.openEdit(d.h, d.x0, d.y0)), 0);
     if (d.pts) { this.finishPoints(d.pts, `${what} points`, cancel || !d.moved); this.sync(); return; }
     if (cancel) { for (const st of d.start) put(st.o, st.before); this.app.onTransformed(true); this.sync(); return; }
     for (const st of d.start) st.after = snap(st.o);
@@ -981,6 +982,63 @@ export class Gizmo {
     this.app.toast(`${{ pos: 'Position', rot: 'Rotation', scale: 'Scale' }[kind]} reset`, '', 900);
   }
 
+  /**
+   * Click on the centre ball: a ball at every place the pivot can be (box centre, bottom, top, the four sides, the
+   * layer's and the scene's origin); hover one for its name, click it to put the pivot there. Esc / a click away closes.
+   */
+  openPivotPick() {
+    this.closePivotPick();
+    if (!this.root.visible) return;
+    const el = this.pickEl = document.createElement('div');
+    el.className = 'pivot-pick';
+    const cur = settings.gizmoPivot || 'bottom';
+    el.innerHTML = PIVOTS.map(([id, label]) => `<button type="button" class="pv-ball${id === cur ? ' on' : ''}" data-pv="${id}" aria-label="Pivot: ${label}" data-label="${label}${id === cur ? ' — now' : ''}"></button>`).join('');
+    document.body.appendChild(el);
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pv]');
+      if (!b) return;
+      e.stopPropagation();
+      const id = b.dataset.pv, label = PIVOTS.find((x) => x[0] === id)[1];
+      this.closePivotPick();
+      setSetting('gizmoPivot', id);
+      this.sync();
+      this.app.renderSelection();
+      this.app.toast(`Pivot: ${label}`, '', 1000);
+    });
+    this._pickAway = (e) => { if (!el.contains(e.target)) this.closePivotPick(); };
+    this._pickKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); this.closePivotPick(); } };
+    setTimeout(() => { window.addEventListener('pointerdown', this._pickAway, true); window.addEventListener('keydown', this._pickKey, true); }, 0);
+    this.updatePivotPick();
+  }
+
+  closePivotPick() {
+    if (!this.pickEl) return;
+    this.pickEl.remove(); this.pickEl = null;
+    window.removeEventListener('pointerdown', this._pickAway, true);
+    window.removeEventListener('keydown', this._pickKey, true);
+  }
+
+  /** Every frame while open: the balls follow the view (and the selection). */
+  updatePivotPick() {
+    const el = this.pickEl;
+    if (!el) return;
+    if (!this.root.visible || this.drag) { this.closePivotPick(); return; }
+    const q = this.proxy.quaternion, cam = this.app.viewer.camera, r = this.el.getBoundingClientRect();
+    const placed = [];
+    for (const b of el.children) {
+      const p = this.pts ? pointsPivot(this.pts, q, new THREE.Vector3(), b.dataset.pv) : pivotOf(this.objs, q, new THREE.Vector3(), b.dataset.pv);
+      const s = p.clone().project(cam);
+      if (s.z > 1 || s.z < -1) { b.hidden = true; continue; } // behind the camera
+      let x = r.left + (s.x + 1) / 2 * r.width, y = r.top + (1 - s.y) / 2 * r.height;
+      // the same spot as another ball (e.g. the origin on the bottom): set it a little aside
+      for (let k = 0; k < 4 && placed.some(([px, py]) => Math.hypot(px - x, py - y) < 12); k++) { x += 14; y += 10; }
+      placed.push([x, y]);
+      const off = x < r.left - 8 || x > r.right + 8 || y < r.top - 8 || y > r.bottom + 8;
+      b.hidden = off;
+      b.style.translate = `${Math.round(x)}px ${Math.round(y)}px`; // (not transform: the hover scale would scale the offset too)
+    }
+  }
+
   /** Shift+W: the next pivot (the order of the Pivot list). */
   nextPivot() {
     const i = PIVOTS.findIndex(([id]) => id === (settings.gizmoPivot || 'bottom'));
@@ -1018,8 +1076,7 @@ function setWorld(o, w) {
  * The pivot of objs (world point, into out): a point of their box measured along the axes q (Global: the
  * scene's, Local: the first layer's), the first layer's origin, or the scene's origin — settings.gizmoPivot.
  */
-function pivotOf(objs, q, out = new THREE.Vector3()) {
-  const mode = settings.gizmoPivot || 'bottom';
+function pivotOf(objs, q, out = new THREE.Vector3(), mode = settings.gizmoPivot || 'bottom') {
   if (mode === 'world') return out.set(0, 0, 0);
   if (mode === 'origin') return objs[0].getWorldPosition(out);
   const inv = q.clone().invert(), box = new THREE.Box3(), c = new THREE.Vector3();
@@ -1049,8 +1106,7 @@ function pivotOf(objs, q, out = new THREE.Vector3()) {
 }
 
 /** The pivot of the selected points (mesh edit), like pivotOf: a point of their box along q, or an origin. */
-function pointsPivot({ mesh, v, d }, q, out = new THREE.Vector3()) {
-  const mode = settings.gizmoPivot || 'bottom';
+function pointsPivot({ mesh, v, d }, q, out = new THREE.Vector3(), mode = settings.gizmoPivot || 'bottom') {
   if (mode === 'world') return out.set(0, 0, 0);
   mesh.updateWorldMatrix(true, false);
   if (mode === 'origin') return mesh.getWorldPosition(out);
