@@ -236,10 +236,13 @@ export function adjusted(m, adj) {
     if (adj.rough != null && 'roughness' in c) c.roughness = adj.rough;
     if (adj.metal != null && 'metalness' in c) c.metalness = adj.metal;
     if (adj.glow && c.emissive) { c.emissive.set(adj.color || (c.color ? `#${c.color.getHexString()}` : '#ffffff')); c.emissiveIntensity = adj.glow; }
-    if (adj.double) c.side = THREE.DoubleSide;
+    if (adj.double === true) c.side = THREE.DoubleSide;
+    else if (adj.double === false) { const o = m.userData.origSide ?? m.side; c.side = o === THREE.DoubleSide ? THREE.FrontSide : o; } // one-sided even with Show back faces
     if (adj.flat && 'flatShading' in c) c.flatShading = true;
     per.set(key, c);
   }
+  // no own choice: the side follows the source (the file's, or Settings → Show back faces)
+  if (adj.double == null && c !== m && c.side !== m.side) { c.side = m.side; c.needsUpdate = true; }
   // the texture: off, or the source's current one (painting and healing may swap it)
   const map = adj.tex === false ? null : m.map ?? null;
   if (c.map !== map) { c.map = map; c.needsUpdate = true; }
