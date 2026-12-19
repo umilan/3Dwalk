@@ -1175,3 +1175,4 @@ body.walking #map-ctrls .icon-btn.on { color: var(--accent); background: rgba(25
 .icon-btn.has-menu { position: relative; }
 .icon-btn.has-menu::after { content: ''; position: absolute; right: 4px; bottom: 4px; width: 0; height: 0; border-style: solid; border-width: 0 0 5px 5px; border-color: transparent transparent currentColor transparent; opacity: 0.6; pointer-events: none; }
 .icon-btn.has-menu.menu-open:not(.on) { background: var(--surface-active); }
+#tab-materials { padding-left: 0; padding-right: 0; } /* the list and its rows bring their own 8 px each, like Layers */
