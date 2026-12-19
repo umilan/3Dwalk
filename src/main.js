@@ -1526,7 +1526,27 @@ class App {
     cam.updateProjectionMatrix();
   }
 
+  /** renderSelection, keeping the keyboard where it was: a field that had focus gets it back (with its caret). */
   renderSelection() {
+    const el = $('#design-selection');
+    const f = document.activeElement;
+    if (!f || f === document.body || !el?.contains(f) || !f.matches('input, select, textarea, button')) return this._renderSelection();
+    const key = f.id ? `#${CSS.escape(f.id)}` : f.tagName.toLowerCase() + [...f.attributes].filter((a) => a.name.startsWith('data-') || a.name === 'name').map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
+    let range = null;
+    try { range = f.selectionStart != null ? [f.selectionStart, f.selectionEnd] : null; } catch { range = null; } // number inputs have none
+    this._renderSelection();
+    // after the foldable sections have taken in the new rows (that move blurs them): a microtask, and a frame to be sure
+    const restore = () => {
+      const g = el.querySelector(key);
+      if (!g || g === document.activeElement || (document.activeElement && document.activeElement !== document.body && document.activeElement !== f)) return;
+      g.focus({ preventScroll: true });
+      if (range) try { g.setSelectionRange(...range); } catch { /* number input */ }
+    };
+    queueMicrotask(restore);
+    requestAnimationFrame(restore);
+  }
+
+  _renderSelection() {
     const el = $('#design-selection');
     const o = this.tree?.selected;
     this.gizmo?.sync();
