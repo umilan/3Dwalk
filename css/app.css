@@ -1163,3 +1163,10 @@ select.align-sel { flex: 1; min-width: 0; max-width: 160px; height: 24px; paddin
 .xf-row .xf-units button { flex: 1; }
 #osel-box .segmented button { white-space: nowrap; }
 .btn[data-s="lock"] svg { width: 16px; height: 16px; flex: none; }
+/* Add (toolbar): the primitives menu */
+#add-menu { min-width: 192px; }
+.menu .menu-head { padding: 8px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
+#add-menu .mi-ico { display: flex; color: var(--text-dim); }
+#add-menu .mi-ico svg { width: 16px; height: 16px; }
+#add-menu button:hover .mi-ico, #add-menu button:focus-visible .mi-ico { color: var(--text); }
+#add-menu button:focus-visible { outline: none; background: var(--surface-hover); }

@@ -1,6 +1,8 @@
 // Remembers the last loaded model(s), their adjustments and the viewpoint between visits.
 // Model files go to IndexedDB (they can be large); the small state goes to localStorage.
+import * as THREE from 'three';
 import { duplicateNode } from './duplicate.js';
+import { makePrimitive } from './primitives.js';
 import { settings } from './settings.js';
 import { serializeLooks } from './looks.js';
 import { movedPaths } from './gizmo.js';
@@ -63,6 +65,19 @@ function hiddenPaths(entry) {
  */
 export function applyDeletedPaths(entry, paths = []) {
   for (const p of paths) {
+    if (p?.prim) { // Add: a primitive, at its place in Layers
+      let par = entry.inner;
+      if (p.at) for (const i of p.at.split('/')) { par = par?.children[+i]; if (!par) break; }
+      const m = par && makePrimitive(p.prim);
+      if (!m) continue;
+      m.name = p.name || m.name;
+      new THREE.Matrix4().fromArray(p.m).decompose(m.position, m.quaternion, m.scale);
+      par.add(m);
+      par.children.splice(par.children.indexOf(m), 1);
+      par.children.splice(Math.min(p.i ?? par.children.length, par.children.length), 0, m);
+      entry.deleted.push(p);
+      continue;
+    }
     const path = typeof p === 'string' ? p : p?.dup;
     if (typeof path !== 'string') continue;
     let o = entry.inner;
@@ -245,6 +260,7 @@ export class Session {
       for (const s of sources) {
         const opts = { keep: ok > 0, state: states.get(s.id), source: s, quiet: true };
         if (s.kind === 'demo') { await app.loadDemo(opts); ok++; continue; }
+        if (s.kind === 'scene') { await app.newScene(opts); ok++; continue; }
         if (s.kind === 'url') { if (await app.loadUrls([s.url], opts)) ok++; continue; }
         if (s.kind === 'files') {
           const files = await idbGet(`src:${s.id}`);

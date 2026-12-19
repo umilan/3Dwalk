@@ -51,6 +51,7 @@ import { ModelManager, UP_AXES } from './models.js';
 import { loadLocalFiles, loadURL, filesFromDataTransfer, filesFromInput, MODEL_EXTS } from './loaders.js';
 import { UNITS, unitLabel, formatLen } from './scale.js';
 import { TreePanel, isLocked } from './tree.js';
+import { PRIMITIVES, makePrimitive } from './primitives.js';
 import { MeasureTool } from './measure.js';
 import { Painter } from './paint.js';
 import { Simplifier } from './simplify.js';
@@ -170,6 +171,7 @@ class App {
     const items = [
       ['pick', 'pick', 'Select (V) — click objects, drag to orbit, Space/right-drag to pan'],
       ['osel', 'osel', 'Select area (Shift+M marquee · Shift+L lasso · Shift+P brush) — select objects in a rectangle, a loop or by painting over them'],
+      ['add', 'plus', 'Add — a cube, sphere, cylinder… (1 m, placed where you look)'],
       ['measure', 'measure', 'Measure / rescale (M)'],
       ['paint', 'brush', 'Paint (B) — spray colour onto the texture'],
       ['simplify', 'simplify', 'Simplify (Shift+B) — brush over dense mesh to thin it out'],
@@ -250,6 +252,7 @@ class App {
     this.setViewCtrls(settings.zoomCtrlsOpen);
     document.addEventListener('pointerdown', (e) => {
       if (!$('#more-menu').hidden && !e.target.closest('#more-menu, [data-id="more"]')) this.showMoreMenu(false);
+      if (!$('#add-menu').hidden && !e.target.closest('#add-menu, [data-id="add"]')) this.showAddMenu(false);
     }, true);
     $('#file-open').innerHTML = icon('open');
     $('#file-open').onclick = () => $('#file-input').click();
@@ -288,6 +291,7 @@ class App {
       case 'viewCtrls': this.setViewCtrls(!settings.zoomCtrlsOpen); break;
       case 'panelR': this.setRight(!this.rightOpen); break;
       case 'more': this.showMoreMenu($('#more-menu').hidden); break;
+      case 'add': this.showAddMenu($('#add-menu').hidden); break;
       case 'pick': this.setTool(null); break;
       case 'edit': this.setMode('orbit'); break; // the 3D view (keeps the tool)
       case 'measure': this.setTool('measure'); break;
@@ -333,6 +337,128 @@ class App {
     menu.style.left = `${Math.max(8, Math.min(st.width - w - 8, btn.right - st.left - w))}px`;
     if (isTouch) { menu.style.top = `${btn.bottom - st.top + 8}px`; menu.style.bottom = ''; }
     else { menu.style.bottom = `${st.bottom - btn.top + 8}px`; menu.style.top = ''; }
+  }
+
+  /** Add (toolbar): the menu of 3D primitives — click one, or ↑ / ↓ and Enter; Esc closes. */
+  showAddMenu(open) {
+    const menu = $('#add-menu');
+    menu.hidden = !open;
+    $('#toolbar [data-id="add"]')?.classList.toggle('active', open);
+    if (!open) return;
+    menu.innerHTML = `<div class="menu-head">Add</div>` + PRIMITIVES.map(([kind, label, ic]) => `<button role="menuitem" data-prim="${kind}"><span class="mi-ico">${icon(ic)}</span><span class="mi-label">${label}</span></button>`).join('');
+    const items = [...menu.querySelectorAll('[data-prim]')];
+    items.forEach((b) => { b.onclick = () => { this.showAddMenu(false); this.addPrimitive(b.dataset.prim); }; });
+    menu.onkeydown = (e) => {
+      const i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); items[e.key === 'Home' ? 0 : items.length - 1].focus(); }
+      else if (e.key === 'Escape') { e.preventDefault(); this.showAddMenu(false); $('#toolbar [data-id="add"]')?.focus(); }
+      else return;
+      e.stopPropagation();
+    };
+    const btn = $('#toolbar [data-id="add"]').getBoundingClientRect();
+    const st = $('#stage').getBoundingClientRect();
+    const w = menu.offsetWidth;
+    menu.style.left = `${Math.max(8, Math.min(st.width - w - 8, btn.left + btn.width / 2 - st.left - w / 2))}px`;
+    if (isTouch) { menu.style.top = `${btn.bottom - st.top + 8}px`; menu.style.bottom = ''; }
+    else { menu.style.bottom = `${st.bottom - btn.top + 8}px`; menu.style.top = ''; }
+    items[0].focus({ preventScroll: true });
+  }
+
+  /** Where Add puts a new shape: in the selected group, next to the selected object, else in the first model. */
+  addTarget() {
+    const o = this.tree.selected;
+    if (o && this.models.entryOf(o) && !o.userData.measure && !o.userData.lookPart) {
+      const e = this.models.entryOf(o);
+      if (o === e.wrapper) return { e, parent: this.defaultAddParent(e) };
+      if (!o.isMesh && !o.isPoints && o.isGroup !== false && this.tree.childrenOf(o).length) return { e, parent: o };
+      return { e, parent: o.parent, after: o };
+    }
+    const e = this.models.entries[0];
+    return e ? { e, parent: this.defaultAddParent(e) } : null;
+  }
+
+  defaultAddParent(e) { // a file's single top group (like "Demo house"), else the file itself
+    const k = e.inner.children.filter((c) => !c.userData.measure && !c.userData.lookPart);
+    return k.length === 1 && !k[0].isMesh && !k[0].isPoints ? k[0] : e.inner;
+  }
+
+  /** The point Add places a shape on: the surface at the centre of the view, else the ground under the orbit point. */
+  addPoint() {
+    const r = this.viewer.renderer.domElement.getBoundingClientRect();
+    const hit = this.pick(this.mode.orbit ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
+    if (hit) return hit.point.clone();
+    const t = this.mode.orbit ? this.orbit.target.clone() : this.viewer.camera.position.clone().add(this.viewer.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize().multiplyScalar(3));
+    t.y = this.tree?.isolated?.length ? this.viewer.gridAnchor?.y ?? 0 : this.groundY ?? this.viewer.gridY ?? 0;
+    return t;
+  }
+
+  /** Add a primitive (1 m, upright, standing on the point under the view centre); selected; one ⌘Z; kept with the session. */
+  async addPrimitive(kind) {
+    if (this.meshEdit) this.exitMeshEdit();
+    if (!this.models.entries.length) await this.newScene();
+    const tg = this.addTarget();
+    if (!tg) return;
+    const { e, parent } = tg;
+    const m = makePrimitive(kind);
+    if (!m) return;
+    // names stay unique among siblings: Cube, Cube 2, …
+    const taken = new Set(parent.children.map((c) => c.name));
+    if (taken.has(m.name)) { let n = 2; while (taken.has(`${m.name} ${n}`)) n++; m.name = `${m.name} ${n}`; }
+    const p = this.addPoint();
+    parent.updateWorldMatrix(true, false);
+    const world = new THREE.Matrix4().makeTranslation(p.x, p.y, p.z); // upright, 1 m (the world is in metres)
+    const local = parent.matrixWorld.clone().invert().multiply(world);
+    local.decompose(m.position, m.quaternion, m.scale);
+    const index = tg.after ? parent.children.indexOf(tg.after) + 1 : parent.children.length;
+    const path = [];
+    for (let x = parent; x && x !== e.inner; x = x.parent) path.unshift(x.parent.children.indexOf(x));
+    const op = { prim: kind, at: path.join('/'), i: index, name: m.name, m: local.toArray().map((v) => +v.toFixed(6)) };
+    const prevSel = [...this.tree.selection];
+    const after = () => {
+      this.models.prepareObjects(e);
+      if (!this.tree.isolated?.length) { // the file's size (Model section) grows with what is added
+        const bx = new THREE.Box3().setFromObject(e.orient);
+        if (!bx.isEmpty()) e.rawSize = bx.getSize(new THREE.Vector3()).divideScalar(this.models.scaleOf(e) || 1);
+      }
+      this.scheduleColliderRebuild();
+      this.updateSceneExtents?.();
+      this.session.saveState();
+      this.materialsPanel.invalidate();
+      this.tree.render();
+      this.renderDesign();
+    };
+    const put = () => {
+      parent.add(m);
+      parent.children.splice(parent.children.indexOf(m), 1);
+      parent.children.splice(Math.min(index, parent.children.length), 0, m);
+      e.deleted.push(op);
+      for (let x = m.parent; x; x = x.parent) if (x !== e.wrapper) this.tree.expanded.add(x); else { this.tree.expanded.add(x); break; }
+      this.tree.setSelection([m], m);
+      after();
+    };
+    const take = () => {
+      parent.remove(m);
+      const i = e.deleted.lastIndexOf(op);
+      if (i >= 0) e.deleted.splice(i, 1);
+      this.tree.setSelection(prevSel, prevSel[0] || null);
+      after();
+    };
+    put();
+    this.setLeft(true, 'layers');
+    this.toast(`${m.name} added — ⌘Z to undo`, '', 1400);
+    const undo = () => { take(); this.toast(`Undone: add ${m.name}`, '', 1000); return () => { put(); this.toast(`Redone: add ${m.name}`, '', 1000); return undo; }; };
+    this.pushUndo({ undo });
+  }
+
+  /** An empty scene to add shapes to (Add with nothing open); kept with the session like a file. */
+  async newScene(opts = {}) {
+    const object = new THREE.Group();
+    object.name = 'Scene';
+    const source = opts.source || { kind: 'scene', id: newSourceId(), name: 'Scene' };
+    const ok = await this.addResults([{ object, name: 'Scene', format: 'scene', meta: { mpu: 1, mpuSource: 'new scene (metres)', mpuConfidence: 'high' } }], 'Scene', { ...opts, source });
+    this.doneLoading();
+    return ok;
   }
 
   /** Zoom buttons: dolly in the 3D view, narrow/widen the field of view while walking or flying. */
@@ -1183,7 +1309,7 @@ class App {
       </table>
       <div class="section-title">Phone & tablet</div>
       <p>To move, turn or resize objects, select them with Select: a small gizmo appears at the centre of the selection (arrows, triangles and the centre dot move, the grey cubes and squares scale, the arcs rotate). The Transform section of the right panel (or W) switches between Global and Local axes, hides or shows the gizmo, and has Position, Size (the real size: type a size to scale the object; the lock keeps proportions), Rotation and Scale fields. Changes are saved with ⌘S and kept with the session; ⌘Z undoes each one.</p>
-      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the view stays where it is, the mesh shows a see-through normals material with a white wireframe (the texture comes back while painting and is what gets saved), the bar shows only Select, Paint and Simplify, its wireframe shows over it, the rest turns grey and see-through, Esc finishes. After each stroke, selection or dimension the tool goes back to Select (Settings → Tools); ⌘/Ctrl+drag orbits while a tool is on. Walking: hold Space (or the Jump button) to fly up while you hold it; let go to walk again. Hold C 1 s standing still to drop through the floor onto the one below. Select points (Shift+V, or M / L / P in mesh edit): Marquee, Lasso or Brush (selected points, their edges and faces light up yellow; no selection box while editing); Shift adds, Alt removes (the pointer shows + / −, also mid-drag), a click takes a point, edge or face (with Select too: Shift+click adds, Alt+click removes; what a click would take shows under the pointer: a ringed blue dot, a blue edge or a tinted triangle), ⌘A all (with some selected: all of the pieces they are on; again: the whole mesh); only points you can see — Through walls (X) takes hidden ones too; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Flatten removes bumps and blobs: lasso around one (Auto-mark keeps only what sticks out of the surface around it), then Flatten rebuilds it as that surface — Blend eases a few rings around it, Thin evens out the crowded points, Texture gives the patch its own texture: the ground beside it, cloned and healed so it blends into its border. If it opens holes, they are outlined in red and Fill holes closes them at the density around, with a texture to match. Then the tool is Select again: click away in the view to close the box. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Lidar scan → Heal (Selection panel, a mesh or a group): welds a shattered scan (every triangle with its own corners, a scattered texture atlas) into one continuous mesh and bakes its texture into a few large pieces — then painting and editing work across the old seams; Texture Auto keeps the scan's detail (or 2048–8192), Cancel stops it, ⌘Z undoes. Lidar scan → Align (two or more scans selected): the first selected stays (Reference), the others move onto it — refined where they already roughly lie, else found by trying every turn about the vertical; Keep level allows no tilt; the panel shows how much lies on the reference and how far apart, Distances colours them green (on it) to red (doubled); a scan without a confident match stays put, but its placements are listed to choose from; Reference picks the scan that stays; Start from: Auto / Where it is / Search all turns; Match within: how far apart surfaces still count as one; Point pairs → Pick…: click a spot on one scan, then the same spot on the other (reaches through to it behind), Backspace removes the last, Esc ends — 1 pair shifts, 2 turn, 3+ tilt; Fit surfaces too refines with the surfaces; Recalculate fits again; ⌘Z undoes. Selected objects are outlined in yellow along their real edges and the one under the pointer in blue, as moving stripes of a lighter and a darker shade and the hovered one gets a slowly pulsing 25 % white veil (faint where something stands in front; Settings → Display: width, stripes on / off, both colours, hover fill and its pulse). Dimension lines behind walls hide (selected ones stay). Settings → Display → Behind walls: Show / Faint / Hide for dimension lines, the selection outline and other markers (point pairs, hole outlines, boxes). Left panel → Materials: every material in the project; click a row to select its layers (Shift / ⌘ adds or removes); the selection's materials show selected. Material → Adjust (Texture / Solid): colour, texture on / off, opacity, roughness, metalness, glow, double-sided; (Shader) opacity, matcap colour, toon glow, flat shading; Reset clears them. Materials tab: Sort by Name, Type or Used (click again to reverse); double-click a name to rename the material. The Material section's top field shows the selection's material: click it to give the selection any material in the project (type to search, ↑ / ↓ and Enter to pick, Esc closes). The link icon means other objects use the material too, so editing it (look, colour, Adjust, Reset, Replace texture) changes them all; click it to break the link and give the selection its own copy ("Wood 2"). ↺ resets to the file's material, the eyedropper (I) picks one from the view. Isolate (Shift+A) shows the selection on its own, like a freshly opened file: standing on the grid at 0, 0, without the scene's turn and scale (Settings → Display); leaving brings the view back. Lock (the lock beside a layer's eye in Layers, Actions → Lock or ⇧⌘L) makes a layer and everything in it unselectable in the view — clicks, hover and Select area go through it; duplicating it or its folder makes a locked copy. Actions → Flip normals turns the faces of the selection inside out (a one-sided material then shows its other side, e.g. to see into a box). Material changes (a look, its colour, Replace texture…, a material from the field, Reset / Pick material), showing / hiding / isolating layers, the Model section (units, scale, up axis, Remove) and making or deleting dimension lines are one ⌘Z each. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
+      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the view stays where it is, the mesh shows a see-through normals material with a white wireframe (the texture comes back while painting and is what gets saved), the bar shows only Select, Paint and Simplify, its wireframe shows over it, the rest turns grey and see-through, Esc finishes. After each stroke, selection or dimension the tool goes back to Select (Settings → Tools); ⌘/Ctrl+drag orbits while a tool is on. Walking: hold Space (or the Jump button) to fly up while you hold it; let go to walk again. Hold C 1 s standing still to drop through the floor onto the one below. Select points (Shift+V, or M / L / P in mesh edit): Marquee, Lasso or Brush (selected points, their edges and faces light up yellow; no selection box while editing); Shift adds, Alt removes (the pointer shows + / −, also mid-drag), a click takes a point, edge or face (with Select too: Shift+click adds, Alt+click removes; what a click would take shows under the pointer: a ringed blue dot, a blue edge or a tinted triangle), ⌘A all (with some selected: all of the pieces they are on; again: the whole mesh); only points you can see — Through walls (X) takes hidden ones too; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Flatten removes bumps and blobs: lasso around one (Auto-mark keeps only what sticks out of the surface around it), then Flatten rebuilds it as that surface — Blend eases a few rings around it, Thin evens out the crowded points, Texture gives the patch its own texture: the ground beside it, cloned and healed so it blends into its border. If it opens holes, they are outlined in red and Fill holes closes them at the density around, with a texture to match. Then the tool is Select again: click away in the view to close the box. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Lidar scan → Heal (Selection panel, a mesh or a group): welds a shattered scan (every triangle with its own corners, a scattered texture atlas) into one continuous mesh and bakes its texture into a few large pieces — then painting and editing work across the old seams; Texture Auto keeps the scan's detail (or 2048–8192), Cancel stops it, ⌘Z undoes. Lidar scan → Align (two or more scans selected): the first selected stays (Reference), the others move onto it — refined where they already roughly lie, else found by trying every turn about the vertical; Keep level allows no tilt; the panel shows how much lies on the reference and how far apart, Distances colours them green (on it) to red (doubled); a scan without a confident match stays put, but its placements are listed to choose from; Reference picks the scan that stays; Start from: Auto / Where it is / Search all turns; Match within: how far apart surfaces still count as one; Point pairs → Pick…: click a spot on one scan, then the same spot on the other (reaches through to it behind), Backspace removes the last, Esc ends — 1 pair shifts, 2 turn, 3+ tilt; Fit surfaces too refines with the surfaces; Recalculate fits again; ⌘Z undoes. Selected objects are outlined in yellow along their real edges and the one under the pointer in blue, as moving stripes of a lighter and a darker shade and the hovered one gets a slowly pulsing 25 % white veil (faint where something stands in front; Settings → Display: width, stripes on / off, both colours, hover fill and its pulse). Dimension lines behind walls hide (selected ones stay). Settings → Display → Behind walls: Show / Faint / Hide for dimension lines, the selection outline and other markers (point pairs, hole outlines, boxes). Left panel → Materials: every material in the project; click a row to select its layers (Shift / ⌘ adds or removes); the selection's materials show selected. Material → Adjust (Texture / Solid): colour, texture on / off, opacity, roughness, metalness, glow, double-sided; (Shader) opacity, matcap colour, toon glow, flat shading; Reset clears them. Materials tab: Sort by Name, Type or Used (click again to reverse); double-click a name to rename the material. The Material section's top field shows the selection's material: click it to give the selection any material in the project (type to search, ↑ / ↓ and Enter to pick, Esc closes). The link icon means other objects use the material too, so editing it (look, colour, Adjust, Reset, Replace texture) changes them all; click it to break the link and give the selection its own copy ("Wood 2"). ↺ resets to the file's material, the eyedropper (I) picks one from the view. Isolate (Shift+A) shows the selection on its own, like a freshly opened file: standing on the grid at 0, 0, without the scene's turn and scale (Settings → Display); leaving brings the view back. Add (the + in the bottom bar): a menu of 3D shapes — Cube, Sphere, Cylinder, Cone, Pyramid, Torus, Capsule, Plane (↑ / ↓ and Enter, Esc closes). The shape is 1 m, upright, standing on the surface at the centre of the view (or the ground); it goes into the selected group, next to the selected object, or into the model (with nothing open, into a new Scene); its own grey material; selected afterwards; kept with the session; one ⌘Z. Lock (the lock beside a layer's eye in Layers, Actions → Lock or ⇧⌘L) makes a layer and everything in it unselectable in the view — clicks, hover and Select area go through it; duplicating it or its folder makes a locked copy. Actions → Flip normals turns the faces of the selection inside out (a one-sided material then shows its other side, e.g. to see into a box). Material changes (a look, its colour, Replace texture…, a material from the field, Reset / Pick material), showing / hiding / isolating layers, the Model section (units, scale, up axis, Remove) and making or deleting dimension lines are one ⌘Z each. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). Several models at once (files, ZIPs or folders) each become a model of their own. With a model already open a box asks: Add to scene (Enter) keeps it and adds the new ones beside it, Replace closes it, Cancel (Esc) opens nothing; tick Don't ask again, or set it in Settings → Loading (Ask / Add to scene / Replace). You can also open <code>?model=URL</code>. On the start screen, <b>Restore previous session</b> loads the last model(s) as you left them (greyed out when there is none).</p>
@@ -2116,6 +2242,7 @@ class App {
         if (st.visible === false) entry.wrapper.visible = false;
         applyDeletedPaths(entry, st.deleted);
         applyMovedPaths(entry, st.moved);
+        if (!entry.rawSize.lengthSq()) { const bx = new THREE.Box3().setFromObject(entry.orient); if (!bx.isEmpty()) entry.rawSize = bx.getSize(new THREE.Vector3()).divideScalar(this.models.scaleOf(entry) || 1); } // a new scene: its size comes from what was added
         applyHiddenPaths(entry, st.hidden);
         applyLockedPaths(entry, st.locked);
         if (st.fileLocked) entry.wrapper.userData.locked = true;
