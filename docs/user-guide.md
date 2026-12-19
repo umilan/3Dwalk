@@ -108,7 +108,7 @@ Double-click any slider, number field, colour or checkbox to reset it to its def
 
 **The Materials tab** (beside Layers) lists every material in the project, one row each: swatch, name, kind and the number of objects using it. Rows group what looks the same. Click a row to select all layers with that material; Shift / ⌘+click adds or removes it. When you switch to the tab, the materials of the current selection show as selected. Pointing at a row outlines its objects. **Sort** at the top orders the list by **Name**, **Type** (colour, texture, look…) or **Used** (how many objects use it); click the current one again to reverse the order (remembered). **Double-click a name to rename the material**: Enter or clicking away keeps it, Esc cancels, an empty name goes back to the file's name. The new name shows everywhere (the Material field, its menu), is saved with the session, is written as the material's name by Save as… and is one ⌘Z.
 
-**Select area** (bar button next to Select, or **Shift+M** marquee · **Shift+L** lasso · **Shift+P** brush): select objects in the 3D view by dragging a rectangle, drawing a loop or painting over them (objects light up as the brush passes). **Visible** takes what you can see in the area, **Through walls** (X) every object with a part in it. **Groups** selects the level a click would pick; **Objects** the deepest layers (like ⌘+click). A drag replaces the selection, Shift adds, Alt removes; a click selects the object under it. While it is on, M / L / P switch the shape and [ ] change the brush size; ⌘/Ctrl+drag orbits. Each selection is one ⌘Z. The same key again (or Esc) goes back to Select.
+**Select area** (bar button next to Select — rest the pointer on it for its menu (a tap on phones and tablets): Marquee, Lasso, Brush; or **M** marquee · **L** lasso · **P** brush): select objects in the 3D view by dragging a rectangle, drawing a loop or painting over them (objects light up as the brush passes). **Visible** takes what you can see in the area, **Through walls** (X) every object with a part in it. **Groups** selects the level a click would pick; **Objects** the deepest layers (like ⌘+click). A drag replaces the selection, Shift adds, Alt removes; a click selects the object under it. While it is on, M / L / P switch the shape and [ ] change the brush size; ⌘/Ctrl+drag orbits. Each selection is one ⌘Z. The same key again (or Esc) goes back to Select.
 
 **Add shapes**: Add (the + in the bottom bar): a menu of 3D shapes — Cube, Sphere, Cylinder, Cone, Pyramid, Torus, Capsule, Plane (↑ / ↓ and Enter, Esc closes). The shape is 1 m, upright, standing on the surface at the centre of the view (or the ground); it goes into the selected group, next to the selected object, or into the model (with nothing open, into a new Scene); its own grey material; selected afterwards; kept with the session; one ⌘Z.
 
@@ -296,10 +296,10 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 | R · O | start point · overview |
 | A | fit the selection (mesh edit: the selected points) |
 | § · Shift+§ | step through front / top / side views |
-| T · P · ⌘\\ | left panel · right panel · both panels |
+| T · Shift+P · ⌘\\ | left panel · right panel · both panels |
 | H | help |
 | G · ⌘' | ground grid |
-| M | measure |
+| Shift+M (walking: M) | measure |
 | B · Shift+B | paint · simplify |
 | [ · ] · hold Alt | brush smaller · larger · pick |
 | I | pick material |
@@ -311,7 +311,7 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 | ⌘F | search layers |
 | Shift+A | isolate / show everything |
 | ⌘, | Settings (again: close them) |
-| Shift+M · Shift+L · Shift+P | Select area: objects by marquee · lasso · brush |
+| M · L · P | Select area: objects by marquee · lasso · brush |
 | ⇧⌘L | lock / unlock the selection |
 | ⌘D | duplicate the selection |
 | Alt+1 · Alt+2 | left panel: Layers · Materials (again: close it) |

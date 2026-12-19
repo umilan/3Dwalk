@@ -105,7 +105,7 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', `panelTab${code.slice(-1)}`);
         return;
       }
-      // Shift+M / L / P: Select area (objects) with a marquee / lasso / brush (mesh edit: the point tools)
+      // Shift+M: Measure · Shift+L: lasso select · Shift+P: the right panel (M / L / P select with a marquee / lasso / brush)
       if (e.shiftKey && !e.altKey && /^Key[MLP]$/.test(code)) {
         e.preventDefault();
         if (!e.repeat) this.emit('action', { KeyM: 'oselMarquee', KeyL: 'oselLasso', KeyP: 'oselBrush' }[code]);

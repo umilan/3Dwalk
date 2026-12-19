@@ -1164,10 +1164,14 @@ select.align-sel { flex: 1; min-width: 0; max-width: 160px; height: 24px; paddin
 #osel-box .segmented button { white-space: nowrap; }
 .btn[data-s="lock"] svg { width: 16px; height: 16px; flex: none; }
 /* Add (toolbar): the primitives menu */
-#add-menu { min-width: 192px; }
+.tool-menu { min-width: 192px; }
 .menu .menu-head { padding: 8px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
-#add-menu .mi-ico { display: flex; color: var(--text-dim); }
-#add-menu .mi-ico svg { width: 16px; height: 16px; }
-#add-menu button:hover .mi-ico, #add-menu button:focus-visible .mi-ico { color: var(--text); }
-#add-menu button:focus-visible { outline: none; background: var(--surface-hover); }
+.tool-menu .mi-ico { display: flex; color: var(--text-dim); }
+.tool-menu .mi-ico svg { width: 16px; height: 16px; }
+.tool-menu button:hover .mi-ico, .tool-menu button:focus-visible .mi-ico { color: var(--text); }
+.tool-menu button:focus-visible { outline: none; background: var(--surface-hover); }
 body.walking #map-ctrls .icon-btn.on { color: var(--accent); background: rgba(255, 255, 255, 0.18); }
+/* toolbar buttons with a menu: a small triangle in the bottom-right corner */
+.icon-btn.has-menu { position: relative; }
+.icon-btn.has-menu::after { content: ''; position: absolute; right: 4px; bottom: 4px; width: 0; height: 0; border-style: solid; border-width: 0 0 5px 5px; border-color: transparent transparent currentColor transparent; opacity: 0.6; pointer-events: none; }
+.icon-btn.has-menu.menu-open:not(.on) { background: var(--surface-active); }

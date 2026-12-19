@@ -52,6 +52,8 @@ import { loadLocalFiles, loadURL, filesFromDataTransfer, filesFromInput, MODEL_E
 import { UNITS, unitLabel, formatLen } from './scale.js';
 import { TreePanel, isLocked } from './tree.js';
 import { PRIMITIVES, makePrimitive } from './primitives.js';
+import { MODES as OSEL_MODES } from './objsel.js';
+const OSEL_ICON = { marquee: 'osel', lasso: 'oselLasso', brush: 'oselBrush' };
 import { MeasureTool } from './measure.js';
 import { Painter } from './paint.js';
 import { Simplifier } from './simplify.js';
@@ -171,9 +173,9 @@ class App {
     // Bottom bar: tools | ⋯ menu (the modes edit · walk · fly are in the view controls, top right)
     const items = [
       ['pick', 'pick', 'Select (V) — click objects, drag to orbit, Space/right-drag to pan'],
-      ['osel', 'osel', 'Select area (Shift+M marquee · Shift+L lasso · Shift+P brush) — select objects in a rectangle, a loop or by painting over them'],
+      ['osel', 'osel', 'Select area (M marquee · L lasso · P brush) — select objects in a rectangle, a loop or by painting over them'],
       ['add', 'plus', 'Add — a cube, sphere, cylinder… (1 m, placed where you look)'],
-      ['measure', 'measure', 'Measure / rescale (M)'],
+      ['measure', 'measure', 'Measure / rescale (Shift+M)'],
       ['paint', 'brush', 'Paint (B) — spray colour onto the texture'],
       ['simplify', 'simplify', 'Simplify (Shift+B) — brush over dense mesh to thin it out'],
       ['sep'],
@@ -225,7 +227,7 @@ class App {
     mk(tools, 'walkPaint', 'brush', 'Paint (B) — hold the mouse button to spray at the crosshair');
     // the mode switch (edit · walk · fly) is in the view controls, top right
     // Panel toggles: floating next to each panel (bottom corners of the view; top corners on touch)
-    for (const [id, ic, title, side] of [['panelL', 'panelLeft', 'Show / hide the layers panel (T)', 'left'], ['panelR', 'panelRight', 'Show / hide the properties panel (P)', 'right']]) {
+    for (const [id, ic, title, side] of [['panelL', 'panelLeft', 'Show / hide the layers panel (T)', 'left'], ['panelR', 'panelRight', 'Show / hide the properties panel (Shift+P)', 'right']]) {
       const w = document.createElement('div');
       w.className = `side-toggle ${side}`;
       $('#stage').appendChild(w);
@@ -248,9 +250,11 @@ class App {
       mk(mc, 'fly', 'modeFly', 'Fly (Shift+3, F) · hold Shift to go through walls').classList.add('keep');
     }
     this.setViewCtrls(settings.zoomCtrlsOpen);
+    this.initToolMenus();
     document.addEventListener('pointerdown', (e) => {
       if (!$('#more-menu').hidden && !e.target.closest('#more-menu, [data-id="more"]')) this.showMoreMenu(false);
       if (!$('#add-menu').hidden && !e.target.closest('#add-menu, [data-id="add"]')) this.showAddMenu(false);
+      if (!$('#osel-menu').hidden && !e.target.closest('#osel-menu, [data-id="osel"]')) this.showToolMenu('osel', false);
     }, true);
     $('#file-open').innerHTML = icon('open');
     $('#file-open').onclick = () => $('#file-input').click();
@@ -289,7 +293,7 @@ class App {
       case 'viewCtrls': this.setViewCtrls(!settings.zoomCtrlsOpen); break;
       case 'panelR': this.setRight(!this.rightOpen); break;
       case 'more': this.showMoreMenu($('#more-menu').hidden); break;
-      case 'add': this.showAddMenu($('#add-menu').hidden); break;
+      case 'add': this.showToolMenu('add', $('#add-menu').hidden || !$('#add-menu').contains(document.activeElement), true); break; // opened by hover: a click keeps it and takes the keyboard
       case 'pick': this.setTool(null); break;
       case 'edit': this.setMode('orbit'); break; // the 3D view (keeps the tool)
       case 'measure': this.setTool('measure'); break;
@@ -303,7 +307,7 @@ class App {
       case 'walkPaint': this.setTool(this.tool === 'paint' ? null : 'paint'); break;
       case 'simplify': this.setTool('simplify'); break;
       case 'vsel': this.setTool('vsel'); break;
-      case 'osel': this.setTool(this.tool === 'osel' ? null : 'osel'); break;
+      case 'osel': if (isTouch) this.showToolMenu('osel', $('#osel-menu').hidden); else this.setTool(this.tool === 'osel' ? null : 'osel'); break; // touch: no hover, a tap opens the menu
       case 'zoomIn': this.zoom(1); break;
       case 'zoomOut': this.zoom(-1); break;
       case 'resetView': this.resetView(); break;
@@ -320,7 +324,7 @@ class App {
     const both = this.leftOpen && this.rightOpen;
     const items = [
       ['left', 'Model panel (info & layers)', 'T', this.leftOpen],
-      ['right', 'Properties panel', 'P', this.rightOpen],
+      ['right', 'Properties panel', '⇧P', this.rightOpen],
       ['both', both ? 'Hide both panels' : 'Show both panels', '⌘\\', null],
     ];
     menu.innerHTML = items.map(([id, label, key, on]) => `<button role="menuitemcheckbox" data-m="${id}" ${on != null ? `aria-checked="${on}"` : ''}>
@@ -338,29 +342,76 @@ class App {
   }
 
   /** Add (toolbar): the menu of 3D primitives — click one, or ↑ / ↓ and Enter; Esc closes. */
-  showAddMenu(open) {
-    const menu = $('#add-menu');
+  showAddMenu(open) { this.showToolMenu('add', open, true); }
+
+  /**
+   * Toolbar buttons with a menu (Add, Select area; a small triangle in their corner): the menu opens when the
+   * pointer rests on the button (or on a click / tap) and closes when it leaves both.
+   */
+  initToolMenus() {
+    this.toolMenus = {
+      add: {
+        el: $('#add-menu'), title: 'Add',
+        items: () => PRIMITIVES.map(([kind, label, ic]) => ({ id: kind, label, ic })),
+        pick: (kind) => this.addPrimitive(kind),
+      },
+      osel: {
+        el: $('#osel-menu'), title: 'Select area',
+        items: () => OSEL_MODES.map(([m, label, t]) => ({ id: m, label, ic: OSEL_ICON[m], key: { marquee: 'M', lasso: 'L', brush: 'P' }[m], on: this.tool === 'osel' && settings.oselMode === m, title: t })),
+        pick: (m) => { setSetting('oselMode', m); if (this.meshEdit) this.exitMeshEdit(); if (!this.mode.orbit) this.setMode('orbit'); if (this.tool !== 'osel') this.setTool('osel'); else this.osel.setMode(m); this.syncOselButton(); },
+      },
+    };
+    for (const [id, tm] of Object.entries(this.toolMenus)) {
+      const btn = $(`#toolbar [data-id="${id}"]`);
+      if (!btn) continue;
+      btn.classList.add('has-menu'); btn.setAttribute('aria-haspopup', 'menu');
+      const later = (fn, ms) => { clearTimeout(tm.timer); tm.timer = setTimeout(fn, ms); };
+      btn.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !e.buttons) later(() => this.showToolMenu(id, true, false), 120); });
+      btn.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') later(() => this.showToolMenu(id, false), 250); });
+      tm.el.addEventListener('pointerenter', () => clearTimeout(tm.timer));
+      tm.el.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !tm.el.contains(document.activeElement)) later(() => this.showToolMenu(id, false), 250); });
+    }
+    this.syncOselButton();
+  }
+
+  /** Open (build) or close a toolbar menu; focus: put the keyboard on its first item (click / tap, not hover). */
+  showToolMenu(id, open, focus = false) {
+    const tm = this.toolMenus?.[id];
+    if (!tm) return;
+    const menu = tm.el, btnEl = $(`#toolbar [data-id="${id}"]`);
+    if (open) for (const k of Object.keys(this.toolMenus)) if (k !== id && !this.toolMenus[k].el.hidden) this.showToolMenu(k, false);
+    clearTimeout(tm.timer);
     menu.hidden = !open;
-    $('#toolbar [data-id="add"]')?.classList.toggle('active', open);
+    btnEl?.classList.toggle('menu-open', open);
+    btnEl?.setAttribute('aria-expanded', String(open));
     if (!open) return;
-    menu.innerHTML = `<div class="menu-head">Add</div>` + PRIMITIVES.map(([kind, label, ic]) => `<button role="menuitem" data-prim="${kind}"><span class="mi-ico">${icon(ic)}</span><span class="mi-label">${label}</span></button>`).join('');
-    const items = [...menu.querySelectorAll('[data-prim]')];
-    items.forEach((b) => { b.onclick = () => { this.showAddMenu(false); this.addPrimitive(b.dataset.prim); }; });
+    const items = tm.items();
+    menu.innerHTML = `<div class="menu-head">${tm.title}</div>` + items.map((it) => `<button role="menuitem" data-item="${it.id}" ${it.title ? `title="${it.title}"` : ''}><span class="mi-ico">${icon(it.ic)}</span><span class="mi-label">${it.label}</span>${it.on ? `<span class="mi-check">${icon('check')}</span>` : ''}${it.key ? `<kbd>${it.key}</kbd>` : ''}</button>`).join('');
+    const btns = [...menu.querySelectorAll('[data-item]')];
+    btns.forEach((b) => { b.onclick = () => { this.showToolMenu(id, false); tm.pick(b.dataset.item); }; });
     menu.onkeydown = (e) => {
-      const i = items.indexOf(document.activeElement);
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
-      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); items[e.key === 'Home' ? 0 : items.length - 1].focus(); }
-      else if (e.key === 'Escape') { e.preventDefault(); this.showAddMenu(false); $('#toolbar [data-id="add"]')?.focus(); }
+      const i = btns.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); btns[(i + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length].focus(); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); btns[e.key === 'Home' ? 0 : btns.length - 1].focus(); }
+      else if (e.key === 'Escape') { e.preventDefault(); this.showToolMenu(id, false); btnEl?.focus(); }
       else return;
       e.stopPropagation();
     };
-    const btn = $('#toolbar [data-id="add"]').getBoundingClientRect();
-    const st = $('#stage').getBoundingClientRect();
-    const w = menu.offsetWidth;
-    menu.style.left = `${Math.max(8, Math.min(st.width - w - 8, btn.left + btn.width / 2 - st.left - w / 2))}px`;
-    if (isTouch) { menu.style.top = `${btn.bottom - st.top + 8}px`; menu.style.bottom = ''; }
-    else { menu.style.bottom = `${st.bottom - btn.top + 8}px`; menu.style.top = ''; }
-    items[0].focus({ preventScroll: true });
+    const r = btnEl.getBoundingClientRect(), st = $('#stage').getBoundingClientRect(), w = menu.offsetWidth;
+    menu.style.left = `${Math.max(8, Math.min(st.width - w - 8, r.left + r.width / 2 - st.left - w / 2))}px`;
+    if (isTouch) { menu.style.top = `${r.bottom - st.top + 8}px`; menu.style.bottom = ''; }
+    else { menu.style.bottom = `${st.bottom - r.top + 8}px`; menu.style.top = ''; }
+    if (focus) btns[0].focus({ preventScroll: true });
+  }
+
+  /** The Select area button shows the current shape (marquee, lasso or brush). */
+  syncOselButton() {
+    const b = $('#toolbar [data-id="osel"]');
+    if (!b) return;
+    const m = OSEL_MODES.some(([x]) => x === settings.oselMode) ? settings.oselMode : 'marquee';
+    const label = { marquee: 'Marquee (M)', lasso: 'Lasso (L)', brush: 'Brush (P)' }[m];
+    const t = `Select area — ${label}: select objects in a rectangle, a loop or by painting over them (M · L · P)`;
+    b.innerHTML = icon(OSEL_ICON[m]); b.title = t; b.setAttribute('aria-label', t);
   }
 
   /** Where Add puts a new shape: in the selected group, next to the selected object, else in the first model. */
@@ -1274,7 +1325,7 @@ class App {
         <tr><td>${k('R')}</td><td>Back to start point</td></tr>
         <tr><td>${k('Shift')}+${k('1')} / ${k('2')} / ${k('3')}</td><td>3D view (orbit, pan, zoom) / walk (WASD) / fly</td></tr>
         <tr><td>hold ${k('Space')} + drag</td><td>3D view: pan (like Figma), also while a tool is on (Paint, Simplify, Measure); right-drag pans too. Cmd/Ctrl/Shift+drag orbits like a plain drag</td></tr>
-        <tr><td>${k('T')} · ${k('P')}</td><td>Model panel (file, Info, Layers) · properties panel (drag their inner edge to resize; also in the ⋯ menu of the bottom bar)</td></tr>
+        <tr><td>${k('T')} · ${k('Shift')}+${k('P')}</td><td>Model panel (file, Info, Layers) · properties panel (drag their inner edge to resize; also in the ⋯ menu of the bottom bar)</td></tr>
         <tr><td>${k('⌘')}+${k('\\')} (Ctrl+${k('\\')})</td><td>Hide / show both panels</td></tr>
         <tr><td>${k('Enter')} · ${k('Shift')}+${k('Enter')}</td><td>Select the first layer inside the selection · select its parent</td></tr>
         <tr><td>${k('Tab')} · ${k('Shift')}+${k('Tab')}</td><td>Select the next · previous layer on the same level</td></tr>
@@ -1292,8 +1343,8 @@ class App {
         <tr><td>${k('Delete')}</td><td>Delete the selection (layers or measurements)</td></tr>
         <tr><td>${k('⌘Z')} · ${k('⌘')}+${k('Shift')}+${k('Z')}</td><td>Undo · redo (deleted layers, moves / turns / scales, paint and simplify strokes, point edits, flatten, and selections of layers or points; Ctrl+Y redoes too)</td></tr>
         <tr><td>Gizmo</td><td>On the selection (Select tool): hold Alt as you start dragging an arrow, a triangle or the centre dot to duplicate the selection and move the copy (one ⌘Z; Alt-click alone makes nothing). Drag an arrow, a triangle (two axes) or the centre dot to move (the dot places it on the surface under the pointer — floor, wall, another object — turned to lie on it when Pivot is a side such as Bottom; Alt: in the screen's plane), a grey cube to scale along its axis, a square to scale along two axes (hold Shift: all axes 1:1:1), an arc to rotate. Hold Shift to snap: moves put the pivot on the grid of 1 cm × the Shift step in Settings (10 cm by default; the dot on a surface too, and Shift+arrows step to the next grid line), turns go in 1° × the step (10°); scaling snaps with Alt (1 % × the step, 0.1×). While dragging, a readout by the pointer shows the axis and the change (distance, angle or scale factor). Arrow keys nudge the selection 1 cm (Shift: 10 cm) along the gizmo axes nearest to the screen's right / up; ⌘⇧+arrows scale 1 % along them (→ ↑ bigger, ← ↓ smaller). Click a handle without dragging to type the amount (50cm, 90, 150 %; ↑ / ↓ step 1 cm, 1° or 1 %, Shift ×10) and press Enter. Esc while dragging cancels. In mesh edit it moves, turns and scales the selected points. Right panel → Transform: Global / Local axes (W switches), Pivot (centre, bottom / floor, top, sides, the layer's or the scene's origin; Shift+W goes to the next one), Position · Size · Rotation · Scale fields (drag the X Y Z letter to change; Shift: × the Shift step), Size (last) is the real size along the axes: type one to scale (a number is in the app's unit — the Units switch below it, also in Settings → Display, sets mm / cm / m for every length in the app; 120cm, 1.2m, 45" work too; ↑ / ↓ one unit, Shift ×10), the lock keeps the proportions, the reset button at the end of a row puts it back as in the file</td></tr>
-        <tr><td>${k('Shift')}+${k('M')} · ${k('L')} · ${k('P')}</td><td>Select area: select objects with a marquee · lasso · brush (Shift adds, Alt removes; X through walls; Groups or Objects level; again: back to Select)</td></tr>
-        <tr><td>${k('M')} · ${k('L')} · ${k('P')}</td><td>Mesh edit: select points with marquee · lasso · brush (with Select area on: switch its shape)</td></tr>
+        <tr><td>${k('M')} · ${k('L')} · ${k('P')}</td><td>Select area: select objects with a marquee · lasso · brush (also the menu of its button: rest the pointer on it) (Shift adds, Alt removes; X through walls; Groups or Objects level; again: back to Select)</td></tr>
+        <tr><td>${k('M')} · ${k('L')} · ${k('P')}</td><td>Mesh edit: select points with marquee · lasso · brush</td></tr>
         <tr><td>${k('X')}</td><td>Mesh edit: select visible points only · through walls</td></tr>
         <tr><td>${k('⌘S')}</td><td>Save as… — the edited model, in the format it came in (visible layers, replaced textures, plain looks)</td></tr>
         <tr><td>${k('§')} · ${k('Shift')}+${k('§')}</td><td>Next · previous view: front, top, left, right, back, then back to your own angled view. Front, top and side views are orthographic (no perspective; zoom and pan keep it, rotating turns perspective back on). Let go within 1° of one and it snaps to it (Settings → Display)</td></tr>
@@ -1302,7 +1353,7 @@ class App {
         <tr><td>Click (walking)</td><td>Select object at crosshair</td></tr>
         <tr><td>${k('A')}</td><td>Select mode only: fit the selected object (or everything visible) in view and orbit around its centre. Mesh edit: fit the selected points (none: the whole mesh). While walking or flying A moves left.</td></tr>
         <tr><td>trackpad pinch</td><td>While walking or flying: person scale (spread = bigger, pinch = smaller). Reset in Settings.</td></tr>
-        <tr><td>${k('M')}</td><td>Measure tool · hold ${k('Shift')} for the second point to snap to X / Y / Z and 15° steps</td></tr>
+        <tr><td>${k('Shift')}+${k('M')}</td><td>Measure tool (while walking also ${k('M')}) · hold ${k('Shift')} for the second point to snap to X / Y / Z and 15° steps</td></tr>
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
       <div class="section-title">Phone & tablet</div>
@@ -3229,13 +3280,14 @@ class App {
     setTimeout(() => { if (this.tool === t) this.setTool(null); }, 0); // after this press's own click handling
   }
 
-  /** Shift+M / L / P: Select area in object mode (marquee, lasso, brush); in mesh edit the point tools. Again: Select. */
+  /** M / L / P: Select area in object mode (marquee, lasso, brush); in mesh edit the point tools. Again: Select. */
   oselKey(m) {
     if (this.meshEdit) { this.vselMode(m); return; }
     if (this.tool === 'osel' && settings.oselMode === m) { this.setTool(null); return; }
     if (!this.mode.orbit) this.setMode('orbit');
     setSetting('oselMode', m);
-    this.setTool('osel');
+    if (this.tool === 'osel') this.osel.setMode(m); else this.setTool('osel');
+    this.syncOselButton();
   }
 
   /** M / L / P in mesh edit (and the box's buttons): select points with a marquee, lasso or brush. */
@@ -3361,16 +3413,19 @@ class App {
           this.panelTabKey(+a.slice(-1)); break;
         case 'respawn': this.respawn(); break;
         case 'tree': this.setLeft(!this.leftOpen); break;
-        case 'props': if (this.meshEdit) this.vselMode('brush'); else if (this.tool === 'osel') this.osel.setMode('brush'); else this.setRight(!this.rightOpen); break; // mesh edit: P = brush select
-        case 'lassoKey': if (this.meshEdit) this.vselMode('lasso'); else if (this.tool === 'osel') this.osel.setMode('lasso'); break;
-        case 'oselMarquee': case 'oselLasso': case 'oselBrush': this.oselKey({ oselMarquee: 'marquee', oselLasso: 'lasso', oselBrush: 'brush' }[a]); break;
+        // M / L / P: select with a marquee / lasso / brush (objects; points in mesh edit) — while walking M measures
+        case 'props': this.oselKey('brush'); break;
+        case 'lassoKey': this.oselKey('lasso'); break;
+        case 'oselMarquee': if (!this.meshEdit) this.setTool(this.tool === 'measure' ? null : 'measure'); break; // Shift+M: Measure
+        case 'oselLasso': this.oselKey('lasso'); break;
+        case 'oselBrush': this.setRight(!this.rightOpen); break; // Shift+P: the right panel
         case 'gizmoSpaceKey': this.gizmo.setSpace(this.gizmo.space === 'local' ? 'world' : 'local'); break; // W: Global ↔ Local
         case 'gizmoPivotKey': this.gizmo.nextPivot(); break; // Shift+W: where the gizmo sits
         case 'xrayKey': if (this.meshEdit) this.vsel.setThrough(!settings.vselThrough); else if (this.tool === 'osel') this.osel.setThrough(!settings.oselThrough); break; // X: select through walls
         case 'togglePanels': { const any = this.leftOpen || this.rightOpen; this.setLeft(!any); this.setRight(!any); break; }
         case 'help': this.toggleRightTab('help'); break;
         case 'settings': this.toggleRightTab('settings'); break;
-        case 'measure': if (this.meshEdit) this.vselMode('marquee'); else if (this.tool === 'osel') this.osel.setMode('marquee'); else this.setTool(this.tool === 'measure' ? null : 'measure'); break; // mesh edit: M = marquee
+        case 'measure': if (!this.meshEdit && !this.mode.orbit) this.setTool(this.tool === 'measure' ? null : 'measure'); else this.oselKey('marquee'); break; // M: marquee (walking: measure)
         case 'grid': setSetting('grid', !settings.grid); break;
         case 'selectChild': {
           const o = this.tree.selected;

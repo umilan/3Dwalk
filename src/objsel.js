@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
 import { bindBrushKeys } from './brushkeys.js';
 
-const MODES = [['marquee', 'Marquee', 'Drag a rectangle (M)'], ['lasso', 'Lasso', 'Draw around objects (L)'], ['brush', 'Brush', 'Paint over objects (P)']];
+export const MODES = [['marquee', 'Marquee', 'Drag a rectangle (M)'], ['lasso', 'Lasso', 'Draw around objects (L)'], ['brush', 'Brush', 'Paint over objects (P)']];
 const _v = new THREE.Vector3();
 
 export class ObjectSelect {
@@ -40,6 +40,7 @@ export class ObjectSelect {
     setSetting('oselMode', m);
     this.render();
     this.updateRing();
+    this.app.syncOselButton?.();
   }
 
   setThrough(on) {
@@ -55,7 +56,6 @@ export class ObjectSelect {
     const n = this.app.tree.selection.length;
     this.box.innerHTML = `
       <div class="paint-row">
-        <div class="segmented paint-mode" role="group" aria-label="Selection shape">${MODES.map(([m, l, t]) => seg(mode === m, 'data-m', m, l, t)).join('')}</div>
         <div class="segmented paint-mode" role="group" aria-label="Which objects">
           ${seg(!s.oselThrough, 'data-t', '0', 'Visible', 'Only objects you can see in the area (X toggles)')}${seg(!!s.oselThrough, 'data-t', '1', 'Through walls', 'Every object with a part in the area, also hidden ones (X toggles)')}
         </div>
@@ -68,7 +68,6 @@ export class ObjectSelect {
         <span class="paint-tip">${n ? `<b>${n.toLocaleString()}</b> selected · ` : ''}${this.tip()}</span>
         <button class="btn small" data-p="done" title="Back to Select (Esc)">Done</button>
       </div>`;
-    for (const b of this.box.querySelectorAll('[data-m]')) b.onclick = () => this.setMode(b.dataset.m);
     for (const b of this.box.querySelectorAll('[data-t]')) b.onclick = () => this.setThrough(b.dataset.t === '1');
     for (const b of this.box.querySelectorAll('[data-d]')) b.onclick = () => { setSetting('oselDeep', b.dataset.d === '1'); this.render(); };
     this.box.querySelector('[data-p="done"]').onclick = () => this.app.setTool(null);
