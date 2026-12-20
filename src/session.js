@@ -61,10 +61,34 @@ function hiddenPaths(entry) {
 
 /**
  * Layer edits made in the app, replayed in the same order (paths taken at the time): a path string is a deleted
- * layer, { dup: path } a duplicated one (⌘D: the copy goes right after it).
+ * layer, { dup: path } a duplicated one (⌘D: the copy goes right after it), { prim } an added primitive,
+ * { grp: parent, i, name } a new group (⌘G), { mv: path, to: parent, i, m } a layer moved in Layers (drag, ⌘G, ⌘⇧G).
  */
 export function applyDeletedPaths(entry, paths = []) {
+  const at = (path) => { let o = entry.inner; if (path) for (const i of String(path).split('/')) { o = o?.children[+i]; if (!o) break; } return o || null; };
+  const insert = (par, o, i) => { par.add(o); par.children.splice(par.children.indexOf(o), 1); par.children.splice(Math.min(i ?? par.children.length, par.children.length), 0, o); };
   for (const p of paths) {
+    if (p?.grp != null) { // Group (⌘G): a new, empty group at its place (the layers go into it with the moves after it)
+      const par = at(p.grp);
+      if (!par) continue;
+      const g = new THREE.Group();
+      g.name = p.name || 'Group';
+      insert(par, g, p.i);
+      entry.deleted.push(p);
+      continue;
+    }
+    if (p?.mv != null) { // a layer dragged to another place in Layers (or into / out of a group), with its new transform
+      const o = at(p.mv), par = at(p.to);
+      if (!o || !par || o === entry.inner || o === par) continue;
+      let inside = false;
+      for (let x = par; x; x = x.parent) if (x === o) inside = true;
+      if (inside) continue;
+      o.parent.remove(o);
+      insert(par, o, p.i);
+      if (p.m) new THREE.Matrix4().fromArray(p.m).decompose(o.position, o.quaternion, o.scale);
+      entry.deleted.push(p);
+      continue;
+    }
     if (p?.prim) { // Add: a primitive, at its place in Layers
       let par = entry.inner;
       if (p.at) for (const i of p.at.split('/')) { par = par?.children[+i]; if (!par) break; }

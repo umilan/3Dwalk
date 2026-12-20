@@ -95,6 +95,8 @@ Double-click any slider, number field, colour or checkbox to reset it to its def
 - **⌘F** (or the magnifier) searches; the filter picks kinds of objects; the **…** menu has Expand all, Collapse all and **Show all layers**.
 - **Shift+A** isolates the selection: only that branch shows, on its own like a freshly opened file — standing on the grid at 0, 0, without the turn and scale it has in the scene (the view comes back when you leave; Settings → Display → Isolate on its own turns this off, then the grid moves under it instead), and a “..” row goes up a level. Shift+A again (or ×) shows everything.
 - Double-click a group row to open or close it, an object row to fit it in view.
+- **Drag rows** to reorder layers: a blue line shows where they go; drop onto the middle of a group's row (it turns blue) to put them into it. Dragging a selected row moves the whole selection. Layers keep their place in the view, stay inside their own model, and Esc cancels the drag. One ⌘Z; kept with the session.
+- **⌘G** groups the selection into a new group; **⇧⌘G** ungroups (also Actions → Group / Ungroup).
 
 **Selecting in the view (like Figma)**
 - Click selects the group, double-click goes one level deeper, ⌘-click takes the deepest object. Shift adds or removes.
@@ -112,7 +114,7 @@ Double-click any slider, number field, colour or checkbox to reset it to its def
 
 **Add shapes**: Add (the + in the bottom bar): a menu of 3D shapes — Cube, Sphere, Cylinder, Cone, Pyramid, Torus, Capsule, Plane (↑ / ↓ and Enter, Esc closes). The shape is 1 m, upright, standing on the surface at the centre of the view (or the ground); it goes into the selected group, next to the selected object, or into the model (with nothing open, into a new Scene); its own grey material; selected afterwards; kept with the session; one ⌘Z.
 
-**Other actions** (Actions section, with something selected): Fit, Isolate, Show all, Delete (or Delete / Backspace), Edit mesh, **Duplicate** (**⌘D**: each selected layer gets a copy right after it, on the same level of Layers — layers from different places stay on their own levels; the copy has its own shape and the same, linked materials; the copies get selected; kept with the session; one ⌘Z), **Flip normals** (turns the faces inside out, so a one-sided material shows its other side — e.g. look into a closed box; a shape shared with unselected objects gets its own copy; one ⌘Z, ⌘S saves it into the file), Select same material, Replace texture, **Lock** (**⇧⌘L**, or the lock beside the eye in Layers: the layer and everything inside it can no longer be picked in the view — clicks, hover, Select area and ⌘A go through it to what is behind; Layers still selects it; duplicating it, or a folder it is in, makes a copy that is locked too; kept with the session; one ⌘Z).
+**Other actions** (Actions section, with something selected): Fit, Isolate, Show all, Delete (or Delete / Backspace), Edit mesh, **Duplicate** (**⌘D**: each selected layer gets a copy right after it, on the same level of Layers — layers from different places stay on their own levels; the copy has its own shape and the same, linked materials; the copies get selected; kept with the session; one ⌘Z), **Flip normals** (turns the faces inside out, so a one-sided material shows its other side — e.g. look into a closed box; a shape shared with unselected objects gets its own copy; one ⌘Z, ⌘S saves it into the file), Select same material, Replace texture, **Group** (**⌘G**: the selected layers go into a new group — Group, Group 2… — at the place of the first of them; the group gets selected) and **Ungroup** (**⇧⌘G**: the group's layers go to its place in its parent, the empty group is removed; both keep everything where it is in the view, one ⌘Z, kept with the session), **Lock** (**⇧⌘L**, or the lock beside the eye in Layers: the layer and everything inside it can no longer be picked in the view — clicks, hover, Select area and ⌘A go through it to what is behind; Layers still selects it; duplicating it, or a folder it is in, makes a copy that is locked too; kept with the session; one ⌘Z).
 
 **⌘⇧H** hides or shows the selected object.
 
@@ -315,6 +317,8 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 | ⌘, | Settings (again: close them) |
 | M · L · P | Select area: objects by marquee · lasso · brush |
 | ⇧⌘L | lock / unlock the selection |
+| ⌘G | group the selection |
+| ⇧⌘G | ungroup the selected group |
 | ⌘D | duplicate the selection |
 | Alt+1 · Alt+2 | left panel: Layers · Materials (again: close it) |
 | Alt+7 · Alt+8 · Alt+9 | right panel: Design · Settings · Help (again: close it) |

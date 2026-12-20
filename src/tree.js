@@ -184,6 +184,126 @@ export class TreePanel {
       if (o !== this.hoverRow) { this.hoverRow = o; this.markGroups('gh', o ? [o] : []); }
     });
     this.list.addEventListener('pointerleave', () => { this.setHover(null); this.hoverRow = null; this.markGroups('gh', []); });
+    this._initDrag();
+  }
+
+  /**
+   * Drag rows to reorder layers, or onto a group to put them into it (mouse and pen; like Figma). Dragging a selected
+   * row moves the whole selection. A line shows where they go; a tinted row, that they go into it.
+   */
+  _initDrag() {
+    const list = this.list;
+    this.dropLine = document.createElement('div');
+    this.dropLine.className = 'tree-drop-line';
+    let st = null; // { id, x, y, objs, on, ghost, drop }
+    const end = () => {
+      if (!st) return;
+      st.ghost?.remove();
+      this.dropLine.remove();
+      list.querySelector('.drop-into')?.classList.remove('drop-into');
+      document.body.classList.remove('tree-dragging');
+      clearInterval(st.scroll);
+      st = null;
+    };
+    list.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0 || ev.pointerType === 'touch' || this.query || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+      const row = ev.target.closest('.tnode');
+      const o = row && this.byId.get(+row.dataset.id);
+      if (!o || ev.target.closest('.tcaret, .teye, .tlock') || o.userData.entry || o.userData.measure) return;
+      st = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, o, on: false };
+    });
+    list.addEventListener('pointermove', (ev) => {
+      if (!st || ev.pointerId !== st.id) return;
+      if (!st.on) {
+        if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 4) return;
+        const objs = this.selection.includes(st.o) ? this.app.movableLayers(this.selection) : [st.o];
+        if (!objs.length) { st = null; return; }
+        st.objs = objs; st.on = true;
+        try { list.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
+        clearTimeout(this._deselectTimer);
+        document.body.classList.add('tree-dragging');
+        st.ghost = document.createElement('div');
+        st.ghost.className = 'tree-drag-ghost';
+        st.ghost.textContent = objs.length > 1 ? `${objs.length} layers` : this.nameOf(objs[0]);
+        document.body.appendChild(st.ghost);
+        this.setHover(null);
+        // near the top / bottom edge: scroll the list
+        st.scroll = setInterval(() => {
+          if (!st) return;
+          const r = list.getBoundingClientRect();
+          const d = st.cy < r.top + 24 ? -8 : st.cy > r.bottom - 24 ? 8 : 0;
+          if (d) { list.scrollTop += d; place(st.cx, st.cy); }
+        }, 30);
+      }
+      st.cx = ev.clientX; st.cy = ev.clientY;
+      st.ghost.style.translate = `${ev.clientX + 12}px ${ev.clientY + 8}px`;
+      place(ev.clientX, ev.clientY);
+    });
+    /** Where a drop at (x, y) puts the layers: { parent, before, row, mode: 'before' | 'after' | 'into' } or null. */
+    const target = (x, y) => {
+      const el = document.elementFromPoint(x, y);
+      const row = el?.closest?.('.tree .tnode');
+      const t = row && list.contains(row) && this.byId.get(+row.dataset.id);
+      if (!t) {
+        // below the last row: after the last top-level layer of the dragged layers' model
+        if (!list.contains(el)) return null;
+        const e = this.app.models.entryOf(st.objs[0]);
+        return e ? { parent: e.wrapper, before: null, row: null, mode: 'end' } : null;
+      }
+      const e = this.app.models.entryOf(st.objs[0]);
+      if (this.app.models.entryOf(t) !== e) return null; // only inside the same model
+      if (st.objs.some((o) => o === t || isAncestor(o, t))) return { bad: true, row };
+      const r = row.getBoundingClientRect(), f = (y - r.top) / r.height;
+      const kids = this.childrenOf(t);
+      const box = t.userData.entry || (!t.isMesh && !t.isPoints && !t.isLine && !t.isLight && !t.isCamera && !t.isBone && !t.userData.measure);
+      const open = this.expanded.has(t) && kids.length;
+      if (t.userData.entry) return { parent: t, before: f < 0.5 || open ? kids[0] || null : null, row, mode: 'into' };
+      if (box && f > 0.25 && f < 0.75) return { parent: t, before: kids[0] || null, row, mode: 'into' };
+      if (f >= 0.5 && open) return { parent: t, before: kids[0], row, mode: 'after' }; // first inside the open group
+      const par = this.logicalParent(t);
+      const sibs = this.childrenOf(par);
+      return { parent: par, before: f < 0.5 ? t : sibs[sibs.indexOf(t) + 1] || null, row, mode: f < 0.5 ? 'before' : 'after', depth: +row.dataset.depth };
+    };
+    const place = (x, y) => {
+      const d = st.drop = target(x, y);
+      list.querySelector('.drop-into')?.classList.remove('drop-into');
+      this.dropLine.remove();
+      document.body.classList.toggle('tree-drop-bad', !d || !!d.bad);
+      if (!d || d.bad) return;
+      if (d.mode === 'into') { d.row.classList.add('drop-into'); return; }
+      let top, depth;
+      if (d.mode === 'end') {
+        const rows = list.querySelectorAll('.tnode');
+        const last = rows[rows.length - 1];
+        top = last ? last.offsetTop + last.offsetHeight : 0; depth = 1;
+      } else {
+        top = d.row.offsetTop + (d.mode === 'before' ? 0 : d.row.offsetHeight);
+        depth = d.mode === 'after' && d.parent !== this.logicalParent(this.byId.get(+d.row.dataset.id)) ? +d.row.dataset.depth + 1 : +d.row.dataset.depth;
+        // after an open group's last row: the line goes after the whole block
+        if (d.mode === 'after' && d.parent === this.logicalParent(this.byId.get(+d.row.dataset.id)) && this.expanded.has(this.byId.get(+d.row.dataset.id))) {
+          let n = d.row.nextElementSibling;
+          while (n?.classList.contains('tnode') && +n.dataset.depth > +d.row.dataset.depth) { top = n.offsetTop + n.offsetHeight; n = n.nextElementSibling; }
+        }
+      }
+      this.dropLine.style.top = `${top - 1}px`;
+      this.dropLine.style.left = `calc(${depth} * var(--tree-indent, 8px) + 24px)`;
+      list.appendChild(this.dropLine);
+    };
+    list.addEventListener('pointerup', (ev) => {
+      if (!st || ev.pointerId !== st.id) return;
+      const was = st.on ? st : null;
+      if (was) place(ev.clientX, ev.clientY);
+      const d = was?.drop;
+      end();
+      if (!was) return;
+      this._suppressClick = true;
+      setTimeout(() => { this._suppressClick = false; }, 0);
+      if (d && !d.bad) this.app.moveLayers(was.objs, d.parent, d.before);
+    });
+    list.addEventListener('pointercancel', end);
+    list.addEventListener('lostpointercapture', () => { if (st?.on) end(); });
+    window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && st?.on) { ev.stopPropagation(); end(); this._suppressClick = true; setTimeout(() => { this._suppressClick = false; }, 0); } }, true);
+    list.addEventListener('click', (ev) => { if (this._suppressClick) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true);
   }
 
   /** Outline a layer while its row is hovered (null clears it). */

@@ -1067,6 +1067,8 @@ export class Gizmo {
 
 /** Give o this world matrix (through its parent; a shear, from scaling a turned layer per axis, is dropped). */
 export { snap as snapTransform, setWorld as setWorldMatrix };
+/** A moved layer's transform from the file (for Reset), read / replaced when the layer changes parent; null clears it. */
+export const origTransform = { get: (o) => ORIG.get(o) || null, set: (o, v) => { if (v) ORIG.set(o, v); else ORIG.delete(o); } };
 function setWorld(o, w) {
   if (o.parent) { o.parent.updateMatrixWorld(); _w.copy(o.parent.matrixWorld).invert().multiply(w); } else _w.copy(w);
   _w.decompose(o.position, o.quaternion, o.scale);

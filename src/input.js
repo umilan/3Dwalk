@@ -79,6 +79,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', 'duplicate');
         return;
       }
+      // Cmd+G (Ctrl+G): group the selection · Shift+Cmd+G: ungroup (not the browser's find next)
+      if (e.code === 'KeyG' && (e.metaKey || e.ctrlKey) && !e.altKey && !isTyping(e)) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', e.shiftKey ? 'ungroup' : 'group');
+        return;
+      }
       // Shift+Cmd+L (Shift+Ctrl+L): lock / unlock the selection, like Figma
       if (e.code === 'KeyL' && (e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && !isTyping(e)) {
         e.preventDefault();
