@@ -198,7 +198,7 @@ export class Gizmo {
   place() {
     const p = this.proxy;
     if (this.pts) {
-      if (this.space === 'local') this.pts.mesh.getWorldQuaternion(p.quaternion); else p.quaternion.identity();
+      if (this.space === 'local') pointsFrame(this.pts, p.quaternion); else p.quaternion.identity();
       pointsPivot(this.pts, p.quaternion, p.position);
     } else {
       if (!this.objs.length) return;
@@ -741,7 +741,7 @@ export class Gizmo {
   values() {
     const pts = this.app.meshEdit ? this.pointsCtx() : null;
     if (pts) {
-      const q = this.space === 'local' ? pts.mesh.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
+      const q = this.space === 'local' ? pointsFrame(pts) : new THREE.Quaternion();
       const centre = pointsPivot(pts, q);
       return { multi: true, points: pts.v.count, centre, pos: centre.clone(), rot: new THREE.Vector3(), scale: new THREE.Vector3(1, 1, 1) };
     }
@@ -771,7 +771,7 @@ export class Gizmo {
     const row = (kind, label, val, unit, title, extra = v.points ? '' : reset(kind)) => // unit: in the label's tooltip
       `<div class="xf-row"><span class="xf-label" title="${title}">${label} <span class="xf-unit">${unit}</span></span><div class="xf-fields">${['x', 'y', 'z'].map((a) => field(kind, a, val, unit, title)).join('')}</div>${extra}</div>`;
     const pu = sizeUnit();
-    const posTitle = v.points ? `The pivot of the selected points (see Pivot), in the scene (${pu})` : v.multi || !local ? `The pivot (see Pivot) in the scene (${pu})` : `Origin of the layer in its parent (${pu})`;
+    const posTitle = v.points ? `The centre of the selected points, in the scene (${pu})` : v.multi || !local ? `The pivot (see Pivot) in the scene (${pu})` : `Origin of the layer in its parent (${pu})`;
     const pv = settings.gizmoPivot || 'bottom';
     const opt = (id, label) => `<option value="${id}"${pv === id ? ' selected' : ''}>${label}</option>`;
     const pivotRow = `<div class="xf-row"><span class="xf-label" title="Where the gizmo sits; turning and scaling happen around it. Box points follow the axes (Global / Local). Shift+W: the next one">Pivot</span>
@@ -789,7 +789,7 @@ export class Gizmo {
         </div>
         <button type="button" class="icon-btn xf-gz${settings.gizmo !== false ? ' active' : ''}" data-gz title="${settings.gizmo !== false ? 'Hide' : 'Show'} the gizmo in the view">${icon('gizmo')}</button>
       </div>
-      ${pivotRow}
+      ${v.points ? '' : pivotRow}
       ${row('pos', 'Position', v.pos, sizeUnit(), posTitle)}
       ${v.points ? `<div class="xf-hint">${v.points.toLocaleString()} point${v.points > 1 ? 's' : ''}: rotate and scale them with the gizmo</div>` : v.multi ? '<div class="xf-hint">Rotate and scale several layers with the gizmo</div>' : `
       ${row('rot', 'Rotation', v.rot, '°', local ? 'Rotation in its parent (degrees, XYZ order)' : 'Rotation in the scene (degrees, XYZ order)')}
@@ -990,7 +990,7 @@ export class Gizmo {
    */
   openPivotPick() {
     this.closePivotPick();
-    if (!this.root.visible) return;
+    if (!this.root.visible || this.pts) return; // mesh edit: always the centre of the points
     const el = this.pickEl = document.createElement('div');
     el.className = 'pivot-pick';
     const cur = settings.gizmoPivot || 'bottom';
@@ -1043,6 +1043,7 @@ export class Gizmo {
 
   /** Shift+W: the next pivot (the order of the Pivot list). */
   nextPivot() {
+    if (this.pts) return; // mesh edit: always the centre of the points
     const i = PIVOTS.findIndex(([id]) => id === (settings.gizmoPivot || 'bottom'));
     const [id, label] = PIVOTS[(i + 1) % PIVOTS.length];
     setSetting('gizmoPivot', id);
@@ -1110,7 +1111,7 @@ function pivotOf(objs, q, out = new THREE.Vector3(), mode = settings.gizmoPivot 
 }
 
 /** The pivot of the selected points (mesh edit), like pivotOf: a point of their box along q, or an origin. */
-function pointsPivot({ mesh, v, d }, q, out = new THREE.Vector3(), mode = settings.gizmoPivot || 'bottom') {
+function pointsPivot({ mesh, v, d }, q, out = new THREE.Vector3(), mode = 'center') { // mesh edit: always the centre
   if (mode === 'world') return out.set(0, 0, 0);
   mesh.updateWorldMatrix(true, false);
   if (mode === 'origin') return mesh.getWorldPosition(out);
@@ -1128,6 +1129,37 @@ function pointsPivot({ mesh, v, d }, q, out = new THREE.Vector3(), mode = settin
   else if (mode === 'front') out.z = box.max.z;
   else if (mode === 'back') out.z = box.min.z;
   return out.applyQuaternion(q);
+}
+
+/**
+ * Local axes for the selected points (mesh edit): Y along their normal — the selected faces' (area-weighted),
+ * else the faces touching the points — X along the edge (two points) or the mesh's X laid onto the plane.
+ */
+function pointsFrame({ mesh, v, d }, out = new THREE.Quaternion()) {
+  mesh.updateWorldMatrix(true, false);
+  const M = mesh.matrixWorld, gp = d.gp, gid = d.gid, I = d.geom.index?.array, nI = I ? d.geom.index.count : d.geom.attributes.position.count;
+  const P = (g, o) => o.set(gp[3 * g], gp[3 * g + 1], gp[3 * g + 2]).applyMatrix4(M);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), full = new THREE.Vector3(), touch = new THREE.Vector3();
+  for (let i = 0; i + 2 < nI; i += 3) {
+    const ga = gid[I ? I[i] : i], gb = gid[I ? I[i + 1] : i + 1], gc = gid[I ? I[i + 2] : i + 2];
+    const na = v.sel[ga] ? 1 : 0, nb = v.sel[gb] ? 1 : 0, nc = v.sel[gc] ? 1 : 0;
+    if (!(na | nb | nc)) continue;
+    P(ga, a); P(gb, b); P(gc, c);
+    b.sub(a); c.sub(a); b.cross(c); // twice the area, along the normal
+    if (na & nb & nc) full.add(b); else touch.add(b);
+  }
+  const n = full.lengthSq() > 1e-20 ? full : touch;
+  if (n.lengthSq() < 1e-20) return mesh.getWorldQuaternion(out);
+  n.normalize();
+  const sel = [];
+  for (let g = 0; g < d.ng && sel.length < 3; g++) if (v.sel[g]) sel.push(g);
+  const x = new THREE.Vector3();
+  if (sel.length === 2) P(sel[1], x).sub(P(sel[0], a)); // an edge: X along it
+  const flat = () => x.addScaledVector(n, -x.dot(n)).lengthSq() < 1e-12;
+  if (sel.length !== 2 || flat()) { x.set(1, 0, 0).transformDirection(M); if (flat()) { x.set(0, 0, 1).transformDirection(M); flat(); } }
+  x.normalize();
+  const z = new THREE.Vector3().crossVectors(x, n);
+  return out.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, n, z));
 }
 
 /** The size (metres) of objs' box along the axes q, as a vector (x, y, z). */
