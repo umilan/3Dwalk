@@ -173,7 +173,7 @@ export class VertexSelect {
     this.box.innerHTML = `
       <div class="paint-row">
         <div class="segmented paint-mode" role="group" aria-label="Selection shape">
-          ${seg('lasso', 'Lasso', 'Draw around the points (L)')}${seg('poly', 'Polyline', 'Click corners around the points; click the first one, double-click or Enter to finish (Shift+L)')}${seg('marquee', 'Marquee', 'Drag a rectangle (M)')}${seg('brush', 'Brush', 'Paint over the points (P)')}
+          <button class="vsel-pick ${!this.app.tool ? 'active' : ''}" data-m="select" title="Select (V) — click points, edges or faces; drag to orbit" aria-label="Select">${icon('pick')}</button>${seg('lasso', 'Lasso', 'Draw around the points (L)')}${seg('poly', 'Polyline', 'Click corners around the points; click the first one, double-click or Enter to finish (Shift+L)')}${seg('marquee', 'Marquee', 'Drag a rectangle (M)')}${seg('brush', 'Brush', 'Paint over the points (P)')}
         </div>
         <div class="segmented paint-mode vsel-reach" role="group" aria-label="Which points">
           <button class="${s.vselThrough ? '' : 'active'}" data-t="0" title="Only points you can see (X toggles)">Visible</button>
@@ -214,7 +214,7 @@ export class VertexSelect {
         <button class="btn small" data-p="undo" title="Undo (⌘Z)">Undo</button>
         <button class="btn small" data-p="close" title="Back to looking around the mesh">Done</button>
       </div>`}`;
-    for (const b of this.box.querySelectorAll('[data-m]')) b.onclick = () => this.app.vselMode(b.dataset.m);
+    for (const b of this.box.querySelectorAll('[data-m]')) b.onclick = () => (b.dataset.m === 'select' ? this.app.setTool(null) : this.app.vselMode(b.dataset.m));
     for (const b of this.box.querySelectorAll('[data-t]')) b.onclick = () => this.setThrough(b.dataset.t === '1');
     for (const c of this.box.querySelectorAll('[data-c]')) c.onchange = (e) => setSetting(c.dataset.c, e.target.checked);
     const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };

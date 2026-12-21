@@ -1225,3 +1225,7 @@ svg.lc { stroke-width: var(--icon-stroke, 2); }
 #vsel-box.docked .simp-merge { flex: 0 0 auto; }
 #vsel-box.docked .vsel-model .btn, #vsel-box.docked .vsel-flat > .btn { flex: 1 1 0; justify-content: center; display: inline-flex; align-items: center; gap: 4px; }
 #vsel-box.docked .vsel-count { flex: 1 1 100%; }
+#vsel-box .segmented .vsel-pick { display: inline-flex; align-items: center; justify-content: center; }
+#vsel-box .segmented .vsel-pick svg { width: 16px; height: 16px; }
+#vsel-box.docked .segmented .vsel-pick { flex: 0 0 36px; }
+#vsel-box.docked .paint-mode:not(.vsel-reach) button:not(.vsel-pick) { font-size: 12px; padding-inline: 2px; }
