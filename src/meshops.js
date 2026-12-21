@@ -6,6 +6,7 @@ import { quadInfo, quadOfTriangle, setPolygons } from './primitives.js';
 import { settings, setSetting } from './settings.js';
 import { formatLen } from './scale.js';
 import { drawPress } from './draw.js';
+import { geomState, setGeomState } from './geomstate.js';
 import { sculptPress, sculptRing, sculptSign } from './sculpt.js';
 
 const ek = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
@@ -177,7 +178,7 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
   const added = src.length, nv = n0 + added;
 
   // ---- grow the attributes and the index (the old ones are kept for undo)
-  const before = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads, ngons: geom.userData.ngons };
+  const before = geomState(geom);
   for (const [name, a] of Object.entries(geom.attributes)) {
     const s = a.itemSize, Arr = a.isInterleavedBufferAttribute ? Float32Array : a.array.constructor;
     const arr = new Arr(nv * s);
@@ -212,7 +213,7 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
     for (let i = 0; i < g0.length;) { const n = g0[i], c = Array.from(g0.slice(i + 1, i + 1 + n)); g1.push(n, ...(c.every((v) => newOf.has(v)) ? c.map((v) => newOf.get(v)) : c)); i += n + 1; }
     geom.userData.ngons = g1;
   }
-  const after = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads, ngons: geom.userData.ngons };
+  const after = geomState(geom);
 
   // ---- the distance: follows the pointer
   const P = geom.attributes.position, nrm = geom.attributes.normal;
@@ -286,12 +287,7 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
   showTip(pt.x, pt.y);
   st.last = pt;
   const swap = (s) => {
-    for (const name of Object.keys(geom.attributes)) if (!(name in s.attrs)) geom.deleteAttribute(name);
-    for (const [name, at] of Object.entries(s.attrs)) geom.setAttribute(name, at);
-    geom.setIndex(s.index);
-    geom.clearGroups(); for (const g of s.groups) geom.addGroup(g.start, g.count, g.materialIndex);
-    if (s.quads) geom.userData.quads = s.quads; else delete geom.userData.quads;
-    if (s.ngons) geom.userData.ngons = s.ngons; else delete geom.userData.ngons;
+    setGeomState(geom, s);
     vs.changed(geom);
   };
   const finish = (ok) => {
@@ -577,7 +573,7 @@ export function bevel(app, drag = null, opts = {}) {
   const src = [], vPt = []; // per new vertex: the vertex it copies, its point
   const loops = out.map((f) => f.c.map((x, k) => { if (x.g != null) return f.src[k]; src.push(f.src[k]); vPt.push(x.n); return n0 + src.length - 1; }));
   const added = src.length, nv = n0 + added;
-  const before = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads, ngons: geom.userData.ngons };
+  const before = geomState(geom);
   for (const [name, a] of Object.entries(geom.attributes)) {
     const sz = a.itemSize, Arr = a.isInterleavedBufferAttribute ? Float32Array : a.array.constructor;
     const arr = new Arr(nv * sz);
@@ -601,7 +597,7 @@ export function bevel(app, drag = null, opts = {}) {
   geom.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(tris) : new Uint16Array(tris), 1));
   if (geom.groups.length) { geom.clearGroups(); for (const g of groups) geom.addGroup(g.start, g.count, g.m); }
   setPolygons(geom, order.map((i) => loops[i]).filter((L) => L.length >= 4));
-  const after = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads, ngons: geom.userData.ngons };
+  const after = geomState(geom);
 
   // ---- the width: follows the pointer
   const Pa = geom.attributes.position, nrm = geom.attributes.normal;
@@ -624,12 +620,7 @@ export function bevel(app, drag = null, opts = {}) {
     return wl * scale;
   };
   const swap = (st) => {
-    for (const name of Object.keys(geom.attributes)) if (!(name in st.attrs)) geom.deleteAttribute(name);
-    for (const [name, at] of Object.entries(st.attrs)) geom.setAttribute(name, at);
-    geom.setIndex(st.index);
-    geom.clearGroups(); for (const g of st.groups) geom.addGroup(g.start, g.count, g.materialIndex);
-    if (st.quads) geom.userData.quads = st.quads; else delete geom.userData.quads;
-    if (st.ngons) geom.userData.ngons = st.ngons; else delete geom.userData.ngons;
+    setGeomState(geom, st);
     vs.changed(geom);
   };
   // pointer: away from the beveled edges' middle on screen = wider

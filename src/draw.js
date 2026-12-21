@@ -8,6 +8,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { quadInfo, quadOfTriangle, setPolygons } from './primitives.js';
 import { settings } from './settings.js';
 import { formatLen } from './scale.js';
+import { geomState, setGeomState } from './geomstate.js';
 
 const ek = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
 const YELLOW = 0xffd84d;
@@ -110,18 +111,13 @@ function rebuild(geom, loops) {
 }
 
 const selNow = (vs) => (vs.sel && vs.count ? vs.selectedVerts(vs.data()) : []);
-const stateOf = (geom) => ({ attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads, ngons: geom.userData.ngons });
+const stateOf = geomState;
 
 /** One undo step for a geometry change (before → after), selecting sel afterwards. */
 function commit(app, geom, before, label, selVerts, selType) {
   const vs = app.vsel, after = stateOf(geom);
   const swap = (s) => {
-    for (const name of Object.keys(geom.attributes)) if (!(name in s.attrs)) geom.deleteAttribute(name);
-    for (const [name, at] of Object.entries(s.attrs)) geom.setAttribute(name, at);
-    geom.setIndex(s.index);
-    geom.clearGroups(); for (const g of s.groups) geom.addGroup(g.start, g.count, g.materialIndex);
-    if (s.quads) geom.userData.quads = s.quads; else delete geom.userData.quads;
-    if (s.ngons) geom.userData.ngons = s.ngons; else delete geom.userData.ngons;
+    setGeomState(geom, s);
     vs.changed(geom);
   };
   vs.changed(geom);

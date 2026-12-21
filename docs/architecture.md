@@ -6,15 +6,15 @@ FreeDee is a static web app: plain ES modules, no build step, no CDN. `index.htm
 
 | Area | Files | What they do |
 |---|---|---|
-| App | `main.js` | `class App` (one instance, `window.app`): wiring, UI panels, modes, the camera and movement loop, undo / redo, saving, the Help text |
+| App | `main.js`, `help.js` | `class App` (one instance, `window.app`): wiring, UI panels, modes, the camera and movement loop, undo / redo, saving · the Help tab's text |
 | Rendering | `viewer.js`, `outline.js`, `behind.js` | renderer, scene, lights, grid, ground plane, environment, ambient occlusion; selection and hover outlines; markers behind walls |
 | Models | `models.js`, `loaders.js`, `usd-worker.js`, `pointclouds.js`, `scale.js`, `demo.js` | loaded model entries, file gathering and format dispatch, USD parsing in a worker, point cloud parsers, unit and up-axis detection, the demo house |
 | Walking | `physics.js`, `input.js`, `pegman.js` | BVH collider and capsule controller, keyboard / mouse / touch / gyro, the drop-in figure |
 | Layers | `tree.js`, `obb.js`, `materials.js` | the Layers panel, selection, show / hide / isolate, selection boxes; oriented bounding boxes; the Materials tab (rows grouped by `app.materialKeys`) |
 | Transform | `gizmo.js` | the gizmo, the Transform section, typed edits, arrow-key nudges, moved layers in the session |
-| Materials | `looks.js`, `colorpicker.js` | looks, Adjust (material overrides), the inline colour picker |
-| Measure | `measure.js` | dimension lines, rescale, occlusion behind walls |
-| Mesh edit | `vertsel.js`, `flatten.js`, `holes.js` | point selection, delete, weld, flatten, fill holes |
+| Materials | `looks.js`, `texproj.js`, `colorpicker.js` | looks, Adjust (material overrides, texture tiling), texture projection, the inline colour picker |
+| Measure | `measure.js`, `annotate.js` | dimension lines, rescale, occlusion behind walls · notes (numbered pins with a text board) |
+| Mesh edit | `vertsel.js`, `meshops.js`, `draw.js`, `sculpt.js`, `geomstate.js`, `flatten.js`, `holes.js` | point selection, delete, weld · Modeling tools (extrude, inset, bevel, their handles) · Draw (free polyline / knife) · Sculpt brush · geometry snapshots for undo · flatten, fill holes |
 | Brushes | `paint.js`, `simplify.js`, `brushkeys.js` | paint and clone, the simplify brush, shared brush keys |
 | Lidar | `heal.js` + `healcore.js`, `align.js` + `aligncore.js` + `align-worker.js` | Heal (weld, charts, atlas, GPU bake), Align (FFT search, ICP, point pairs) |
 | Saving | `exporter.js`, `session.js` | Save as… in the source format; session state in localStorage and files in IndexedDB |
@@ -84,6 +84,8 @@ Existing recorders to reuse:
 | model units / scale / up axis | `app.modelState(e)` … `app.recordModelState(e, before, label)` |
 | mesh point edits | `vsel.pushUndo(geom, snap, verts, label)` |
 | dimension lines | `measure.detach(list)` returns the undo |
+| notes | `annotate.detach(note)` returns the undo |
+| mesh topology (extrude, bevel, draw) | `geomState(geom)` before / after, `setGeomState` to swap |
 
 A `coalesceKey` merges changes made within 1.5 s with the same key (slider and colour drags) into one step.
 

@@ -1277,3 +1277,29 @@ body.touch #walkbar .wk-num { display: none; }
 #sculpt-ring::after { content: attr(data-sign); position: absolute; right: -14px; top: -14px; font: 700 14px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
 body.space-pan #sculpt-ring { visibility: hidden; }
 .sc-modes button { min-width: 0; flex: 1; }
+
+/* Measure → Annotation: a numbered circle on its spot; click it for its board (the measurement labels' look) */
+.note-pin {
+  transform: translate(-50%, -50%); width: 22px; height: 22px; padding: 0; border-radius: 50%; z-index: 5;
+  display: grid; place-items: center; background: rgba(0, 0, 0, 0.72); color: #fff; border: 1.5px solid var(--measure);
+  font: 600 12px/1 inherit; font-family: inherit; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.note-pin:hover { background: rgba(0, 0, 0, 0.88); }
+.note-pin.open { background: var(--measure); color: #1b1f26; }
+.note-board {
+  position: absolute; z-index: 6; width: 220px; height: 220px; display: flex; flex-direction: column; gap: 6px; padding: 8px;
+  background: rgba(0, 0, 0, 0.78); color: #fff; border-radius: 6px; font-size: 12px; font-weight: 600;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); backdrop-filter: blur(6px);
+}
+.note-board .nb-head { display: flex; align-items: center; gap: 6px; }
+.note-board .nb-num { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--measure); color: #1b1f26; font-size: 11px; }
+.note-board .nb-title { flex: 1; color: rgba(255, 255, 255, 0.7); }
+.note-board .nb-del { color: rgba(255, 255, 255, 0.7); }
+.note-board .nb-del:hover { color: #ff8a8a; }
+.note-board textarea {
+  flex: 1; resize: none; width: 100%; padding: 4px; border: 1px solid transparent; border-radius: 4px; outline: none;
+  background: rgba(255, 255, 255, 0.06); color: #fff; font: inherit; font-weight: 500; line-height: 1.4;
+}
+.note-board textarea:focus { border-color: var(--measure); }
+.note-board .nb-foot { display: flex; justify-content: space-between; font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, 0.5); font-variant-numeric: tabular-nums; }
+body.tool-annotate #viewport canvas { cursor: crosshair !important; }

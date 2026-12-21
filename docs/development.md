@@ -24,7 +24,7 @@ In the browser console, `window.app` is the running `App`. Useful entry points:
 ## Conventions
 
 - **Version:** bump `src/version.js` on every change that is pushed (MAJOR.MINOR.PATCH; minor +1 per feature or fix). It shows at the bottom of the Help tab and on the start screen.
-- **Documentation:** every user-facing change updates `README.md` (Features / Controls) and the in-app Help (`renderHelp()` in `main.js`: the help paragraph and the shortcut table). Update `docs/user-guide.md` for larger features.
+- **Documentation:** every user-facing change updates `README.md` (Features / Controls) and the in-app Help (`src/help.js`: the help paragraph and the shortcut table). Update `docs/user-guide.md` for larger features.
 - **Undo:** every action that changes the model or what you see of it goes into the history (see [architecture.md](architecture.md#undo-and-redo)).
 - **UI style:** Figma-like. Spacing in multiples of 8 px, colours and radii from the CSS variables in `css/app.css`, hover and active states on everything clickable, `cursor: pointer` on buttons.
 - **Panel controls:** reuse the helpers in `main.js`: `sliderField` / `bindSliderField`, `colorTile` / `bindColorTile`, the `check` / `select` / `slider` row builders in `renderSettings`, and `.segmented` switches. Double-click resets anything with `data-default`.

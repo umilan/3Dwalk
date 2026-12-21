@@ -22,7 +22,7 @@ printf "// App version: bump on every change that is pushed (MAJOR.MINOR.PATCH).
 ## 3. Update the documentation
 
 - **README.md** — the feature's bullet under *Features*, and the *Controls* table for new keys.
-- **In-app Help** — `renderHelp()` in `src/main.js`: the long help paragraph and, for keys, the shortcut table rows.
+- **In-app Help** — `src/help.js`: the long help paragraph and, for keys, the shortcut table rows.
 - **docs/user-guide.md** — the matching section, for anything a user would look up.
 - **docs/architecture.md** — when the change adds a module, a recorder, a render pass or changes the data model.
 
