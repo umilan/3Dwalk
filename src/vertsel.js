@@ -519,6 +519,24 @@ export class VertexSelect {
     const p = type === 'edge' || type === 'face' ? -1 : this.pointAt(x, y);
     if (p >= 0) return { kind: 'point', groups: [p] };
     if (type === 'point') return null;
+    const tri = this.faceAt(x, y, pc);
+    if (!tri) return null;
+    const { sx, sy } = pc.scr;
+    if (type === 'face') return { kind: 'face', groups: [...new Set(tri)], corners: tri };
+    let best = null, bestD = type === 'edge' ? Infinity : 8; // Edges: the face's side nearest the pointer
+    for (let k = 0; k < tri.length; k++) {
+      const a = tri[k], b = tri[(k + 1) % tri.length];
+      if (a === b || sx[a] !== sx[a] || sx[b] !== sx[b]) continue;
+      const dd = segDist(x, y, sx[a], sy[a], sx[b], sy[b]);
+      if (dd < bestD) { bestD = dd; best = [a, b]; }
+    }
+    if (best) return { kind: 'edge', groups: best };
+    return { kind: 'face', groups: [...new Set(tri)], corners: tri };
+  }
+
+  /** The face under screen x, y: its corners as welded points in loop order (a quad as one), or null. */
+  faceAt(x, y, pc = this.projCtx()) {
+    if (!pc) return null;
     const d = pc.d, geom = d.geom, app = this.app;
     if (!geom.userData.paintBvh) geom.userData.paintBvh = new MeshBVH(geom, { maxLeafSize: 16 });
     const el = app.viewer.renderer.domElement, r = el.getBoundingClientRect(), cam = app.viewer.camera;
@@ -534,18 +552,7 @@ export class VertexSelect {
     // a parametric shape's quad counts as one face: its four sides are the edges (not the diagonal)
     const qi = quadInfo(geom), qn = quadOfTriangle(qi, hit.face.a, hit.face.b, hit.face.c);
     const corners = qn >= 0 ? qi.q.slice(4 * qn, 4 * qn + 4) : [hit.face.a, hit.face.b, hit.face.c];
-    const tri = corners.map((v) => d.gid[v]);
-    const { sx, sy } = pc.scr;
-    if (type === 'face') return { kind: 'face', groups: [...new Set(tri)], corners: tri };
-    let best = null, bestD = type === 'edge' ? Infinity : 8; // Edges: the face's side nearest the pointer
-    for (let k = 0; k < tri.length; k++) {
-      const a = tri[k], b = tri[(k + 1) % tri.length];
-      if (a === b || sx[a] !== sx[a] || sx[b] !== sx[b]) continue;
-      const dd = segDist(x, y, sx[a], sy[a], sx[b], sy[b]);
-      if (dd < bestD) { bestD = dd; best = [a, b]; }
-    }
-    if (best) return { kind: 'edge', groups: best };
-    return { kind: 'face', groups: [...new Set(tri)], corners: tri };
+    return [...corners].map((v) => d.gid[v]);
   }
 
   updateHover() {
