@@ -79,7 +79,10 @@ export class Viewer {
     this.hemi.color.set(p.sky);
     this.hemi.groundColor.set(p.groundCol);
     this.applyLightMix();
-    this.gridColor = p.grid;
+    { // grid lines: white at 25 % — black on a very light background — so they show on every background
+      const c = this.scene.background, lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+      this.gridColor = lum > 0.7 ? 0x000000 : 0xffffff;
+    }
     if (this.gridSize) this.setGrid(this.gridSize, this.gridY);
     this.applyFog();
   }
@@ -170,7 +173,7 @@ export class Viewer {
     const step = s <= 200 ? 1 : s <= 2000 ? 10 : 100;
     const div = Math.min(1000, Math.round(s / step));
     const g = new THREE.GridHelper(div * step, div, this.gridColor, this.gridColor);
-    g.material.transparent = true; g.material.opacity = 0.35; g.material.depthWrite = false;
+    g.material.transparent = true; g.material.opacity = 0.25; g.material.depthWrite = false; g.material.toneMapped = false;
     g.visible = settings.grid;
     g.renderOrder = -1;
     this.grid = g;

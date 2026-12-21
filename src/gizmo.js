@@ -320,7 +320,7 @@ export class Gizmo {
       if (dup) this.sync();
     }
     const P0 = this.proxy.position.clone(), q0 = this.proxy.quaternion.clone();
-    const d = this.drag = { h, id: e.pointerId, P0, q0, x0: e.clientX, y0: e.clientY, moved: false, dup,
+    const d = this.drag = { h, id: e.pointerId, P0, q0, x0: e.clientX, y0: e.clientY, moved: false, dup, shift: e.shiftKey,
       start: this.objs.map((o) => ({ o, w: o.matrixWorld.clone(), before: snap(o) })), pts: this.pts ? this.startPoints() : null };
     const tc = this.toCam();
     if (h.kind === 'move') {
@@ -447,15 +447,16 @@ export class Gizmo {
    * After a click on a handle: the readout as a small form — type the distance (m, cm, mm, in, ft), angle (°)
    * or scale factor (× or %) and press Enter; Esc or a click elsewhere closes it. One undo step.
    */
-  openEdit(h, x, y) {
+  openEdit(h, x, y, uniform = false) {
     this.closeEdit();
-    const kind = h.kind, axes = kind === 'move' || kind === 'rotate' || kind === 'scale' ? [h.axis]
+    const kind = h.kind, all = uniform && (kind === 'scale' || kind === 'scale2');
+    const axes = all ? [0, 1, 2] : kind === 'move' || kind === 'rotate' || kind === 'scale' ? [h.axis]
       : kind === 'plane' || kind === 'scale2' ? [0, 1, 2].filter((i) => i !== h.axis) : [0, 1, 2];
     const len = kind === 'move' || kind === 'plane' || kind === 'free';
     const unit = len ? 'm' : kind === 'rotate' ? '°' : '×';
     const el = this.editEl = document.createElement('form');
     el.className = 'gizmo-tip gizmo-edit';
-    const fields = kind === 'scale2' ? [axes.map((i) => AXN[i]).join('')] : axes.map((i) => AXN[i]);
+    const fields = kind === 'scale2' || all ? [axes.map((i) => AXN[i]).join('')] : axes.map((i) => AXN[i]);
     const title = { move: 'Move', plane: 'Move', free: 'Move', rotate: 'Rotate', scale: 'Scale', scale2: 'Scale' }[kind];
     el.innerHTML = `<span class="gt-note">${title}</span>` + fields.map((k) => `<label class="gt-item"><b class="gt-ax gt-${k.length === 1 ? k.toLowerCase() : 'all'}">${k}</b>`
       + `<input data-ax="${k}" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="${unit === '×' ? '1' : '0'}" aria-label="${title} ${k}">`
@@ -650,7 +651,7 @@ export class Gizmo {
       return;
     }
     // a click on a handle (no drag): type how much instead — on the centre ball: pick the pivot among balls
-    if (!cancel && !d.moved) setTimeout(() => (d.h.kind === 'free' ? this.openPivotPick() : this.openEdit(d.h, d.x0, d.y0)), 0);
+    if (!cancel && !d.moved) setTimeout(() => (d.h.kind === 'free' ? this.openPivotPick() : this.openEdit(d.h, d.x0, d.y0, d.shift)), 0); // Shift+click on a scale cube / square: one factor for X, Y and Z
     if (d.pts) { this.finishPoints(d.pts, `${what} points`, cancel || !d.moved); this.sync(); return; }
     if (cancel) { for (const st of d.start) put(st.o, st.before); this.app.onTransformed(true); this.sync(); return; }
     for (const st of d.start) st.after = snap(st.o);

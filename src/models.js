@@ -137,13 +137,14 @@ export class ModelManager extends EventTarget {
 
   scaleOf(entry) { return entry.mpu * entry.userScale; }
 
-  /** Place entries side by side along X (first one centred at origin), apply scales. */
+  /** Place entries side by side along X (first one centred at origin) — unless one has its own place — and apply scales. */
   layout() {
     let cursor = 0;
     this.entries.forEach((e, i) => {
       const s = this.scaleOf(e);
       e.wrapper.scale.setScalar(s);
       const w = e.rawSize.x * s;
+      if (e.place) { e.wrapper.position.copy(e.place); e.wrapper.updateMatrixWorld(true); this.updatePointSize(e); return; } // put where you looked when it was opened
       if (i === 0) { e.wrapper.position.set(0, 0, 0); cursor = w / 2; } else {
         e.wrapper.position.set(cursor + 2 + w / 2, 0, 0);
         cursor += 2 + w;

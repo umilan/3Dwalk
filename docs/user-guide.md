@@ -54,7 +54,8 @@ The layout follows Figma:
 
 - **Left panel (T):** the file name, the open and save buttons, and **Layers** (the object tree).
 - **Right panel (P):** tabs **Design** (the selection, the models, the scene), **Settings** and **Help**. While walking a **Walk** tab appears.
-- **Bottom bar:** tools (Select — its menu holds Marquee, Lasso, Brush — Add, Measure, Paint, Simplify) and a ⋯ menu.
+- **Bottom bar:** four buttons, each with a menu (rest the pointer on it; tap on phones): **Select** (Select, Lasso, Polyline lasso, Marquee, Brush), **Add** (3D shapes, then a 2D plane), **Measure** (Distance) and **Tools** (Paint, Simplify).
+- **The ground grid** is drawn in white at 25 % (black on a white background), so it shows on every background.
 - **View controls** (top right): home, zoom, fit, the walk figure, then the modes — 3D view, Walk, Fly (these stay when you fold the column).
 - **Top right:** home, zoom in / out, fit, and the walking figure. The ˄ button collapses them into one.
 - **⌘\\** (or **\\**) hides and shows both panels. Drag a panel's inner edge to resize it; double-click the edge to reset.
@@ -113,7 +114,11 @@ Double-click any slider, number field, colour or checkbox to reset it to its def
 
 **Select area** (the menu of the **Select** button — rest the pointer on it: Select, Marquee, Lasso, Brush; on phones and tablets tap the Select button; or **M** marquee · **L** lasso · **P** brush): select objects in the 3D view by dragging a rectangle, drawing a loop or painting over them (objects light up as the brush passes). **Visible** takes what you can see in the area, **Through walls** (X) every object with a part in it. **Groups** selects the level a click would pick; **Objects** the deepest layers (like ⌘+click). A drag replaces the selection, Shift adds, Alt removes; a click selects the object under it. While it is on, M / L / P switch the shape and [ ] change the brush size; ⌘/Ctrl+drag orbits. Each selection is one ⌘Z. The same key again (or Esc) goes back to Select.
 
-**Add shapes**: Add (the + in the bottom bar): a menu of 3D shapes — Cube, Sphere, Cylinder, Cone, Pyramid, Torus, Capsule, Plane (↑ / ↓ and Enter, Esc closes). The shape is 1 m, upright, standing on the surface at the centre of the view (or the ground); it goes into the selected group, next to the selected object, or into the model (with nothing open, into a new Scene); its own grey material; selected afterwards; kept with the session; one ⌘Z.
+**Polyline lasso** (**Shift+L**, or the Select menu): click corners around objects; click the first corner, double-click or press Enter to select what is inside (Shift adds, Alt removes). Backspace takes the last corner back, Esc drops it.
+
+**Opening a model next to others**: it stands on the ground where the view points — when the view points at the sky or very far, on the ground under the camera — and it gets selected. Its place is kept with the session.
+
+**Add shapes**: Add (the cube in the bottom bar): a menu of 3D shapes — Cube, Sphere, Cylinder, Cone, Pyramid, Torus, Capsule, Plane (↑ / ↓ and Enter, Esc closes). The shape is 1 m, upright, standing on the surface at the centre of the view (or the ground); it goes into the selected group, next to the selected object, or into the model (with nothing open, into a new Scene); its own grey material; selected afterwards; kept with the session; one ⌘Z.
 
 **Other actions** (Actions section, with something selected): Fit, Isolate, Show all, Delete (or Delete / Backspace), Edit mesh, **Duplicate** (**⌘D**: each selected layer gets a copy right after it, on the same level of Layers — layers from different places stay on their own levels; the copy has its own shape and the same, linked materials; the copies get selected; kept with the session; one ⌘Z), **Flip normals** (turns the faces inside out, so a one-sided material shows its other side — e.g. look into a closed box; a shape shared with unselected objects gets its own copy; one ⌘Z, ⌘S saves it into the file), Select same material, Replace texture, **Group** (**⌘G**: the selected layers go into a new group — Group, Group 2… — at the place of the first of them; the group gets selected) and **Ungroup** (**⇧⌘G**: the group's layers go to its place in its parent, the empty group is removed; both keep everything where it is in the view, one ⌘Z, kept with the session), **Lock** (**⇧⌘L**, or the lock beside the eye in Layers: the layer and everything inside it can no longer be picked in the view — clicks, hover, Select area and ⌘A go through it to what is behind; Layers still selects it; duplicating it, or a folder it is in, makes a copy that is locked too; kept with the session; one ⌘Z).
 
@@ -135,7 +140,7 @@ Select one or more layers in the 3D view and a gizmo appears, by default at the 
 - Snapping steps are 1 cm, 1° and 1 % × **Settings → Tools → Shift step** (default ×10, so 10 cm, 10° and 0.1×). Moves snap the pivot onto the grid, so it ends on whole steps such as 3.60 m.
 - With *Pivot* set to a side of the box (default *Bottom centre*), the dot turns the selection so that side lies against the surface: drag a rug along the floor and up onto a wall.
 - While dragging, a readout beside the pointer shows the axis and the change (distance, angle, scale factor). **Esc** cancels the drag.
-- **Click** a handle without dragging to type the amount: a distance (2, 50cm, 5 mm, 2ft), degrees or a factor (1.5, ×2, 150 %). **↑ / ↓** step the value, **Shift+↑ / ↓** by ten steps, Tab moves between fields, Enter applies.
+- **Click** a handle without dragging to type the amount: a distance (2, 50cm, 5 mm, 2ft), degrees or a factor (1.5, ×2, 150 %). **↑ / ↓** step the value, **Shift+↑ / ↓** by ten steps, Tab moves between fields, Enter applies. **Shift+click** a scale cube (or square) to type one factor for X, Y and Z together.
 - **Alt + drag** an arrow, a triangle or the centre dot: the selection is duplicated (as with ⌘D) and the copy moves, the original stays. One ⌘Z takes back both. An Alt-click without dragging makes no copy.
 - **Arrow keys** nudge the selection 1 cm (Shift: one grid step) along the gizmo axes that point most nearly along the screen's right and up. **⌘⇧ + arrows** scale by 1 % a press. Presses in a row are one undo step.
 
@@ -320,6 +325,7 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 | ⇧⌘L | lock / unlock the selection |
 | ⌘G | group the selection |
 | ⌘R | rename the selected layer |
+| Shift+L | polyline lasso |
 | ⇧⌘G | ungroup the selected group |
 | ⌘D | duplicate the selection |
 | Alt+1 · Alt+2 | left panel: Layers · Materials (again: close it) |

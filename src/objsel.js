@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
 import { bindBrushKeys } from './brushkeys.js';
 
-export const MODES = [['marquee', 'Marquee', 'Drag a rectangle (M)'], ['lasso', 'Lasso', 'Draw around objects (L)'], ['brush', 'Brush', 'Paint over objects (P)']];
+export const MODES = [['lasso', 'Lasso', 'Draw around objects (L)'], ['poly', 'Polyline lasso', 'Click corners around objects; click the first one, double-click or Enter to finish (Shift+L)'],
+  ['marquee', 'Marquee', 'Drag a rectangle (M)'], ['brush', 'Brush', 'Paint over objects (P)']];
 const _v = new THREE.Vector3();
 
 export class ObjectSelect {
@@ -37,6 +38,7 @@ export class ObjectSelect {
   }
 
   setMode(m) {
+    this.cancel();
     setSetting('oselMode', m);
     this.render();
     this.updateRing();
@@ -76,9 +78,9 @@ export class ObjectSelect {
   }
 
   tip() {
-    const m = this.mode, how = m === 'marquee' ? 'Drag a rectangle over objects' : m === 'lasso' ? 'Draw around objects' : 'Paint over objects';
+    const m = this.mode, how = m === 'marquee' ? 'Drag a rectangle over objects' : m === 'lasso' ? 'Draw around objects' : m === 'poly' ? 'Click corners around objects — click the first corner, double-click or Enter to finish; Backspace takes the last one back' : 'Paint over objects';
     if (this.app.isTouch) return `${how} (start on an object; drag elsewhere to turn)`;
-    return `${how} · Shift adds, Alt removes · M L P · X through walls · ⌘/Ctrl+drag orbits`;
+    return `${how} · Shift adds, Alt removes · L ⇧L M P · X through walls · ⌘/Ctrl+drag orbits`;
   }
 
   updateRing(x, y) {
@@ -180,10 +182,50 @@ export class ObjectSelect {
   }
 
   cancel() {
+    if (this.poly) { this.poly = null; this.lasso.toggleAttribute('hidden', true); }
     if (!this.drag) return;
     this.drag = null;
     this.rect.hidden = true; this.lasso.toggleAttribute('hidden', true);
     this.preview(null);
+  }
+
+  // ---------------------------------------------------------------- polyline lasso: click corners, close to select
+  /** Draw the polyline lasso: its corners and a rubber line to the pointer (x, y). */
+  drawPoly(x, y) {
+    const g = this.poly;
+    if (!g) return;
+    const pts = [...g.pts, ...(x != null ? [[x, y]] : [])];
+    this.lasso.toggleAttribute('hidden', false);
+    this.lasso.classList.toggle('sub', g.op === 'sub');
+    const str = pts.map((p) => p.join(',')).join(' ');
+    for (const el of this.lasso.querySelectorAll('polygon, polyline')) el.setAttribute('points', str);
+    const c = this.lasso.querySelector('.close'), l = pts[pts.length - 1];
+    c.setAttribute('x1', l[0]); c.setAttribute('y1', l[1]); c.setAttribute('x2', g.pts[0][0]); c.setAttribute('y2', g.pts[0][1]);
+    this.lasso.classList.toggle('snap', x != null && g.pts.length > 2 && Math.hypot(x - g.pts[0][0], y - g.pts[0][1]) <= 10);
+  }
+
+  /** Close the polyline lasso: select what is inside it (one ⌘Z, like a drag). */
+  finishPoly() {
+    const g = this.poly;
+    this.poly = null;
+    this.lasso.toggleAttribute('hidden', true);
+    if (!g || g.pts.length < 3) return;
+    const poly = g.pts;
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const [x, y] of poly) { bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); }
+    const found = this.objectsIn(g, bx0, by0, bx1, by1, (x, y) => x >= bx0 && x <= bx1 && y >= by0 && y <= by1 && inPoly(poly, x, y));
+    this.apply(found, g.op);
+    this.app.toolDone();
+  }
+
+  /** A click with the polyline lasso: the first corner, the next one, or (on the first corner / a double-click) the end. */
+  polyClick(e) {
+    const x = e.clientX, y = e.clientY, g = this.poly;
+    if (!g) { this.poly = { pts: [[x, y]], op: e.altKey ? 'sub' : e.shiftKey ? 'add' : 'set' }; this.drawPoly(x, y); return; }
+    const first = g.pts[0], last = g.pts[g.pts.length - 1];
+    if (g.pts.length > 2 && (Math.hypot(x - first[0], y - first[1]) <= 10 || e.detail >= 2)) { this.finishPoly(); return; }
+    if (Math.hypot(x - last[0], y - last[1]) > 3) g.pts.push([x, y]);
+    this.drawPoly(x, y);
   }
 
   bind() {
@@ -192,6 +234,7 @@ export class ObjectSelect {
       if (!this.active || this.drag || app.spacePan || app.meshEdit) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return; // right / middle: orbit, pan as usual
       if (e.metaKey || e.ctrlKey) return; // ⌘/Ctrl+drag: orbit the view
+      if (this.mode === 'poly') { e.preventDefault(); e.stopImmediatePropagation(); this.polyClick(e); return; }
       if (e.pointerType !== 'mouse' && !this.ok(app.pick({ x: e.clientX, y: e.clientY }, { select: true })?.object)) return; // touch: start on an object
       e.preventDefault(); e.stopImmediatePropagation();
       try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
@@ -201,6 +244,7 @@ export class ObjectSelect {
     }, true);
     window.addEventListener('pointermove', (e) => {
       if (this.active && e.target === cv) this.updateRing(e.clientX, e.clientY);
+      if (this.poly) this.drawPoly(e.clientX, e.clientY);
       const g = this.drag;
       if (!g || e.pointerId !== g.id) return;
       const x = e.clientX, y = e.clientY;
@@ -256,6 +300,15 @@ export class ObjectSelect {
     cv.addEventListener('pointerleave', () => { if (this.active && !this.drag) this.ring.hidden = true; });
     // Alt removes from the selection: keep the browser (Windows) from taking the key for its menu bar
     window.addEventListener('keydown', (e) => { if (this.active && e.key === 'Alt') e.preventDefault(); });
+    // polyline lasso: Enter closes it, Esc drops it, Backspace takes the last corner back
+    window.addEventListener('keydown', (e) => {
+      if (!this.poly || !this.active) return;
+      if (e.key === 'Enter') this.finishPoly();
+      else if (e.key === 'Escape') this.cancel();
+      else if (e.key === 'Backspace' || e.key === 'Delete') { this.poly.pts.pop(); if (!this.poly.pts.length) this.cancel(); else this.drawPoly(); }
+      else return;
+      e.preventDefault(); e.stopImmediatePropagation();
+    }, true);
   }
 }
 
