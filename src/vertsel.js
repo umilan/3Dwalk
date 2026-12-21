@@ -144,7 +144,7 @@ export class VertexSelect {
     this.box.innerHTML = `
       <div class="paint-row">
         <div class="segmented paint-mode" role="group" aria-label="Selection shape">
-          ${seg('marquee', 'Marquee', 'Drag a rectangle (M)')}${seg('lasso', 'Lasso', 'Draw around the points (L)')}${seg('brush', 'Brush', 'Paint over the points (P)')}
+          ${seg('lasso', 'Lasso', 'Draw around the points (L)')}${seg('poly', 'Polyline', 'Click corners around the points; click the first one, double-click or Enter to finish (Shift+L)')}${seg('marquee', 'Marquee', 'Drag a rectangle (M)')}${seg('brush', 'Brush', 'Paint over the points (P)')}
         </div>
         <div class="segmented paint-mode vsel-reach" role="group" aria-label="Which points">
           <button class="${s.vselThrough ? '' : 'active'}" data-t="0" title="Only points you can see (X toggles)">Visible</button>
@@ -209,9 +209,9 @@ export class VertexSelect {
 
   tip() {
     const t = this.app.isTouch;
-    if (!this.active) return t ? 'Pick Marquee, Lasso or Brush to select more' : 'M marquee · L lasso · P brush to select more · Esc clears';
+    if (!this.active) return t ? 'Pick Lasso, Polyline, Marquee or Brush to select more' : 'L lasso · ⇧L polyline · M marquee · P brush to select more · Esc clears';
     const m = settings.vselMode;
-    const how = m === 'marquee' ? 'Drag a rectangle over points' : m === 'lasso' ? 'Draw around points' : 'Paint over points';
+    const how = m === 'marquee' ? 'Drag a rectangle over points' : m === 'lasso' ? 'Draw around points' : m === 'poly' ? 'Click corners around points — click the first corner, double-click or Enter to finish; Backspace takes the last one back' : 'Paint over points';
     if (t) return `${how} (start on the mesh; drag elsewhere to turn)`;
     return `${how} · Shift adds, Alt removes · click a point · ⌘/Ctrl+drag orbits · Space/right-drag pans`;
   }
@@ -315,6 +315,53 @@ export class VertexSelect {
     };
   }
 
+  // ---------------------------------------------------------------- polyline lasso: click corners, close to select
+  drawPoly(x, y) {
+    const g = this.poly;
+    if (!g) return;
+    const pts = [...g.pts, ...(x != null ? [[x, y]] : [])];
+    this.lasso.toggleAttribute('hidden', false);
+    this.lasso.classList.toggle('sub', g.op === 'sub');
+    const str = pts.map((p) => p.join(',')).join(' ');
+    for (const el of this.lasso.querySelectorAll('polygon, polyline')) el.setAttribute('points', str);
+    const c = this.lasso.querySelector('.close'), l = pts[pts.length - 1];
+    c.setAttribute('x1', l[0]); c.setAttribute('y1', l[1]); c.setAttribute('x2', g.pts[0][0]); c.setAttribute('y2', g.pts[0][1]);
+    this.lasso.classList.toggle('snap', x != null && g.pts.length > 2 && Math.hypot(x - g.pts[0][0], y - g.pts[0][1]) <= 10);
+  }
+
+  /** Close the polyline lasso: the visible (or all, through walls) points inside it; one ⌘Z. */
+  finishPoly() {
+    const g = this.poly;
+    this.poly = null;
+    this.lasso.toggleAttribute('hidden', true); this.lasso.classList.remove('snap');
+    if (!g || g.pts.length < 3) return;
+    const poly = g.pts;
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const [x, y] of poly) { bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); }
+    this.syncMesh();
+    if (!this.sel || this.sel.length !== g.d.ng) { this.sel = new Uint8Array(g.d.ng); this.count = 0; }
+    this.apply(this.inRegion(g, (x, y) => x >= bx0 && x <= bx1 && y >= by0 && y <= by1 && inPoly(poly, x, y)), g.op);
+    this.render();
+    this.recordSel();
+    this.app.toolDone();
+  }
+
+  /** A click with the polyline lasso: the first corner, the next, or (on the first corner / a double-click) the end. */
+  polyClick(e) {
+    const x = e.clientX, y = e.clientY, g = this.poly;
+    if (!g) {
+      const d = this.data();
+      if (!d) return;
+      this.poly = { pts: [[x, y]], op: e.altKey ? 'sub' : e.shiftKey ? 'add' : 'set', d, scr: this.project(d), vis: this.visibility(d) };
+      this.drawPoly(x, y);
+      return;
+    }
+    const first = g.pts[0], last = g.pts[g.pts.length - 1];
+    if (g.pts.length > 2 && (Math.hypot(x - first[0], y - first[1]) <= 10 || e.detail >= 2)) { this.finishPoly(); return; }
+    if (Math.hypot(x - last[0], y - last[1]) > 3) g.pts.push([x, y]);
+    this.drawPoly(x, y);
+  }
+
   // ---------------------------------------------------------------- input
   bind() {
     const app = this.app, cv = app.viewer.renderer.domElement;
@@ -323,6 +370,7 @@ export class VertexSelect {
       if (e.pointerType === 'mouse' && e.button !== 0) return; // right / middle: orbit, pan as usual
       if (e.metaKey || e.ctrlKey) return; // ⌘/Ctrl+drag: orbit the view
       this.syncMesh();
+      if (settings.vselMode === 'poly') { e.preventDefault(); e.stopImmediatePropagation(); this.polyClick(e); return; }
       const d = this.data();
       if (!d) return;
       // touch: start on the mesh to select (elsewhere one finger turns the view)
@@ -337,6 +385,7 @@ export class VertexSelect {
     }, true);
     window.addEventListener('pointermove', (e) => {
       if (this.active && e.target === cv) this.updateRing(e.clientX, e.clientY);
+      if (this.poly) this.drawPoly(e.clientX, e.clientY);
       const g = this.drag;
       if (!g || e.pointerId !== g.id) return;
       const x = e.clientX, y = e.clientY;
@@ -401,13 +450,22 @@ export class VertexSelect {
     window.addEventListener('keydown', modKey); window.addEventListener('keyup', modKey);
     // Alt removes from the selection: keep the browser (Windows) from taking the key for its menu bar
     window.addEventListener('keydown', (e) => { if (this.active && e.key === 'Alt') e.preventDefault(); });
+    // polyline lasso: Enter closes it, Esc drops it, Backspace takes the last corner back
+    window.addEventListener('keydown', (e) => {
+      if (!this.poly || !this.active) return;
+      if (e.key === 'Enter') this.finishPoly();
+      else if (e.key === 'Escape') this.cancelDrag();
+      else if (e.key === 'Backspace' || e.key === 'Delete') { this.poly.pts.pop(); if (!this.poly.pts.length) this.cancelDrag(); else this.drawPoly(); }
+      else return;
+      e.preventDefault(); e.stopImmediatePropagation();
+    }, true);
   }
 
   /** Can a click take one point now? (mesh edit, Select or Select points with marquee / lasso, no drag) */
   get clickable() {
     const app = this.app;
     if (!app.meshEdit || this.drag || app.brushTool || app.spacePan || !app.mode.orbit || app.gizmo?.drag) return false;
-    return !app.tool || (app.tool === 'vsel' && settings.vselMode !== 'brush');
+    return !app.tool || (app.tool === 'vsel' && settings.vselMode !== 'brush' && settings.vselMode !== 'poly');
   }
 
   /** The visible point nearest to screen x, y (within 12 px), or -1. The points' screen places are kept while the view stays. */
@@ -527,6 +585,7 @@ export class VertexSelect {
   }
 
   cancelDrag() {
+    if (this.poly) { this.poly = null; this.lasso.toggleAttribute('hidden', true); this.lasso.classList.remove('snap'); }
     if (!this.drag) return;
     if (this.drag.before) { this.sel = this.drag.before; this.recount(); }
     this.drag = null;

@@ -205,6 +205,7 @@ Open it for one mesh: double-click it in Layers, double-click it in the view onc
 **Selecting points**
 - **Select:** a click takes a point (within 12 px), else an edge (8 px), else a face. A blue dot, band or tinted triangle shows what a click would take (red when Alt would remove it). Shift adds, Alt removes.
 - **Marquee (M), Lasso (L), Brush (P)** or Shift+V: drag to select many. Shift adds, Alt removes (the pointer shows + or −).
+- **Polyline lasso (Shift+L):** click corners around the points; click the first corner, double-click or press Enter to select what is inside (Shift adds, Alt removes). Backspace takes the last corner back, Esc drops it.
 - **⌘A** selects every point of the pieces that already have selected points; again selects the whole mesh. **Invert**, **None**, Esc clears.
 - Only visible points are taken; **X** (Visible | Through walls) takes hidden ones too.
 
@@ -325,7 +326,7 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 | ⇧⌘L | lock / unlock the selection |
 | ⌘G | group the selection |
 | ⌘R | rename the selected layer |
-| Shift+L | polyline lasso |
+| Shift+L | polyline lasso (objects; points in mesh edit) |
 | ⇧⌘G | ungroup the selected group |
 | ⌘D | duplicate the selection |
 | Alt+1 · Alt+2 | left panel: Layers · Materials (again: close it) |
