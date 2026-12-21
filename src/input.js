@@ -132,12 +132,12 @@ export class Input extends EventTarget {
       // E / I in mesh edit: extrude / inset the selection
       if (code === 'KeyI' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && document.body.classList.contains('mesh-edit')) {
         e.preventDefault();
-        if (!e.repeat) this.emit('action', 'inset');
+        if (!e.repeat) this.emit('action', 'insetTool');
         return;
       }
       if (code === 'KeyE' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && document.body.classList.contains('mesh-edit')) {
         e.preventDefault();
-        if (!e.repeat) this.emit('action', 'extrude');
+        if (!e.repeat) this.emit('action', 'extrudeTool');
         return;
       }
       // 1 / 2 / 3 in mesh edit: select points / edges / faces

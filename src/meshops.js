@@ -330,9 +330,9 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
 // ------------------------------------------------------------------ the mesh-edit tools (Modeling menu)
 
 export const MESH_OPS = [
-  ['extrude', 'Extrude', 'extrude', 'E', 'Drag a selected face (or edge) to pull it out — each along its own normal; W: one direction'],
-  ['inset', 'Inset', 'inset', 'I', 'Drag a selected face towards its middle to make it smaller inside its border'],
-  ['bevel', 'Bevel', 'bevel', '⌘B', 'Drag on the selected edges away from them: they are cut off into a slanted face, wider the further you go'],
+  ['extrude', 'Extrude', 'extrude', 'E', 'Drag the blue arrow (or a selected face or edge) to pull it out — each along its own normal; W: one direction'],
+  ['inset', 'Inset', 'inset', 'I', 'Drag the dot on a face\'s side into the face (or a selected face towards its middle)'],
+  ['bevel', 'Bevel', 'bevel', 'B', 'Drag the dot on an edge off it (or drag on the selected edges): they are cut off into a slanted face, wider the further you go'],
   ['weld', 'Weld', 'weld', '', 'Drag on the selected points to the right: they merge, more the further you go'],
 ];
 
@@ -673,8 +673,8 @@ class MeshHandle {
   constructor(app) {
     this.app = app;
     const mat = new THREE.MeshBasicMaterial({ color: 0x3d9bff, depthTest: false, transparent: true });
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.8, 10).translate(0, 0.4, 0), mat);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.2, 18).translate(0, 0.9, 0), mat);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.8, 10).translate(0, 0.4, 0), mat);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 18).translate(0, 0.89, 0), mat);
     this.arrow = new THREE.Group();
     this.arrow.add(shaft, cone);
     const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true });
