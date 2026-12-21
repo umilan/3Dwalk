@@ -117,6 +117,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', e.shiftKey ? 'viewPrev' : 'viewNext');
         return;
       }
+      // walking: 1–9 pick the walk bar's tools (the same again: no tool)
+      if (!e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey && /^(Digit|Numpad)[1-9]$/.test(code) && document.body.classList.contains('walking')) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', `walkTool${code.slice(-1)}`);
+        return;
+      }
       // Alt+1 / 2 / 3: left panel tabs · Alt+7 / 8 / 9: right panel tabs (by key position: Alt+digit types ¡ ™ £… on a Mac)
       if (e.altKey && !e.shiftKey && /^(Digit|Numpad)[1-9]$/.test(code)) {
         e.preventDefault();
