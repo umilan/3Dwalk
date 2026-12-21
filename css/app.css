@@ -1196,3 +1196,15 @@ body.walking #map-ctrls .icon-btn.on { color: var(--accent); background: rgba(25
 /* Lucide icons: one line thickness for the whole app (Settings → Advanced → Icon line thickness) */
 svg.lc { stroke-width: var(--icon-stroke, 2); }
 .tool-menu kbd { min-width: 24px; text-align: center; }
+
+/* ---------- Selection → Parametric shape ---------- */
+.xf-row .pp-seg { flex: 1; min-width: 0; margin: 0; }
+.xf-row .pp-seg button { flex: 1; }
+.xf-field input[data-pp] { flex: 1; width: 100%; min-width: 0; height: 22px; padding: 0 2px; border: 0; background: transparent; font-size: 12px; font-variant-numeric: tabular-nums; }
+.xf-field input[data-pp]:hover { border: 0; }
+.xf-field:has(input[data-pp]:disabled) { opacity: 0.4; cursor: default; }
+.xf-field:has(input[data-pp]:disabled) .xf-ax { cursor: default; }
+.xf-ax.pp-ax { color: var(--text-dim); }
+.pp-foot { justify-content: flex-end; }
+.pp-foot .btn svg { width: 16px; height: 16px; margin-right: 4px; }
+.pp-hint { margin-left: 0; }

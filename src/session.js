@@ -2,7 +2,7 @@
 // Model files go to IndexedDB (they can be large); the small state goes to localStorage.
 import * as THREE from 'three';
 import { duplicateNode } from './duplicate.js';
-import { makePrimitive } from './primitives.js';
+import { makePrimitive, buildPrimitive, primParams } from './primitives.js';
 import { settings } from './settings.js';
 import { serializeLooks } from './looks.js';
 import { movedPaths } from './gizmo.js';
@@ -63,7 +63,7 @@ function hiddenPaths(entry) {
  * Layer edits made in the app, replayed in the same order (paths taken at the time): a path string is a deleted
  * layer, { dup: path } a duplicated one (⌘D: the copy goes right after it), { prim } an added primitive,
  * { grp: parent, i, name } a new group (⌘G), { mv: path, to: parent, i, m } a layer moved in Layers (drag, ⌘G, ⌘⇧G),
- * { ren: path, name } a renamed layer.
+ * { ren: path, name } a renamed layer, { pp: path, p } a shape's new parameters (Parametric shape).
  */
 export function applyDeletedPaths(entry, paths = []) {
   const at = (path) => { let o = entry.inner; if (path) for (const i of String(path).split('/')) { o = o?.children[+i]; if (!o) break; } return o || null; };
@@ -92,6 +92,16 @@ export function applyDeletedPaths(entry, paths = []) {
       o.parent.remove(o);
       insert(par, o, p.i);
       if (p.m) new THREE.Matrix4().fromArray(p.m).decompose(o.position, o.quaternion, o.scale);
+      entry.deleted.push(p);
+      continue;
+    }
+    if (p?.pp != null) { // Selection → Parametric shape: the shape rebuilt from its parameters
+      const o = at(p.pp);
+      const g = o?.isMesh && o.userData.prim && buildPrimitive(o.userData.prim, p.p);
+      if (!g) continue;
+      o.geometry.dispose();
+      o.geometry = g;
+      o.userData.primParams = primParams(o.userData.prim, p.p);
       entry.deleted.push(p);
       continue;
     }

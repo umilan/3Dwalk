@@ -7,6 +7,7 @@
 // is built in pieces with a % progress and can be cancelled; the pieces go to the file as they come
 // (no single giant string or buffer: that is what failed with "Invalid string length").
 import * as THREE from 'three';
+import { quadCount, quadAt } from './primitives.js';
 import { compactGeometry } from './simplify.js';
 
 /** Format written for a loaded format (missing = can't write it here: glb instead). */
@@ -154,12 +155,18 @@ async function writeOBJ(root, sink, job, total) {
     const idx = g.index;
     const count = idx ? idx.count : pos.count;
     const at = (i) => (idx ? idx.getX(i) : i);
-    const ref = (i) => { const a = at(i); return uv || nor ? `${a + vOff}/${uv ? a + tOff : ''}${nor ? `/${a + nOff}` : ''}` : `${a + vOff}`; };
+    const refV = (a) => (uv || nor ? `${a + vOff}/${uv ? a + tOff : ''}${nor ? `/${a + nOff}` : ''}` : `${a + vOff}`);
+    const ref = (i) => refV(at(i));
+    const nq = o.isMesh && idx ? quadCount(g) : 0;
     if (o.isMesh) {
       for (let s = 0; s < count; s += STEP * 3) {
         const e = Math.min(count, s + STEP * 3);
         let t = '';
-        for (let i = s; i + 2 < e; i += 3) t += `f ${ref(i)} ${ref(i + 1)} ${ref(i + 2)}\n`;
+        for (let i = s; i + 2 < e; i += 3) {
+          const q = i + 5 < nq * 3 && quadAt(idx.array, i); // a parametric shape's quads stay quads
+          if (q) { t += `f ${q.map(refV).join(' ')}\n`; i += 3; continue; }
+          t += `f ${ref(i)} ${ref(i + 1)} ${ref(i + 2)}\n`;
+        }
         await sink.put(t);
         await job.step(done / total);
       }

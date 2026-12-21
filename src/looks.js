@@ -1,6 +1,7 @@
 // Looks: how selected layers are drawn (original materials, solid colour, clay, matcap, rim light, x-ray,
 // wireframe, normals…). A look set on a layer applies to every mesh below it, unless a deeper layer has its own.
 import * as THREE from 'three';
+import { quadEdges } from './primitives.js';
 
 /** Menu of looks. `color`: the look uses the colour picker (value = default colour). `soon`: listed, not built yet. */
 export const LOOKS = [
@@ -163,6 +164,22 @@ function setMeshLook(mesh, look) {
   const m = material(look.mode, color, mesh);
   if (!m) { mesh.material = ud.origMaterial; return; }
   mesh.material = m;
+  // a parametric shape (Add) draws its quads without the diagonals: lines over a hidden (still clickable) mesh
+  const qe = (look.mode === 'wire' || look.mode === 'wirefill') && !mesh.isInstancedMesh && !mesh.isSkinnedMesh ? quadEdges(mesh.geometry) : null;
+  if (qe) {
+    if (look.mode === 'wire') {
+      if (!cache.has('hidden')) cache.set('hidden', Object.assign(new THREE.MeshBasicMaterial({ visible: false }), { userData: { lookMaterial: true } }));
+      mesh.material = cache.get('hidden');
+    }
+    const key = `qwire|${color}|${look.mode}`;
+    let lm = cache.get(key);
+    if (!lm) { lm = new THREE.LineBasicMaterial({ color, transparent: look.mode === 'wirefill', opacity: look.mode === 'wirefill' ? 0.85 : 1 }); cache.set(key, lm); }
+    const w = new THREE.LineSegments(qe, lm);
+    Object.assign(w.userData, { lookPart: true, noCollide: true });
+    w.raycast = () => {};
+    mesh.add(w);
+    return;
+  }
   if (look.mode === 'wirefill' && !mesh.isSkinnedMesh) {
     const key = `wire|${color}`;
     let wm = cache.get(key);

@@ -10,6 +10,7 @@ function copyData(ud) {
   const out = { ...ud };
   if (ud.look) out.look = { ...ud.look };
   if (ud.matAdj) out.matAdj = { ...ud.matAdj };
+  if (ud.primParams) out.primParams = { ...ud.primParams };
   delete out.label; delete out.entry;
   return out;
 }
