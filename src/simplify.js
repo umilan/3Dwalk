@@ -49,6 +49,11 @@ export function compactGeometry(geom) {
   g.setIndex(new THREE.BufferAttribute(out, 1));
   for (const gr of geom.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
   g.name = geom.name; g.userData = { ...geom.userData }; delete g.userData.paintBvh;
+  if (geom.userData.quads) { // a parametric shape's quads, on the new vertex numbers (those still in use)
+    const q = geom.userData.quads, nq = [];
+    for (let i = 0; i < q.length; i += 4) if (q[i] < nv && remap[q[i]] >= 0 && remap[q[i + 1]] >= 0 && remap[q[i + 2]] >= 0 && remap[q[i + 3]] >= 0) nq.push(remap[q[i]], remap[q[i + 1]], remap[q[i + 2]], remap[q[i + 3]]);
+    g.userData.quads = nq;
+  }
   return g;
 }
 

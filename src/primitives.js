@@ -317,18 +317,30 @@ const ekey = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
 const infoCache = new WeakMap();
 /**
  * The quads of a parametric mesh: { q: [a, b, c, d, …] (corners in winding order), diag: Map(edge key → quad
- * number) of their diagonals } — null when it has none, or its shape was edited since (mesh edit).
+ * number) of their diagonals } — null when it has none. Edits keep them: moved points keep their quads; a quad
+ * whose two triangles are no longer both in the mesh (deleted, welded, thinned) is a triangle or two from then on.
  */
 export function quadInfo(geom) {
-  const q = geom?.userData?.quads;
-  if (!q?.length || geom.userData.editVer || !geom.index) return null;
+  const q0 = geom?.userData?.quads;
+  if (!q0?.length || !geom.index) return null;
+  const idx = geom.index, ver = `${idx.version}:${idx.count}`;
   let c = infoCache.get(geom);
-  if (c?.q === q) return c;
-  const diag = new Map();
-  for (let i = 0; i < q.length; i += 4) { diag.set(ekey(q[i], q[i + 2]), i / 4); diag.set(ekey(q[i + 1], q[i + 3]), i / 4); }
-  c = { q, diag };
+  if (c?.q0 === q0 && c.ver === ver) return c.q.length ? c : null;
+  const tris = new Set(), I = idx.array, n = idx.count;
+  const tk = (a, b, d) => { const s = [a, b, d].sort((x, y) => x - y); return s[0] + ',' + s[1] + ',' + s[2]; };
+  for (let i = 0; i + 2 < n; i += 3) tris.add(tk(I[i], I[i + 1], I[i + 2]));
+  const q = [], diag = new Map();
+  for (let i = 0; i < q0.length; i += 4) {
+    const [a, b, cc, d] = [q0[i], q0[i + 1], q0[i + 2], q0[i + 3]];
+    const bd = tris.has(tk(a, b, d)) && tris.has(tk(b, cc, d)), ac = tris.has(tk(a, b, cc)) && tris.has(tk(a, cc, d));
+    if (!bd && !ac) continue;
+    const k = q.length / 4;
+    q.push(a, b, cc, d);
+    diag.set(ekey(bd ? b : a, bd ? d : cc), k);
+  }
+  c = { q0, ver, q, diag };
   infoCache.set(geom, c);
-  return c;
+  return q.length ? c : null;
 }
 /** Is the edge a b the diagonal of a quad (info from quadInfo)? */
 export const isDiagonal = (info, a, b) => !!info && info.diag.has(ekey(a, b));
