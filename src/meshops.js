@@ -89,7 +89,7 @@ function insetDirs(d, M, el, sides, sideFace) {
  * along each). New points, then the distance follows the pointer until a click (Enter); Esc takes it back.
  * Every point goes along its own normal (whatever the gizmo's axes): separate faces each out of their own side.
  */
-export function extrude(app, kind = 'extrude', drag = null) {
+export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
   const inset = kind === 'inset';
   const vs = app.vsel;
   vs.syncMesh();
@@ -261,16 +261,19 @@ export function extrude(app, kind = 'extrude', drag = null) {
   const move = (e) => {
     if (st.x0 == null) { st.x0 = e.clientX; st.y0 = e.clientY; st.r0 = rad(e); }
     let dist = inset ? Math.max(0, (st.start || 0) - (rad(e) - st.r0) * perPx) // towards the middle: deeper
+      : opts.axis ? axisAt(app, opts.axis, e.clientX, e.clientY) - st.t0 // the arrow: exactly along it, under the pointer
       : ((e.clientX - st.x0) * dir2.x + (e.clientY - st.y0) * dir2.y) * perPx + (st.start || 0);
     if (e.shiftKey) { const step = 0.01 * (settings.shiftMult || 10); dist = Math.round(dist / step) * step; }
     st.dist = dist;
     place(dist);
+    opts.onDist?.(dist);
     st.last = { x: e.clientX, y: e.clientY };
     showTip(e.clientX, e.clientY);
   };
   st.start = drag ? 0 : unit * (inset ? 0.2 : 0.5); // a key / button: starts out a little, so the new faces show at once
   place(st.start); st.dist = st.start;
   if (drag) { st.x0 = drag.clientX; st.y0 = drag.clientY; st.r0 = rad(drag); }
+  if (opts.axis && drag) st.t0 = axisAt(app, opts.axis, drag.clientX, drag.clientY);
   const pt = drag ? { x: drag.clientX, y: drag.clientY } : app.lastPointer || { x: r.left + s0.x, y: r.top + s0.y };
   showTip(pt.x, pt.y);
   st.last = pt;
@@ -289,6 +292,7 @@ export function extrude(app, kind = 'extrude', drag = null) {
     window.removeEventListener('keydown', key, true);
     tipEl.remove();
     vs._extrude = null;
+    opts.onEnd?.();
     if (!ok || Math.abs(st.dist) < 1e-6) { // back as it was
       swap(before); vs.selectVerts(selVertsBefore); app.toast(`${Verb} cancelled`, '', 900); return;
     }
@@ -334,12 +338,19 @@ export const MESH_OPS = [
 /** With a Modeling tool on: a press on the selection runs it (the drag sets how much); elsewhere a click selects as usual. */
 export function bindMeshTools(app) {
   const cv = app.viewer.renderer.domElement;
+  const handle = new ExtrudeHandle(app);
   cv.addEventListener('pointerdown', (e) => {
     const vs = app.vsel;
     if (!app.meshEdit || app.tool !== 'meshop' || vs._extrude || vs._weldDrag || app.spacePan) return;
     if ((e.pointerType === 'mouse' && e.button !== 0) || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     if (app.gizmo?.root?.visible && app.gizmo.hit?.(e)) return; // the gizmo's handles stay the gizmo's
     vs.syncMesh();
+    if (handle.hit(e.clientX, e.clientY)) { // the Extrude arrow
+      e.preventDefault(); e.stopImmediatePropagation();
+      try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+      handle.drag(e);
+      return;
+    }
     const h = vs.count ? vs.elementAt(e.clientX, e.clientY) : null;
     if (!h || !h.groups.every((g) => vs.sel[g])) return; // not on the selection: select / orbit as usual
     e.preventDefault(); e.stopImmediatePropagation();
@@ -632,4 +643,110 @@ export function bevel(app, drag = null) {
   window.addEventListener('pointermove', move, true);
   if (drag) window.addEventListener('pointerup', up, true); else window.addEventListener('pointerdown', down, true);
   window.addEventListener('keydown', key, true);
+}
+
+/** Where along the axis {o, n} (the scene) the pointer at x, y is: the nearest point of the line to the pointer's ray. */
+function axisAt(app, axis, x, y) {
+  const cam = app.viewer.camera, r = app.viewer.renderer.domElement.getBoundingClientRect();
+  const rc = new THREE.Raycaster();
+  rc.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), cam);
+  const rd = rc.ray.direction, w0 = axis.o.clone().sub(rc.ray.origin);
+  const b = axis.n.dot(rd), d = axis.n.dot(w0), e = rd.dot(w0), den = 1 - b * b;
+  return den < 1e-9 ? 0 : (b * e - d) / den;
+}
+
+/**
+ * The Extrude tool's arrow: on the selected faces' middle, pointing along their normal, always the same size on
+ * screen. Drag it: the faces come out by exactly how far along it the pointer is (Shift: in steps).
+ */
+class ExtrudeHandle {
+  constructor(app) {
+    this.app = app;
+    const mat = new THREE.MeshBasicMaterial({ color: 0x3d9bff, depthTest: false, transparent: true });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.8, 10).translate(0, 0.4, 0), mat);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.2, 18).translate(0, 0.9, 0), mat);
+    this.obj = new THREE.Group();
+    this.obj.add(shaft, cone);
+    this.obj.renderOrder = 6; shaft.renderOrder = cone.renderOrder = 6;
+    this.obj.visible = false;
+    for (const m of [shaft, cone]) { m.raycast = () => {}; m.frustumCulled = false; }
+    this.mat = mat;
+    app.viewer.helpers.add(this.obj);
+    this.axis = null; this.key = null; this.off = 0; this.hover = false;
+    app.viewer.onUpdate(() => this.update());
+    window.addEventListener('pointermove', (e) => {
+      const h = !this.dragging && this.hit(e.clientX, e.clientY);
+      if (h !== this.hover) { this.hover = h; this.paint(); app.viewer.renderer.domElement.style.cursor = h ? 'grab' : ''; }
+    });
+  }
+
+  get wanted() {
+    const a = this.app, vs = a.vsel;
+    return !!(a.meshEdit && a.tool === 'meshop' && (settings.meshOp || 'extrude') === 'extrude' && vs.count && a.mode.orbit);
+  }
+
+  paint() { this.mat.color.set(this.dragging ? 0x8cc4ff : this.hover ? 0x6fb4ff : 0x3d9bff); }
+
+  /** The selection's middle and its mean normal (kept while the points and the selection stay). */
+  frame() {
+    const vs = this.app.vsel, d = vs.data();
+    if (!d || !vs.sel || vs.sel.length !== d.ng) return null;
+    const key = `${d.sig}:${vs.count}`;
+    if (this.key === key && this.recRef === vs._rec && this.axis) return this.axis;
+    const mesh = vs.mesh;
+    mesh.updateWorldMatrix(true, false);
+    const M = mesh.matrixWorld, dirs = pointDirs(vs, d, M, vs.sel), o = new THREE.Vector3(), n = new THREE.Vector3(), p = new THREE.Vector3();
+    let k = 0;
+    for (let g = 0; g < d.ng; g++) if (vs.sel[g]) { o.add(p.fromArray(d.gp, 3 * g).applyMatrix4(M)); n.x += dirs[3 * g]; n.y += dirs[3 * g + 1]; n.z += dirs[3 * g + 2]; k++; }
+    if (!k) return null;
+    o.multiplyScalar(1 / k);
+    if (n.lengthSq() < 1e-12) n.set(0, 1, 0); else n.normalize();
+    this.key = key; this.recRef = vs._rec;
+    return (this.axis = { o, n });
+  }
+
+  /** Pixels → scene metres at p. */
+  perPx(p) {
+    const cam = this.app.viewer.camera, h = this.app.viewer.renderer.domElement.clientHeight || 800;
+    if (cam.isOrthographicCamera) return (cam.top - cam.bottom) / cam.zoom / h;
+    return 2 * p.distanceTo(cam.position) * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / h;
+  }
+
+  update() {
+    const on = this.dragging || (this.wanted && !this.app.vsel._extrude);
+    const ax = on ? (this.dragging ? this.dragAxis : this.frame()) : null;
+    this.obj.visible = !!ax;
+    if (!ax) { if (this.hover) { this.hover = false; this.app.viewer.renderer.domElement.style.cursor = ''; } return; }
+    const p = ax.o.clone().addScaledVector(ax.n, this.dragging ? this.off : 0);
+    this.obj.position.copy(p);
+    this.obj.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ax.n);
+    this.obj.scale.setScalar(this.perPx(p) * 90); // about 90 px long
+    this.obj.updateMatrixWorld(true);
+  }
+
+  /** Is the pointer on the arrow (within 10 px of it on screen)? */
+  hit(x, y) {
+    if (!this.obj.visible || this.dragging) return false;
+    const cam = this.app.viewer.camera, r = this.app.viewer.renderer.domElement.getBoundingClientRect();
+    const scr = (v) => { const q = v.clone().project(cam); return [(q.x + 1) / 2 * r.width + r.left, (1 - q.y) / 2 * r.height + r.top, q.z]; };
+    const a = scr(this.obj.position), b = scr(new THREE.Vector3(0, 1, 0).applyMatrix4(this.obj.matrixWorld));
+    if (a[2] > 1 || b[2] > 1) return false;
+    const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0.15, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)); // not the very foot (the face is for selecting)
+    return Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy)) < 10;
+  }
+
+  drag(e) {
+    const ax = this.frame();
+    if (!ax) return;
+    this.dragging = true; this.dragAxis = { o: ax.o.clone(), n: ax.n.clone() }; this.off = 0;
+    this.paint();
+    this.app.viewer.renderer.domElement.style.cursor = 'grabbing';
+    extrude(this.app, 'extrude', e, {
+      axis: this.dragAxis,
+      onDist: (dist) => { this.off = dist; },
+      onEnd: () => { this.dragging = false; this.key = null; this.paint(); this.app.viewer.renderer.domElement.style.cursor = ''; },
+    });
+    if (!this.app.vsel._extrude) { this.dragging = false; this.paint(); this.app.viewer.renderer.domElement.style.cursor = ''; } // it did not start
+  }
 }
