@@ -183,7 +183,7 @@ export class Viewer {
     const h = (div * step) / 2;
     const ag = new THREE.BufferGeometry();
     ag.setAttribute('position', new THREE.Float32BufferAttribute([-h, 0, 0, h, 0, 0, 0, 0, -h, 0, 0, h], 3));
-    const cx = new THREE.Color(0xe06a5f), cz = new THREE.Color(0x5f8fe0);
+    const cx = new THREE.Color(0xe06a5f), cz = new THREE.Color(0x6fc46f); // X red, Y (depth) green — Z is up
     ag.setAttribute('color', new THREE.Float32BufferAttribute([cx.r, cx.g, cx.b, cx.r, cx.g, cx.b, cz.r, cz.g, cz.b, cz.r, cz.g, cz.b], 3));
     this.axes = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false }));
     this.axes.renderOrder = -1;

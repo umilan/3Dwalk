@@ -9,14 +9,14 @@ import { icon } from './icons.js';
 
 /** The rows of each kind: [label, [[key, axis letter]…], title]. */
 const ROWS = {
-  cube: [['Size', [['w', 'X'], ['h', 'Y'], ['d', 'Z']], 'Width, height and depth'], ['Segments', [['sx', 'X'], ['sy', 'Y'], ['sz', 'Z']], 'Divisions along each axis'], ['Bevel', [['bevel', 'R'], ['bevelSeg', '#']], 'Rounded edges: radius (0 = sharp) and segments']],
+  cube: [['Size', [['w', 'X'], ['d', 'Y'], ['h', 'Z']], 'Width, depth and height (Z: up)'], ['Segments', [['sx', 'X'], ['sz', 'Y'], ['sy', 'Z']], 'Divisions along each axis'], ['Bevel', [['bevel', 'R'], ['bevelSeg', '#']], 'Rounded edges: radius (0 = sharp) and segments']],
   sphere: [['Size', [['dia', 'Ø']], 'Diameter'], ['Segments', [['seg', 'U'], ['rings', 'V']], 'Divisions around and from pole to pole', (p) => p.type === 'uv'], ['Segments', [['sub', '#']], 'Divisions of each side of the rounded cube', (p) => p.type === 'quad'], ['Detail', [['detail', '#']], 'Each step splits every triangle into four', (p) => p.type === 'ico']],
   cylinder: [['Size', [['dia', 'Ø'], ['h', 'H']], 'Diameter and height'], ['Segments', [['sides', 'S'], ['hseg', 'H']], 'Sides around and divisions of the height'], ['Bevel', [['bevel', 'R'], ['bevelSeg', '#']], 'Rounded top and bottom edges: radius (0 = sharp) and segments']],
   cone: [['Size', [['dia', 'Ø'], ['top', 'T'], ['h', 'H']], 'Base diameter, top diameter (0 = a point) and height'], ['Segments', [['sides', 'S'], ['hseg', 'H']], 'Sides around and divisions of the height']],
   pyramid: [['Size', [['w', 'W'], ['h', 'H']], 'Width of the base and height'], ['Sides', [['sides', '#']], 'Sides of the base (4 = a square pyramid)']],
   torus: [['Size', [['dia', 'Ø'], ['tube', 'T']], 'Outside diameter and the thickness of the tube'], ['Segments', [['seg', 'R'], ['tubeSeg', 'T']], 'Divisions around the ring and around the tube']],
   capsule: [['Size', [['dia', 'Ø'], ['h', 'H']], 'Diameter and total height (with the rounded ends)'], ['Segments', [['sides', 'S'], ['capSeg', 'C'], ['hseg', 'H']], 'Sides around, divisions of each rounded end and of the straight part']],
-  plane: [['Size', [['w', 'X'], ['d', 'Z']], 'Width and depth (standing: height)', (p) => p.shape !== 'disc'], ['Segments', [['sx', 'X'], ['sz', 'Z']], 'Divisions along each axis', (p) => p.shape !== 'disc'],
+  plane: [['Size', [['w', 'X'], ['d', 'Y']], 'Width and depth (standing: height)', (p) => p.shape !== 'disc'], ['Segments', [['sx', 'X'], ['sz', 'Y']], 'Divisions along each axis', (p) => p.shape !== 'disc'],
     ['Size', [['dia', 'Ø']], 'Diameter', (p) => p.shape === 'disc'], ['Segments', [['sides', 'S'], ['rings', 'R']], 'Sides around and rings from the centre out', (p) => p.shape === 'disc']],
 };
 
@@ -24,7 +24,7 @@ const ROWS = {
 const CHOICES = {
   sphere: [['type', 'Type', [['uv', 'UV', 'Rings and segments, like a globe (triangles at the poles)'], ['quad', 'Quad', 'A rounded cube: quads only, no poles'], ['ico', 'Ico', 'Even triangles (an icosphere)']], 'How the sphere is divided']],
   plane: [['shape', 'Shape', [['rect', 'Rectangle', 'A rectangle: width, depth and a grid of segments'], ['disc', 'Disc', 'A circle: diameter, sides and rings']], 'The outline of the plane'],
-    ['orient', 'Facing', [['floor', 'Floor', 'Lying flat, facing up'], ['wall', 'Wall', 'Standing up on its bottom edge, facing forward (+Z)']], 'Lying or standing']],
+    ['orient', 'Facing', [['floor', 'Floor', 'Lying flat, facing up'], ['wall', 'Wall', 'Standing up on its bottom edge, facing forward (+Y)']], 'Lying or standing']],
 };
 
 const fieldOf = (kind, key) => PRIM_FIELDS[kind].find((f) => f[0] === key);
@@ -61,7 +61,7 @@ export class PrimPanel {
       return `<label class="xf-field" title="${tip}"><span class="xf-ax ${/^[XYZ]$/.test(ax) ? `ax-${ax.toLowerCase()}` : 'pp-ax'}" data-pa="${key}" title="Drag to change ${name.toLowerCase()}">${ax}</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-pp="${key}" value="${val}" aria-label="${name}"${off ? ' disabled' : ''}></label>`;
     };
     const rows = ROWS[kind].filter((r) => !r[3] || r[3](p)).map(([name, keys, title]) => {
-      if (kind === 'plane' && p.orient === 'wall') keys = keys.map(([key, ax]) => [key, ax === 'Z' ? 'Y' : ax]);
+      if (kind === 'plane' && p.orient === 'wall') keys = keys.map(([key, ax]) => [key, ax === 'Y' ? 'Z' : ax]); // standing: its depth is the height (Z: up)
       const unit = keys.some(([key]) => fieldOf(kind, key)[2] === 'len') ? ` <span class="xf-unit">${u}</span>` : '';
       return `<div class="xf-row"><span class="xf-label" title="${title}">${name}${unit}</span><div class="xf-fields" style="grid-template-columns:repeat(${keys.length === 1 ? 3 : keys.length},minmax(0,1fr))">${keys.map(([key, ax]) => field(key, ax)).join('')}</div></div>`;
     }).join('');

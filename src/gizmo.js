@@ -13,7 +13,7 @@ import { pointDirs, islands, extrude } from './meshops.js';
 const DEG = 180 / Math.PI;
 /** Where the gizmo can sit (Pivot in the panel, Shift+W steps through them in this order). */
 const PIVOTS = [['center', 'Centre of the box'], ['bottom', 'Bottom centre (floor)'], ['top', 'Top centre'],
-  ['left', 'Left (−X)'], ['right', 'Right (+X)'], ['front', 'Front (+Z)'], ['back', 'Back (−Z)'],
+  ['left', 'Left (−X)'], ['right', 'Right (+X)'], ['front', 'Front (+Y)'], ['back', 'Back (−Y)'],
   ['origin', 'Layer origin (its 0, 0, 0)'], ['world', 'Scene origin (0, 0, 0)']];
 const PREC = { pos: 2, rot: 1, scale: 3 }; // decimals shown: centimetres, tenths of a degree
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _w = new THREE.Matrix4();
@@ -29,7 +29,7 @@ const num = (v, d = 3) => { const r = +v.toFixed(d); return Object.is(r, -0) ? 0
 
 // ------------------------------------------------------------------ the gizmo's look (1 unit = gizmoSize px)
 const AX = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
-const COL = [0xff4d6a, 0x5fd46a, 0x4da3ff];      // X red, Y green, Z blue
+const COL = [0xff4d6a, 0x4da3ff, 0x5fd46a];      // shown as X red, Z (up) blue, Y (depth) green
 const GREY = 0xd5d9de, EDGE = 0x5d646e, HOT = 0xffd84d; // handles, their outline, hovered / dragged
 const LINE = 0.009;                               // line radius (about 2 px wide)
 const ARC_R = 0.76, CUBE_AT = 0.5, PLATE_AT = 0.6, TRI_AT = 0.86, TIP = 1;
@@ -457,8 +457,8 @@ export class Gizmo {
   openEdit(h, x, y, uniform = false) {
     this.closeEdit();
     const kind = h.kind, all = uniform && (kind === 'scale' || kind === 'scale2');
-    const axes = all ? [0, 1, 2] : kind === 'move' || kind === 'rotate' || kind === 'scale' ? [h.axis]
-      : kind === 'plane' || kind === 'scale2' ? [0, 1, 2].filter((i) => i !== h.axis) : [0, 1, 2];
+    const axes = all ? [0, 2, 1] : kind === 'move' || kind === 'rotate' || kind === 'scale' ? [h.axis]
+      : kind === 'plane' || kind === 'scale2' ? [0, 2, 1].filter((i) => i !== h.axis) : [0, 2, 1];
     const len = kind === 'move' || kind === 'plane' || kind === 'free';
     const unit = len ? 'm' : kind === 'rotate' ? '°' : '×';
     const el = this.editEl = document.createElement('form');
@@ -817,7 +817,7 @@ export class Gizmo {
     const v = this.values();
     if (!v) return '';
     const local = this.space === 'local';
-    const field = (kind, ax, val, unit, title) => `<label class="xf-field" title="${title}"><span class="xf-ax ax-${ax}" data-k="${kind}" data-a="${ax}" title="Drag to change ${ax.toUpperCase()}">${ax.toUpperCase()}</span><input type="number" step="any" data-k="${kind}" data-a="${ax}" value="${kind === 'pos' ? posIn(val[ax]) : num(val[ax], PREC[kind])}" aria-label="${title} ${ax.toUpperCase()}"></label>`;
+    const field = (kind, ax, val, unit, title) => `<label class="xf-field" title="${title}"><span class="xf-ax ax-${NM[ax].toLowerCase()}" data-k="${kind}" data-a="${ax}" title="Drag to change ${NM[ax]}">${NM[ax]}</span><input type="number" step="any" data-k="${kind}" data-a="${ax}" value="${kind === 'pos' ? posIn(val[ax]) : num(val[ax], PREC[kind])}" aria-label="${title} ${NM[ax]}"></label>`;
     const KEY = { pos: 'p', rot: 'q', scale: 's' }, NAME = { pos: 'position', rot: 'rotation', scale: 'scale' };
     const tg = this.targets();
     const reset = (kind) => {
@@ -825,7 +825,7 @@ export class Gizmo {
       return `<button type="button" class="icon-btn xf-reset" data-reset="${kind}" ${ch ? '' : 'disabled'} title="${ch ? `Reset ${NAME[kind]}: back to the file's` : `The ${NAME[kind]} is as in the file`}">${icon('reset')}</button>`;
     };
     const row = (kind, label, val, unit, title, extra = v.points ? '' : reset(kind)) => // unit: in the label's tooltip
-      `<div class="xf-row"><span class="xf-label" title="${title}">${label} <span class="xf-unit">${unit}</span></span><div class="xf-fields">${['x', 'y', 'z'].map((a) => field(kind, a, val, unit, title)).join('')}</div>${extra}</div>`;
+      `<div class="xf-row"><span class="xf-label" title="${title}">${label} <span class="xf-unit">${unit}</span></span><div class="xf-fields">${SHOW.map((a) => field(kind, a, val, unit, title)).join('')}</div>${extra}</div>`;
     const pu = sizeUnit();
     const posTitle = v.points ? `The centre of the selected points, in the scene (${pu})` : v.multi || !local ? `The pivot (see Pivot) in the scene (${pu})` : `Origin of the layer in its parent (${pu})`;
     const pv = settings.gizmoPivot || 'bottom';
@@ -840,7 +840,7 @@ export class Gizmo {
       <div class="section-title">Transform</div>
       <div class="xf-head">
         <div class="segmented small xf-space" role="radiogroup" aria-label="Axes">
-          <button type="button" data-sp="world" class="${local ? '' : 'active'}" title="Global: the scene's axes, Y up (W switches)">Global</button>
+          <button type="button" data-sp="world" class="${local ? '' : 'active'}" title="Global: the scene's axes, Z up (W switches)">Global</button>
           <button type="button" data-sp="local" class="${local ? 'active' : ''}" title="Local: the layer's own axes (W switches)">Local</button>
         </div>
         <button type="button" class="icon-btn xf-gz${settings.gizmo !== false ? ' active' : ''}" data-gz title="${settings.gizmo !== false ? 'Hide' : 'Show'} the gizmo in the view">${icon('gizmo')}</button>
@@ -857,8 +857,8 @@ export class Gizmo {
   sizeRow(v, local) {
     const u = sizeUnit(), lock = !!settings.sizeLock;
     const title = `${v.multi ? 'Size of the selection' : 'Size of the layer'} along the ${local ? 'layer\'s own' : 'scene\'s'} axes — type a size to scale it (a number is in ${u}; 120cm, 1.2m, 45" work too). ↑ / ↓: 1 ${u}, Shift ×10`;
-    const field = (ax) => `<label class="xf-field xf-size" title="${title}"><span class="xf-ax ax-${ax}" data-k="size" data-a="${ax}" title="Drag to change ${ax.toUpperCase()}">${ax.toUpperCase()}</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-k="size" data-a="${ax}" value="${fmtSize(v.size[ax])}" aria-label="Size ${ax.toUpperCase()} in ${u}"></label>`;
-    return `<div class="xf-row"><span class="xf-label" title="${title}">Size <span class="xf-unit">${u}</span></span><div class="xf-fields">${['x', 'y', 'z'].map(field).join('')}</div>
+    const field = (ax) => `<label class="xf-field xf-size" title="${title}"><span class="xf-ax ax-${NM[ax].toLowerCase()}" data-k="size" data-a="${ax}" title="Drag to change ${NM[ax]}">${NM[ax]}</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-k="size" data-a="${ax}" value="${fmtSize(v.size[ax])}" aria-label="Size ${NM[ax]} in ${u}"></label>`;
+    return `<div class="xf-row"><span class="xf-label" title="${title}">Size <span class="xf-unit">${u}</span></span><div class="xf-fields">${SHOW.map(field).join('')}</div>
       <button type="button" class="icon-btn xf-reset xf-lock${lock ? ' active' : ''}" data-size-lock aria-pressed="${lock}" title="${lock ? 'Proportions locked: one size changes the others with it — click to unlock' : 'Lock proportions: one size changes the others with it'}">${icon(lock ? 'lock' : 'unlock')}</button></div>
       <div class="xf-row"><span class="xf-label" title="Units for lengths in the whole app: sizes, positions, dimension lines, readouts (also in Settings → Display)">Units</span>
         <div class="segmented small xf-units" role="radiogroup" aria-label="Units">${SIZE_UNITS.map((x) => `<button type="button" role="radio" aria-checked="${x === u}" class="${x === u ? 'active' : ''}" data-units="${x}" title="${{ mm: 'Millimetres', cm: 'Centimetres', m: 'Metres' }[x]} — everywhere in the app">${x}</button>`).join('')}</div></div>`;
@@ -1291,7 +1291,8 @@ function sideDir(q) {
 
 function visible(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
 
-const AXN = ['X', 'Y', 'Z'];
+const AXN = ['X', 'Z', 'Y']; // the names shown: up (the scene's y) is Z, depth (its z) is Y — Z up, as in CAD
+const SHOW = ['x', 'z', 'y'], NM = { x: 'X', y: 'Z', z: 'Y' }; // the panel's order: X, Y (depth), Z (up) last
 /** A length for the readout: signed (+ / −) unless sign is false. */
 function fmtLen(m, sign = true) { const t = formatLen(Math.abs(m)); return sign ? `${m < -5e-7 ? '−' : '+'}${t}` : t; }
 
