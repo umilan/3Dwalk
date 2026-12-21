@@ -57,18 +57,44 @@ export function islands(vs, d) {
   return [...m.values()];
 }
 
-// ------------------------------------------------------------------ extrude
+// ------------------------------------------------------------------ extrude, inset
+
+/**
+ * Inset: each point of the region's border goes inwards in its face's plane, so that it ends the same distance
+ * from both border sides it is on (a square corner moves √2 as far); points inside the region stay.
+ */
+function insetDirs(d, M, el, sides, sideFace) {
+  const nm = new THREE.Matrix3().getNormalMatrix(M), n = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  const sum = new Float64Array(d.ng * 3), lists = new Map(), out = new Float32Array(d.ng * 3);
+  for (let i = 0; i < sides.length; i += 2) {
+    const ga = sides[i], gb = sides[i + 1];
+    loopNormal(d.gp, el.faces[sideFace[i / 2]], n).applyMatrix3(nm).normalize();
+    a.fromArray(d.gp, 3 * ga).applyMatrix4(M); b.fromArray(d.gp, 3 * gb).applyMatrix4(M);
+    const inw = n.clone().cross(b.sub(a)).normalize(); // the face's inside is on the left of a → b
+    for (const g of [ga, gb]) { sum[3 * g] += inw.x; sum[3 * g + 1] += inw.y; sum[3 * g + 2] += inw.z; if (!lists.has(g)) lists.set(g, []); lists.get(g).push(inw); }
+  }
+  for (const [g, list] of lists) {
+    const m = new THREE.Vector3(sum[3 * g], sum[3 * g + 1], sum[3 * g + 2]);
+    if (m.lengthSq() < 1e-12) continue;
+    m.normalize();
+    const dot = list.reduce((s, v) => s + m.dot(v), 0) / list.length;
+    m.multiplyScalar(1 / Math.max(0.3, dot));
+    out[3 * g] = m.x; out[3 * g + 1] = m.y; out[3 * g + 2] = m.z;
+  }
+  return out;
+}
 
 /**
  * Extrude the selection of the edited mesh: whole faces (walls along their open sides), else whole edges (a wall
  * along each). New points, then the distance follows the pointer until a click (Enter); Esc takes it back.
  * Local axes: every point goes along its own normal; Global: all along the selection's mean normal.
  */
-export function extrude(app) {
+export function extrude(app, kind = 'extrude') {
+  const inset = kind === 'inset';
   const vs = app.vsel;
   vs.syncMesh();
   const d = vs.data();
-  if (!d || !vs.count) { app.toast('Select faces or edges to extrude', '', 1400); return; }
+  if (!d || !vs.count) { app.toast(inset ? 'Select faces to inset' : 'Select faces or edges to extrude', '', 1400); return; }
   if (app.gizmo?.drag || vs._extrude) return;
   const geom = d.geom, mesh = vs.mesh, sel = vs.sel, el = vs.elements(d), gid = d.gid;
   const I = geom.index.array, nI = geom.index.count, qi = quadInfo(geom);
@@ -76,13 +102,14 @@ export function extrude(app) {
   const useFaces = vs.selType !== 'edge' && wholeF.some(Boolean); // whole faces pull as faces (also picked as points)
   const E = el.edges, selE = [];
   for (let i = 0; i < E.length; i += 2) if (sel[E[i]] && sel[E[i + 1]]) selE.push(E[i], E[i + 1]);
+  if (inset && !useFaces) { app.toast('Select whole faces to inset', '', 1600); return; }
   if (!useFaces && !selE.length) { app.toast(vs.selType === 'face' ? 'Select whole faces to extrude' : 'Select an edge or a face to extrude (single points have nothing to pull)', '', 1800); return; }
 
   mesh.updateWorldMatrix(true, false);
   const M = mesh.matrixWorld.clone(), Minv = M.clone().invert();
   // ---- which triangles move (faces) and the walls' sides: [a, b] in the winding of the face they continue
   const moveTri = new Uint8Array(nI / 3);
-  const sides = [];
+  const sides = [], sideFace = [];
   let faceMat = 0;
   if (useFaces) {
     const quadSel = (qn) => [0, 1, 2, 3].every((k) => sel[gid[qi.q[4 * qn + k]]]);
@@ -95,7 +122,7 @@ export function extrude(app) {
     }
     const cnt = new Map();
     el.faces.forEach((c, f) => { if (wholeF[f]) for (let k = 0; k < c.length; k++) { const key = ek(c[k], c[(k + 1) % c.length]); cnt.set(key, (cnt.get(key) || 0) + 1); } });
-    el.faces.forEach((c, f) => { if (wholeF[f]) for (let k = 0; k < c.length; k++) { const a = c[k], b = c[(k + 1) % c.length]; if (cnt.get(ek(a, b)) === 1) sides.push(a, b); } });
+    el.faces.forEach((c, f) => { if (wholeF[f]) for (let k = 0; k < c.length; k++) { const a = c[k], b = c[(k + 1) % c.length]; if (cnt.get(ek(a, b)) === 1) { sides.push(a, b); sideFace.push(f); } } });
   } else {
     // an edge's wall continues the face beside it: that face has a → b, so the wall takes b → a
     const dir = new Map();
@@ -115,8 +142,8 @@ export function extrude(app) {
   if (useFaces) { for (let t = 0; t < nI / 3; t++) if (moveTri[t]) { movG[gid[I[3 * t]]] = movG[gid[I[3 * t + 1]]] = movG[gid[I[3 * t + 2]]] = 1; } }
   else for (const g of selE) movG[g] = 1;
   const local = (app.gizmo?.space || settings.gizmoSpace) === 'local';
-  const dirs = pointDirs(vs, d, M, movG);
-  if (!local) { // Global: one direction, the mean of the points' own
+  const dirs = inset ? insetDirs(d, M, el, sides, sideFace) : pointDirs(vs, d, M, movG);
+  if (!local && !inset) { // Global: one direction, the mean of the points' own
     const m = new THREE.Vector3();
     for (let g = 0; g < d.ng; g++) if (movG[g]) m.x += dirs[3 * g], m.y += dirs[3 * g + 1], m.z += dirs[3 * g + 2];
     if (m.lengthSq() < 1e-12) m.set(0, 1, 0); else m.normalize();
@@ -212,26 +239,29 @@ export function extrude(app) {
   const scr = (p) => { const s = p.clone().project(cam); return new THREE.Vector2((s.x + 1) / 2 * r.width, (1 - s.y) / 2 * r.height); };
   const s0 = scr(ctr), unit = Math.max(1e-3, d.edge * M.getMaxScaleOnAxis());
   let sv = scr(ctr.clone().addScaledVector(md, unit)).sub(s0);
+  if (inset) sv = scr(ctr.clone().addScaledVector(new THREE.Vector3(1, 0, 0).transformDirection(cam.matrixWorld), unit)).sub(s0); // a pixel near the centre
   if (sv.length() < 4) sv = new THREE.Vector2(0, -40); // looking along it: up on screen is out
   const perPx = unit / sv.length(), dir2 = sv.normalize();
-  const what = useFaces ? 'faces' : 'edges';
+  const rad = (e) => Math.hypot(e.clientX - r.left - s0.x, e.clientY - r.top - s0.y);
+  const what = useFaces ? 'faces' : 'edges', Verb = inset ? 'Inset' : 'Extrude';
   const st = vs._extrude = { x0: null, y0: null, dist: 0 };
   const tipEl = document.createElement('div');
   tipEl.className = 'gizmo-tip';
   document.body.appendChild(tipEl);
   const showTip = (x, y) => {
-    tipEl.innerHTML = `<span class="gt-note">Extrude ${what}</span><span class="gt-item">${formatLen(st.dist)}</span><span class="gt-note">${local ? 'along normals' : 'one direction'} · click / Enter · Esc</span>`;
+    tipEl.innerHTML = `<span class="gt-note">${Verb} ${what}</span><span class="gt-item">${formatLen(st.dist)}</span><span class="gt-note">${inset ? 'towards the middle: deeper' : local ? 'along normals' : 'one direction'} · click / Enter · Esc</span>`;
     tipEl.style.transform = `translate(${Math.round(x + 16)}px, ${Math.round(y + 20)}px)`;
   };
   const move = (e) => {
-    if (st.x0 == null) { st.x0 = e.clientX; st.y0 = e.clientY; }
-    let dist = ((e.clientX - st.x0) * dir2.x + (e.clientY - st.y0) * dir2.y) * perPx + (st.start || 0);
+    if (st.x0 == null) { st.x0 = e.clientX; st.y0 = e.clientY; st.r0 = rad(e); }
+    let dist = inset ? Math.max(0, (st.start || 0) - (rad(e) - st.r0) * perPx) // towards the middle: deeper
+      : ((e.clientX - st.x0) * dir2.x + (e.clientY - st.y0) * dir2.y) * perPx + (st.start || 0);
     if (e.shiftKey) { const step = 0.01 * (settings.shiftMult || 10); dist = Math.round(dist / step) * step; }
     st.dist = dist;
     place(dist);
     showTip(e.clientX, e.clientY);
   };
-  st.start = unit * 0.5; // starts out a little, so the new faces show at once
+  st.start = unit * (inset ? 0.2 : 0.5); // starts out a little, so the new faces show at once
   place(st.start); st.dist = st.start;
   const pt = app.lastPointer || { x: r.left + s0.x, y: r.top + s0.y };
   showTip(pt.x, pt.y);
@@ -250,13 +280,13 @@ export function extrude(app) {
     tipEl.remove();
     vs._extrude = null;
     if (!ok || Math.abs(st.dist) < 1e-6) { // back as it was
-      swap(before); vs.selectVerts(selVertsBefore); app.toast('Extrude cancelled', '', 900); return;
+      swap(before); vs.selectVerts(selVertsBefore); app.toast(`${Verb} cancelled`, '', 900); return;
     }
     vs.changed(geom);
     const newVerts = moving.filter((_, k) => k % 2 === 0);
     vs.selectVerts(newVerts);
     vs.recordSel();
-    const label = `Extrude ${what}`;
+    const label = `${Verb} ${what}`;
     const undo = () => {
       const selNow = vs.mesh?.geometry === geom && vs.sel ? vs.selectedVerts(vs.data()) : newVerts;
       swap(before);
@@ -266,7 +296,7 @@ export function extrude(app) {
     };
     app.pushUndo({ undo });
     app.renderSelection();
-    app.toast(`${label} · ${formatLen(st.dist)} — move them further with the gizmo (Local: along their normals) · ⌘Z undoes`, '', 2200);
+    app.toast(inset ? `${label} · ${formatLen(st.dist)} — E extrudes the inner faces · ⌘Z undoes` : `${label} · ${formatLen(st.dist)} — move them further with the gizmo (Local: along their normals) · ⌘Z undoes`, '', 2200);
   };
   const down = (e) => { if (e.button !== 0 && e.pointerType === 'mouse') { e.preventDefault(); e.stopImmediatePropagation(); finish(false); return; } e.preventDefault(); e.stopImmediatePropagation(); finish(true); };
   const key = (e) => {

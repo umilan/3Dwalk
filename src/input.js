@@ -123,7 +123,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', { KeyM: 'oselMarquee', KeyL: 'oselLasso', KeyP: 'oselBrush' }[code]);
         return;
       }
-      // E in mesh edit: extrude the selection
+      // E / I in mesh edit: extrude / inset the selection
+      if (code === 'KeyI' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && document.body.classList.contains('mesh-edit')) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', 'inset');
+        return;
+      }
       if (code === 'KeyE' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && document.body.classList.contains('mesh-edit')) {
         e.preventDefault();
         if (!e.repeat) this.emit('action', 'extrude');
