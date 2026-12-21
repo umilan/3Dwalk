@@ -1,9 +1,9 @@
 ---
-name: 3dwalk-settings
-description: Add or change a persistent setting in the 3Dwalk app — DEFAULTS and migrations in src/settings.js, the row in the Settings tab (check / select / slider / colour tile), reacting to changes, and documenting it. Use when a feature needs a user preference.
+name: freedee-settings
+description: Add or change a persistent setting in the FreeDee app — DEFAULTS and migrations in src/settings.js, the row in the Settings tab (check / select / slider / colour tile), reacting to changes, and documenting it. Use when a feature needs a user preference.
 ---
 
-# Settings in 3Dwalk
+# Settings in FreeDee
 
 ## 1. Default
 

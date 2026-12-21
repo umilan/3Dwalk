@@ -1,9 +1,9 @@
 ---
-name: 3dwalk-panel-ui
-description: Add controls to the 3Dwalk Design or Settings panels in the app's Figma-like style — rows, segmented switches, slider fields, colour tiles with the inline picker, subgroups and CSS conventions. Use when building or restyling UI in the right or left panel.
+name: freedee-panel-ui
+description: Add controls to the FreeDee Design or Settings panels in the app's Figma-like style — rows, segmented switches, slider fields, colour tiles with the inline picker, subgroups and CSS conventions. Use when building or restyling UI in the right or left panel.
 ---
 
-# Panel UI in 3Dwalk
+# Panel UI in FreeDee
 
 The look is Figma-like: dark panels, compact rows, outlined subgroups, blue accent.
 
@@ -31,7 +31,7 @@ The Design tab is re-rendered by `app.renderSelection()` / `app.renderDesign()`;
 
 ## Values that change live
 
-Apply on `input` (drag), record one undo step per drag with a coalesce key (see the `3dwalk-undo` skill), and avoid re-rendering the panel mid-drag (it would drop the pointer). Re-render on `change` if other rows depend on the value.
+Apply on `input` (drag), record one undo step per drag with a coalesce key (see the `freedee-undo` skill), and avoid re-rendering the panel mid-drag (it would drop the pointer). Re-render on `change` if other rows depend on the value.
 
 ## Check it
 

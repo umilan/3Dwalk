@@ -1,5 +1,5 @@
 // Persistent user settings (localStorage).
-const KEY = '3dwalk.settings.v1';
+const KEY = '3dwalk.settings.v1'; // the app's old name, kept so saved settings stay
 
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 

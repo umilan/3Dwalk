@@ -10,6 +10,29 @@ const LIBS = new URL('../vendor/three/addons/libs/', import.meta.url).href;
 export const MODEL_EXTS = ['gltf', 'glb', 'usdz', 'usda', 'usdc', 'usd', 'fbx', 'obj', 'dae', '3mf', 'stl', 'ply',
   'pcd', 'xyz', 'pts', 'csv', 'txt', 'asc', 'las', 'laz', '3ds', 'wrl', 'vrml', 'amf', 'vtk', 'vtp', 'kmz'];
 const POINT_TEXT_EXTS = ['xyz', 'pts', 'csv', 'txt', 'asc'];
+/** Images dropped on their own (no model with them) open as flat plates; beside a model they are its textures. */
+export const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif'];
+
+/** An image as a 2D plate: standing upright, its real proportions, the longer side 1 m, seen from both sides. */
+async function imagePlate(name, buffer) {
+  const blob = new Blob([buffer]);
+  const bmp = await createImageBitmap(blob);
+  const cv = document.createElement('canvas'); // a canvas: painting and saving work on it like on any texture
+  const max = 4096, k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  cv.width = Math.max(1, Math.round(bmp.width * k)); cv.height = Math.max(1, Math.round(bmp.height * k));
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+  bmp.close?.();
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.name = basename(name);
+  const aspect = cv.width / cv.height, w = aspect >= 1 ? 1 : aspect, h = aspect >= 1 ? 1 / aspect : 1;
+  const geom = new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0); // standing on its bottom edge
+  const alpha = /\.(png|webp|gif|avif)$/i.test(name);
+  const mat = new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.9, metalness: 0, transparent: alpha, alphaTest: alpha ? 0.01 : 0, name: basename(name).replace(/\.[^.]+$/, '') });
+  const mesh = new THREE.Mesh(geom, mat);
+  mesh.name = basename(name);
+  mesh.userData.imagePlate = true;
+  return { object: mesh, meta: { upAxis: 'Y', unitHint: 'm' } };
+}
 
 export const ext = (name) => {
   const m = /\.([^./\\]+)$/.exec(name.split(/[?#]/)[0]);
@@ -112,7 +135,7 @@ class LocalFileSet {
       const f = this.find(url, fromDir);
       if (f) return this.urlFor(f);
       if (/^https?:/i.test(url)) return url;
-      console.warn('3Dwalk: missing resource', url);
+      console.warn('FreeDee: missing resource', url);
       return url;
     });
     return mgr;
@@ -207,6 +230,7 @@ function parseUsdInWorker(buffer, onProgress) {
 async function parseModel({ name, buffer, manager, path, renderer, onProgress, findRef }) {
   const e = ext(name);
   const opts = { maxPoints: settings.maxPoints, onProgress };
+  if (IMAGE_EXTS.includes(e)) return imagePlate(name, buffer);
   switch (e) {
     case 'gltf': case 'glb': {
       const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -387,9 +411,11 @@ export async function loadLocalFiles(rawFiles, renderer, progress) {
   // If a folder contains a glTF, don't treat its .txt/.csv readme files as point clouds.
   const hasRealModel = mains.some((f) => !POINT_TEXT_EXTS.includes(ext(f.path)));
   if (hasRealModel) mains = mains.filter((f) => !POINT_TEXT_EXTS.includes(ext(f.path)) || ['xyz', 'pts'].includes(ext(f.path)));
+  // only images: each one becomes a flat plate
+  if (!mains.length) mains = files.filter((f) => IMAGE_EXTS.includes(ext(f.path)));
   // Prefer one representation when the same model exists in several formats (e.g. model.gltf + model.glb).
   if (!mains.length) {
-    throw new Error('No supported 3D file found. Supported: ' + MODEL_EXTS.join(', '));
+    throw new Error('No supported 3D file or image found. Supported: ' + MODEL_EXTS.join(', ') + ', and images (' + IMAGE_EXTS.join(', ') + ')');
   }
   const results = [];
   for (let i = 0; i < mains.length; i++) {

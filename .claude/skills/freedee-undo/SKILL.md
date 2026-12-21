@@ -1,9 +1,9 @@
 ---
-name: 3dwalk-undo
-description: Make an action in the 3Dwalk app undoable — the app.pushUndo entry contract, the _replaying flag, coalescing slider drags, and the existing recorders for transforms, layers, materials, visibility, model settings, points and measurements. Use when adding or changing anything that alters the model or what the user sees of it.
+name: freedee-undo
+description: Make an action in the FreeDee app undoable — the app.pushUndo entry contract, the _replaying flag, coalescing slider drags, and the existing recorders for transforms, layers, materials, visibility, model settings, points and measurements. Use when adding or changing anything that alters the model or what the user sees of it.
 ---
 
-# Undo in 3Dwalk
+# Undo in FreeDee
 
 Every action that changes the model or what the user sees of it must be one ⌘Z step (⌘⇧Z redoes). Not in the history: camera, modes, tool and view settings, opening files.
 

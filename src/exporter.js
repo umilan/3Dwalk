@@ -136,7 +136,7 @@ async function writeOBJ(root, sink, job, total) {
   const v = new THREE.Vector3(), nm = new THREE.Matrix3();
   const objs = [];
   root.traverse((o) => { if ((o.isMesh || o.isLine || o.isPoints) && o.geometry?.attributes.position) objs.push(o); });
-  await sink.put('# saved by 3Dwalk\n');
+  await sink.put('# saved by FreeDee\n');
   for (const o of objs) {
     const g = o.geometry, pos = g.attributes.position, nor = o.isMesh ? g.attributes.normal : null, uv = o.isMesh ? g.attributes.uv : null;
     const m = o.matrixWorld;

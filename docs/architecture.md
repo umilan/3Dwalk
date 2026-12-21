@@ -1,6 +1,6 @@
 # Architecture
 
-3Dwalk is a static web app: plain ES modules, no build step, no CDN. `index.html` loads `src/main.js` through an import map that points `three` and `three/addons/` at `vendor/three/`. Everything the app needs, including three.js 0.187 and three-mesh-bvh, is vendored in `vendor/` (versions and local fixes in `vendor/README.md`).
+FreeDee is a static web app: plain ES modules, no build step, no CDN. `index.html` loads `src/main.js` through an import map that points `three` and `three/addons/` at `vendor/three/`. Everything the app needs, including three.js 0.187 and three-mesh-bvh, is vendored in `vendor/` (versions and local fixes in `vendor/README.md`).
 
 ## Module map
 

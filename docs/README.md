@@ -1,4 +1,4 @@
-# 3Dwalk documentation
+# FreeDee documentation
 
 | Document | For |
 |---|---|

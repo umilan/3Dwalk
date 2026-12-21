@@ -1,15 +1,15 @@
 ---
-name: 3dwalk-release
-description: Finish and ship a change to the 3Dwalk app — bump src/version.js, update README.md and the in-app Help, commit and push to main, and verify the push. Use at the end of every change to this repository that will be pushed.
+name: freedee-release
+description: Finish and ship a change to the FreeDee app — bump src/version.js, update README.md and the in-app Help, commit and push to main, and verify the push. Use at the end of every change to this repository that will be pushed.
 ---
 
-# Shipping a 3Dwalk change
+# Shipping a FreeDee change
 
 Every pushed change follows the same steps. Work on `main` (the project pushes straight to it; GitHub Pages deploys from it).
 
 ## 1. Check the change
 
-Test it in headless Chromium first (see the `3dwalk-headless-test` skill). Report honestly what was and wasn't verified.
+Test it in headless Chromium first (see the `freedee-headless-test` skill). Report honestly what was and wasn't verified.
 
 ## 2. Bump the version
 

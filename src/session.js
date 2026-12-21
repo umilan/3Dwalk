@@ -219,7 +219,7 @@ export class Session {
       const keep = new Set([...list, ...recent].map((s) => `src:${s.id}`));
       for (const k of await idbKeys()) if (String(k).startsWith('src:') && !keep.has(k)) await idbDel(k);
     } catch (err) {
-      console.warn('3Dwalk: could not save session', err);
+      console.warn('FreeDee: could not save session', err);
     }
   }
 

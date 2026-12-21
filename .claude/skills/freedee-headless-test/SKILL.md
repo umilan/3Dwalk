@@ -1,9 +1,9 @@
 ---
-name: 3dwalk-headless-test
-description: Check a change to the 3Dwalk app in headless Chromium with Playwright — start a static server, load the demo or a test model, drive window.app, find gizmo handles, use file choosers, and take screenshots. Use before shipping any 3Dwalk change.
+name: freedee-headless-test
+description: Check a change to the FreeDee app in headless Chromium with Playwright — start a static server, load the demo or a test model, drive window.app, find gizmo handles, use file choosers, and take screenshots. Use before shipping any FreeDee change.
 ---
 
-# Testing 3Dwalk headless
+# Testing FreeDee headless
 
 The app has no test runner. Each change is checked by a short Playwright script that drives `window.app`.
 

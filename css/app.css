@@ -1,4 +1,4 @@
-/* 3Dwalk styles. Spacing follows an 8px grid (4/2px only for hairline details). */
+/* FreeDee styles. Spacing follows an 8px grid (4/2px only for hairline details). */
 :root {
   --gs-line: rgba(255, 255, 255, 0.05); /* dashed outline of the selection's parent block in Layers */
   --bg: #14171c;

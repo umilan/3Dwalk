@@ -48,7 +48,7 @@ await p.evaluate(() => app.loadDemo());
 await p.waitForFunction(() => app.models.entries.length && !app.busy && app.collider, null, { timeout: 90000 });
 ```
 
-The `--use-angle=swiftshader` flags give WebGL without a GPU. See the `3dwalk-headless-test` skill for more patterns (finding gizmo handles, file choosers, screenshots).
+The `--use-angle=swiftshader` flags give WebGL without a GPU. See the `freedee-headless-test` skill for more patterns (finding gizmo handles, file choosers, screenshots).
 
 `aligncore.js` and `healcore.js` are pure JavaScript and can be tested in node directly.
 
@@ -62,8 +62,8 @@ Claude Code skills for the recurring workflows live in `.claude/skills/`:
 
 | Skill | For |
 |---|---|
-| `3dwalk-release` | finishing a change: version bump, README and Help, commit, push, verify |
-| `3dwalk-headless-test` | checking a change in headless Chromium |
-| `3dwalk-undo` | making an action undoable |
-| `3dwalk-settings` | adding a setting and its row in the Settings tab |
-| `3dwalk-panel-ui` | adding controls to the Design / Settings panels in the app's style |
+| `freedee-release` | finishing a change: version bump, README and Help, commit, push, verify |
+| `freedee-headless-test` | checking a change in headless Chromium |
+| `freedee-undo` | making an action undoable |
+| `freedee-settings` | adding a setting and its row in the Settings tab |
+| `freedee-panel-ui` | adding controls to the Design / Settings panels in the app's style |
