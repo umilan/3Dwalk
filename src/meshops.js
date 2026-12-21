@@ -87,7 +87,7 @@ function insetDirs(d, M, el, sides, sideFace) {
 /**
  * Extrude the selection of the edited mesh: whole faces (walls along their open sides), else whole edges (a wall
  * along each). New points, then the distance follows the pointer until a click (Enter); Esc takes it back.
- * Local axes: every point goes along its own normal; Global: all along the selection's mean normal.
+ * Every point goes along its own normal (whatever the gizmo's axes): separate faces each out of their own side.
  */
 export function extrude(app, kind = 'extrude') {
   const inset = kind === 'inset';
@@ -141,14 +141,7 @@ export function extrude(app, kind = 'extrude') {
   const movG = new Uint8Array(d.ng);
   if (useFaces) { for (let t = 0; t < nI / 3; t++) if (moveTri[t]) { movG[gid[I[3 * t]]] = movG[gid[I[3 * t + 1]]] = movG[gid[I[3 * t + 2]]] = 1; } }
   else for (const g of selE) movG[g] = 1;
-  const local = (app.gizmo?.space || settings.gizmoSpace) === 'local';
   const dirs = inset ? insetDirs(d, M, el, sides, sideFace) : pointDirs(vs, d, M, movG);
-  if (!local && !inset) { // Global: one direction, the mean of the points' own
-    const m = new THREE.Vector3();
-    for (let g = 0; g < d.ng; g++) if (movG[g]) m.x += dirs[3 * g], m.y += dirs[3 * g + 1], m.z += dirs[3 * g + 2];
-    if (m.lengthSq() < 1e-12) m.set(0, 1, 0); else m.normalize();
-    for (let g = 0; g < d.ng; g++) if (movG[g]) { dirs[3 * g] = m.x; dirs[3 * g + 1] = m.y; dirs[3 * g + 2] = m.z; }
-  }
 
   // ---- the new vertices: copies of the moved triangles' vertices (faces) and 4 per wall
   const pos = geom.attributes.position, n0 = pos.count;
@@ -249,7 +242,7 @@ export function extrude(app, kind = 'extrude') {
   tipEl.className = 'gizmo-tip';
   document.body.appendChild(tipEl);
   const showTip = (x, y) => {
-    tipEl.innerHTML = `<span class="gt-note">${Verb} ${what}</span><span class="gt-item">${formatLen(st.dist)}</span><span class="gt-note">${inset ? 'towards the middle: deeper' : local ? 'along normals' : 'one direction'} · click / Enter · Esc</span>`;
+    tipEl.innerHTML = `<span class="gt-note">${Verb} ${what}</span><span class="gt-item">${formatLen(st.dist)}</span><span class="gt-note">${inset ? 'towards the middle: deeper' : 'each along its normal'} · click / Enter · Esc</span>`;
     tipEl.style.transform = `translate(${Math.round(x + 16)}px, ${Math.round(y + 20)}px)`;
   };
   const move = (e) => {

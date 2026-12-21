@@ -168,7 +168,7 @@ export class VertexSelect {
         <button class="btn small danger" data-p="delete" title="Remove the selected points and their triangles (Delete)"${this.count ? '' : ' disabled'}>${icon('trash')}<span>Delete</span></button>
       </div>
       <div class="paint-row vsel-model">
-        <button class="btn small" data-p="extrude" title="Pull the selected faces (or edges) out, with walls along their sides — the pointer sets the distance, a click ends (E). Local axes: each along its own normal"${this.count ? '' : ' disabled'}>${icon('extrude')}<span>Extrude</span></button>
+        <button class="btn small" data-p="extrude" title="Pull the selected faces (or edges) out, with walls along their sides — the pointer sets the distance, a click ends (E). Each goes along its own normal"${this.count ? '' : ' disabled'}>${icon('extrude')}<span>Extrude</span></button>
         <button class="btn small" data-p="inset" title="Make the selected faces smaller inside their border, with a ring of new faces around them — moving the pointer towards their middle insets deeper, a click ends (I)"${this.count ? '' : ' disabled'}>${icon('inset')}<span>Inset</span></button>
       </div>
       <div class="paint-row paint-sliders vsel-flat">
