@@ -14,7 +14,7 @@ import { icon } from './icons.js';
 import { bindBrushKeys } from './brushkeys.js';
 import { geometryEdited, fmtLen } from './simplify.js';
 import { flatten, autoMark } from './flatten.js';
-import { extrude } from './meshops.js';
+import { extrude, bevel } from './meshops.js';
 import { fillHoles, holeOutline } from './holes.js';
 
 const cache = new WeakMap(); // geometry → welded points (see data)
@@ -170,6 +170,7 @@ export class VertexSelect {
       <div class="paint-row vsel-model">
         <button class="btn small" data-p="extrude" title="Pull the selected faces (or edges) out, with walls along their sides — the pointer sets the distance, a click ends (E). Each goes along its own normal"${this.count ? '' : ' disabled'}>${icon('extrude')}<span>Extrude</span></button>
         <button class="btn small" data-p="inset" title="Make the selected faces smaller inside their border, with a ring of new faces around them — moving the pointer towards their middle insets deeper, a click ends (I)"${this.count ? '' : ' disabled'}>${icon('inset')}<span>Inset</span></button>
+        <button class="btn small" data-p="bevel" title="Cut the selected edges off into slanted faces — moving the pointer away makes them wider, a click ends (⌘B)"${this.count > 1 ? '' : ' disabled'}>${icon('bevel')}<span>Bevel</span></button>
       </div>
       <div class="paint-row paint-sliders vsel-flat">
         <button class="btn small" data-p="automark" title="Lasso roughly around a bump, then keep only what sticks out of the surface around it (and what lies under it)"${this.count ? '' : ' disabled'}>Auto-mark</button>
@@ -199,6 +200,7 @@ export class VertexSelect {
     on('delete', () => this.deletePoints());
     on('extrude', () => extrude(this.app));
     on('inset', () => extrude(this.app, 'inset'));
+    on('bevel', () => bevel(this.app));
     on('flatten', () => { flatten(this); this.app.toolDone(); }); // then Select: a click away closes the box
     on('automark', () => autoMark(this));
     on('undo', () => this.app.undoDelete());

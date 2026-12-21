@@ -327,6 +327,7 @@ export function extrude(app, kind = 'extrude', drag = null) {
 export const MESH_OPS = [
   ['extrude', 'Extrude', 'extrude', 'E', 'Drag a selected face (or edge) to pull it out — each along its own normal; W: one direction'],
   ['inset', 'Inset', 'inset', 'I', 'Drag a selected face towards its middle to make it smaller inside its border'],
+  ['bevel', 'Bevel', 'bevel', '⌘B', 'Drag on the selected edges away from them: they are cut off into a slanted face, wider the further you go'],
   ['weld', 'Weld', 'weld', '', 'Drag on the selected points to the right: they merge, more the further you go'],
 ];
 
@@ -344,7 +345,7 @@ export function bindMeshTools(app) {
     e.preventDefault(); e.stopImmediatePropagation();
     try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
     const op = settings.meshOp || 'extrude';
-    if (op === 'weld') weldDrag(app, e); else extrude(app, op, e);
+    if (op === 'weld') weldDrag(app, e); else if (op === 'bevel') bevel(app, e); else extrude(app, op, e);
   }, true);
 }
 
@@ -385,5 +386,250 @@ function weldDrag(app, e0) {
   const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); end(false); } };
   window.addEventListener('pointermove', move, true);
   window.addEventListener('pointerup', up, true);
+  window.addEventListener('keydown', key, true);
+}
+
+// ------------------------------------------------------------------ bevel
+
+/**
+ * Bevel the selected edges (both ends selected, two faces beside them): each becomes a slanted face as wide as the
+ * pointer says. The faces beside it give up a strip, their corners slide along their other sides (or, where two
+ * beveled edges meet in a face, move in from both); where beveled edges end or meet, the gap is closed with a face.
+ * One segment (a chamfer). A press or a key starts it; release / a click or Enter ends it, Esc takes it back.
+ */
+export function bevel(app, drag = null) {
+  const vs = app.vsel;
+  vs.syncMesh();
+  const d = vs.data();
+  if (!d || !vs.count) { app.toast('Select edges to bevel', '', 1400); return; }
+  if (app.gizmo?.drag || vs._extrude) return;
+  const geom = d.geom, mesh = vs.mesh, sel = vs.sel, gid = d.gid, gp = d.gp;
+  const I = geom.index.array, nI = geom.index.count, qi = quadInfo(geom);
+  // ---- faces as loops of vertices (a parametric shape's quads as one), with their material
+  const triMat = new Int32Array(nI / 3);
+  for (const g of geom.groups) for (let t = g.start / 3; t < Math.min(nI, g.start + g.count) / 3; t++) triMat[t] = g.materialIndex;
+  const faces = [], quadSeen = new Set();
+  for (let t = 0; t < nI / 3; t++) {
+    const a = I[3 * t], b = I[3 * t + 1], c = I[3 * t + 2];
+    const qn = quadOfTriangle(qi, a, b, c);
+    if (qn >= 0) { if (!quadSeen.has(qn)) { quadSeen.add(qn); faces.push({ v: [...qi.q.slice(4 * qn, 4 * qn + 4)], mat: triMat[t] }); } continue; }
+    faces.push({ v: [a, b, c], mat: triMat[t] });
+  }
+  for (const f of faces) f.g = f.v.map((v) => gid[v]);
+  // ---- the beveled edges: both ends selected, exactly two faces
+  const uses = new Map();
+  for (const f of faces) for (let k = 0; k < f.g.length; k++) { const key = ek(f.g[k], f.g[(k + 1) % f.g.length]); uses.set(key, (uses.get(key) || 0) + 1); }
+  const bev = new Set();
+  for (const [key, n] of uses) { const a = Math.floor(key / 4194304), b = key % 4194304; if (n === 2 && sel[a] && sel[b] && a !== b) bev.add(key); }
+  if (!bev.size) { app.toast('Select an edge between two faces to bevel', '', 1600); return; }
+  const isB = (a, b) => bev.has(ek(a, b));
+  const bvx = new Uint8Array(d.ng);
+  for (const key of bev) { bvx[Math.floor(key / 4194304)] = 1; bvx[key % 4194304] = 1; }
+
+  mesh.updateWorldMatrix(true, false);
+  const M = mesh.matrixWorld.clone(), scale = M.getMaxScaleOnAxis() || 1;
+  const P = (g) => new THREE.Vector3(gp[3 * g], gp[3 * g + 1], gp[3 * g + 2]);
+  // ---- new points: base + dir × width (mesh space, width in mesh units)
+  const pts = [], ptKey = new Map();
+  let wMax = Infinity;
+  const slide = (p, o) => { // on the side p → o, w from p
+    const key = `E${p}:${o}`;
+    if (ptKey.has(key)) return ptKey.get(key);
+    const dir = P(o).sub(P(p)), len = dir.length();
+    wMax = Math.min(wMax, len * (bvx[o] ? 0.49 : 0.98));
+    pts.push({ base: P(p), dir: len > 1e-12 ? dir.multiplyScalar(1 / len) : dir, at: p });
+    ptKey.set(key, pts.length - 1);
+    return pts.length - 1;
+  };
+  const inner = (f, k) => { // a corner with both sides beveled: in from both
+    const n = f.g.length, p = f.g[k], a = P(f.g[(k + n - 1) % n]).sub(P(p)), b = P(f.g[(k + 1) % n]).sub(P(p));
+    const la = a.length(), lb = b.length();
+    a.normalize(); b.normalize();
+    const sin = a.clone().cross(b).length();
+    if (sin < 1e-6) return slide(p, f.g[(k + 1) % n]);
+    wMax = Math.min(wMax, Math.min(la, lb) * 0.49 * sin);
+    pts.push({ base: P(p), dir: a.add(b).multiplyScalar(1 / sin), at: p });
+    return pts.length - 1;
+  };
+  // ---- every face: its corners at bevel points replaced; R[face][corner] = the new points there, in loop order
+  const out = []; // { c: [{ g } | { n }], src: [vertex], mat, flat }
+  const R = new Map();
+  faces.forEach((f, fi) => {
+    const n = f.g.length, c = [], src = [];
+    f.g.forEach((p, k) => {
+      const prev = f.g[(k + n - 1) % n], next = f.g[(k + 1) % n];
+      let list;
+      if (!bvx[p]) { c.push({ g: p }); src.push(f.v[k]); return; }
+      const bi = isB(prev, p), bo = isB(p, next);
+      if (bi && bo) list = [inner(f, k)];
+      else if (bi) list = [slide(p, next)];
+      else if (bo) list = [slide(p, prev)];
+      else list = [slide(p, prev), slide(p, next)];
+      R.set(`${fi}:${k}`, list);
+      for (const q of list) { c.push({ n: q }); src.push(f.v[k]); }
+    });
+    out.push({ c, src, mat: f.mat });
+  });
+  // ---- the bevel faces: between the two faces of each beveled edge
+  const faceOf = new Map(); // directed a → b → [face, corner of a]
+  faces.forEach((f, fi) => f.g.forEach((p, k) => faceOf.set(`${p}>${f.g[(k + 1) % f.g.length]}`, [fi, k])));
+  const bevelFaces = [];
+  for (const key of bev) {
+    const a = Math.floor(key / 4194304), b = key % 4194304;
+    const f1 = faceOf.get(`${a}>${b}`), f2 = faceOf.get(`${b}>${a}`);
+    if (!f1 || !f2) continue;
+    const n1 = faces[f1[0]].g.length, n2 = faces[f2[0]].g.length;
+    const R1a = R.get(`${f1[0]}:${f1[1]}`), R1b = R.get(`${f1[0]}:${(f1[1] + 1) % n1}`);
+    const R2b = R.get(`${f2[0]}:${f2[1]}`), R2a = R.get(`${f2[0]}:${(f2[1] + 1) % n2}`);
+    const loop = [R1b[0], R1a[R1a.length - 1], R2a[0], R2b[R2b.length - 1]];
+    const srcV = [faces[f1[0]].v[(f1[1] + 1) % n1], faces[f1[0]].v[f1[1]], faces[f2[0]].v[(f2[1] + 1) % n2], faces[f2[0]].v[f2[1]]];
+    out.push({ c: loop.map((q) => ({ n: q })), src: srcV, mat: faces[f1[0]].mat, flat: true, uvq: true });
+    bevelFaces.push(out.length - 1);
+  }
+  // ---- gaps where beveled edges end or meet: the new points' open sides, closed with a face each
+  const id = (x) => (x.n != null ? `n${x.n}` : `g${x.g}`);
+  const dirE = new Set();
+  for (const f of out) for (let k = 0; k < f.c.length; k++) dirE.add(`${id(f.c[k])}>${id(f.c[(k + 1) % f.c.length])}`);
+  const nextOf = new Map(), srcOfPt = new Map();
+  for (const f of out) for (let k = 0; k < f.c.length; k++) {
+    const u = f.c[k], v = f.c[(k + 1) % f.c.length];
+    if (u.n != null) srcOfPt.set(u.n, f.src[k]);
+    if (u.n == null || v.n == null || u.n === v.n || dirE.has(`${id(v)}>${id(u)}`)) continue;
+    nextOf.set(v.n, u.n); // the gap goes the other way round
+  }
+  const done = new Set();
+  for (const start of nextOf.keys()) {
+    if (done.has(start)) continue;
+    const loop = [];
+    let cur = start, ok = false;
+    for (let guard = 0; guard < 64; guard++) {
+      if (done.has(cur)) break;
+      loop.push(cur); done.add(cur);
+      cur = nextOf.get(cur);
+      if (cur === undefined) break;
+      if (cur === start) { ok = true; break; }
+    }
+    if (ok && loop.length >= 3) out.push({ c: loop.map((q) => ({ n: q })), src: loop.map((q) => srcOfPt.get(q)), mat: out[bevelFaces[0]]?.mat ?? 0, flat: true });
+  }
+
+  // ---- the new geometry: every corner at a new point gets its own vertex (faces keep their own normals / uv)
+  const pos = geom.attributes.position, n0 = pos.count;
+  const src = [], vPt = []; // per new vertex: the vertex it copies, its point
+  const loops = out.map((f) => f.c.map((x, k) => { if (x.g != null) return f.src[k]; src.push(f.src[k]); vPt.push(x.n); return n0 + src.length - 1; }));
+  const added = src.length, nv = n0 + added;
+  const before = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads };
+  for (const [name, a] of Object.entries(geom.attributes)) {
+    const sz = a.itemSize, Arr = a.isInterleavedBufferAttribute ? Float32Array : a.array.constructor;
+    const arr = new Arr(nv * sz);
+    if (!a.isInterleavedBufferAttribute) arr.set(a.array.subarray(0, n0 * sz));
+    else for (let v = 0; v < n0; v++) for (let c = 0; c < sz; c++) arr[v * sz + c] = a.getComponent(v, c);
+    for (let k = 0; k < added; k++) for (let c = 0; c < sz; c++) arr[(n0 + k) * sz + c] = a.getComponent(src[k], c);
+    geom.setAttribute(name, new THREE.BufferAttribute(arr, sz, a.normalized));
+  }
+  const uv = geom.attributes.uv;
+  out.forEach((f, i) => { if (f.uvq && uv && loops[i].length === 4) [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, w], k) => uv.setXY(loops[i][k], u, w)); });
+  // triangles by material (groups), quads kept as quads
+  const order = out.map((_, i) => i);
+  if (geom.groups.length) order.sort((x, y) => out[x].mat - out[y].mat);
+  const tris = [], quads = [], groups = [];
+  for (const i of order) {
+    const L = loops[i], start = tris.length;
+    if (L.length === 4) { tris.push(L[0], L[1], L[3], L[1], L[2], L[3]); quads.push(...L); }
+    else for (let k = 1; k + 1 < L.length; k++) tris.push(L[0], L[k], L[k + 1]);
+    if (geom.groups.length) { const last = groups[groups.length - 1]; if (last && last.m === out[i].mat) last.count += tris.length - start; else groups.push({ start, count: tris.length - start, m: out[i].mat }); }
+  }
+  geom.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(tris) : new Uint16Array(tris), 1));
+  if (geom.groups.length) { geom.clearGroups(); for (const g of groups) geom.addGroup(g.start, g.count, g.m); }
+  geom.userData.quads = quads;
+  const after = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads };
+
+  // ---- the width: follows the pointer
+  const Pa = geom.attributes.position, nrm = geom.attributes.normal;
+  const flatFaces = out.map((f, i) => (f.flat ? loops[i] : null)).filter(Boolean);
+  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+  const place = (w) => {
+    const wl = Math.min(w / scale, wMax);
+    for (let k = 0; k < added; k++) { const q = pts[vPt[k]]; Pa.setXYZ(n0 + k, q.base.x + q.dir.x * wl, q.base.y + q.dir.y * wl, q.base.z + q.dir.z * wl); }
+    Pa.needsUpdate = true;
+    if (nrm) {
+      for (const L of flatFaces) {
+        va.set(0, 0, 0);
+        for (let k = 0; k < L.length; k++) { vb.fromBufferAttribute(Pa, L[k]); vc.fromBufferAttribute(Pa, L[(k + 1) % L.length]); va.x += (vb.y - vc.y) * (vb.z + vc.z); va.y += (vb.z - vc.z) * (vb.x + vc.x); va.z += (vb.x - vc.x) * (vb.y + vc.y); }
+        va.normalize();
+        for (const v of L) nrm.setXYZ(v, va.x, va.y, va.z);
+      }
+      nrm.needsUpdate = true;
+    }
+    geom.computeBoundingSphere();
+    return wl * scale;
+  };
+  const swap = (st) => {
+    for (const name of Object.keys(geom.attributes)) if (!(name in st.attrs)) geom.deleteAttribute(name);
+    for (const [name, at] of Object.entries(st.attrs)) geom.setAttribute(name, at);
+    geom.setIndex(st.index);
+    geom.clearGroups(); for (const g of st.groups) geom.addGroup(g.start, g.count, g.materialIndex);
+    if (st.quads) geom.userData.quads = st.quads; else delete geom.userData.quads;
+    vs.changed(geom);
+  };
+  // pointer: away from the beveled edges' middle on screen = wider
+  const cam = app.viewer.camera, r = app.viewer.renderer.domElement.getBoundingClientRect();
+  const ctr = new THREE.Vector3();
+  let nc = 0;
+  for (let g = 0; g < d.ng; g++) if (bvx[g]) { ctr.add(P(g)); nc++; }
+  ctr.multiplyScalar(1 / Math.max(1, nc)).applyMatrix4(M);
+  const scr = (p) => { const q = p.clone().project(cam); return new THREE.Vector2((q.x + 1) / 2 * r.width + r.left, (1 - q.y) / 2 * r.height + r.top); };
+  const s0 = scr(ctr), unit = Math.max(1e-3, d.edge * scale);
+  const px = scr(ctr.clone().addScaledVector(new THREE.Vector3(1, 0, 0).transformDirection(cam.matrixWorld), unit)).distanceTo(s0);
+  const perPx = unit / Math.max(4, px);
+  const rad = (x, y) => Math.hypot(x - s0.x, y - s0.y);
+  const selBefore = vs.selectedVerts(d);
+  const st = vs._extrude = { w: 0 };
+  const start = drag ? { x: drag.clientX, y: drag.clientY } : app.lastPointer || { x: s0.x + 40, y: s0.y };
+  const r0 = rad(start.x, start.y), w0 = drag ? 0 : unit * 0.15;
+  const tip = document.createElement('div');
+  tip.className = 'gizmo-tip';
+  document.body.appendChild(tip);
+  const show = (x, y) => { tip.innerHTML = `<span class="gt-note">Bevel ${bev.size} edge${bev.size > 1 ? 's' : ''}</span><span class="gt-item">${formatLen(st.w)}</span><span class="gt-note">away: wider · ${drag ? 'release' : 'click / Enter'} · Esc</span>`; tip.style.transform = `translate(${Math.round(x + 16)}px, ${Math.round(y + 20)}px)`; };
+  st.w = place(w0);
+  vs.changed(geom);
+  show(start.x, start.y);
+  const move = (e) => {
+    let w = Math.max(0, w0 + (rad(e.clientX, e.clientY) - r0) * perPx);
+    if (e.shiftKey) { const step = 0.01 * (settings.shiftMult || 10); w = Math.round(w / step) * step; }
+    st.w = place(w);
+    show(e.clientX, e.clientY);
+  };
+  const finish = (ok) => {
+    window.removeEventListener('pointermove', move, true);
+    window.removeEventListener('pointerdown', down, true);
+    window.removeEventListener('pointerup', up, true);
+    window.removeEventListener('keydown', key, true);
+    tip.remove();
+    vs._extrude = null;
+    if (!ok || st.w < 1e-6) { swap(before); vs.selectVerts(selBefore); app.toast('Bevel cancelled', '', 900); return; }
+    vs.changed(geom);
+    const newSel = bevelFaces.flatMap((i) => loops[i]);
+    vs.selectVerts(newSel);
+    if (app.meshEdit) { vs.selType = 'face'; app.updateToolbarState(); }
+    vs.recordSel();
+    const undo = () => {
+      const selNow = vs.mesh?.geometry === geom && vs.sel ? vs.selectedVerts(vs.data()) : newSel;
+      swap(before);
+      if (vs.mesh?.geometry === geom) vs.selectVerts(selBefore);
+      app.toast('Bevel undone', '', 1000);
+      return () => { swap(after); if (vs.mesh?.geometry === geom) vs.selectVerts(selNow); app.toast('Bevel redone', '', 1000); return undo; };
+    };
+    app.pushUndo({ undo });
+    app.renderSelection();
+    app.toast(`Bevel · ${formatLen(st.w)} · ${bevelFaces.length} new face${bevelFaces.length > 1 ? 's' : ''} selected · ⌘Z undoes`, '', 2000);
+  };
+  const down = (e) => { e.preventDefault(); e.stopImmediatePropagation(); finish(!(e.pointerType === 'mouse' && e.button !== 0)); };
+  const up = (e) => { if (drag && e.pointerId === drag.pointerId) { e.preventDefault(); e.stopImmediatePropagation(); finish(true); } };
+  const key = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); finish(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); finish(false); }
+  };
+  window.addEventListener('pointermove', move, true);
+  if (drag) window.addEventListener('pointerup', up, true); else window.addEventListener('pointerdown', down, true);
   window.addEventListener('keydown', key, true);
 }

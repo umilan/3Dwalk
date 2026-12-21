@@ -97,6 +97,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', 'lockSel');
         return;
       }
+      // Cmd+B (Ctrl+B) in mesh edit: bevel the selected edges
+      if (e.code === 'KeyB' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping(e) && document.body.classList.contains('mesh-edit')) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', 'bevel');
+        return;
+      }
       // Cmd+A (Ctrl+A): select all layers on the level of the selection (not the page text)
       if (e.code === 'KeyA' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping(e)) {
         e.preventDefault();

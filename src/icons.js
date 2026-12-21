@@ -19,6 +19,7 @@ const P = {
   fit: '<circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>', // focus (corners with a dot)
   extrude: '<path d="M4 20h16"/><path d="M6 20v-6h12v6"/><path d="M12 11V3"/><path d="m8.5 6.5 3.5-3.5 3.5 3.5"/>', // the app's own: a slab pulled up
   inset: '<rect width="18" height="18" x="3" y="3" rx="1"/><rect width="8" height="8" x="8" y="8" rx="0.5"/>', // the app's own: a face with a smaller one inside
+  bevel: '<path d="M4 20V10l6-6h10"/><path d="M4 10h6V4"/>', // the app's own: a corner cut off
   weld: '<path d="M4 5l6 6"/><path d="M20 5l-6 6"/><path d="M12 14v6"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M4 9V5h4"/><path d="M20 9V5h-4"/>', // the app's own: points drawn into one
   toolbox: '<path d="M3 10h18v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="m3 10 2-4h14l2 4"/><path d="M9 6V4h6v2"/><path d="M3 14h7"/><path d="M14 14h7"/><rect width="4" height="3" x="10" y="12.5" rx="0.5"/>', // the app's own: a toolbox
   selPoint: '<path d="M7 5h12v14H5V7" opacity=".45"/><circle cx="5" cy="5" r="2.5" fill="currentColor"/>', // the app's own: a corner point
