@@ -173,7 +173,7 @@ export class Gizmo {
   get usable() {
     const a = this.app;
     if (!a.mode.orbit || a.matPick || a.pegman?.armed || a.aligner?.picking) return false;
-    return a.meshEdit ? !a.tool || a.tool === 'vsel' : !a.tool || a.tool === 'pick';
+    return a.meshEdit ? !a.tool || a.tool === 'vsel' : !a.tool || a.tool === 'pick'; // a Modeling tool: a drag on the selection is the tool's
   }
 
   /** Mesh edit: the selected points of the edited mesh ({ mesh, v, d }) or null. */

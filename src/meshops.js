@@ -3,7 +3,7 @@
 // selection's separate pieces (islands), each turned and scaled around its own centre.
 import * as THREE from 'three';
 import { quadInfo, quadOfTriangle } from './primitives.js';
-import { settings } from './settings.js';
+import { settings, setSetting } from './settings.js';
 import { formatLen } from './scale.js';
 
 const ek = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
@@ -89,7 +89,7 @@ function insetDirs(d, M, el, sides, sideFace) {
  * along each). New points, then the distance follows the pointer until a click (Enter); Esc takes it back.
  * Every point goes along its own normal (whatever the gizmo's axes): separate faces each out of their own side.
  */
-export function extrude(app, kind = 'extrude') {
+export function extrude(app, kind = 'extrude', drag = null) {
   const inset = kind === 'inset';
   const vs = app.vsel;
   vs.syncMesh();
@@ -142,6 +142,16 @@ export function extrude(app, kind = 'extrude') {
   if (useFaces) { for (let t = 0; t < nI / 3; t++) if (moveTri[t]) { movG[gid[I[3 * t]]] = movG[gid[I[3 * t + 1]]] = movG[gid[I[3 * t + 2]]] = 1; } }
   else for (const g of selE) movG[g] = 1;
   const dirs = inset ? insetDirs(d, M, el, sides, sideFace) : pointDirs(vs, d, M, movG);
+  // Global (W while extruding): all one way, the points' mean direction; Extrude starts in Local (each its own normal)
+  const dirsG = new Float32Array(dirs.length);
+  if (!inset) {
+    const m = new THREE.Vector3();
+    for (let g = 0; g < d.ng; g++) if (movG[g]) { m.x += dirs[3 * g]; m.y += dirs[3 * g + 1]; m.z += dirs[3 * g + 2]; }
+    if (m.lengthSq() < 1e-12) m.set(0, 1, 0); else m.normalize();
+    for (let g = 0; g < d.ng; g++) if (movG[g]) { dirsG[3 * g] = m.x; dirsG[3 * g + 1] = m.y; dirsG[3 * g + 2] = m.z; }
+    if (settings.gizmoSpace !== 'local') { setSetting('gizmoSpace', 'local'); app.gizmo?.sync(); }
+  }
+  const oneWay = () => !inset && settings.gizmoSpace !== 'local';
 
   // ---- the new vertices: copies of the moved triangles' vertices (faces) and 4 per wall
   const pos = geom.attributes.position, n0 = pos.count;
@@ -200,16 +210,19 @@ export function extrude(app, kind = 'extrude') {
 
   // ---- the distance: follows the pointer
   const P = geom.attributes.position, nrm = geom.attributes.normal;
-  const base = new Float32Array(moving.length / 2 * 3), dl = new Float32Array(moving.length / 2 * 3);
+  const base = new Float32Array(moving.length / 2 * 3), dlN = new Float32Array(moving.length / 2 * 3), dlG = new Float32Array(moving.length / 2 * 3);
   const L3 = new THREE.Matrix3().setFromMatrix4(Minv), tmp = new THREE.Vector3();
   for (let k = 0; k < moving.length; k += 2) {
     const v = moving[k], g = moving[k + 1], j = 3 * (k / 2);
     base[j] = P.getX(v); base[j + 1] = P.getY(v); base[j + 2] = P.getZ(v);
     tmp.set(dirs[3 * g], dirs[3 * g + 1], dirs[3 * g + 2]).applyMatrix3(L3); // a scene direction in the mesh's space
-    dl[j] = tmp.x; dl[j + 1] = tmp.y; dl[j + 2] = tmp.z;
+    dlN[j] = tmp.x; dlN[j + 1] = tmp.y; dlN[j + 2] = tmp.z;
+    tmp.set(dirsG[3 * g], dirsG[3 * g + 1], dirsG[3 * g + 2]).applyMatrix3(L3);
+    dlG[j] = tmp.x; dlG[j + 1] = tmp.y; dlG[j + 2] = tmp.z;
   }
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   const place = (dist) => {
+    const dl = oneWay() ? dlG : dlN;
     for (let k = 0; k < moving.length; k += 2) { const j = 3 * (k / 2); P.setXYZ(moving[k], base[j] + dl[j] * dist, base[j + 1] + dl[j + 1] * dist, base[j + 2] + dl[j + 2] * dist); }
     P.needsUpdate = true;
     if (nrm) { // the walls: flat
@@ -242,7 +255,7 @@ export function extrude(app, kind = 'extrude') {
   tipEl.className = 'gizmo-tip';
   document.body.appendChild(tipEl);
   const showTip = (x, y) => {
-    tipEl.innerHTML = `<span class="gt-note">${Verb} ${what}</span><span class="gt-item">${formatLen(st.dist)}</span><span class="gt-note">${inset ? 'towards the middle: deeper' : 'each along its normal'} · click / Enter · Esc</span>`;
+    tipEl.innerHTML = `<span class="gt-note">${Verb} ${what}</span><span class="gt-item">${formatLen(st.dist)}</span><span class="gt-note">${inset ? 'towards the middle: deeper' : oneWay() ? 'one direction · W: each along its normal' : 'each along its normal · W: one direction'} · ${drag ? 'release' : 'click / Enter'} · Esc</span>`;
     tipEl.style.transform = `translate(${Math.round(x + 16)}px, ${Math.round(y + 20)}px)`;
   };
   const move = (e) => {
@@ -252,12 +265,15 @@ export function extrude(app, kind = 'extrude') {
     if (e.shiftKey) { const step = 0.01 * (settings.shiftMult || 10); dist = Math.round(dist / step) * step; }
     st.dist = dist;
     place(dist);
+    st.last = { x: e.clientX, y: e.clientY };
     showTip(e.clientX, e.clientY);
   };
-  st.start = unit * (inset ? 0.2 : 0.5); // starts out a little, so the new faces show at once
+  st.start = drag ? 0 : unit * (inset ? 0.2 : 0.5); // a key / button: starts out a little, so the new faces show at once
   place(st.start); st.dist = st.start;
-  const pt = app.lastPointer || { x: r.left + s0.x, y: r.top + s0.y };
+  if (drag) { st.x0 = drag.clientX; st.y0 = drag.clientY; st.r0 = rad(drag); }
+  const pt = drag ? { x: drag.clientX, y: drag.clientY } : app.lastPointer || { x: r.left + s0.x, y: r.top + s0.y };
   showTip(pt.x, pt.y);
+  st.last = pt;
   const swap = (s) => {
     for (const name of Object.keys(geom.attributes)) if (!(name in s.attrs)) geom.deleteAttribute(name);
     for (const [name, at] of Object.entries(s.attrs)) geom.setAttribute(name, at);
@@ -269,6 +285,7 @@ export function extrude(app, kind = 'extrude') {
   const finish = (ok) => {
     window.removeEventListener('pointermove', move, true);
     window.removeEventListener('pointerdown', down, true);
+    window.removeEventListener('pointerup', up, true);
     window.removeEventListener('keydown', key, true);
     tipEl.remove();
     vs._extrude = null;
@@ -292,13 +309,81 @@ export function extrude(app, kind = 'extrude') {
     app.toast(inset ? `${label} · ${formatLen(st.dist)} — E extrudes the inner faces · ⌘Z undoes` : `${label} · ${formatLen(st.dist)} — move them further with the gizmo (Local: along their normals) · ⌘Z undoes`, '', 2200);
   };
   const down = (e) => { if (e.button !== 0 && e.pointerType === 'mouse') { e.preventDefault(); e.stopImmediatePropagation(); finish(false); return; } e.preventDefault(); e.stopImmediatePropagation(); finish(true); };
+  const up = (e) => { if (drag && e.pointerId === drag.pointerId) { e.preventDefault(); e.stopImmediatePropagation(); finish(true); } };
   const key = (e) => {
+    if (e.code === 'KeyW' && !inset && !e.metaKey && !e.ctrlKey) { setTimeout(() => { place(st.dist); showTip(st.last.x, st.last.y); }, 0); return; } // Local ↔ Global: the gizmo's W
     if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); finish(true); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); finish(false); }
   };
   const selVertsBefore = vs.selectedVerts(d);
   vs.changed(geom);
   window.addEventListener('pointermove', move, true);
-  window.addEventListener('pointerdown', down, true);
+  if (drag) window.addEventListener('pointerup', up, true); else window.addEventListener('pointerdown', down, true);
+  window.addEventListener('keydown', key, true);
+}
+
+// ------------------------------------------------------------------ the mesh-edit tools (Modeling menu)
+
+export const MESH_OPS = [
+  ['extrude', 'Extrude', 'extrude', 'E', 'Drag a selected face (or edge) to pull it out — each along its own normal; W: one direction'],
+  ['inset', 'Inset', 'inset', 'I', 'Drag a selected face towards its middle to make it smaller inside its border'],
+  ['weld', 'Weld', 'weld', '', 'Drag on the selected points to the right: they merge, more the further you go'],
+];
+
+/** With a Modeling tool on: a press on the selection runs it (the drag sets how much); elsewhere a click selects as usual. */
+export function bindMeshTools(app) {
+  const cv = app.viewer.renderer.domElement;
+  cv.addEventListener('pointerdown', (e) => {
+    const vs = app.vsel;
+    if (!app.meshEdit || app.tool !== 'meshop' || vs._extrude || vs._weldDrag || app.spacePan) return;
+    if ((e.pointerType === 'mouse' && e.button !== 0) || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (app.gizmo?.root?.visible && app.gizmo.hit?.(e)) return; // the gizmo's handles stay the gizmo's
+    vs.syncMesh();
+    const h = vs.count ? vs.elementAt(e.clientX, e.clientY) : null;
+    if (!h || !h.groups.every((g) => vs.sel[g])) return; // not on the selection: select / orbit as usual
+    e.preventDefault(); e.stopImmediatePropagation();
+    try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+    const op = settings.meshOp || 'extrude';
+    if (op === 'weld') weldDrag(app, e); else extrude(app, op, e);
+  }, true);
+}
+
+/** Weld by dragging: to the right merges the selected points that are closer than a growing distance (one undo step). */
+function weldDrag(app, e0) {
+  const vs = app.vsel, d = vs.data();
+  if (!d || vs.count < 2) { app.toast('Select at least two points to weld', '', 1400); return; }
+  const t0 = 0;
+  setSetting('vselWeld', t0);
+  vs.lastWeld = { entry: null, verts: vs.selectedVerts(d) };
+  const tip = document.createElement('div');
+  tip.className = 'gizmo-tip';
+  document.body.appendChild(tip);
+  const show = (x, y) => { tip.innerHTML = `<span class="gt-note">Weld</span><span class="gt-item">${vs.weldInfo().label}</span><span class="gt-note">right: more · release ends · Esc</span>`; tip.style.transform = `translate(${Math.round(x + 16)}px, ${Math.round(y + 20)}px)`; };
+  vs._weldDrag = true;
+  show(e0.clientX, e0.clientY);
+  const move = (e) => {
+    const t = Math.min(1, Math.max(0, (e.clientX - e0.clientX) / 320));
+    setSetting('vselWeld', t);
+    vs.reweld();
+    show(e.clientX, e.clientY);
+    requestAnimationFrame(() => show(e.clientX, e.clientY)); // the label after the weld
+  };
+  const end = (ok) => {
+    window.removeEventListener('pointermove', move, true);
+    window.removeEventListener('pointerup', up, true);
+    window.removeEventListener('keydown', key, true);
+    tip.remove();
+    vs._weldDrag = false;
+    requestAnimationFrame(() => {
+      const st = app.undoStack || [];
+      if (!ok && vs.lastWeld?.entry && st[st.length - 1] === vs.lastWeld.entry) { st.pop(); vs.lastWeld.entry.undo(true); vs.lastWeld = null; app.toast('Weld cancelled', '', 900); }
+      else if (vs.lastWeld?.entry) app.toast(`Welded (${vs.weldInfo().label}) · ⌘Z undoes`, '', 1500);
+      vs.render();
+    });
+  };
+  const up = (e) => { if (e.pointerId === e0.pointerId) { e.preventDefault(); e.stopImmediatePropagation(); end(true); } };
+  const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); end(false); } };
+  window.addEventListener('pointermove', move, true);
+  window.addEventListener('pointerup', up, true);
   window.addEventListener('keydown', key, true);
 }

@@ -481,7 +481,7 @@ export class VertexSelect {
   get clickable() {
     const app = this.app;
     if (!app.meshEdit || this.drag || this._extrude || app.brushTool || app.spacePan || !app.mode.orbit || app.gizmo?.drag) return false;
-    return !app.tool || (app.tool === 'vsel' && settings.vselMode !== 'brush' && settings.vselMode !== 'poly');
+    return !app.tool || app.tool === 'meshop' || (app.tool === 'vsel' && settings.vselMode !== 'brush' && settings.vselMode !== 'poly');
   }
 
   /** The visible point nearest to screen x, y (within 12 px), or -1. The points' screen places are kept while the view stays. */

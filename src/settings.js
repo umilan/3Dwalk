@@ -66,6 +66,7 @@ export const DEFAULTS = {
   alignLevel: true,      // Lidar align: only turn about the vertical and shift (scans are level)
   healSize: 'auto',      // Lidar heal: the new texture's size ('auto' keeps the scan's detail, or 2048 / 4096 / 8192)
   toolOnce: true,        // tools (paint, simplify, select points, measure) go back to Select after each use
+  meshOp: 'extrude',     // the Modeling tool (mesh edit): 'extrude', 'inset' or 'weld'
   vselMode: 'marquee',   // select points (mesh edit): 'marquee', 'lasso', 'poly' (polyline lasso) or 'brush'
   vselSize: 24,          // select points: brush radius, screen px
   vselThrough: false,    // select points: also the hidden ones (behind the surface)
