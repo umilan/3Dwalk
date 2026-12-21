@@ -135,6 +135,11 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', 'insetTool');
         return;
       }
+      if (code === 'KeyD' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && document.body.classList.contains('mesh-edit')) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', 'drawTool');
+        return;
+      }
       if (code === 'KeyE' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && document.body.classList.contains('mesh-edit')) {
         e.preventDefault();
         if (!e.repeat) this.emit('action', 'extrudeTool');

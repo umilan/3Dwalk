@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { quadInfo, quadOfTriangle } from './primitives.js';
 import { settings, setSetting } from './settings.js';
 import { formatLen } from './scale.js';
+import { drawPress } from './draw.js';
 
 const ek = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
 
@@ -338,6 +339,7 @@ export const MESH_OPS = [
   ['extrude', 'Extrude', 'extrude', 'E', 'Drag the blue arrow (or a selected face or edge) to pull it out — each along its own normal; W: one direction'],
   ['inset', 'Inset', 'inset', 'I', 'Drag the dot on a face\'s side into the face (or a selected face towards its middle)'],
   ['bevel', 'Bevel', 'bevel', 'B', 'Drag the dot on an edge off it, or the dot on a point into its corner (or drag on the selection): edges become a slanted face, points get their corner cut off — wider the further you go'],
+  ['draw', 'Draw', 'pen', 'D', 'Free: click points on a plane facing you (the first point closes a face; double-click / Enter: a line). On mesh: drag across the faces to cut them along the stroke'],
   ['weld', 'Weld', 'weld', '', 'Drag on the selected points to the right: they merge, more the further you go'],
 ];
 
@@ -348,9 +350,15 @@ export function bindMeshTools(app) {
   cv.addEventListener('pointerdown', (e) => {
     const vs = app.vsel;
     if (!app.meshEdit || app.tool !== 'meshop' || vs._extrude || vs._weldDrag || app.spacePan) return;
-    if ((e.pointerType === 'mouse' && e.button !== 0) || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if ((e.pointerType === 'mouse' && e.button !== 0) || e.metaKey || e.ctrlKey || e.altKey || (e.shiftKey && settings.meshOp !== 'draw')) return;
     if (app.gizmo?.root?.visible && app.gizmo.hit?.(e)) return; // the gizmo's handles stay the gizmo's
     vs.syncMesh();
+    if ((settings.meshOp || 'extrude') === 'draw') { // Draw: every press is a point / a stroke
+      e.preventDefault(); e.stopImmediatePropagation();
+      try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+      drawPress(app, e);
+      return;
+    }
     if (handle.hit(e.clientX, e.clientY)) { // the Extrude arrow, the Inset / Bevel dot
       e.preventDefault(); e.stopImmediatePropagation();
       try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
@@ -723,7 +731,7 @@ class MeshHandle {
 
   get wanted() {
     const a = this.app, vs = a.vsel;
-    return !!(a.meshEdit && a.tool === 'meshop' && this.op !== 'weld' && a.mode.orbit && !vs._extrude && !vs._weldDrag && !a.spacePan);
+    return !!(a.meshEdit && a.tool === 'meshop' && this.op !== 'weld' && this.op !== 'draw' && a.mode.orbit && !vs._extrude && !vs._weldDrag && !a.spacePan);
   }
 
   paint() { this.mat.color.set(this.dragging ? 0x8cc4ff : this.hover ? 0x6fb4ff : 0x3d9bff); }

@@ -262,6 +262,10 @@ export class VertexSelect {
         <button role="radio" aria-checked="${!!s.extrudeOneWay}" class="${s.extrudeOneWay ? 'active' : ''}" data-dir="1" title="Everything goes one way: the selection's mean normal (W toggles)">One direction</button>
       </div>${amt('extrudeDist', 'Distance', 'How far the faces come out')}`;
     else if (op === 'inset') body = amt('insetDist', 'Distance', 'How far the border moves in from the sides');
+    else if (op === 'draw') body = `<div class="segmented paint-mode" role="radiogroup" aria-label="Draw">
+        <button role="radio" aria-checked="${s.drawMode !== 'mesh'}" class="${s.drawMode !== 'mesh' ? 'active' : ''}" data-draw="free" title="Click points on a plane facing you: a new line, or a face when you close it">Free</button>
+        <button role="radio" aria-checked="${s.drawMode === 'mesh'}" class="${s.drawMode === 'mesh' ? 'active' : ''}" data-draw="mesh" title="Drag across the mesh: the faces are cut along the stroke, edge to edge">On mesh</button>
+      </div>`;
     else if (op === 'bevel') body = amt('bevelWidth', 'Width', 'How far the cut goes along the sides — points: their corner is cut off; edges: a slanted face along them');
     else body = `<div class="paint-row paint-sliders">
         <label title="How far apart points may be and still merge — at the right end everything becomes one point">Weld <input type="range" data-k="vselWeld" min="0" max="1" step="0.01" value="${s.vselWeld}"${this.count > 1 || this.lastWeld ? '' : ' disabled'}><output class="vsel-weld-out">${this.weldInfo().label}</output></label>
@@ -272,12 +276,13 @@ export class VertexSelect {
         <span class="vsel-op-name">${icon(O[2])}<b>${O[1]}</b>${O[3] ? `<kbd>${O[3]}</kbd>` : ''}</span>
         <button class="btn small" data-p="select" title="Back to Select (V)">${icon('pick')}<span>Select</span></button>
       </div>
-      <div class="vsel-op-hint">${O[4]}${op !== 'weld' ? ` · Shift: steps of ${step}` : ''}</div>
+      <div class="vsel-op-hint">${O[4]}${op === 'draw' ? ' · Shift: sides at 15° steps (Free)' : op !== 'weld' ? ` · Shift: steps of ${step}` : ''}</div>
       <div class="paint-row"><span class="vsel-count">${this.countLabel()}</span></div>
       ${body}`;
     const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
     on('select', () => this.app.setTool(null));
     on('weld', () => this.weld());
+    for (const b of this.box.querySelectorAll('[data-draw]')) b.onclick = () => { this.app.cancelDraw?.(); setSetting('drawMode', b.dataset.draw); this.render(); };
     for (const b of this.box.querySelectorAll('[data-dir]')) b.onclick = () => { setSetting('extrudeOneWay', b.dataset.dir === '1'); this.render(); };
     const inp = this.box.querySelector('[data-amt]');
     if (inp) {
@@ -779,7 +784,7 @@ export class VertexSelect {
     const I = d.geom.index.array, nI = d.geom.index.count, gid = d.gid;
     const faces = [], edges = [], seenE = new Set(), inQuad = new Set();
     const edge = (a, b) => { if (a === b) return; const k = a < b ? a * 4194304 + b : b * 4194304 + a; if (!seenE.has(k)) { seenE.add(k); edges.push(a, b); } };
-    const face = (c) => { faces.push(c); for (let k = 0; k < c.length; k++) edge(c[k], c[(k + 1) % c.length]); };
+    const face = (c) => { if (new Set(c).size < 3) { edge(c[0], c[1]); return; } faces.push(c); for (let k = 0; k < c.length; k++) edge(c[k], c[(k + 1) % c.length]); };
     if (qi) for (let i = 0; i < qi.q.length; i += 4) face([gid[qi.q[i]], gid[qi.q[i + 1]], gid[qi.q[i + 2]], gid[qi.q[i + 3]]]);
     for (let i = 0; i + 2 < nI; i += 3) {
       if (qi && quadOfTriangle(qi, I[i], I[i + 1], I[i + 2]) >= 0) continue;
