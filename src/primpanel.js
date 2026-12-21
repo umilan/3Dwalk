@@ -2,7 +2,8 @@
 // sphere, …). Changing one rebuilds the mesh from its parameters; each change is one ⌘Z and kept with the session
 // (the { pp: path, p: params } layer edit, replayed after the shape is added).
 import * as THREE from 'three';
-import { PRIMITIVES, PRIM_DEFAULTS, PRIM_FIELDS, primParams, buildPrimitive, primHasFaces } from './primitives.js';
+import { PRIMITIVES, PRIM_DEFAULTS, PRIM_FIELDS, primParams, buildPrimitive, primHasFaces, quadEdges } from './primitives.js';
+import { settings, onSettingChange } from './settings.js';
 import { applyLooks } from './looks.js';
 import { lenUnit, LEN_UNITS } from './scale.js';
 import { icon } from './icons.js';
@@ -16,10 +17,20 @@ const ROWS = {
   pyramid: [['Size', [['w', 'W'], ['h', 'H']], 'Width of the base and height'], ['Sides', [['sides', '#']], 'Sides of the base (4 = a square pyramid)']],
   torus: [['Size', [['dia', 'Ø'], ['tube', 'T']], 'Outside diameter and the thickness of the tube'], ['Segments', [['seg', 'R'], ['tubeSeg', 'T']], 'Divisions around the ring and around the tube']],
   capsule: [['Size', [['dia', 'Ø'], ['h', 'H']], 'Diameter and total height (with the rounded ends)'], ['Segments', [['sides', 'S'], ['capSeg', 'C'], ['hseg', 'H']], 'Sides around, divisions of each rounded end and of the straight part']],
-  plane: [['Size', [['w', 'X'], ['d', 'Z']], 'Width and depth'], ['Segments', [['sx', 'X'], ['sz', 'Z']], 'Divisions along each axis']],
+  plane: [['Size', [['w', 'X'], ['d', 'Z']], 'Width and depth (standing: height)', (p) => p.shape !== 'disc'], ['Segments', [['sx', 'X'], ['sz', 'Z']], 'Divisions along each axis', (p) => p.shape !== 'disc'],
+    ['Size', [['dia', 'Ø']], 'Diameter', (p) => p.shape === 'disc'], ['Segments', [['sides', 'S'], ['rings', 'R']], 'Sides around and rings from the centre out', (p) => p.shape === 'disc']],
+};
+
+/** Choice rows (segmented) shown above the fields: [key, label, [[value, label, title]…], title]. */
+const CHOICES = {
+  sphere: [['type', 'Type', [['uv', 'UV', 'Rings and segments, like a globe (triangles at the poles)'], ['quad', 'Quad', 'A rounded cube: quads only, no poles'], ['ico', 'Ico', 'Even triangles (an icosphere)']], 'How the sphere is divided']],
+  plane: [['shape', 'Shape', [['rect', 'Rectangle', 'A rectangle: width, depth and a grid of segments'], ['disc', 'Disc', 'A circle: diameter, sides and rings']], 'The outline of the plane'],
+    ['orient', 'Facing', [['floor', 'Floor', 'Lying flat, facing up'], ['wall', 'Wall', 'Standing up on its bottom edge, facing forward (+Z)']], 'Lying or standing']],
 };
 
 const fieldOf = (kind, key) => PRIM_FIELDS[kind].find((f) => f[0] === key);
+const wireCache = new WeakMap();
+let wireMat = null;
 const trim = (v, d) => String(+v.toFixed(d));
 
 export class PrimPanel {
@@ -51,21 +62,24 @@ export class PrimPanel {
       return `<label class="xf-field" title="${tip}"><span class="xf-ax ${/^[XYZ]$/.test(ax) ? `ax-${ax.toLowerCase()}` : 'pp-ax'}" data-pa="${key}" title="Drag to change ${name.toLowerCase()}">${ax}</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-pp="${key}" value="${val}" aria-label="${name}"${off ? ' disabled' : ''}></label>`;
     };
     const rows = ROWS[kind].filter((r) => !r[3] || r[3](p)).map(([name, keys, title]) => {
+      if (kind === 'plane' && p.orient === 'wall') keys = keys.map(([key, ax]) => [key, ax === 'Z' ? 'Y' : ax]);
       const unit = keys.some(([key]) => fieldOf(kind, key)[2] === 'len') ? ` <span class="xf-unit">${u}</span>` : '';
-      return `<div class="xf-row"><span class="xf-label" title="${title}">${name}${unit}</span><div class="xf-fields" style="grid-template-columns:repeat(${keys.length === 1 ? 3 : keys.length},minmax(0,1fr))">${keys.map(([key, ax]) => field(key, ax)).join('')}</div></div>`;
+      return `<div class="xf-row pp-part"><span class="xf-label" title="${title}">${name}${unit}</span><div class="xf-fields" style="grid-template-columns:repeat(${keys.length === 1 ? 3 : keys.length},minmax(0,1fr))">${keys.map(([key, ax]) => field(key, ax)).join('')}</div></div>`;
     }).join('');
-    const seg = (key, label2, opts, title) => `<div class="xf-row"><span class="xf-label" title="${title}">${label2}</span><div class="segmented small pp-seg" role="radiogroup" aria-label="${label2}">${opts.map(([v, l, t]) => `<button type="button" role="radio" aria-checked="${p[key] === v}" class="${p[key] === v ? 'active' : ''}" data-ps="${key}" data-v="${v}" title="${t}">${l}</button>`).join('')}</div></div>`;
-    const type = kind === 'sphere' ? seg('type', 'Type', [['uv', 'UV', 'Rings and segments, like a globe (triangles at the poles)'], ['quad', 'Quad', 'A rounded cube: quads only, no poles'], ['ico', 'Ico', 'Even triangles (an icosphere)']], 'How the sphere is divided') : '';
+    const seg = (key, label2, opts, title) => `<div class="xf-row pp-part"><span class="xf-label" title="${title}">${label2}</span><div class="segmented small pp-seg" role="radiogroup" aria-label="${label2}">${opts.map(([v, l, t]) => `<button type="button" role="radio" aria-checked="${p[key] === v}" class="${p[key] === v ? 'active' : ''}" data-ps="${key}" data-v="${v}" title="${t}">${l}</button>`).join('')}</div></div>`;
+    const type = (CHOICES[kind] || []).map((c) => seg(...c)).join('');
     const faces = primHasFaces(kind) ? seg('faces', 'Faces', [['quads', 'Quads', 'Four-sided faces (the wireframe shows no diagonals; OBJ export keeps them as quads)'], ['tris', 'Triangles', 'Every quad split into two triangles']], 'Quads or triangles') : '';
     const def = primParams(kind), same = Object.keys(def).every((x) => def[x] === p[x]);
-    const edited = m.geometry.userData.editVer ? '<div class="xf-hint pp-hint">The mesh was edited: changing the shape here replaces those edits.</div>' : '';
+    const edited = m.geometry.userData.editVer ? '<div class="xf-hint pp-part pp-hint">The mesh was edited: changing the shape here replaces those edits.</div>' : '';
     return `<div class="divider"></div>
-      <div class="section-title">Parametric shape <span class="sec-count">${label}</span></div>
+      <div class="section-title pp-part">Parametric shape <span class="sec-count">${label}</span></div>
       ${type}${rows}${faces}${edited}
-      <div class="xf-row pp-foot"><button type="button" class="btn small" data-pp-reset ${same ? 'disabled' : ''} title="${same ? 'The shape has its default parameters' : `Back to the default ${label.toLowerCase()}: 1 m, its default segments, no bevel`}">${icon('reset')}Reset shape</button></div>`;
+      <div class="xf-row pp-part pp-foot"><button type="button" class="btn small" data-pp-reset ${same ? 'disabled' : ''} title="${same ? 'The shape has its default parameters' : `Back to the default ${label.toLowerCase()}: 1 m, its default segments, no bevel`}">${icon('reset')}Reset shape</button></div>`;
   }
 
   bindPanel(el, sel) {
+    this.watch(el);
+    this.updateWire();
     const m = this.target(sel);
     if (!m) return;
     const kind = m.userData.prim;
@@ -130,7 +144,7 @@ export class PrimPanel {
       });
     });
     el.querySelectorAll('[data-ps]').forEach((b) => {
-      b.onclick = () => { if (cur()[b.dataset.ps] !== b.dataset.v) this.set(m, { ...cur(), [b.dataset.ps]: b.dataset.v }, b.dataset.ps === 'faces' ? `Shape: ${b.dataset.v === 'tris' ? 'triangles' : 'quads'}` : 'Shape: sphere type'); };
+      b.onclick = () => { if (cur()[b.dataset.ps] !== b.dataset.v) this.set(m, { ...cur(), [b.dataset.ps]: b.dataset.v }, b.dataset.ps === 'faces' ? `Shape: ${b.dataset.v === 'tris' ? 'triangles' : 'quads'}` : `Shape: ${b.textContent.toLowerCase()}`); };
     });
     el.querySelector('[data-pp-reset]')?.addEventListener('click', () => this.set(m, primParams(kind), 'Shape: reset'));
   }
@@ -174,11 +188,58 @@ export class PrimPanel {
     app.models.prepareObjects(e);
     app.viewer.requestRender?.();
     app.gizmo?.sync();
+    this.updateWire();
     if (live) { this.syncInputs(m); return; }
     app.scheduleColliderRebuild();
     app.updateSceneExtents?.();
     app.session.saveState();
     app.renderDesign();
+  }
+
+  // ---------------------------------------------------------------- wireframe while working on the shape
+  /** Hovering the section or typing in it shows the shape's wireframe (Settings → Display → Parametric shapes). */
+  watch(el) {
+    if (this.watched === el) return;
+    this.watched = el;
+    const inPart = (t) => !!(t?.closest?.('.pp-part') || t?.closest?.('.section-body')?.querySelector('[data-pp-reset]'));
+    const set = (k, v) => { if (this[k] !== v) { this[k] = v; this.updateWire(); } };
+    el.addEventListener('pointermove', (e) => set('hover', inPart(e.target)));
+    el.addEventListener('pointerleave', () => set('hover', false));
+    el.addEventListener('focusin', (e) => set('focus', inPart(e.target)));
+    el.addEventListener('focusout', () => setTimeout(() => set('focus', el.contains(document.activeElement) && inPart(document.activeElement)), 0));
+    onSettingChange((k) => { if (k === 'primWire') this.updateWire(); });
+  }
+
+  /** The lines to draw: the quads' edges, else every triangle's. */
+  wireGeometry(g) {
+    const q = quadEdges(g);
+    if (q) return q;
+    let w = wireCache.get(g);
+    if (!w || w.userData.ver !== (g.index?.version ?? 0) + (g.userData.editVer || 0) * 1e6) {
+      w?.dispose();
+      w = new THREE.WireframeGeometry(g);
+      w.userData.ver = (g.index?.version ?? 0) + (g.userData.editVer || 0) * 1e6;
+      wireCache.set(g, w);
+    }
+    return w;
+  }
+
+  updateWire() {
+    const app = this.app, mode = settings.primWire || 'section';
+    const sel = app.tree?.selection?.length ? app.tree.selection : app.tree?.selected ? [app.tree.selected] : [];
+    const m = app.models.entries.length ? this.target(sel) : null;
+    const want = m && app.meshEdit !== m && mode !== 'never' && (mode === 'selected' || this.hover || this.focus);
+    const w = this.wire;
+    if (w && (!want || w.parent !== m || w.geometry !== this.wireGeometry(m.geometry))) { w.parent?.remove(w); this.wire = null; }
+    if (want && !this.wire) {
+      const line = new THREE.LineSegments(this.wireGeometry(m.geometry), (wireMat ||= new THREE.LineBasicMaterial({ color: 0x3d9bff, transparent: true, opacity: 0.9, depthWrite: false })));
+      Object.assign(line.userData, { lookPart: true, noCollide: true, primWire: true });
+      line.raycast = () => {};
+      line.renderOrder = 2;
+      m.add(line);
+      this.wire = line;
+    } else if (want && this.wire.parent !== m) m.add(this.wire);
+    app.viewer.requestRender?.();
   }
 
   /** While dragging: the fields show the new values without rebuilding the panel. */

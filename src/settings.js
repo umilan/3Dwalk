@@ -19,6 +19,7 @@ export const DEFAULTS = {
   groundPlane: true,
   gravity: 50,         // m/s² — a bit stronger than Earth (9.81) feels snappier in games
   doubleSided: true,
+  primWire: 'section',   // wireframe of a parametric shape: 'section' (hovering / typing in its section), 'selected', 'never'
   envPreset: 'day',
   presetMix: 100,        // light mix: 0 = pure ambient, 50 = 1:1, 100 = pure preset
   grid: true,

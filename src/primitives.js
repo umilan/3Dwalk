@@ -26,7 +26,7 @@ export const PRIM_DEFAULTS = {
   pyramid: { w: 1, h: 1, sides: 4 },
   torus: { dia: 1, tube: 0.25, seg: 64, tubeSeg: 24, faces: 'quads' },
   capsule: { dia: 0.5, h: 1, sides: 32, capSeg: 8, hseg: 1, faces: 'quads' },
-  plane: { w: 1, d: 1, sx: 1, sz: 1, faces: 'quads' },
+  plane: { shape: 'rect', orient: 'floor', w: 1, d: 1, sx: 1, sz: 1, dia: 1, sides: 32, rings: 1, faces: 'quads' },
 };
 
 /**
@@ -46,7 +46,9 @@ export const PRIM_FIELDS = {
   pyramid: [['w', 'Base', 'len', 0.001, null, 'Width of the base: twice the distance from its centre to a side'], ['h', 'Height', 'len', 0.001], ['sides', 'Sides', 'int', 3, 32, 'Sides of the base (4 = a square pyramid)']],
   torus: [['dia', 'Diameter', 'len', 0.001, null, 'Outside diameter'], ['tube', 'Thickness', 'len', 0.001, null, 'Diameter of the tube'], ['seg', 'Segments', 'int', 3, 256, 'Divisions around the ring'], ['tubeSeg', 'Tube segments', 'int', 3, 128, 'Divisions around the tube']],
   capsule: [['dia', 'Diameter', 'len', 0.001], ['h', 'Height', 'len', 0.001, null, 'Total height, with the rounded ends'], ['sides', 'Sides', 'int', 3, 256, 'Divisions around'], ['capSeg', 'Cap segments', 'int', 1, 64, 'Divisions of each rounded end'], ['hseg', 'Height segments', 'int', 1, 64]],
-  plane: [['w', 'Width', 'len', 0.001], ['d', 'Depth', 'len', 0.001], ['sx', 'Segments X', 'int', 1, 256], ['sz', 'Segments Z', 'int', 1, 256]],
+  plane: [['shape', 'Shape', [['rect', 'Rectangle'], ['disc', 'Disc']]], ['orient', 'Facing', [['floor', 'Floor'], ['wall', 'Wall']]],
+    ['w', 'Width', 'len', 0.001], ['d', 'Depth', 'len', 0.001, null, 'Depth (lying) or height (standing as a wall)'], ['sx', 'Segments X', 'int', 1, 256], ['sz', 'Segments Z', 'int', 1, 256],
+    ['dia', 'Diameter', 'len', 0.001], ['sides', 'Sides', 'int', 3, 256, 'Divisions around'], ['rings', 'Rings', 'int', 1, 64, 'Divisions from the centre out']],
 };
 /** Kinds with the Quads / Triangles switch. */
 export const primHasFaces = (kind) => 'faces' in (PRIM_DEFAULTS[kind] || {});
@@ -237,9 +239,20 @@ export function buildPrimitive(kind, params) {
       B.lathe(prof, p.sides);
       return B.geometry(tri);
     }
-    case 'plane': {
-      B.grid(p.sx, p.sz, (i, j) => [-p.w / 2 + (p.w * i) / p.sx, 0, -p.d / 2 + (p.d * j) / p.sz, 0, 1, 0]);
-      return B.geometry(tri);
+    case 'plane': { // 2D: a rectangle or a disc, lying on the floor or standing up as a wall (facing +Z)
+      let half;
+      if (p.shape === 'disc') {
+        const R = p.dia / 2;
+        B.lathe(line(0, 0, R, 0, p.rings, 0, 1), p.sides);
+        for (let i = 0; i < B.uv.length / 2; i++) { B.uv[2 * i] = 0.5 + B.pos[3 * i] / p.dia; B.uv[2 * i + 1] = 0.5 - B.pos[3 * i + 2] / p.dia; } // flat mapping
+        half = R;
+      } else {
+        B.grid(p.sx, p.sz, (i, j) => [-p.w / 2 + (p.w * i) / p.sx, 0, -p.d / 2 + (p.d * j) / p.sz, 0, 1, 0]);
+        for (let i = 1; i < B.uv.length; i += 2) B.uv[i] = 1 - B.uv[i]; // the image upright (seen from above / the front)
+        half = p.d / 2;
+      }
+      const g = B.geometry(tri);
+      return p.orient === 'wall' ? g.rotateX(Math.PI / 2).translate(0, half, 0) : g;
     }
     default: return null;
   }
