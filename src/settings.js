@@ -107,6 +107,8 @@ export const DEFAULTS = {
   replaceOnLoad: true,
   loadMode: 'ask',       // opening files while a model is open: 'ask', 'add' (to the scene) or 'replace'
   playAnimations: true,
+  saveFormat: '',         // Save as…: the last format chosen ('' = the model's own)
+  saveScope: 'scene',    // Save as… with several models open: 'scene' (all, one file) or 'model'
   restoreLast: true,
   leftPanel: true,
   rightPanel: true,

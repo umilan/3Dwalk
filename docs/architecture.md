@@ -17,7 +17,7 @@ FreeDee is a static web app: plain ES modules, no build step, no CDN. `index.htm
 | Mesh edit | `vertsel.js`, `meshops.js`, `draw.js`, `sculpt.js`, `grow.js`, `geomstate.js`, `flatten.js`, `holes.js` | point selection, delete, weld · Modeling tools (extrude, inset, bevel, their handles) · Draw (free polyline / knife) · Sculpt brush · Grow / shrink the selection · geometry snapshots for undo · flatten, fill holes |
 | Brushes | `paint.js`, `simplify.js`, `brushkeys.js` | paint and clone, the simplify brush, shared brush keys |
 | Lidar | `heal.js` + `healcore.js`, `align.js` + `aligncore.js` + `align-worker.js` | Heal (weld, charts, atlas, GPU bake), Align (FFT search, ICP, point pairs) |
-| Saving | `exporter.js`, `session.js` | Save as… in the source format; session state in localStorage and files in IndexedDB |
+| Saving | `exporter.js`, `savepanel.js`, `session.js` | Save as… in the source format; session state in localStorage and files in IndexedDB |
 | Misc | `settings.js`, `icons.js`, `version.js` | persistent settings, the SVG icon set, the app version |
 
 `healcore.js` and `aligncore.js` have no three.js dependency, so they can also run in node for tests and in the align worker.

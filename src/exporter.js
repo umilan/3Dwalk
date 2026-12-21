@@ -369,6 +369,56 @@ export function saveEntry(entry, plan, target, onProgress) {
   return { job, done };
 }
 
+/** The formats Save as… offers: [ext, label, what it keeps]. */
+export const SAVE_FORMATS = [
+  ['glb', 'GLB', 'glTF in one binary file — geometry, materials, textures, animation (recommended)'],
+  ['gltf', 'glTF', 'glTF as text, data embedded'],
+  ['usdz', 'USDZ', 'packaged USD — Apple Quick Look / AR, Reality Composer'],
+  ['obj', 'OBJ', 'geometry only (no materials or textures)'],
+  ['stl', 'STL', 'geometry only — for 3D printing'],
+  ['ply', 'PLY', 'geometry, vertex colours, points'],
+];
+
+/** The whole scene as one file: every visible model where it stands, in metres, Y up (glTF's own frame). */
+export function planScene(entries, ext) {
+  const base = entries.length === 1 ? (entries[0].fileName || entries[0].name || 'scene').replace(/\.[^./]+$/, '').replace(/-edited(-\d+)?$/, '') : 'scene';
+  const { note } = saveFormat(ext);
+  return { ext, note: ext === 'obj' || ext === 'stl' ? note : '', name: `${base}-edited.${ext}`, scene: true };
+}
+
+/** Like saveEntry, for the whole scene (planScene). */
+export function saveScene(entries, plan, target, onProgress) {
+  const job = new Job(onProgress);
+  const done = (async () => {
+    const root = new THREE.Group();
+    root.name = 'Scene';
+    for (const e of entries) {
+      if (!e.wrapper.visible) continue;
+      const c = exportCopy(e, plan.ext);
+      e.inner.updateWorldMatrix(true, false);
+      e.inner.matrixWorld.decompose(c.position, c.quaternion, c.scale); // placement, unit scale and up axis
+      c.name = e.name || c.name;
+      root.add(c);
+    }
+    root.updateMatrixWorld(true);
+    const total = Math.max(1, geometryBytes(root));
+    const sink = new Sink(target?.writable || null);
+    try {
+      const clips = entries.length === 1 ? entries[0].clips : null;
+      await write(root, plan.ext, clips, sink, job, total);
+      if (job.cancel) throw cancelled();
+      await sink.flush();
+      if (target?.writable) await target.writable.close();
+      else download(new Blob(sink.parts, { type: MIME[plan.ext] }), plan.name);
+      return { bytes: sink.bytes };
+    } catch (err) {
+      try { await target?.writable?.abort(); } catch { /* already closed */ }
+      throw err;
+    }
+  })();
+  return { job, done };
+}
+
 function download(blob, name) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name;

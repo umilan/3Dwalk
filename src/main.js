@@ -73,7 +73,8 @@ import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks, setLookEntrie
 import { PROJECTIONS } from './texproj.js';
 import { Pegman } from './pegman.js';
 import { Session, applyHiddenPaths, applyLockedPaths, applyDeletedPaths, newSourceId } from './session.js';
-import { planSave, chooseFile, saveEntry, saveFormat } from './exporter.js';
+import { planSave, chooseFile, saveEntry, saveFormat, planScene, saveScene } from './exporter.js';
+import { showSavePanel } from './savepanel.js';
 import { buildDemoHouse } from './demo.js';
 import { icon } from './icons.js';
 import { VERSION } from './version.js';
@@ -333,7 +334,7 @@ class App {
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#app-menu').hidden) { e.stopPropagation(); this.showAppMenu(false); } }, true);
     this.syncUndoButtons();
     $('#file-save').innerHTML = icon('save');
-    $('#file-save').onclick = () => this.saveModels();
+    $('#file-save').onclick = () => this.saveModels($('#file-save'));
     // Double-click any input that has a default to reset it (sliders, number fields, colour, checkboxes)
     document.addEventListener('dblclick', (e) => {
       const inp = e.target.closest?.('input[data-default]');
@@ -408,7 +409,7 @@ class App {
       : `<button role="${it[4] != null ? 'menuitemcheckbox' : 'menuitem'}" data-m="${it[0]}" ${it[4] != null ? `aria-checked="${it[4]}"` : ''}${it[3] ? '' : ' disabled'}>
         <span class="mi-check">${it[4] ? icon('check') : ''}</span><span class="mi-label">${it[1]}</span>${it[2] ? `<kbd>${it[2]}</kbd>` : ''}</button>`)).join('');
     const act = {
-      new: () => this.newFile(), open: () => $('#file-input').click(), save: () => this.saveModels(),
+      new: () => this.newFile(), open: () => $('#file-input').click(), save: () => this.saveModels($('#app-menu-btn')),
       autosave: () => this.setAutosave(!settings.restoreLast),
       settings: () => this.toggleRightTab('settings'), help: () => this.toggleRightTab('help'),
       left: () => this.setLeft(!this.leftOpen), right: () => this.setRight(!this.rightOpen),
@@ -3210,12 +3211,24 @@ class App {
    * ⌘S: save the edited model as a file — the Save dialog first (a "-edited" name, never the original's),
    * then the file is built in pieces with a % and Cancel. Several models: the one of the selection (else the first).
    */
-  async saveModels() {
-    const es = this.models.entries;
-    if (!es.length) { this.toast('Nothing to save — open a model first', '', 1500); return; }
+  /** ⌘S, the ☰ menu, the header's save button: ask what and in which format (savepanel.js). */
+  saveModels(anchor = null) {
     if (this._saving) return;
-    const e = (this.tree.selected && this.models.entryOf(this.tree.selected)) || es[0];
-    const plan = planSave(e);
+    showSavePanel(this, anchor);
+  }
+
+  /** Write the file: scope 'scene' (every visible model, one file) or 'model' (model e, its own units); ext from SAVE_FORMATS. */
+  async saveRun(scope, ext, e) {
+    const es = this.models.entries;
+    if (!es.length || this._saving) return;
+    if (!es.includes(e)) e = es[0];
+    const whole = scope === 'scene' && es.length > 1;
+    let plan;
+    if (whole) plan = planScene(es, ext);
+    else {
+      const p = planSave(e);
+      plan = { ...p, ext, name: p.name.replace(/\.[^.]+$/, `.${ext}`), note: ext === p.ext ? p.note : saveFormat(ext).note };
+    }
     this._saving = true;
     try {
       const target = await chooseFile(plan.name, plan.ext); // straight from the click: the browser shows its dialog only then
@@ -3228,11 +3241,11 @@ class App {
       };
       show(0);
       foot.hidden = false;
-      const { job, done } = saveEntry(e, plan, target, (f, t) => show(f, t ? `${t}` : null));
+      const { job, done } = whole ? saveScene(es, plan, target, (f, t) => show(f, t ? `${t}` : null)) : saveEntry(e, plan, target, (f, t) => show(f, t ? `${t}` : null));
       $('#loading-cancel').onclick = () => { job.cancel = true; $('#loading-text').textContent = 'Cancelling…'; };
       const { bytes } = await done;
       const mb = bytes / 1048576;
-      const more = es.length > 1 ? ` · ${es.length} models are open: select a layer of another one to save it` : '';
+      const more = es.length > 1 && !whole ? ` · only ${e.name} — choose Whole scene to save all ${es.length} models` : '';
       this.toast(`Saved ${name} (${mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} kB`})${plan.note ? ` — ${plan.note}` : ''}${this.tree.isolated ? ' · only the isolated part was visible' : ''}${target ? '' : ' · downloaded (this browser has no Save dialog)'}${more}`, '', plan.note || more ? 5000 : 2500);
     } catch (err) {
       if (err?.name === 'AbortError') this.toast('Saving cancelled — nothing was written', '', 2000);

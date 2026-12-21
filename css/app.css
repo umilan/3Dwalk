@@ -1325,3 +1325,18 @@ body.tool-annotate #viewport canvas { cursor: crosshair !important; }
 .grow-ring { position: fixed; left: 0; top: 0; z-index: 19; border: 1.5px dashed #3d9bff; border-radius: 50%; pointer-events: none; }
 .grow-btns { gap: 8px; }
 .grow-btns .btn { flex: 1; justify-content: center; }
+
+/* Save as…: what (scene / model) and the format */
+.save-pop { width: 360px; padding: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 70; }
+.save-pop .sp-title { font-weight: 600; padding: 0 4px 4px; }
+.save-pop .segmented button { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; justify-content: center; }
+.save-pop .sp-formats { display: flex; flex-direction: column; gap: 2px; }
+.save-pop .sp-formats button { display: grid; grid-template-columns: 16px 48px 1fr; align-items: center; gap: 8px; padding: 6px 8px; min-height: 0; }
+.save-pop .sp-formats button.on { background: var(--surface-active); }
+.save-pop .sp-dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--text-dim); }
+.save-pop .sp-formats button.on .sp-dot { border-color: var(--accent); background: radial-gradient(var(--accent) 45%, transparent 50%); }
+.save-pop .sp-name { font-weight: 600; }
+.save-pop .sp-desc { color: var(--text-dim); font-size: 11px; line-height: 1.3; }
+.save-pop .sp-foot { display: flex; align-items: center; gap: 8px; padding-top: 4px; }
+.save-pop .sp-foot .muted { flex: 1; font-size: 11px; line-height: 1.3; }
+.save-pop .sp-foot .btn { width: auto; }
