@@ -28,15 +28,18 @@
   <!-- Left: loaded models + layers (object tree) -->
   <aside id="left-panel" class="side left" hidden aria-label="Models and layers">
     <header class="side-head file-bar">
-      <button id="file-open" class="icon-btn sm" title="Open files… (or drop files anywhere)" aria-label="Open files"></button>
-      <div class="file-info">
-        <div id="file-name" class="file-name">No model</div>
-        <div id="file-meta" class="file-meta">Open or drop a 3D file</div>
+      <button id="app-menu-btn" class="icon-btn sm" title="Menu — open, save, settings, help, panels" aria-label="Menu" aria-haspopup="menu"></button>
+      <div class="app-brand" title="FreeDee">FreeDee</div>
+      <div class="file-actions">
+        <button id="file-undo" class="icon-btn sm" title="Undo (⌘Z)" aria-label="Undo"></button>
+        <button id="file-redo" class="icon-btn sm" title="Redo (⇧⌘Z)" aria-label="Redo"></button>
+        <button id="file-save" class="icon-btn sm" title="Save as… (⌘S) — the edited model, in the format it came in" aria-label="Save as"></button>
+        <button id="file-open" class="icon-btn sm" title="Open files… (or drop files anywhere)" aria-label="Open files"></button>
       </div>
-      <button id="file-save" class="icon-btn sm" title="Save as… (⌘S) — the edited model, in the format it came in" aria-label="Save as" hidden></button>
     </header>
+    <div id="app-menu" class="menu" role="menu" hidden></div>
     <div class="side-subhead">Layers</div>
-    <section id="tab-layers" class="side-body"><div id="layers"></div></section>
+    <section id="tab-layers" class="side-body"><div class="file-sum" title=""><span id="file-name" class="file-name">No model</span> <span id="file-meta" class="file-meta">Open or drop a 3D file</span></div><div id="layers"></div></section>
     <section id="tab-materials" class="side-body" hidden><div id="materials"></div></section>
   </aside>
 
