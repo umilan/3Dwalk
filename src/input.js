@@ -147,7 +147,7 @@ export class Input extends EventTarget {
         // Alt+L: collapse the selected folder (or the whole tree) · Alt+Shift+L: expand all — like Figma
         if (code === 'KeyL' && e.altKey) { e.preventDefault(); this.emit('action', e.shiftKey ? 'expandLayers' : 'collapseLayers'); }
         // Tab / Shift+Tab: next / previous sibling layer (only with a selection, so Tab still moves focus otherwise)
-        if (code === 'Tab' && !e.altKey && this.hasSelection?.()) {
+        if (code === 'Tab' && !e.altKey && this.hasSelection?.() && !e.target?.closest?.('#right-panel, .menu, dialog')) { // in the panel Tab moves between its fields
           e.preventDefault();
           this.emit('action', e.shiftKey ? 'selectPrevSibling' : 'selectNextSibling');
         }
