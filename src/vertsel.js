@@ -250,7 +250,7 @@ export class VertexSelect {
   /** A Modeling tool is on: its own settings instead of the selection tools. */
   renderOp() {
     const s = settings, op = s.meshOp || 'extrude', O = MESH_OPS.find((o) => o[0] === op) || MESH_OPS[0];
-    const step = formatLen(0.01 * (s.shiftMult || 10));
+    const step = formatLen(0.01);
     const amt = (key, label, title) => `<div class="paint-row vsel-amt">
         <label title="${title}">${label}</label>
         <input class="num" type="text" data-amt="${key}" value="${formatLen(s[key])}" title="${title} — type a length (12cm, 0.5m, a bare number in the app's unit)">
