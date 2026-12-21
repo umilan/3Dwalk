@@ -4,6 +4,7 @@
 // Vertices are handled by position: a scan splits every vertex on a texture seam into copies, and they move and
 // go together. By default only points you can see are picked (a ray from the eye must reach them); "Through" also
 // picks the hidden ones. Edits rewrite the same index buffer (like Simplify) and go onto the ⌘Z stack.
+import { polyTip, isDoubleClick } from './polytip.js';
 import { quadInfo, quadOfTriangle, isDiagonal } from './primitives.js';
 import * as THREE from 'three';
 import { followBehind } from './behind.js';
@@ -327,13 +328,18 @@ export class VertexSelect {
     for (const el of this.lasso.querySelectorAll('polygon, polyline')) el.setAttribute('points', str);
     const c = this.lasso.querySelector('.close'), l = pts[pts.length - 1];
     c.setAttribute('x1', l[0]); c.setAttribute('y1', l[1]); c.setAttribute('x2', g.pts[0][0]); c.setAttribute('y2', g.pts[0][1]);
-    this.lasso.classList.toggle('snap', x != null && g.pts.length > 2 && Math.hypot(x - g.pts[0][0], y - g.pts[0][1]) <= 10);
+    const snap = x != null && g.pts.length > 2 && Math.hypot(x - g.pts[0][0], y - g.pts[0][1]) <= 10;
+    this.lasso.classList.toggle('snap', snap);
+    const st = this.lasso.querySelector('.start');
+    if (st) { st.setAttribute('cx', g.pts[0][0]); st.setAttribute('cy', g.pts[0][1]); }
+    polyTip(snap, g.pts[0][0], g.pts[0][1]);
   }
 
   /** Close the polyline lasso: the visible (or all, through walls) points inside it; one ⌘Z. */
   finishPoly() {
     const g = this.poly;
     this.poly = null;
+    polyTip(false);
     this.lasso.toggleAttribute('hidden', true); this.lasso.classList.remove('snap');
     if (!g || g.pts.length < 3) return;
     const poly = g.pts;
@@ -358,7 +364,8 @@ export class VertexSelect {
       return;
     }
     const first = g.pts[0], last = g.pts[g.pts.length - 1];
-    if (g.pts.length > 2 && (Math.hypot(x - first[0], y - first[1]) <= 10 || e.detail >= 2)) { this.finishPoly(); return; }
+    const dbl = isDoubleClick(g, x, y); // the first click of it already put the last corner there
+    if (g.pts.length > 2 && (Math.hypot(x - first[0], y - first[1]) <= 10 || dbl)) { this.finishPoly(); return; }
     if (Math.hypot(x - last[0], y - last[1]) > 3) g.pts.push([x, y]);
     this.drawPoly(x, y);
   }
@@ -590,7 +597,7 @@ export class VertexSelect {
   }
 
   cancelDrag() {
-    if (this.poly) { this.poly = null; this.lasso.toggleAttribute('hidden', true); this.lasso.classList.remove('snap'); }
+    if (this.poly) { this.poly = null; this.lasso.toggleAttribute('hidden', true); this.lasso.classList.remove('snap'); polyTip(false); }
     if (!this.drag) return;
     if (this.drag.before) { this.sel = this.drag.before; this.recount(); }
     this.drag = null;

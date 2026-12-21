@@ -3,6 +3,7 @@
 // with a part in it. A drag replaces the selection, Shift adds, Alt removes; the brush paints objects in as it
 // goes (outlined live). The level is the one a click picks (the group), or the objects themselves (Deepest).
 // Shares the marquee / lasso / ring overlays with mesh edit's Select points.
+import { polyTip, isDoubleClick } from './polytip.js';
 import { isLocked } from './tree.js';
 import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
@@ -182,7 +183,7 @@ export class ObjectSelect {
   }
 
   cancel() {
-    if (this.poly) { this.poly = null; this.lasso.toggleAttribute('hidden', true); }
+    if (this.poly) { this.poly = null; this.lasso.toggleAttribute('hidden', true); this.lasso.classList.remove('snap'); polyTip(false); }
     if (!this.drag) return;
     this.drag = null;
     this.rect.hidden = true; this.lasso.toggleAttribute('hidden', true);
@@ -201,14 +202,19 @@ export class ObjectSelect {
     for (const el of this.lasso.querySelectorAll('polygon, polyline')) el.setAttribute('points', str);
     const c = this.lasso.querySelector('.close'), l = pts[pts.length - 1];
     c.setAttribute('x1', l[0]); c.setAttribute('y1', l[1]); c.setAttribute('x2', g.pts[0][0]); c.setAttribute('y2', g.pts[0][1]);
-    this.lasso.classList.toggle('snap', x != null && g.pts.length > 2 && Math.hypot(x - g.pts[0][0], y - g.pts[0][1]) <= 10);
+    const snap = x != null && g.pts.length > 2 && Math.hypot(x - g.pts[0][0], y - g.pts[0][1]) <= 10;
+    this.lasso.classList.toggle('snap', snap);
+    const st = this.lasso.querySelector('.start');
+    if (st) { st.setAttribute('cx', g.pts[0][0]); st.setAttribute('cy', g.pts[0][1]); }
+    polyTip(snap, g.pts[0][0], g.pts[0][1]);
   }
 
   /** Close the polyline lasso: select what is inside it (one ⌘Z, like a drag). */
   finishPoly() {
     const g = this.poly;
     this.poly = null;
-    this.lasso.toggleAttribute('hidden', true);
+    polyTip(false);
+    this.lasso.toggleAttribute('hidden', true); this.lasso.classList.remove('snap');
     if (!g || g.pts.length < 3) return;
     const poly = g.pts;
     let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
@@ -223,7 +229,8 @@ export class ObjectSelect {
     const x = e.clientX, y = e.clientY, g = this.poly;
     if (!g) { this.poly = { pts: [[x, y]], op: e.altKey ? 'sub' : e.shiftKey ? 'add' : 'set' }; this.drawPoly(x, y); return; }
     const first = g.pts[0], last = g.pts[g.pts.length - 1];
-    if (g.pts.length > 2 && (Math.hypot(x - first[0], y - first[1]) <= 10 || e.detail >= 2)) { this.finishPoly(); return; }
+    const dbl = isDoubleClick(g, x, y); // the first click of it already put the last corner there
+    if (g.pts.length > 2 && (Math.hypot(x - first[0], y - first[1]) <= 10 || dbl)) { this.finishPoly(); return; }
     if (Math.hypot(x - last[0], y - last[1]) > 3) g.pts.push([x, y]);
     this.drawPoly(x, y);
   }
