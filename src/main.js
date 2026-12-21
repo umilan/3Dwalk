@@ -1365,7 +1365,7 @@ class App {
         <tr><td>${k('⇧')}+${k('⌘')}+${k('L')}</td><td>Lock / unlock the selection: a locked layer (also the lock beside its eye in Layers) cannot be picked in the view — clicks go through to what is behind; Layers still selects it; a duplicate is a locked copy</td></tr>
         <tr><td>${k('⌘')}+${k('G')}</td><td>Group the selection at any level: layers go into a new group inside their model; whole models (file rows) and groups of models go into a group of models at the top of Layers (clicking in the view then selects that group). Named Group, Group 2…; placed where the first one was; selected; one ⌘Z; kept with the session</td></tr>
         <tr><td>${k('⌘')}+${k('R')}</td><td>Rename the selected layer, model or group (or double-click its name in Layers): Enter keeps it, Esc cancels; one ⌘Z; kept with the session</td></tr>
-        <tr><td>${k('⇧')}+${k('⌘')}+${k('G')}</td><td>Ungroup: the selected group's layers go to its place in its parent and the empty group is removed; they stay where they are in the view; one ⌘Z</td></tr>
+        <tr><td>${k('⇧')}+${k('⌘')}+${k('G')}</td><td>Ungroup: the selected group's layers go to its place in its parent and the empty group is removed; they stay where they are in the view. On a model's row: the row goes and its layers stand at the top of Layers (still one model: Model section, saving). One ⌘Z; kept with the session</td></tr>
         <tr><td>Layers: drag</td><td>Drag a row (or the selection) to reorder layers: a line shows where they go; drop onto the middle of a group's row to put them into it. They stay where they are in the view; only inside their own model; Esc cancels; one ⌘Z; kept with the session</td></tr>
         <tr><td>${k('⌘')}+${k('D')} (Ctrl+${k('D')})</td><td>Duplicate the selection: each copy goes right after its original, on the same level of Layers (also in Actions); ⌘Z undoes it</td></tr>
         <tr><td>${k('Alt')}+${k('1')} · ${k('2')}</td><td>Left panel: Layers · Materials (the tab already showing: close the panel)</td></tr>
@@ -2351,6 +2351,7 @@ class App {
         if (st.userScale > 0) entry.userScale = st.userScale;
         if (st.visible === false) entry.wrapper.visible = false;
         if (st.name) { entry.name = st.name; entry.wrapper.name = st.name; } // renamed in Layers
+        if (st.flat) entry.flat = true; // ungrouped in Layers: no row of its own
         if (Array.isArray(st.place)) entry.place = new THREE.Vector3().fromArray(st.place); // where it was put when opened
         applyDeletedPaths(entry, st.deleted);
         applyMovedPaths(entry, st.moved);
@@ -3976,9 +3977,9 @@ class App {
   /** The top of Layers for the session: models (by source) and groups of models with their name, place and state. */
   projectTree() {
     const item = (o) => o.userData.folder
-      ? { folder: o.name, m: o.matrix.toArray().map((v) => +v.toFixed(7)), v: o.visible, l: !!o.userData.locked, items: this.tree.childrenOf(o).map(item).filter(Boolean) }
+      ? { folder: o.name, m: o.matrix.toArray().map((v) => +v.toFixed(7)), v: o.visible, l: !!o.userData.locked, items: o.children.filter((c) => this.tree.isItem(c)).map(item).filter(Boolean) }
       : o.userData.entry?.source?.id ? { src: o.userData.entry.source.id } : null;
-    return this.tree.topLevel().map(item).filter(Boolean);
+    return this.viewer.content.children.filter((c) => this.tree.isItem(c)).map(item).filter(Boolean); // models themselves, also ungrouped ones
   }
 
   /** Rebuild the groups of models (and the order of the top level) saved by projectTree. */
@@ -4004,7 +4005,7 @@ class App {
       }
     };
     const content = this.viewer.content;
-    const rest = this.tree.topLevel().filter((o) => !list.some((it) => it?.src && it.src === o.userData.entry?.source?.id));
+    const rest = this.viewer.content.children.filter((c) => this.tree.isItem(c)).filter((o) => !list.some((it) => it?.src && it.src === o.userData.entry?.source?.id));
     put(list, content);
     for (const o of rest) if (o.parent === content) { content.remove(o); content.add(o); } // models not in the list stay last
     content.updateMatrixWorld(true);
@@ -4013,9 +4014,29 @@ class App {
     this.scheduleColliderRebuild();
   }
 
+  /**
+   * ⇧⌘G on a model's row: the row goes, its layers stand at the top of Layers (or of its group of models). The model
+   * stays a model (Model section, saving, units). ⌘Z brings the row back; kept with the session.
+   */
+  ungroupModels(list) {
+    const set = (flat) => {
+      for (const e of list) e.flat = flat;
+      const sel = flat ? list.flatMap((e) => this.tree.childrenOf(e.wrapper)) : list.map((e) => e.wrapper);
+      this.tree.setSelection(sel, sel[0] || null);
+      this.session.saveState();
+      this.tree.render();
+      this.renderDesign();
+    };
+    set(true);
+    this.toast(`Ungrouped: ${list.length > 1 ? `${list.length} models` : list[0].name} — its layers are at the top of Layers`, '', 1600);
+    const undo = () => { set(false); this.toast('Undone: ungroup', '', 1000); return () => { set(true); this.toast('Redone: ungroup', '', 1000); return undo; }; };
+    this.pushUndo({ undo });
+  }
+
   /** Can this layer be ungrouped (a plain group or folder with layers in it, not an object that only holds parts)? */
   canUngroup(o) {
     if (o.userData.folder) return this.tree.childrenOf(o).length > 0; // a group of models
+    if (o.userData.entry) return !o.userData.entry.flat && this.tree.childrenOf(o).length > 0; // a model: its layers go to the top of Layers
     return !o.userData.entry && !o.userData.measure && !o.isMesh && !o.isPoints && !o.isLine && !o.isLight && !o.isCamera && !o.isBone
       && !!this.models.entryOf(o) && o !== this.models.entryOf(o).inner && this.tree.childrenOf(o).some((c) => !c.userData.measure);
   }
@@ -4023,6 +4044,8 @@ class App {
   /** ⌘⇧G: take the layers out of the selected groups (at the group's place) and remove the empty groups. */
   ungroupSelected() {
     if (this.meshEdit) return;
+    const models = this.tree.selection.filter((o) => o.userData.entry && this.canUngroup(o));
+    if (models.length) { this.ungroupModels(models.map((o) => o.userData.entry)); return; }
     const groups = this.treeOrder(this.tree.selection.filter((o) => this.canUngroup(o)));
     if (!groups.length) { this.toast(this.tree.selection.length ? 'Select a group to ungroup it (⌘⇧G)' : 'Select a group to ungroup it (⌘⇧G)', '', 1500); return; }
     const byEntry = new Map(); // groups of models: key null

@@ -286,14 +286,18 @@ export class TreePanel {
       const row = el?.closest?.('.tree .tnode');
       let t = row && list.contains(row) && this.byId.get(+row.dataset.id);
       if (!t) return list.contains(el) ? { parent: null, before: null, row: null, mode: 'end' } : null;
-      if (!this.isItem(t)) return null; // a model's own layers: not here
+      if (!this.isItem(t)) { // a model's own layers: not here — unless they stand at the top (an ungrouped model): next to that model
+        const w = this.itemOf(t);
+        if (!w?.userData.entry?.flat || t.parent !== w.userData.entry.inner) return null;
+        t = w;
+      }
       if (st.objs.some((o) => o === t || isAncestor(o, t))) return { bad: true, row };
       const r = row.getBoundingClientRect(), f = (y - r.top) / r.height;
       const kids = this.childrenOf(t);
       if (t.userData.folder && f > 0.25 && f < 0.75) return { parent: t, before: kids[0] || null, row, mode: 'into' };
       if (t.userData.folder && f >= 0.5 && this.expanded.has(t) && kids.length) return { parent: t, before: kids[0], row, mode: 'after' };
       const par = this.logicalParent(t);
-      const sibs = par ? this.childrenOf(par) : this.topLevel();
+      const sibs = [...new Set((par ? this.childrenOf(par) : this.topLevel()).map((x) => this.itemOf(x)))];
       return { parent: par, before: f < 0.5 ? t : sibs[sibs.indexOf(t) + 1] || null, row, mode: f < 0.5 ? 'before' : 'after' };
     };
     const layerTarget = (x, y) => {
@@ -316,7 +320,7 @@ export class TreePanel {
       if (t.userData.entry) return { parent: t, before: f < 0.5 || open ? kids[0] || null : null, row, mode: 'into' };
       if (box && f > 0.25 && f < 0.75) return { parent: t, before: kids[0] || null, row, mode: 'into' };
       if (f >= 0.5 && open) return { parent: t, before: kids[0], row, mode: 'after' }; // first inside the open group
-      const par = this.logicalParent(t);
+      const par = this.layerParent(t);
       const sibs = this.childrenOf(par);
       return { parent: par, before: f < 0.5 ? t : sibs[sibs.indexOf(t) + 1] || null, row, mode: f < 0.5 ? 'before' : 'after', depth: +row.dataset.depth };
     };
@@ -379,13 +383,25 @@ export class TreePanel {
   }
 
   /** The top level of Layers: models and groups of models (⌘G on models), in their listed order. */
-  topLevel() { return this.app.viewer.content.children.filter((c) => this.isItem(c)); }
+  topLevel() { return this.app.viewer.content.children.filter((c) => this.isItem(c)).flatMap((c) => this.rowsOf(c)); }
+
+  /** A model ungrouped in Layers (⇧⌘G on its row) lists its layers in place of its own row. */
+  rowsOf(c) { return c.userData.entry?.flat ? this.childrenOf(c) : [c]; }
+
+  /** The row a layer goes into: its parent in Layers — for the top layers of an ungrouped model, the model itself. */
+  layerParent(o) {
+    const e = !o.userData.entry && !o.userData.folder && this.app.models.entryOf(o);
+    return e && o.parent === e.inner ? e.wrapper : this.logicalParent(o);
+  }
+
+  /** The model or group of models a top-level row stands for (a layer of an ungrouped model: that model). */
+  itemOf(o) { return !o || this.isItem(o) ? o : this.app.models.entryOf(o)?.wrapper || o; }
 
   /** A model's row or a group of models (above the models' own layers). */
   isItem(c) { return !!c.userData.folder || (!!c.userData.entry && this.app.models.entries.includes(c.userData.entry)); }
 
   childrenOf(o) {
-    if (o.userData.folder) return o.children.filter((c) => this.isItem(c));
+    if (o.userData.folder) return o.children.filter((c) => this.isItem(c)).flatMap((c) => this.rowsOf(c));
     const e = o.userData.entry;
     return e ? e.inner.children : o.children.filter((c) => !c.userData.measurePart && !c.userData.lookPart); // a measurement's line / dots and look overlays are not layers
   }
@@ -817,7 +833,7 @@ export class TreePanel {
     const ii = iso ? chain.findIndex((o) => iso.includes(o)) : -1;
     if (ii >= 0) return chain[Math.min(ii + 1, last)]; // isolated: the level just inside it
     // in a group of models (⌘G on models): the outermost group, like a top-level group in Figma
-    if (chain[0]?.userData.folder) return chain[0];
+    if (chain[0] && !chain[0].userData.entry) return chain[0]; // a group of models, or a top layer of an ungrouped model
     // top: below the file, skipping wrapper groups that hold just one child
     let i = 0;
     while (i < last && this.childrenOf(chain[i]).length === 1) i++;
@@ -830,7 +846,8 @@ export class TreePanel {
     let w = o;
     while (w && !w.userData.entry) w = w.parent;
     if (!w) return null;
-    return o.parent === w.userData.entry.inner ? w : o.parent;
+    if (o.parent !== w.userData.entry.inner) return o.parent;
+    return w.userData.entry.flat ? (w.parent?.userData.folder ? w.parent : null) : w; // an ungrouped model has no row of its own
   }
 
   /** ".." row: isolate the parent of the isolated layer(s); above the file, show everything. */
@@ -980,7 +997,7 @@ export class TreePanel {
     if (!w) return [o];
     const iso = this.isoRoots();
     return iso?.includes(o) ? iso : o === w ? this.app.models.entries.map((e) => e.wrapper)
-      : o.parent === w.userData.entry.inner ? this.childrenOf(w) : o.parent.children;
+      : o.parent === w.userData.entry.inner ? (w.userData.entry.flat ? (this.logicalParent(o) ? this.childrenOf(this.logicalParent(o)) : this.topLevel()) : this.childrenOf(w)) : o.parent.children;
   }
 
   /** Tab / Shift+Tab: select the next / previous layer on the same level (wraps around). */

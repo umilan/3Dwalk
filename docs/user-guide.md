@@ -98,6 +98,7 @@ Double-click any slider, number field, colour or checkbox to reset it to its def
 - Double-click a group row to open or close it, an object row to fit it in view.
 - **Drag rows** to reorder layers: a blue line shows where they go; drop onto the middle of a group's row (it turns blue) to put them into it. Dragging a selected row moves the whole selection. Layers keep their place in the view, stay inside their own model, and Esc cancels the drag. One ⌘Z; kept with the session.
 - **⌘G** groups the selection into a new group; **⇧⌘G** ungroups (also Actions → Group / Ungroup). It works at every level: layers inside a model, or whole models (their file rows) and groups of models, which go into a **group of models** at the top of Layers. Clicking in the view then selects that group (double-click to go into it), and the gizmo moves it. Models and groups of models can be dragged to reorder them or into a group of models too.
+- **⇧⌘G on a model's row** (its file) removes that row: the model's layers stand at the top of Layers on their own, e.g. a scan's point cloud. It is still a model (Model section, saving, units); ⌘Z brings the row back; kept with the session.
 - **Rename** a layer, a model or a group: double-click its name, or press **⌘R** (Enter keeps it, Esc cancels; one ⌘Z; kept with the session). Double-clicking elsewhere on a row still opens the group or fits the object.
 
 **Selecting in the view (like Figma)**
