@@ -123,6 +123,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', { KeyM: 'oselMarquee', KeyL: 'oselLasso', KeyP: 'oselBrush' }[code]);
         return;
       }
+      // 1 / 2 / 3 in mesh edit: select points / edges / faces
+      if (!e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && /^(Digit|Numpad)[123]$/.test(code) && document.body.classList.contains('mesh-edit')) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', ['selPoint', 'selEdge', 'selFace'][+code.slice(-1) - 1]);
+        return;
+      }
       // Shift+1 / 2: orbit (3D view) / walk (flying: hold Space while walking)
       if (e.shiftKey && /^(Digit|Numpad)[12]$/.test(code)) {
         e.preventDefault();
