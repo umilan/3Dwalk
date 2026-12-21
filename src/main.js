@@ -392,8 +392,11 @@ class App {
     const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
     const has = this.models.entries.length > 0;
     const items = [
+      ['new', 'New file', '', has],
       ['open', 'Open files…', '', true],
+      null,
       ['save', 'Save as…', `${mod}S`, has],
+      ['autosave', 'Autosave (reopen on start)', '', true, !!settings.restoreLast],
       null,
       ['settings', 'Settings', `${mod},`, true],
       ['help', 'Help & shortcuts', '?', true],
@@ -405,7 +408,8 @@ class App {
       : `<button role="${it[4] != null ? 'menuitemcheckbox' : 'menuitem'}" data-m="${it[0]}" ${it[4] != null ? `aria-checked="${it[4]}"` : ''}${it[3] ? '' : ' disabled'}>
         <span class="mi-check">${it[4] ? icon('check') : ''}</span><span class="mi-label">${it[1]}</span>${it[2] ? `<kbd>${it[2]}</kbd>` : ''}</button>`)).join('');
     const act = {
-      open: () => $('#file-input').click(), save: () => this.saveModels(),
+      new: () => this.newFile(), open: () => $('#file-input').click(), save: () => this.saveModels(),
+      autosave: () => this.setAutosave(!settings.restoreLast),
       settings: () => this.toggleRightTab('settings'), help: () => this.toggleRightTab('help'),
       left: () => this.setLeft(!this.leftOpen), right: () => this.setRight(!this.rightOpen),
     };
@@ -1413,7 +1417,7 @@ class App {
     rows.push(check('gyro', 'Gyroscope look'));
     rows.push('<div class="divider"></div><div class="section-title">Loading</div>');
     rows.push(select('loadMode', 'Opening files with a model open', [['ask', 'Ask'], ['add', 'Add to scene'], ['replace', 'Replace']]));
-    rows.push(check('restoreLast', 'Reopen last model & view on start'));
+    rows.push(check('restoreLast', 'Autosave: reopen the last files, edits & view on start'));
     rows.push(select('maxPoints', 'Max points per cloud', [[1e6, '1 M'], [3e6, '3 M'], [5e6, '5 M'], [1e7, '10 M'], [2e7, '20 M'], [5e7, '50 M']]));
     rows.push('<div class="divider"></div><div class="section-title">Advanced</div>');
     rows.push(slider('iconStroke', 'Icon line thickness', 1, 3, 0.25, 'px'));
@@ -3116,6 +3120,29 @@ class App {
     };
     const undo = () => { put(before, `Undone: ${label}`); return () => { put(after, `Redone: ${label}`); return undo; }; };
     this.pushUndo({ undo });
+  }
+
+  /** Menu → New file: everything open leaves the scene (one ⌘Z brings it all back); the next shape or file starts at 0, 0, 0. */
+  newFile() {
+    const list = [...this.models.entries];
+    if (!list.length) { this.toast('Already a new file', '', 1000); return; }
+    if (this.meshEdit) this.exitMeshEdit();
+    this.setTool(null);
+    this.tree.setSelection([], null);
+    const out = () => { for (const e of list) this.models.detach(e); this.orbit.target.set(0, 0, 0); this.orbit.update(); this.updateSceneExtents?.(); this.updateHud(); this.tree.render(); this.renderDesign(); };
+    const back = () => { list.forEach((e, i) => this.models.reattach(e, i)); this.updateSceneExtents?.(); this.updateHud(); this.tree.render(); this.renderDesign(); };
+    out();
+    this.toast('New file — ⌘Z brings back what was open', '', 2200);
+    const undo = () => { back(); this.toast('Undone: New file', '', 1000); return () => { out(); this.toast('Redone: New file', '', 1000); return undo; }; };
+    this.pushUndo({ undo, drop: () => { for (const e of list) if (!this.models.entries.includes(e)) { this.models.entries.push(e); this.models.remove(e); } } });
+  }
+
+  /** Menu / Settings → Autosave: the open files, edits and view are kept in the browser and reopen on start. */
+  setAutosave(on) {
+    setSetting('restoreLast', !!on);
+    if (on) { this.session.changed(); this.session.saveView?.(); } else this.session.changed(); // off: what was stored is cleared
+    this.toast(on ? 'Autosave on — the files, edits and view reopen next time' : 'Autosave off — nothing is kept for next time', '', 2000);
+    if (this.rightTab === 'settings') this.renderSettings();
   }
 
   /** Model section → Remove: the model leaves the scene; ⌘Z brings it back as it was. */
