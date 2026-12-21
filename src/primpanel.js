@@ -3,7 +3,6 @@
 // (the { pp: path, p: params } layer edit, replayed after the shape is added).
 import * as THREE from 'three';
 import { PRIMITIVES, PRIM_DEFAULTS, PRIM_FIELDS, primParams, buildPrimitive, primHasFaces, quadEdges } from './primitives.js';
-import { settings, onSettingChange } from './settings.js';
 import { applyLooks } from './looks.js';
 import { lenUnit, LEN_UNITS } from './scale.js';
 import { icon } from './icons.js';
@@ -64,21 +63,20 @@ export class PrimPanel {
     const rows = ROWS[kind].filter((r) => !r[3] || r[3](p)).map(([name, keys, title]) => {
       if (kind === 'plane' && p.orient === 'wall') keys = keys.map(([key, ax]) => [key, ax === 'Z' ? 'Y' : ax]);
       const unit = keys.some(([key]) => fieldOf(kind, key)[2] === 'len') ? ` <span class="xf-unit">${u}</span>` : '';
-      return `<div class="xf-row pp-part"><span class="xf-label" title="${title}">${name}${unit}</span><div class="xf-fields" style="grid-template-columns:repeat(${keys.length === 1 ? 3 : keys.length},minmax(0,1fr))">${keys.map(([key, ax]) => field(key, ax)).join('')}</div></div>`;
+      return `<div class="xf-row"><span class="xf-label" title="${title}">${name}${unit}</span><div class="xf-fields" style="grid-template-columns:repeat(${keys.length === 1 ? 3 : keys.length},minmax(0,1fr))">${keys.map(([key, ax]) => field(key, ax)).join('')}</div></div>`;
     }).join('');
-    const seg = (key, label2, opts, title) => `<div class="xf-row pp-part"><span class="xf-label" title="${title}">${label2}</span><div class="segmented small pp-seg" role="radiogroup" aria-label="${label2}">${opts.map(([v, l, t]) => `<button type="button" role="radio" aria-checked="${p[key] === v}" class="${p[key] === v ? 'active' : ''}" data-ps="${key}" data-v="${v}" title="${t}">${l}</button>`).join('')}</div></div>`;
+    const seg = (key, label2, opts, title) => `<div class="xf-row"><span class="xf-label" title="${title}">${label2}</span><div class="segmented small pp-seg" role="radiogroup" aria-label="${label2}">${opts.map(([v, l, t]) => `<button type="button" role="radio" aria-checked="${p[key] === v}" class="${p[key] === v ? 'active' : ''}" data-ps="${key}" data-v="${v}" title="${t}">${l}</button>`).join('')}</div></div>`;
     const type = (CHOICES[kind] || []).map((c) => seg(...c)).join('');
     const faces = primHasFaces(kind) ? seg('faces', 'Faces', [['quads', 'Quads', 'Four-sided faces (the wireframe shows no diagonals; OBJ export keeps them as quads)'], ['tris', 'Triangles', 'Every quad split into two triangles']], 'Quads or triangles') : '';
     const def = primParams(kind), same = Object.keys(def).every((x) => def[x] === p[x]);
-    const edited = m.geometry.userData.editVer ? '<div class="xf-hint pp-part pp-hint">The mesh was edited: changing the shape here replaces those edits.</div>' : '';
+    const edited = m.geometry.userData.editVer ? '<div class="xf-hint pp-hint">The mesh was edited: changing the shape here replaces those edits.</div>' : '';
     return `<div class="divider"></div>
-      <div class="section-title pp-part">Parametric shape <span class="sec-count">${label}</span></div>
+      <div class="section-title">Parametric shape <span class="sec-count">${label}</span></div>
       ${type}${rows}${faces}${edited}
-      <div class="xf-row pp-part pp-foot"><button type="button" class="btn small" data-pp-reset ${same ? 'disabled' : ''} title="${same ? 'The shape has its default parameters' : `Back to the default ${label.toLowerCase()}: 1 m, its default segments, no bevel`}">${icon('reset')}Reset shape</button></div>`;
+      <div class="xf-row pp-foot"><button type="button" class="btn small" data-pp-reset ${same ? 'disabled' : ''} title="${same ? 'The shape has its default parameters' : `Back to the default ${label.toLowerCase()}: 1 m, its default segments, no bevel`}">${icon('reset')}Reset shape</button></div>`;
   }
 
   bindPanel(el, sel) {
-    this.watch(el);
     this.updateWire();
     const m = this.target(sel);
     if (!m) return;
@@ -196,20 +194,7 @@ export class PrimPanel {
     app.renderDesign();
   }
 
-  // ---------------------------------------------------------------- wireframe while working on the shape
-  /** Hovering the section or typing in it shows the shape's wireframe (Settings → Display → Parametric shapes). */
-  watch(el) {
-    if (this.watched === el) return;
-    this.watched = el;
-    const inPart = (t) => !!(t?.closest?.('.pp-part') || t?.closest?.('.section-body')?.querySelector('[data-pp-reset]'));
-    const set = (k, v) => { if (this[k] !== v) { this[k] = v; this.updateWire(); } };
-    el.addEventListener('pointermove', (e) => set('hover', inPart(e.target)));
-    el.addEventListener('pointerleave', () => set('hover', false));
-    el.addEventListener('focusin', (e) => set('focus', inPart(e.target)));
-    el.addEventListener('focusout', () => setTimeout(() => set('focus', el.contains(document.activeElement) && inPart(document.activeElement)), 0));
-    onSettingChange((k) => { if (k === 'primWire') this.updateWire(); });
-  }
-
+  // ---------------------------------------------------------------- wireframe of the selected shapes
   /** The lines to draw: the quads' edges, else every triangle's. */
   wireGeometry(g) {
     const q = quadEdges(g);
@@ -225,21 +210,27 @@ export class PrimPanel {
     return w;
   }
 
+  /** Every parametric shape in the selection (selected itself, or inside a selected group) shows its wireframe. */
   updateWire() {
-    const app = this.app, mode = settings.primWire || 'section';
-    const sel = app.tree?.selection?.length ? app.tree.selection : app.tree?.selected ? [app.tree.selected] : [];
-    const m = app.models.entries.length ? this.target(sel) : null;
-    const want = m && app.meshEdit !== m && mode !== 'never' && (mode === 'selected' || this.hover || this.focus);
-    const w = this.wire;
-    if (w && (!want || w.parent !== m || w.geometry !== this.wireGeometry(m.geometry))) { w.parent?.remove(w); this.wire = null; }
-    if (want && !this.wire) {
+    const app = this.app;
+    const sel = app.models.entries.length ? (app.tree?.selection?.length ? app.tree.selection : app.tree?.selected ? [app.tree.selected] : []) : [];
+    const want = new Set();
+    for (const o of sel) o.traverse((x) => { if (x.isMesh && PRIM_DEFAULTS[x.userData.prim] && !x.userData.lookPart && x !== app.meshEdit) want.add(x); });
+    this.wires ||= new Map();
+    for (const [m, w] of this.wires) {
+      if (want.has(m) && w.parent === m && w.geometry === this.wireGeometry(m.geometry)) continue;
+      w.parent?.remove(w);
+      this.wires.delete(m);
+    }
+    for (const m of want) {
+      if (this.wires.has(m)) continue;
       const line = new THREE.LineSegments(this.wireGeometry(m.geometry), (wireMat ||= new THREE.LineBasicMaterial({ color: 0x3d9bff, transparent: true, opacity: 0.9, depthWrite: false })));
       Object.assign(line.userData, { lookPart: true, noCollide: true, primWire: true });
       line.raycast = () => {};
       line.renderOrder = 2;
       m.add(line);
-      this.wire = line;
-    } else if (want && this.wire.parent !== m) m.add(this.wire);
+      this.wires.set(m, line);
+    }
     app.viewer.requestRender?.();
   }
 
