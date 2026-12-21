@@ -81,7 +81,41 @@ class Builder {
     const sx = N[3 * a] + N[3 * b] + N[3 * c], sy = N[3 * a + 1] + N[3 * b + 1] + N[3 * c + 1], sz = N[3 * a + 2] + N[3 * b + 2] + N[3 * c + 2];
     return nx * sx + ny * sy + nz * sz < 0;
   }
+  /**
+   * Weld: coordinates snapped (so a point computed twice — at a seam, on two sides of an edge — is one point,
+   * also for mesh edit, which joins copies with the same position), and vertices that are alike in everything
+   * (position, normal, UV) shared. Hard edges keep a vertex per side (own normals), but those share the position.
+   */
+  weld() {
+    const snap = (v, k) => (Math.round(v * k) / k) || 0; // || 0: no -0
+    const P = this.pos, N = this.nor, U = this.uv, n = P.length / 3;
+    for (let i = 0; i < P.length; i++) P[i] = snap(P[i], 1e7);
+    const map = new Map(), remap = new Int32Array(n), pos = [], nor = [], uv = [];
+    for (let i = 0; i < n; i++) {
+      const k = `${P[3 * i]},${P[3 * i + 1]},${P[3 * i + 2]}|${snap(N[3 * i], 1e5)},${snap(N[3 * i + 1], 1e5)},${snap(N[3 * i + 2], 1e5)}|${snap(U[2 * i], 1e6)},${snap(U[2 * i + 1], 1e6)}`;
+      let j = map.get(k);
+      if (j === undefined) {
+        j = pos.length / 3;
+        map.set(k, j);
+        pos.push(P[3 * i], P[3 * i + 1], P[3 * i + 2]); nor.push(N[3 * i], N[3 * i + 1], N[3 * i + 2]); uv.push(U[2 * i], U[2 * i + 1]);
+      }
+      remap[i] = j;
+    }
+    this.pos = pos; this.nor = nor; this.uv = uv;
+    const quads = [], tris = [];
+    for (let i = 0; i < this.quads.length; i += 4) { // a quad with two corners in one place is a triangle (or nothing)
+      const q = this.quads.slice(i, i + 4).map((v) => remap[v]);
+      const u = q.filter((v, k) => q.indexOf(v) === k);
+      if (u.length === 4) quads.push(...q); else if (u.length === 3) tris.push(...u);
+    }
+    for (let i = 0; i < this.tris.length; i += 3) {
+      const t = this.tris.slice(i, i + 3).map((v) => remap[v]);
+      if (t[0] !== t[1] && t[1] !== t[2] && t[2] !== t[0]) tris.push(...t);
+    }
+    this.quads = quads; this.tris = tris;
+  }
   geometry(triangles = false) {
+    this.weld();
     const idx = [];
     for (let i = 0; i < this.quads.length; i += 4) {
       let [a, b, c, d] = this.quads.slice(i, i + 4);
@@ -180,7 +214,12 @@ export function buildPrimitive(kind, params) {
     case 'sphere': {
       const R = p.dia / 2;
       if (p.type === 'ico') {
-        return new THREE.IcosahedronGeometry(R, p.detail).translate(0, R, 0);
+        const ico = new THREE.IcosahedronGeometry(R, p.detail).translate(0, R, 0); // three's: a triangle each
+        const a = ico.attributes; // into the builder: welded like the others
+        for (let i = 0; i < a.position.count; i++) B.v(a.position.getX(i), a.position.getY(i), a.position.getZ(i), a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i), a.uv.getX(i), a.uv.getY(i));
+        for (let i = 0; i < a.position.count; i += 3) B.tri(i, i + 1, i + 2);
+        ico.dispose();
+        return B.geometry(true);
       }
       if (p.type === 'quad') { // a cube whose sides are grids, pushed out onto the sphere (tan spacing: even cells)
         const n = p.sub, sp = (x) => Math.tan(x * Math.PI / 4);

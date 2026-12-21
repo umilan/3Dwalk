@@ -142,7 +142,30 @@ async function writeOBJ(root, sink, job, total) {
     const m = o.matrixWorld;
     nm.getNormalMatrix(m);
     await sink.put(`o ${(o.name || 'object').replace(/\s+/g, '_')}\n`);
-    for (let s = 0; s < pos.count; s += STEP) {
+    // a parametric shape (Add): each point, UV and normal written once and shared by the faces (welded, also for
+    // its hard edges); other meshes keep one of each per vertex, as they are
+    let vMap = null, tMap = null, nMap = null, nV = pos.count, nT = uv ? uv.count : 0, nN = nor ? nor.count : 0;
+    if (o.isMesh && o.userData.prim) {
+      const uniq = (count, line) => {
+        const seen = new Map(), map = new Int32Array(count);
+        let t = '';
+        for (let i = 0; i < count; i++) {
+          const l = line(i);
+          let j = seen.get(l);
+          if (j === undefined) { j = seen.size; seen.set(l, j); t += l; }
+          map[i] = j;
+        }
+        return { map, t, n: seen.size };
+      };
+      const V = uniq(pos.count, (i) => { v.fromBufferAttribute(pos, i).applyMatrix4(m); return `v ${num(v.x)} ${num(v.y)} ${num(v.z)}\n`; });
+      const T = uv ? uniq(uv.count, (i) => `vt ${num(uv.getX(i))} ${num(uv.getY(i))}\n`) : null;
+      const N = nor ? uniq(nor.count, (i) => { v.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize(); return `vn ${num(v.x)} ${num(v.y)} ${num(v.z)}\n`; }) : null;
+      await sink.put(V.t + (T ? T.t : '') + (N ? N.t : ''));
+      vMap = V.map; nV = V.n;
+      if (T) { tMap = T.map; nT = T.n; }
+      if (N) { nMap = N.map; nN = N.n; }
+      done += pos.count * 12;
+    } else for (let s = 0; s < pos.count; s += STEP) {
       const e = Math.min(pos.count, s + STEP);
       let t = '';
       for (let i = s; i < e; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m); t += `v ${num(v.x)} ${num(v.y)} ${num(v.z)}\n`; }
@@ -155,7 +178,8 @@ async function writeOBJ(root, sink, job, total) {
     const idx = g.index;
     const count = idx ? idx.count : pos.count;
     const at = (i) => (idx ? idx.getX(i) : i);
-    const refV = (a) => (uv || nor ? `${a + vOff}/${uv ? a + tOff : ''}${nor ? `/${a + nOff}` : ''}` : `${a + vOff}`);
+    const vi = (a) => (vMap ? vMap[a] : a) + vOff, ti = (a) => (tMap ? tMap[a] : a) + tOff, ni = (a) => (nMap ? nMap[a] : a) + nOff;
+    const refV = (a) => (uv || nor ? `${vi(a)}/${uv ? ti(a) : ''}${nor ? `/${ni(a)}` : ''}` : `${vi(a)}`);
     const ref = (i) => refV(at(i));
     const qi = o.isMesh && idx ? quadInfo(g) : null; // a parametric shape's quads stay quads
     if (o.isMesh) {
@@ -186,7 +210,7 @@ async function writeOBJ(root, sink, job, total) {
       }
     }
     if (idx) done += idx.array.byteLength;
-    vOff += pos.count; if (uv) tOff += uv.count; if (nor) nOff += nor.count;
+    vOff += nV; tOff += nT; nOff += nN;
   }
 }
 
