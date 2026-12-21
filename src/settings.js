@@ -67,6 +67,7 @@ export const DEFAULTS = {
   healSize: 'auto',      // Lidar heal: the new texture's size ('auto' keeps the scan's detail, or 2048 / 4096 / 8192)
   toolOnce: true,        // tools (paint, simplify, select points, measure) go back to Select after each use
   meshOp: 'extrude',     // the Modeling tool (mesh edit): 'extrude', 'inset', 'bevel' or 'weld'
+  editFacing: 70,        // mesh edit: faces / wire lines turned to the camera show stronger (0: flat see-through)
   extrudeOneWay: false,  // Extrude: all one way (the mean normal) instead of each face along its own normal (W)
   extrudeDist: 0.2,      // the last Extrude / Inset / Bevel amount (m): the panel's field, Apply uses it
   insetDist: 0.05,

@@ -356,18 +356,22 @@ export function quadEdges(geom) {
   const info = quadInfo(geom);
   if (!info) return null;
   const hit = edgeCache.get(geom);
-  const ver = `${geom.index.version}:${geom.attributes.position.version}`; // points moved (mesh edit) → new lines
+  const Na = geom.attributes.normal;
+  const ver = `${geom.index.version}:${geom.attributes.position.version}:${Na ? Na.version : -1}`; // points moved (mesh edit) → new lines
   if (hit && hit.userData.ver === ver && hit.userData.q === info.q) return hit;
-  const idx = geom.index.array, n = geom.index.count, P = geom.attributes.position.array, seen = new Set(), out = [];
+  const idx = geom.index.array, n = geom.index.count, P = geom.attributes.position.array, seen = new Set(), out = [], nrm = [];
+  const N = Na && !Na.isInterleavedBufferAttribute ? Na.array : null; // the lines' normals: which way they face (mesh edit)
   const edge = (a, b) => {
     const k = ekey(a, b);
     if (seen.has(k) || info.diag.has(k)) return;
     seen.add(k);
     out.push(P[3 * a], P[3 * a + 1], P[3 * a + 2], P[3 * b], P[3 * b + 1], P[3 * b + 2]);
+    if (N) nrm.push(N[3 * a], N[3 * a + 1], N[3 * a + 2], N[3 * b], N[3 * b + 1], N[3 * b + 2]);
   };
   for (let i = 0; i + 2 < n; i += 3) { edge(idx[i], idx[i + 1]); edge(idx[i + 1], idx[i + 2]); edge(idx[i + 2], idx[i]); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  if (N) g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
   Object.assign(g.userData, { ver, q: info.q });
   hit?.dispose();
   edgeCache.set(geom, g);
