@@ -96,7 +96,8 @@ Double-click any slider, number field, colour or checkbox to reset it to its def
 - **Shift+A** isolates the selection: only that branch shows, on its own like a freshly opened file — standing on the grid at 0, 0, without the turn and scale it has in the scene (the view comes back when you leave; Settings → Display → Isolate on its own turns this off, then the grid moves under it instead), and a “..” row goes up a level. Shift+A again (or ×) shows everything.
 - Double-click a group row to open or close it, an object row to fit it in view.
 - **Drag rows** to reorder layers: a blue line shows where they go; drop onto the middle of a group's row (it turns blue) to put them into it. Dragging a selected row moves the whole selection. Layers keep their place in the view, stay inside their own model, and Esc cancels the drag. One ⌘Z; kept with the session.
-- **⌘G** groups the selection into a new group; **⇧⌘G** ungroups (also Actions → Group / Ungroup).
+- **⌘G** groups the selection into a new group; **⇧⌘G** ungroups (also Actions → Group / Ungroup). It works at every level: layers inside a model, or whole models (their file rows) and groups of models, which go into a **group of models** at the top of Layers. Clicking in the view then selects that group (double-click to go into it), and the gizmo moves it. Models and groups of models can be dragged to reorder them or into a group of models too.
+- **Rename** a layer, a model or a group: double-click its name, or press **⌘R** (Enter keeps it, Esc cancels; one ⌘Z; kept with the session). Double-clicking elsewhere on a row still opens the group or fits the object.
 
 **Selecting in the view (like Figma)**
 - Click selects the group, double-click goes one level deeper, ⌘-click takes the deepest object. Shift adds or removes.
@@ -318,6 +319,7 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 | M · L · P | Select area: objects by marquee · lasso · brush |
 | ⇧⌘L | lock / unlock the selection |
 | ⌘G | group the selection |
+| ⌘R | rename the selected layer |
 | ⇧⌘G | ungroup the selected group |
 | ⌘D | duplicate the selection |
 | Alt+1 · Alt+2 | left panel: Layers · Materials (again: close it) |

@@ -1337,7 +1337,8 @@ class App {
         <tr><td>click · double-click · ${k('⌘')}+click</td><td>In the view: select the group (folder) · go one level deeper · select the deepest object. ${k('Shift')} adds / removes</td></tr>
         <tr><td>${k('⌘')}+${k(',')} (Ctrl+${k(',')})</td><td>Settings (again: close the panel); also ${k('`')} or ${k('Alt')}+${k('8')}</td></tr>
         <tr><td>${k('⇧')}+${k('⌘')}+${k('L')}</td><td>Lock / unlock the selection: a locked layer (also the lock beside its eye in Layers) cannot be picked in the view — clicks go through to what is behind; Layers still selects it; a duplicate is a locked copy</td></tr>
-        <tr><td>${k('⌘')}+${k('G')}</td><td>Group the selection: its layers go into a new group (Group, Group 2…) at the place of the first one; the group gets selected; one ⌘Z; kept with the session</td></tr>
+        <tr><td>${k('⌘')}+${k('G')}</td><td>Group the selection at any level: layers go into a new group inside their model; whole models (file rows) and groups of models go into a group of models at the top of Layers (clicking in the view then selects that group). Named Group, Group 2…; placed where the first one was; selected; one ⌘Z; kept with the session</td></tr>
+        <tr><td>${k('⌘')}+${k('R')}</td><td>Rename the selected layer, model or group (or double-click its name in Layers): Enter keeps it, Esc cancels; one ⌘Z; kept with the session</td></tr>
         <tr><td>${k('⇧')}+${k('⌘')}+${k('G')}</td><td>Ungroup: the selected group's layers go to its place in its parent and the empty group is removed; they stay where they are in the view; one ⌘Z</td></tr>
         <tr><td>Layers: drag</td><td>Drag a row (or the selection) to reorder layers: a line shows where they go; drop onto the middle of a group's row to put them into it. They stay where they are in the view; only inside their own model; Esc cancels; one ⌘Z; kept with the session</td></tr>
         <tr><td>${k('⌘')}+${k('D')} (Ctrl+${k('D')})</td><td>Duplicate the selection: each copy goes right after its original, on the same level of Layers (also in Actions); ⌘Z undoes it</td></tr>
@@ -1365,7 +1366,7 @@ class App {
       </table>
       <div class="section-title">Phone & tablet</div>
       <p>To move, turn or resize objects, select them with Select: a small gizmo appears at the centre of the selection (arrows, triangles and the centre dot move, the grey cubes and squares scale, the arcs rotate). The Transform section of the right panel (or W) switches between Global and Local axes, hides or shows the gizmo, and has Position, Size (the real size: type a size to scale the object; the lock keeps proportions), Rotation and Scale fields. Changes are saved with ⌘S and kept with the session; ⌘Z undoes each one.</p>
-      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the view stays where it is, the mesh shows a see-through normals material with a white wireframe (the texture comes back while painting and is what gets saved), the bar shows only Select, Paint and Simplify, its wireframe shows over it, the rest turns grey and see-through, Esc finishes. After each stroke, selection or dimension the tool goes back to Select (Settings → Tools); ⌘/Ctrl+drag orbits while a tool is on. Walking: hold Space (or the Jump button) to fly up while you hold it; let go to walk again. Hold C 1 s standing still to drop through the floor onto the one below. Select points (Shift+V, or M / L / P in mesh edit): Marquee, Lasso or Brush (selected points, their edges and faces light up yellow; no selection box while editing); Shift adds, Alt removes (the pointer shows + / −, also mid-drag), a click takes a point, edge or face (with Select too: Shift+click adds, Alt+click removes; what a click would take shows under the pointer: a ringed blue dot, a blue edge or a tinted triangle), ⌘A all (with some selected: all of the pieces they are on; again: the whole mesh); only points you can see — Through walls (X) takes hidden ones too; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Flatten removes bumps and blobs: lasso around one (Auto-mark keeps only what sticks out of the surface around it), then Flatten rebuilds it as that surface — Blend eases a few rings around it, Thin evens out the crowded points, Texture gives the patch its own texture: the ground beside it, cloned and healed so it blends into its border. If it opens holes, they are outlined in red and Fill holes closes them at the density around, with a texture to match. Then the tool is Select again: click away in the view to close the box. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Lidar scan → Heal (Selection panel, a mesh or a group): welds a shattered scan (every triangle with its own corners, a scattered texture atlas) into one continuous mesh and bakes its texture into a few large pieces — then painting and editing work across the old seams; Texture Auto keeps the scan's detail (or 2048–8192), Cancel stops it, ⌘Z undoes. Lidar scan → Align (two or more scans selected): the first selected stays (Reference), the others move onto it — refined where they already roughly lie, else found by trying every turn about the vertical; Keep level allows no tilt; the panel shows how much lies on the reference and how far apart, Distances colours them green (on it) to red (doubled); a scan without a confident match stays put, but its placements are listed to choose from; Reference picks the scan that stays; Start from: Auto / Where it is / Search all turns; Match within: how far apart surfaces still count as one; Point pairs → Pick…: click a spot on one scan, then the same spot on the other (reaches through to it behind), Backspace removes the last, Esc ends — 1 pair shifts, 2 turn, 3+ tilt; Fit surfaces too refines with the surfaces; Recalculate fits again; ⌘Z undoes. Selected objects are outlined in yellow along their real edges and the one under the pointer in blue, as moving stripes of a lighter and a darker shade and the hovered one gets a slowly pulsing 25 % white veil (faint where something stands in front; Settings → Display: width, stripes on / off, both colours, hover fill and its pulse). Dimension lines behind walls hide (selected ones stay). Settings → Display → Behind walls: Show / Faint / Hide for dimension lines, the selection outline and other markers (point pairs, hole outlines, boxes). Left panel → Materials: every material in the project; click a row to select its layers (Shift / ⌘ adds or removes); the selection's materials show selected. Material → Adjust (Texture / Solid): colour, texture on / off, opacity, roughness, metalness, glow, double-sided; (Shader) opacity, matcap colour, toon glow, flat shading; Reset clears them. Materials tab: Sort by Name, Type or Used (click again to reverse); double-click a name to rename the material. The Material section's top field shows the selection's material: click it to give the selection any material in the project (type to search, ↑ / ↓ and Enter to pick, Esc closes). The link icon means other objects use the material too, so editing it (look, colour, Adjust, Reset, Replace texture) changes them all; click it to break the link and give the selection its own copy ("Wood 2"). ↺ resets to the file's material, the eyedropper (I) picks one from the view. Isolate (Shift+A) shows the selection on its own, like a freshly opened file: standing on the grid at 0, 0, without the scene's turn and scale (Settings → Display); leaving brings the view back. Add (the + in the bottom bar): a menu of 3D shapes — Cube, Sphere, Cylinder, Cone, Pyramid, Torus, Capsule, Plane (↑ / ↓ and Enter, Esc closes). The shape is 1 m, upright, standing on the surface at the centre of the view (or the ground); it goes into the selected group, next to the selected object, or into the model (with nothing open, into a new Scene); its own grey material; selected afterwards; kept with the session; one ⌘Z. Layers: drag rows to reorder them (a line shows where they go; onto the middle of a group's row puts them into it; dragging a selected row moves the whole selection; they keep their place in the view; Esc cancels). ⌘G groups the selection into a new group, ⇧⌘G ungroups (also Actions → Group / Ungroup); each one ⌘Z, kept with the session. Lock (the lock beside a layer's eye in Layers, Actions → Lock or ⇧⌘L) makes a layer and everything in it unselectable in the view — clicks, hover and Select area go through it; duplicating it or its folder makes a locked copy. Double-sided shows what is drawn: ticked when the faces show from both sides. Settings → Display → Show back faces (on by default) makes every material double-sided unless you choose here — untick it to see a one-sided material (and Flip normals) properly. Click the gizmo's centre dot (without dragging) to see a ball at every place the pivot can go — hover one for its name, click it to put the pivot there (Esc or a click away closes; the current one is orange). Actions → Flip normals turns the faces of the selection inside out (a one-sided material then shows its other side, e.g. to see into a box). Material changes (a look, its colour, Replace texture…, a material from the field, Reset / Pick material), showing / hiding / isolating layers, the Model section (units, scale, up axis, Remove) and making or deleting dimension lines are one ⌘Z each. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
+      <p>To edit a mesh, double-click (double-tap) it in the layers, double-click it in the view once it is selected, press Enter, or use Edit mesh in Actions: the view stays where it is, the mesh shows a see-through normals material with a white wireframe (the texture comes back while painting and is what gets saved), the bar shows only Select, Paint and Simplify, its wireframe shows over it, the rest turns grey and see-through, Esc finishes. After each stroke, selection or dimension the tool goes back to Select (Settings → Tools); ⌘/Ctrl+drag orbits while a tool is on. Walking: hold Space (or the Jump button) to fly up while you hold it; let go to walk again. Hold C 1 s standing still to drop through the floor onto the one below. Select points (Shift+V, or M / L / P in mesh edit): Marquee, Lasso or Brush (selected points, their edges and faces light up yellow; no selection box while editing); Shift adds, Alt removes (the pointer shows + / −, also mid-drag), a click takes a point, edge or face (with Select too: Shift+click adds, Alt+click removes; what a click would take shows under the pointer: a ringed blue dot, a blue edge or a tinted triangle), ⌘A all (with some selected: all of the pieces they are on; again: the whole mesh); only points you can see — Through walls (X) takes hidden ones too; ⌘/Ctrl+drag orbits. Delete (or the Delete key) removes them with their triangles; Weld merges points that are closer than the slider says — at the right end all into one point — and moving the slider right after Weld redoes it live; ⌘Z undoes. Flatten removes bumps and blobs: lasso around one (Auto-mark keeps only what sticks out of the surface around it), then Flatten rebuilds it as that surface — Blend eases a few rings around it, Thin evens out the crowded points, Texture gives the patch its own texture: the ground beside it, cloned and healed so it blends into its border. If it opens holes, they are outlined in red and Fill holes closes them at the density around, with a texture to match. Then the tool is Select again: click away in the view to close the box. Paint (B): spray colour onto the model — drag on it (paint lands only where the brush touches in 3D, also on scans with scattered texture atlases); Pick / Alt+click takes a colour; Clone mode copies texture like a clone stamp — Alt+click (or Set source) the spot to copy from, then paint where it should go (the source follows the brush, also across scattered atlases); works while walking too (hold the mouse button to spray at the crosshair). Simplify (Shift+B): brush over a dense area to thin its mesh to the density around it (or Pick spacing / Alt+click from an area you like); Keep shape protects curved detail; Merge layers also removes a surface hidden right behind the brushed one (within Depth, any object), e.g. two sheets lying on each other; ⌘Z undoes a stroke. Both brushes: [ and ] make the brush smaller / larger; hold Alt to pick (colour, clone source or spacing — the pick button lights up and the pointer turns into an eyedropper). Lidar scan → Heal (Selection panel, a mesh or a group): welds a shattered scan (every triangle with its own corners, a scattered texture atlas) into one continuous mesh and bakes its texture into a few large pieces — then painting and editing work across the old seams; Texture Auto keeps the scan's detail (or 2048–8192), Cancel stops it, ⌘Z undoes. Lidar scan → Align (two or more scans selected): the first selected stays (Reference), the others move onto it — refined where they already roughly lie, else found by trying every turn about the vertical; Keep level allows no tilt; the panel shows how much lies on the reference and how far apart, Distances colours them green (on it) to red (doubled); a scan without a confident match stays put, but its placements are listed to choose from; Reference picks the scan that stays; Start from: Auto / Where it is / Search all turns; Match within: how far apart surfaces still count as one; Point pairs → Pick…: click a spot on one scan, then the same spot on the other (reaches through to it behind), Backspace removes the last, Esc ends — 1 pair shifts, 2 turn, 3+ tilt; Fit surfaces too refines with the surfaces; Recalculate fits again; ⌘Z undoes. Selected objects are outlined in yellow along their real edges and the one under the pointer in blue, as moving stripes of a lighter and a darker shade and the hovered one gets a slowly pulsing 25 % white veil (faint where something stands in front; Settings → Display: width, stripes on / off, both colours, hover fill and its pulse). Dimension lines behind walls hide (selected ones stay). Settings → Display → Behind walls: Show / Faint / Hide for dimension lines, the selection outline and other markers (point pairs, hole outlines, boxes). Left panel → Materials: every material in the project; click a row to select its layers (Shift / ⌘ adds or removes); the selection's materials show selected. Material → Adjust (Texture / Solid): colour, texture on / off, opacity, roughness, metalness, glow, double-sided; (Shader) opacity, matcap colour, toon glow, flat shading; Reset clears them. Materials tab: Sort by Name, Type or Used (click again to reverse); double-click a name to rename the material. The Material section's top field shows the selection's material: click it to give the selection any material in the project (type to search, ↑ / ↓ and Enter to pick, Esc closes). The link icon means other objects use the material too, so editing it (look, colour, Adjust, Reset, Replace texture) changes them all; click it to break the link and give the selection its own copy ("Wood 2"). ↺ resets to the file's material, the eyedropper (I) picks one from the view. Isolate (Shift+A) shows the selection on its own, like a freshly opened file: standing on the grid at 0, 0, without the scene's turn and scale (Settings → Display); leaving brings the view back. Add (the + in the bottom bar): a menu of 3D shapes — Cube, Sphere, Cylinder, Cone, Pyramid, Torus, Capsule, Plane (↑ / ↓ and Enter, Esc closes). The shape is 1 m, upright, standing on the surface at the centre of the view (or the ground); it goes into the selected group, next to the selected object, or into the model (with nothing open, into a new Scene); its own grey material; selected afterwards; kept with the session; one ⌘Z. Layers: drag rows to reorder them (a line shows where they go; onto the middle of a group's row puts them into it; dragging a selected row moves the whole selection; they keep their place in the view; Esc cancels). ⌘G groups the selection into a new group, ⇧⌘G ungroups (also Actions → Group / Ungroup) — at any level: layers inside a model, or whole models and groups of models at the top of Layers (drag those to reorder them too); each one ⌘Z, kept with the session. Rename anything: double-click its name in Layers, or ⌘R (Enter keeps, Esc cancels; one ⌘Z). Lock (the lock beside a layer's eye in Layers, Actions → Lock or ⇧⌘L) makes a layer and everything in it unselectable in the view — clicks, hover and Select area go through it; duplicating it or its folder makes a locked copy. Double-sided shows what is drawn: ticked when the faces show from both sides. Settings → Display → Show back faces (on by default) makes every material double-sided unless you choose here — untick it to see a one-sided material (and Flip normals) properly. Click the gizmo's centre dot (without dragging) to see a ball at every place the pivot can go — hover one for its name, click it to put the pivot there (Esc or a click away closes; the current one is orange). Actions → Flip normals turns the faces of the selection inside out (a one-sided material then shows its other side, e.g. to see into a box). Material changes (a look, its colour, Replace texture…, a material from the field, Reset / Pick material), showing / hiding / isolating layers, the Model section (units, scale, up axis, Remove) and making or deleting dimension lines are one ⌘Z each. Touch: long-press an object to fit it to the view (like A). Phones (portrait): the panel buttons beside the bottom bar open the panels as bottom sheets (drag the grab bar to resize, pull down to close); Measure and walking use a bottom sheet too. Landscape: both panels open on the right and the bar stands upright beside them; walking: the move stick bottom-left; on the right No-clip, Gyro, Shift, Fly, Jump and a look stick.</p>
       <p>Left stick moves, drag anywhere else to look. Buttons: Jump (flying: ▲▼); bottom row: Shift (run; flying: faster), Fly, No-clip (through walls), Gyro (look around by turning the phone; also in Settings).</p>
       <div class="section-title">Loading</div>
       <p>Drop files or whole folders on the page, or use the open button. OBJ needs its .mtl and textures dropped together (or zipped). Several models at once (files, ZIPs or folders) each become a model of their own. With a model already open a box asks: Add to scene (Enter) keeps it and adds the new ones beside it, Replace closes it, Cancel (Esc) opens nothing; tick Don't ask again, or set it in Settings → Loading (Ask / Add to scene / Replace). You can also open <code>?model=URL</code>. On the start screen, <b>Restore previous session</b> loads the last model(s) as you left them (greyed out when there is none).</p>
@@ -1585,7 +1586,7 @@ class App {
     const nMat = matKeys.size;
     el.innerHTML = `<div class="section-title">Selection <span class="sec-count" title="${sel.length} object${sel.length === 1 ? '' : 's'} selected">(${sel.length})</span></div>
       ${multi ? `<div class="row"><label>Layers</label><span class="val sel-name-val" title="${esc(sel.map((x) => x.name || x.type).join(', '))}">${sel.length} selected</span></div>`
-        : `<div class="row"><label>${o.userData.entry ? 'File' : o.userData.measure ? 'Measurement' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>`}
+        : `<div class="row"><label>${o.userData.entry ? 'File' : o.userData.folder ? 'Models' : o.userData.measure ? 'Measurement' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>`}
       ${allMeas ? `<div class="row"><label>Length</label><span class="val">${meas.map((m) => formatLen(this.measure.lengthOf(m))).join(' · ')}</span></div>` : `${ob ? `<div class="row"><label title="${ob.baked ? 'The shape is turned (found from its faces)' : 'The layer is rotated'}: width × depth × height along its own axes, as outlined in the view">Local size</label><span class="val">${formatLen(ob.size.x)} × ${formatLen(ob.size.z)} × ${formatLen(ob.size.y)}</span></div>
       <div class="row sub"><label title="Axis-aligned box in the scene: width × depth × height">World box</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>` : `<div class="row"><label title="Width × depth × height">Size</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>`}
       <div class="row"><label title="Centre of the bounding box (x, y, z)">Centre</label><span class="val">${f(c.x)}, ${f(c.y)}, ${f(c.z)} m</span></div>`}
@@ -1607,7 +1608,7 @@ class App {
         ${meshes && !this.meshEdit ? `<button class="btn small" data-s="flipNormals" title="Turn the faces of the selection (and everything inside it) inside out: what showed its back now shows its front — e.g. see into a box whose material is one-sided. ⌘S saves it into the file">Flip normals</button>` : ''}
         ${meshes ? `<button class="btn small" data-s="replaceTex" title="Choose an image: it becomes the texture of the selection (and everything inside it). ⌘S saves it into the file">Replace texture…</button>` : ''}
         ${this.dupParts(sel).length && !this.meshEdit ? `<button class="btn small" data-s="duplicate" title="Duplicate ${multi ? 'the selection' : 'this layer'} (⌘D): the copy goes right after the original, on the same level of Layers, with its own shape and the same (linked) materials">Duplicate <kbd>⌘D</kbd></button>` : ''}
-        ${!this.meshEdit && this.movableLayers(sel).length ? `<button class="btn small" data-s="group" title="Put ${multi ? 'the selection' : 'this layer'} into a new group (⌘G)">${icon('group')}Group <kbd>⌘G</kbd></button>` : ''}
+        ${!this.meshEdit && (this.movableLayers(sel).length || this.topItems(sel).length) ? `<button class="btn small" data-s="group" title="Put ${multi ? 'the selection' : 'this layer'} into a new group (⌘G)">${icon('group')}Group <kbd>⌘G</kbd></button>` : ''}
         ${!this.meshEdit && sel.some((x) => this.canUngroup(x)) ? `<button class="btn small" data-s="ungroup" title="Take the layers out of the group and remove it (⌘⇧G)">${icon('ungroup')}Ungroup <kbd>⇧⌘G</kbd></button>` : ''}
         ${sel.some((x) => !x.userData.measure) ? (() => { const locked = sel.every((x) => x.userData.locked); return `<button class="btn small${locked ? ' active' : ''}" data-s="lock" aria-pressed="${locked}" title="${locked ? 'Unlock: selectable in the view again' : 'Lock: not selectable in the view (Layers still selects it); a duplicate is locked too'} (⇧⌘L)">${icon(locked ? 'lock' : 'unlock')}${locked ? 'Unlock' : 'Lock'}</button>`; })() : ''}
         ${meas.length || sel.some((x) => !x.userData.entry && !x.userData.measure) ? `<button class="btn small danger" data-s="delete" title="Delete ${multi ? 'the selection' : 'this layer'} (Delete) — ⌘Z brings it back">Delete</button>` : ''}
@@ -2320,6 +2321,7 @@ class App {
         if (st.mpu > 0) entry.mpu = st.mpu;
         if (st.userScale > 0) entry.userScale = st.userScale;
         if (st.visible === false) entry.wrapper.visible = false;
+        if (st.name) { entry.name = st.name; entry.wrapper.name = st.name; } // renamed in Layers
         applyDeletedPaths(entry, st.deleted);
         applyMovedPaths(entry, st.moved);
         if (!entry.rawSize.lengthSq()) { const bx = new THREE.Box3().setFromObject(entry.orient); if (!bx.isEmpty()) entry.rawSize = bx.getSize(new THREE.Vector3()).divideScalar(this.models.scaleOf(entry) || 1); } // a new scene: its size comes from what was added
@@ -2744,6 +2746,12 @@ class App {
   deleteSelected() {
     const sel = this.tree.selection;
     if (!sel.length) return;
+    if (sel.length && sel.every((o) => o.userData.folder)) { // groups of models: empty ones go; others are ungrouped first
+      const empty = sel.filter((o) => !this.tree.childrenOf(o).length);
+      if (!empty.length) { this.toast('A group of models: ungroup it (⇧⌘G), or remove its models in the Model section', '', 2200); return; }
+      this.restructure(null, 'delete group', ({ remove }) => { for (const g of empty) remove(g); }, { select: () => [] });
+      return;
+    }
     const meas = sel.filter((o) => o.userData.measure);
     // model layers: not a whole model (Remove in the Model section), not one inside another selected layer
     const parts = sel.filter((o) => !o.userData.measure && !o.userData.entry && this.models.entryOf(o) && o !== this.models.entryOf(o).inner
@@ -3515,6 +3523,7 @@ class App {
         case 'duplicate': if (!this.meshEdit) this.duplicateSelected(); break;
         case 'lockSel': this.toggleLockSelected(); break;
         case 'group': if (this.mode.orbit) this.groupSelected(); break;
+        case 'rename': if (this.mode.orbit && !this.meshEdit) this.renameSelected(); break;
         case 'ungroup': if (this.mode.orbit) this.ungroupSelected(); break;
         case 'selectAllLayers':
           if (this.meshEdit) { this.vsel.syncMesh(); this.vsel.selectAll(); break; }
@@ -3722,15 +3731,18 @@ class App {
    */
   restructure(e, label, fn, { select, expand = [] } = {}) {
     if (this.meshEdit) this.exitMeshEdit();
-    const len0 = e.deleted.length, before = new Map();
-    const touch = (o) => { if (!before.has(o)) before.set(o, this.layerState(o)); };
+    const len0 = e ? e.deleted.length : 0, before = new Map();
+    let changed = 0;
+    // before a parent's children change, all of them are remembered as they are (so ⌘Z puts back the exact order)
+    const touchKids = (par) => { if (par) for (const c of par.children) if (!before.has(c)) before.set(c, this.layerState(c)); };
+    const touch = (o) => { touchKids(o.parent); if (!before.has(o)) before.set(o, this.layerState(o)); };
     const insert = (par, o, i) => { par.add(o); par.children.splice(par.children.indexOf(o), 1); par.children.splice(Math.min(i, par.children.length), 0, o); };
     const api = {
       move: (o, par, i) => {
         if (!o.parent || o === par) return;
         for (let x = par; x; x = x.parent) if (x === o) return; // not into itself
-        touch(o);
-        const from = this.layerPath(e, o), to = this.layerPath(e, par);
+        touch(o); touchKids(par);
+        const from = e && this.layerPath(e, o), to = e && this.layerPath(e, par);
         const old = o.parent;
         old.updateWorldMatrix(true, false); par.updateWorldMatrix(true, false); o.updateWorldMatrix(true, false);
         const world = o.matrixWorld.clone(), inv = par.matrixWorld.clone().invert();
@@ -3745,29 +3757,34 @@ class App {
           origTransform.set(o, st);
         }
         o.updateMatrixWorld(true);
-        e.deleted.push({ mv: from, to, i: par.children.indexOf(o), m: o.matrix.toArray().map((v) => +v.toFixed(7)) });
+        if (e) e.deleted.push({ mv: from, to, i: par.children.indexOf(o), m: o.matrix.toArray().map((v) => +v.toFixed(7)) });
+        changed++;
       },
       group: (par, i, name) => {
+        touchKids(par);
         const g = new THREE.Group();
         g.name = name;
+        if (!e) g.userData.folder = true; // a group of models (project level)
         before.set(g, { parent: null, index: -1, p: g.position.clone(), q: g.quaternion.clone(), s: g.scale.clone(), orig: null, visible: true, locked: false });
         insert(par, g, i);
-        e.deleted.push({ grp: this.layerPath(e, par), i: par.children.indexOf(g), name });
+        if (e) e.deleted.push({ grp: this.layerPath(e, par), i: par.children.indexOf(g), name });
+        changed++;
         return g;
       },
-      remove: (o) => { touch(o); e.deleted.push(this.layerPath(e, o)); o.parent.remove(o); },
+      remove: (o) => { touch(o); if (e) e.deleted.push(this.layerPath(e, o)); o.parent.remove(o); changed++; },
       touch,
     };
     const sel0 = [...this.tree.selection], prim0 = this.tree.selected;
     fn(api);
-    const ops = e.deleted.slice(len0);
-    if (!ops.length) return false;
+    const ops = e ? e.deleted.slice(len0) : [];
+    if (!changed) return false;
     const after = new Map([...before.keys()].map((o) => [o, this.layerState(o)]));
+    if (typeof expand === 'function') expand = expand();
     const sel1 = select ? select() : sel0, prim1 = sel1.includes(prim0) ? prim0 : sel1[0] || null;
     const done = (states, sel, prim) => {
       if (states) this.applyLayerStates(states);
-      for (const x of expand) for (let p = x; p; p = p.parent) { this.tree.expanded.add(p); if (p === e.wrapper) break; }
-      for (const o of sel) for (let p = o.parent; p; p = p.parent) { this.tree.expanded.add(p); if (p === e.wrapper) break; }
+      for (const x of expand) for (let p = x; p && p !== this.viewer.content; p = p.parent) this.tree.expanded.add(p);
+      for (const o of sel) for (let p = o.parent; p && p !== this.viewer.content; p = p.parent) this.tree.expanded.add(p);
       this._lockMemo = null;
       this.tree.setSelection(sel.filter((o) => o.parent), prim);
       this.scheduleColliderRebuild();
@@ -3780,10 +3797,10 @@ class App {
     };
     done(null, sel1, prim1);
     const undo = () => {
-      e.deleted.splice(len0, ops.length);
+      if (e) e.deleted.splice(len0, ops.length);
       done(before, sel0, prim0);
       this.toast(`Undone: ${label}`, '', 1000);
-      return () => { e.deleted.push(...ops); done(after, sel1, prim1); this.toast(`Redone: ${label}`, '', 1000); return undo; };
+      return () => { if (e) e.deleted.push(...ops); done(after, sel1, prim1); this.toast(`Redone: ${label}`, '', 1000); return undo; };
     };
     this.pushUndo({ undo });
     return true;
@@ -3794,6 +3811,28 @@ class App {
     const ok = list.filter((o) => !o.userData.entry && !o.userData.measure && !o.userData.measurePart && !o.userData.lookPart && this.models.entryOf(o) && o !== this.models.entryOf(o).inner);
     const clean = ok.filter((o) => !ok.some((p) => p !== o && p.getObjectById(o.id))); // a layer inside another one goes with it
     return this.treeOrder(clean);
+  }
+
+  /** Models and groups of models in the list (not one inside another listed group), in their Layers order. */
+  topItems(list) {
+    const ok = list.filter((o) => this.tree.isItem(o));
+    return this.treeOrder(ok.filter((o) => !ok.some((p) => p !== o && p.getObjectById(o.id))));
+  }
+
+  /** Drag in Layers: models and groups of models into a group of models (null: the top level) before `before`. */
+  moveTopItems(list, folder, before = null) {
+    const objs = this.topItems(list);
+    if (!objs.length) return false;
+    const par = folder || this.viewer.content;
+    if (objs.some((o) => o === par || o.getObjectById(par.id))) return false;
+    while (before && objs.includes(before)) before = before.parent.children[before.parent.children.indexOf(before) + 1] || null;
+    const at = before ? par.children.indexOf(before) : par.children.length;
+    const run = par.children.slice(at - objs.length, at);
+    if (objs.every((o) => o.parent === par) && run.length === objs.length && run.every((o, i) => o === objs[i])) return false;
+    const label = objs.length > 1 ? `move ${objs.length} items` : `move ${this.tree.nameOf(objs[0])}`;
+    return this.restructure(null, label, ({ move }) => {
+      for (const o of objs) move(o, par, before ? par.children.indexOf(before) : par.children.length);
+    }, { select: () => objs, expand: folder ? [folder] : [] });
   }
 
   /** Layers sorted as they are listed (depth first). */
@@ -3835,25 +3874,113 @@ class App {
     if (this.meshEdit || !this.models.entries.length) return;
     const sel = this.tree.selection;
     if (!sel.length) { this.toast('Select layers to group them (⌘G)', '', 1500); return; }
-    if (sel.some((o) => o.userData.entry)) { this.toast('Whole models can\'t be grouped — select layers inside them', '', 1800); return; }
+    if (sel.some((o) => this.tree.isItem(o))) { // models and groups of models: a group of models at the top of Layers
+      const items = this.topItems(sel);
+      if (items.length !== sel.filter((o) => !sel.some((p) => p !== o && p.getObjectById(o.id))).length) { this.toast('Group whole models and their layers separately', '', 1800); return; }
+      const par = items[0].parent, index = par.children.indexOf(items[0]);
+      const name = this.uniqueName(par, 'Group');
+      let g = null;
+      this.restructure(null, 'group', ({ move, group }) => {
+        g = group(par, index, name);
+        for (const o of items) move(o, g, g.children.length);
+      }, { select: () => [g], expand: () => [g] });
+      this.toast(`${name}: ${items.length} item${items.length > 1 ? 's' : ''} grouped — ⇧⌘G ungroups`, '', 1400);
+      return;
+    }
     const objs = this.movableLayers(sel);
     if (!objs.length) { this.toast('Dimension lines can\'t be grouped', '', 1500); return; }
     const e = this.models.entryOf(objs[0]);
     if (objs.some((o) => this.models.entryOf(o) !== e)) { this.toast('Layers from different models can\'t be grouped', '', 1800); return; }
     const par = objs[0].parent, index = par.children.indexOf(objs[0]);
-    const taken = new Set(par.children.map((c) => c.name));
-    let name = 'Group', n = 2;
-    while (taken.has(name)) name = `Group ${n++}`;
+    const name = this.uniqueName(par, 'Group');
     let g = null;
     this.restructure(e, 'group', ({ move, group }) => {
       g = group(par, index, name);
       for (const o of objs) move(o, g, g.children.length);
-    }, { select: () => [g], expand: [g] });
+    }, { select: () => [g], expand: () => [g] });
     this.toast(`${name}: ${objs.length} layer${objs.length > 1 ? 's' : ''} grouped — ⌘⇧G ungroups`, '', 1400);
+  }
+
+  /** base, or base 2, base 3… — not taken by another layer in parent. */
+  uniqueName(par, base) {
+    const taken = new Set(par.children.map((c) => c.userData.entry ? c.userData.entry.name : c.name));
+    let name = base, n = 2;
+    while (taken.has(name)) name = `${base} ${n++}`;
+    return name;
+  }
+
+  /** Rename a layer, a model or a group of models (Layers: double-click the name, or ⌘R). One ⌘Z; kept with the session. */
+  renameLayer(o, name) {
+    const e = o.userData.folder ? null : this.models.entryOf(o);
+    const old = o.userData.entry ? o.userData.entry.name : o.name;
+    if (!name || name === old || o.userData.measure) { this.tree.render(); return; }
+    const inner = e && !o.userData.entry && o !== e.inner;
+    const op = inner ? { ren: this.layerPath(e, o), name } : null;
+    const set = (v, withOp) => {
+      if (o.userData.entry) { o.userData.entry.name = v; o.name = v; } else o.name = v;
+      if (op) { if (withOp) e.deleted.push(op); else { const i = e.deleted.lastIndexOf(op); if (i >= 0) e.deleted.splice(i, 1); } }
+      this.session.saveState();
+      this.tree.render();
+      this.renderDesign();
+      this.updateHud?.();
+    };
+    set(name, true);
+    this.toast(`Renamed to ${name}`, '', 1000);
+    const undo = () => { set(old, false); this.toast('Undone: rename', '', 1000); return () => { set(name, true); this.toast('Redone: rename', '', 1000); return undo; }; };
+    this.pushUndo({ undo });
+  }
+
+  /** ⌘R: rename the selected layer in Layers. */
+  renameSelected() {
+    const o = this.tree.selected;
+    if (!o || o.userData.measure) { this.toast('Select a layer to rename it (⌘R)', '', 1500); return; }
+    this.setLeft(true, 'layers');
+    this.tree.rename(o);
+  }
+
+  /** The top of Layers for the session: models (by source) and groups of models with their name, place and state. */
+  projectTree() {
+    const item = (o) => o.userData.folder
+      ? { folder: o.name, m: o.matrix.toArray().map((v) => +v.toFixed(7)), v: o.visible, l: !!o.userData.locked, items: this.tree.childrenOf(o).map(item).filter(Boolean) }
+      : o.userData.entry?.source?.id ? { src: o.userData.entry.source.id } : null;
+    return this.tree.topLevel().map(item).filter(Boolean);
+  }
+
+  /** Rebuild the groups of models (and the order of the top level) saved by projectTree. */
+  applyProjectTree(list) {
+    if (!Array.isArray(list) || !list.length) return;
+    const bySrc = new Map(this.models.entries.filter((e) => e.source?.id).map((e) => [e.source.id, e]));
+    const put = (items, par) => {
+      for (const it of items || []) {
+        if (it?.folder != null) {
+          const g = new THREE.Group();
+          g.name = it.folder; g.userData.folder = true;
+          if (it.m) { g.matrix.fromArray(it.m); g.matrix.decompose(g.position, g.quaternion, g.scale); }
+          g.visible = it.v !== false;
+          if (it.l) g.userData.locked = true;
+          par.add(g);
+          put(it.items, g);
+          if (!g.children.length) par.remove(g);
+        } else if (it?.src && bySrc.has(it.src)) {
+          const w = bySrc.get(it.src).wrapper;
+          w.parent?.remove(w);
+          par.add(w);
+        }
+      }
+    };
+    const content = this.viewer.content;
+    const rest = this.tree.topLevel().filter((o) => !list.some((it) => it?.src && it.src === o.userData.entry?.source?.id));
+    put(list, content);
+    for (const o of rest) if (o.parent === content) { content.remove(o); content.add(o); } // models not in the list stay last
+    content.updateMatrixWorld(true);
+    this._lockMemo = null;
+    this.tree.render();
+    this.scheduleColliderRebuild();
   }
 
   /** Can this layer be ungrouped (a plain group or folder with layers in it, not an object that only holds parts)? */
   canUngroup(o) {
+    if (o.userData.folder) return this.tree.childrenOf(o).length > 0; // a group of models
     return !o.userData.entry && !o.userData.measure && !o.isMesh && !o.isPoints && !o.isLine && !o.isLight && !o.isCamera && !o.isBone
       && !!this.models.entryOf(o) && o !== this.models.entryOf(o).inner && this.tree.childrenOf(o).some((c) => !c.userData.measure);
   }
@@ -3863,8 +3990,8 @@ class App {
     if (this.meshEdit) return;
     const groups = this.treeOrder(this.tree.selection.filter((o) => this.canUngroup(o)));
     if (!groups.length) { this.toast(this.tree.selection.length ? 'Select a group to ungroup it (⌘⇧G)' : 'Select a group to ungroup it (⌘⇧G)', '', 1500); return; }
-    const byEntry = new Map();
-    for (const g of groups) { const e = this.models.entryOf(g); if (!byEntry.has(e)) byEntry.set(e, []); byEntry.get(e).push(g); }
+    const byEntry = new Map(); // groups of models: key null
+    for (const g of groups) { const e = g.userData.folder ? null : this.models.entryOf(g); if (!byEntry.has(e)) byEntry.set(e, []); byEntry.get(e).push(g); }
     if (byEntry.size > 1) { this.toast('Ungroup in one model at a time', '', 1500); return; }
     const [[e, list]] = byEntry;
     const freed = [];
@@ -3872,7 +3999,7 @@ class App {
       for (const g of list) {
         if (!g.parent) continue;
         const par = g.parent;
-        const kids = this.tree.childrenOf(g).filter((c) => !c.userData.measure);
+        const kids = g.userData.folder ? this.tree.childrenOf(g) : this.tree.childrenOf(g).filter((c) => !c.userData.measure);
         let i = par.children.indexOf(g);
         for (const k of kids) {
           touch(k);
@@ -3881,7 +4008,7 @@ class App {
           move(k, par, i++);
           freed.push(k);
         }
-        if (!this.tree.childrenOf(g).length) remove(g); // (a group that also holds dimension lines stays)
+        if (!this.tree.childrenOf(g).length && !g.children.some((c) => c.userData.measure)) remove(g); // (a group that also holds dimension lines stays)
       }
     }, { select: () => freed });
     this.toast(`Ungrouped: ${freed.length} layer${freed.length === 1 ? '' : 's'}`, '', 1200);

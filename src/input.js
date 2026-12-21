@@ -79,6 +79,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', 'duplicate');
         return;
       }
+      // Cmd+R (Ctrl+R): rename the selected layer (not the browser's reload), like Figma
+      if (e.code === 'KeyR' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping(e)) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', 'rename');
+        return;
+      }
       // Cmd+G (Ctrl+G): group the selection · Shift+Cmd+G: ungroup (not the browser's find next)
       if (e.code === 'KeyG' && (e.metaKey || e.ctrlKey) && !e.altKey && !isTyping(e)) {
         e.preventDefault();

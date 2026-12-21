@@ -11,6 +11,7 @@ import { settings, setSetting } from './settings.js';
 function typeIcon(o, hasKids) {
   if (o.userData.measure) return ['measure', 'Measurement'];
   if (o.userData.entry) return ['tFile', 'Model file'];
+  if (o.userData.folder) return ['tFolder', 'Group of models'];
   if (o.isSkinnedMesh) return ['tSkinned', 'Skinned mesh'];
   if (o.isInstancedMesh) return ['tInstanced', `Instanced mesh ×${o.count}`];
   if (o.isMesh) return ['tMesh', 'Mesh'];
@@ -133,9 +134,46 @@ export class TreePanel {
       const obj = row && this.byId.get(+row.dataset.id);
       if (!obj || ev.target.closest('.tcaret, .teye, .tlock')) return;
       if (performance.now() - (this._tapDbl || 0) < 600) return; // already handled as a double tap
+      if (ev.target.closest('.tname')) { this.rename(obj); return; } // double-click the name: rename (like Figma)
       this.openRow(obj);
     });
     this._initRest(app);
+  }
+
+  /**
+   * Rename a layer, a model or a group in place (double-click its name, or ⌘R): Enter or a click away keeps it,
+   * Esc cancels. One ⌘Z; kept with the session.
+   */
+  rename(o) {
+    if (!o || o.userData.measure) return;
+    for (let p = this.logicalParent(o); p; p = this.logicalParent(p)) this.expanded.add(p);
+    if (!this.byId?.has(o.id) || !this.list.querySelector(`.tnode[data-id="${o.id}"]`)) this.render();
+    const row = this.list.querySelector(`.tnode[data-id="${o.id}"]`);
+    const nameEl = row?.querySelector('.tname');
+    if (!nameEl || row.querySelector('.tname-edit')) return;
+    row.scrollIntoView({ block: 'nearest' });
+    const old = this.nameOf(o);
+    const inp = document.createElement('input');
+    inp.className = 'tname-edit';
+    inp.value = old;
+    inp.setAttribute('aria-label', 'Layer name');
+    nameEl.replaceWith(inp);
+    inp.focus(); inp.select();
+    let done = false;
+    const finish = (keep) => {
+      if (done) return;
+      done = true;
+      const v = inp.value.trim();
+      if (keep && v && v !== old) this.app.renameLayer(o, v);
+      else this.render();
+    };
+    inp.addEventListener('keydown', (ev) => {
+      ev.stopPropagation();
+      if (ev.key === 'Enter') { ev.preventDefault(); finish(true); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); finish(false); }
+    });
+    inp.addEventListener('blur', () => finish(true));
+    for (const t of ['click', 'dblclick', 'pointerdown']) inp.addEventListener(t, (ev) => ev.stopPropagation());
   }
 
   /** Double-click / double-tap on a row: edit a mesh · open / close a group · fit another object. */
@@ -209,14 +247,15 @@ export class TreePanel {
       if (ev.button !== 0 || ev.pointerType === 'touch' || this.query || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
       const row = ev.target.closest('.tnode');
       const o = row && this.byId.get(+row.dataset.id);
-      if (!o || ev.target.closest('.tcaret, .teye, .tlock') || o.userData.entry || o.userData.measure) return;
+      if (!o || ev.target.closest('.tcaret, .teye, .tlock, .tname-edit') || o.userData.measure) return;
       st = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, o, on: false };
     });
     list.addEventListener('pointermove', (ev) => {
       if (!st || ev.pointerId !== st.id) return;
       if (!st.on) {
         if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 4) return;
-        const objs = this.selection.includes(st.o) ? this.app.movableLayers(this.selection) : [st.o];
+        st.top = this.isItem(st.o); // models and groups of models move among themselves
+        const objs = this.selection.includes(st.o) ? (st.top ? this.app.topItems(this.selection) : this.app.movableLayers(this.selection)) : [st.o];
         if (!objs.length) { st = null; return; }
         st.objs = objs; st.on = true;
         try { list.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
@@ -240,7 +279,24 @@ export class TreePanel {
       place(ev.clientX, ev.clientY);
     });
     /** Where a drop at (x, y) puts the layers: { parent, before, row, mode: 'before' | 'after' | 'into' } or null. */
-    const target = (x, y) => {
+    const target = (x, y) => st.top ? topTarget(x, y) : layerTarget(x, y);
+    /** Models and groups of models: before / after a top-level row, or into a group of models. */
+    const topTarget = (x, y) => {
+      const el = document.elementFromPoint(x, y);
+      const row = el?.closest?.('.tree .tnode');
+      let t = row && list.contains(row) && this.byId.get(+row.dataset.id);
+      if (!t) return list.contains(el) ? { parent: null, before: null, row: null, mode: 'end' } : null;
+      if (!this.isItem(t)) return null; // a model's own layers: not here
+      if (st.objs.some((o) => o === t || isAncestor(o, t))) return { bad: true, row };
+      const r = row.getBoundingClientRect(), f = (y - r.top) / r.height;
+      const kids = this.childrenOf(t);
+      if (t.userData.folder && f > 0.25 && f < 0.75) return { parent: t, before: kids[0] || null, row, mode: 'into' };
+      if (t.userData.folder && f >= 0.5 && this.expanded.has(t) && kids.length) return { parent: t, before: kids[0], row, mode: 'after' };
+      const par = this.logicalParent(t);
+      const sibs = par ? this.childrenOf(par) : this.topLevel();
+      return { parent: par, before: f < 0.5 ? t : sibs[sibs.indexOf(t) + 1] || null, row, mode: f < 0.5 ? 'before' : 'after' };
+    };
+    const layerTarget = (x, y) => {
       const el = document.elementFromPoint(x, y);
       const row = el?.closest?.('.tree .tnode');
       const t = row && list.contains(row) && this.byId.get(+row.dataset.id);
@@ -275,7 +331,7 @@ export class TreePanel {
       if (d.mode === 'end') {
         const rows = list.querySelectorAll('.tnode');
         const last = rows[rows.length - 1];
-        top = last ? last.offsetTop + last.offsetHeight : 0; depth = 1;
+        top = last ? last.offsetTop + last.offsetHeight : 0; depth = st.top ? 0 : 1;
       } else {
         top = d.row.offsetTop + (d.mode === 'before' ? 0 : d.row.offsetHeight);
         depth = d.mode === 'after' && d.parent !== this.logicalParent(this.byId.get(+d.row.dataset.id)) ? +d.row.dataset.depth + 1 : +d.row.dataset.depth;
@@ -298,7 +354,7 @@ export class TreePanel {
       if (!was) return;
       this._suppressClick = true;
       setTimeout(() => { this._suppressClick = false; }, 0);
-      if (d && !d.bad) this.app.moveLayers(was.objs, d.parent, d.before);
+      if (d && !d.bad) { if (was.top) this.app.moveTopItems(was.objs, d.parent, d.before); else this.app.moveLayers(was.objs, d.parent, d.before); }
     });
     list.addEventListener('pointercancel', end);
     list.addEventListener('lostpointercapture', () => { if (st?.on) end(); });
@@ -322,7 +378,14 @@ export class TreePanel {
     return this.app.models.entries.map((e) => ({ obj: e.wrapper, children: e.inner.children }));
   }
 
+  /** The top level of Layers: models and groups of models (⌘G on models), in their listed order. */
+  topLevel() { return this.app.viewer.content.children.filter((c) => this.isItem(c)); }
+
+  /** A model's row or a group of models (above the models' own layers). */
+  isItem(c) { return !!c.userData.folder || (!!c.userData.entry && this.app.models.entries.includes(c.userData.entry)); }
+
   childrenOf(o) {
+    if (o.userData.folder) return o.children.filter((c) => this.isItem(c));
     const e = o.userData.entry;
     return e ? e.inner.children : o.children.filter((c) => !c.userData.measurePart && !c.userData.lookPart); // a measurement's line / dots and look overlays are not layers
   }
@@ -387,7 +450,7 @@ export class TreePanel {
     };
     const roots = this.isoRoots();
     this.renderIsoBar(roots);
-    for (const r of roots || entries.map((e) => e.wrapper)) walk(r, 0);
+    for (const r of roots || this.topLevel()) walk(r, 0);
     this.setExpandButton(anyOpen);
     if (budget <= 0) out.push('<div class="empty">… list truncated, use search</div>');
     this.list.innerHTML = out.join('');
@@ -404,8 +467,9 @@ export class TreePanel {
     const kids = this.childrenOf(o);
     const leaf = flat || kids.length === 0;
     const open = this.expanded.has(o);
-    const name = o.userData.entry ? o.userData.entry.name : (o.name || `(${o.type})`);
+    const name = this.nameOf(o);
     const cls = ['tnode'];
+    if (o.userData.folder) cls.push('tfolder');
     if (this.selection.includes(o)) cls.push('selected');
     if (!effectiveVisible(o)) cls.push('hidden-obj');
     if (o.userData.measure) cls.push('tmeasure');
@@ -425,7 +489,7 @@ export class TreePanel {
   /** Which layers are shown (and what is isolated), for a visibility undo step. */
   visState() {
     const m = new Map();
-    for (const e of this.app.models.entries) e.wrapper.traverse((o) => m.set(o, o.visible));
+    for (const t of this.topLevel()) t.traverse((o) => m.set(o, o.visible));
     return { m, iso: this.isolated ? [...this.isolated] : null };
   }
 
@@ -481,6 +545,7 @@ export class TreePanel {
     const before = this.visState();
     const targets = Array.isArray(target) ? target : [target];
     this.isolated = targets;
+    for (const t of this.topLevel()) t.traverse((o) => { if (o.userData.folder) o.visible = true; });
     for (const e of this.app.models.entries) {
       e.wrapper.visible = true;
       e.wrapper.traverse((o) => { if (o !== e.wrapper && o !== e.orient && o !== e.inner) o.visible = false; });
@@ -634,6 +699,7 @@ export class TreePanel {
   hiddenCount() {
     let n = 0;
     for (const e of this.app.models.entries) e.inner.traverse((o) => { if (o !== e.inner && !o.visible && !o.userData.measurePart && !o.userData.lookPart) n++; });
+    for (const t of this.topLevel()) t.traverse((o) => { if (o.userData.folder && !o.visible) n++; });
     return n;
   }
 
@@ -728,7 +794,8 @@ export class TreePanel {
   /** The isolated layers that are still in the scene (null when not isolated). */
   isoRoots() {
     if (!this.isolated?.length) return null;
-    const alive = this.isolated.filter((o) => this.app.models.entries.some((e) => isAncestor(e.wrapper, o) || e.wrapper === o));
+    const content = this.app.viewer.content;
+    const alive = this.isolated.filter((o) => isAncestor(content, o) && (o.userData.folder || this.app.models.entryOf(o) && this.app.models.entries.includes(this.app.models.entryOf(o))));
     if (!alive.length) { this.isolated = null; this.app.onIsolationChanged?.(); return null; }
     return alive;
   }
@@ -749,6 +816,8 @@ export class TreePanel {
     const iso = this.isoRoots();
     const ii = iso ? chain.findIndex((o) => iso.includes(o)) : -1;
     if (ii >= 0) return chain[Math.min(ii + 1, last)]; // isolated: the level just inside it
+    // in a group of models (⌘G on models): the outermost group, like a top-level group in Figma
+    if (chain[0]?.userData.folder) return chain[0];
     // top: below the file, skipping wrapper groups that hold just one child
     let i = 0;
     while (i < last && this.childrenOf(chain[i]).length === 1) i++;
@@ -757,7 +826,7 @@ export class TreePanel {
 
   /** Layer one level up in the tree (skips the internal groups of a file); null above a file. */
   logicalParent(o) {
-    if (o.userData.entry) return null;
+    if (o.userData.entry || o.userData.folder) return o.parent?.userData.folder ? o.parent : null;
     let w = o;
     while (w && !w.userData.entry) w = w.parent;
     if (!w) return null;
@@ -774,7 +843,7 @@ export class TreePanel {
     this.app.toast?.(`Isolated: ${this.nameOf(parents[0])}`, '', 1000);
   }
 
-  nameOf(o) { return o.userData.entry ? o.userData.entry.name : (o.name || o.type); }
+  nameOf(o) { return o.userData.entry ? o.userData.entry.name : (o.name || (o.userData.folder ? 'Group' : `(${o.type})`)); }
 
   renderIsoBar(roots) {
     const bar = this.isoBar;
@@ -796,7 +865,7 @@ export class TreePanel {
     const before = this.visState();
     this.isolated = null;
     this.app.onIsolationChanged?.();
-    for (const e of this.app.models.entries) e.wrapper.traverse((o) => { o.visible = true; });
+    for (const t of this.topLevel()) t.traverse((o) => { o.visible = true; });
     this.recordVisibility(before, 'Show all');
     this.render();
     this.app.onVisibilityChanged();
@@ -874,10 +943,9 @@ export class TreePanel {
     const o = this.selected;
     if (!o) return false;
     if (this.isoRoots()?.includes(o)) return false; // top of the isolated tree
-    let w = o;
-    while (w && !w.userData.entry) w = w.parent;
-    if (!w || w === o) return false;
-    this.select(o.parent === w.userData.entry.inner ? w : o.parent, true);
+    const p = this.logicalParent(o);
+    if (!p) return false;
+    this.select(p, true);
     return true;
   }
 
@@ -895,13 +963,18 @@ export class TreePanel {
   /** Alt+Shift+L: open every folder (the list is still capped for huge files; search finds the rest). */
   expandAll() {
     const open = (x) => { const k = this.childrenOf(x); if (k.length) { this.expanded.add(x); for (const c of k) open(c); } };
-    for (const e of this.app.models.entries) open(e.wrapper);
+    for (const t of this.topLevel()) open(t);
     this.render();
     this.list.querySelector('.tnode.selected')?.scrollIntoView({ block: 'nearest' });
   }
 
   /** Layers on the same level as o (in the isolated tree, the isolated layers are the top level). */
   siblingsOf(o) {
+    if (o.userData.entry || o.userData.folder) {
+      const iso = this.isoRoots();
+      if (iso?.includes(o)) return iso;
+      return o.parent?.userData.folder ? this.childrenOf(o.parent) : this.topLevel();
+    }
     let w = o;
     while (w && !w.userData.entry) w = w.parent;
     if (!w) return [o];
@@ -925,7 +998,7 @@ export class TreePanel {
   selectAllSiblings() {
     const o = this.selected;
     let list = o ? [...new Set(this.selection.flatMap((x) => this.siblingsOf(x)))]
-      : this.isoRoots() || this.app.models.entries.map((e) => e.wrapper);
+      : this.isoRoots() || this.topLevel();
     if (list.some((x) => !isLocked(x))) list = list.filter((x) => !isLocked(x)); // like Figma: locked layers stay out
     if (!list.length) return 0;
     this.setSelection(list, o || list[0], true);

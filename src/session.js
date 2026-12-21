@@ -62,7 +62,8 @@ function hiddenPaths(entry) {
 /**
  * Layer edits made in the app, replayed in the same order (paths taken at the time): a path string is a deleted
  * layer, { dup: path } a duplicated one (⌘D: the copy goes right after it), { prim } an added primitive,
- * { grp: parent, i, name } a new group (⌘G), { mv: path, to: parent, i, m } a layer moved in Layers (drag, ⌘G, ⌘⇧G).
+ * { grp: parent, i, name } a new group (⌘G), { mv: path, to: parent, i, m } a layer moved in Layers (drag, ⌘G, ⌘⇧G),
+ * { ren: path, name } a renamed layer.
  */
 export function applyDeletedPaths(entry, paths = []) {
   const at = (path) => { let o = entry.inner; if (path) for (const i of String(path).split('/')) { o = o?.children[+i]; if (!o) break; } return o || null; };
@@ -75,6 +76,11 @@ export function applyDeletedPaths(entry, paths = []) {
       g.name = p.name || 'Group';
       insert(par, g, p.i);
       entry.deleted.push(p);
+      continue;
+    }
+    if (p?.ren != null) { // renamed in Layers
+      const o = at(p.ren);
+      if (o && o !== entry.inner) { o.name = p.name; entry.deleted.push(p); }
       continue;
     }
     if (p?.mv != null) { // a layer dragged to another place in Layers (or into / out of a group), with its new transform
@@ -237,10 +243,11 @@ export class Session {
     if (!this.app.models.entries.length) return; // keep the last models' adjustments for Reopen
     const entries = this.app.models.entries.map((e) => ({
       id: e.source?.id, mpu: e.mpu, userScale: e.userScale, upAxis: e.upAxis,
-      visible: e.wrapper.visible, hidden: hiddenPaths(e), locked: lockedPaths(e), fileLocked: !!e.wrapper.userData.locked, deleted: e.deleted || [], moved: movedPaths(e), measures: this.app.measure.serialize(e), looks: serializeLooks(e),
+      name: e.name, visible: e.wrapper.visible, hidden: hiddenPaths(e), locked: lockedPaths(e), fileLocked: !!e.wrapper.userData.locked, deleted: e.deleted || [], moved: movedPaths(e), measures: this.app.measure.serialize(e), looks: serializeLooks(e),
     }));
     const prev = this.readState();
-    try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...prev, entries })); } catch { /* full/private */ }
+    const project = this.app.projectTree?.() || [];
+    try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...prev, entries, project })); } catch { /* full/private */ }
   }
 
   viewState() {
@@ -296,6 +303,7 @@ export class Session {
       this.restoring = false;
     }
     if (!ok) return false;
+    app.applyProjectTree?.(state.project); // groups of models (⌘G on models) and the order of the top level
     if (state.view) app.applyView(state.view);
     // the app always opens with the Select tool; a saved walk/fly view keeps its camera position
     app.enterSelectMode(!state.view);

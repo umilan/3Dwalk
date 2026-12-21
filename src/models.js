@@ -171,7 +171,9 @@ export class ModelManager extends EventTarget {
   detach(entry) {
     const index = this.entries.indexOf(entry);
     if (index < 0) return -1;
-    this.viewer.content.remove(entry.wrapper);
+    const par = entry.wrapper.parent;
+    entry.home = par ? { par, i: par.children.indexOf(entry.wrapper) } : null; // its place (also in a project group), for ⌘Z
+    par?.remove(entry.wrapper);
     this.entries = this.entries.filter((e) => e !== entry);
     this.layout();
     this.emitChange();
@@ -181,14 +183,21 @@ export class ModelManager extends EventTarget {
   /** Put a detached model back where it was in the list. */
   reattach(entry, index) {
     if (this.entries.includes(entry)) return;
-    this.viewer.content.add(entry.wrapper);
+    const h = entry.home, content = this.viewer.content;
+    let par = content;
+    if (h?.par) for (let x = h.par; x; x = x.parent) if (x === content) { par = h.par; break; }
+    par.add(entry.wrapper);
+    if (par === h?.par) { par.children.splice(par.children.indexOf(entry.wrapper), 1); par.children.splice(Math.min(h.i, par.children.length), 0, entry.wrapper); }
     this.entries.splice(Math.max(0, Math.min(index, this.entries.length)), 0, entry);
     this.layout();
     this.emitChange();
   }
 
   remove(entry) {
-    this.viewer.content.remove(entry.wrapper);
+    const par = entry.wrapper.parent;
+    par?.remove(entry.wrapper);
+    // project groups (⌘G on models) that are left empty go too
+    for (let f = par; f?.userData.folder && !f.children.length;) { const up = f.parent; up?.remove(f); f = up; }
     entry.mixer?.stopAllAction();
     entry.wrapper.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
@@ -199,6 +208,7 @@ export class ModelManager extends EventTarget {
       }
     });
     this.entries = this.entries.filter((e) => e !== entry);
+    if (!this.entries.length) for (const f of this.viewer.content.children.filter((c) => c.userData.folder)) this.viewer.content.remove(f);
     this.layout();
     this.emitChange();
   }
