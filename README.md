@@ -78,7 +78,7 @@ The current version is in `src/version.js` and at the bottom of the Help tab.
 | panel icons (bottom corners of the view, next to each panel) | show / hide the layers panel (left) and the properties panel (right) |
 | figure icon (top right) | drag it onto the model to walk from that spot; click it to walk from where you are (the floor under the camera) |
 | + / − / fit (top right) | smooth zoom in / out (field of view while walking) · fit the selection, or everything (A) |
-| bottom bar | four buttons, each with a menu (rest the pointer on it; tap on touch): **Select** (Select V, Lasso L, Polyline lasso ⇧L, Marquee M, Brush P), **Add** (3D shapes, a 2D plane), **Measure** (Distance ⇧M), **Tools** (Paint B, Simplify ⇧B) |
+| bottom bar | four buttons, each with a menu (rest the pointer on it; tap on touch): **Select** (Select V, Lasso L, Polyline lasso ⇧L, Marquee M, Brush P), **Add** (3D shapes, a 2D plane), **Measure** (Distance ⇧M), **Tools** (Paint B, Simplify ⇧B)  While a tool from a menu is on, its button shows that tool's icon (Lasso, Polyline lasso, Marquee, Brush on Select; Paint or Simplify on Tools) and goes back to its own icon when the tool ends; Add shows the shape just added for a moment. |
 | view controls (top right) | zoom in, zoom out, fit, walk figure |
 | walk bar (while walking/flying) | × (Esc) · select (V: click an object to select it and leave walk mode) / measure (M) |
 | R | back to start point |
