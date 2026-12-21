@@ -4,6 +4,7 @@
 // Vertices are handled by position: a scan splits every vertex on a texture seam into copies, and they move and
 // go together. By default only points you can see are picked (a ray from the eye must reach them); "Through" also
 // picks the hidden ones. Edits rewrite the same index buffer (like Simplify) and go onto the ⌘Z stack.
+import { quadInfo, quadOfTriangle, isDiagonal } from './primitives.js';
 import * as THREE from 'three';
 import { followBehind } from './behind.js';
 import { MeshBVH } from 'three-mesh-bvh';
@@ -68,7 +69,7 @@ export class VertexSelect {
     // …or the edge / face a click would take: a band along the edge, a tinted triangle
     const hovMat = () => new THREE.MeshBasicMaterial({ color: 0x4da3ff, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
     this.hoverEdge = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Array(18).fill(0), 3)), hovMat());
-    this.hoverFace = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Array(9).fill(0), 3)), hovMat());
+    this.hoverFace = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Array(18).fill(0), 3)), hovMat()); // a triangle, or a quad as two
     this.hoverFace.material.opacity = 0.35;
     for (const o of [this.hoverEdge, this.hoverFace]) {
       Object.assign(o, { renderOrder: 4, visible: false, frustumCulled: false });
@@ -511,17 +512,20 @@ export class VertexSelect {
     const ray = rc.ray.clone().applyMatrix4(this.mesh.matrixWorld.clone().invert());
     const hit = geom.userData.paintBvh.raycastFirst(ray, THREE.DoubleSide);
     if (!hit?.face) return null;
-    const tri = [d.gid[hit.face.a], d.gid[hit.face.b], d.gid[hit.face.c]];
+    // a parametric shape's quad counts as one face: its four sides are the edges (not the diagonal)
+    const qi = quadInfo(geom), qn = quadOfTriangle(qi, hit.face.a, hit.face.b, hit.face.c);
+    const corners = qn >= 0 ? qi.q.slice(4 * qn, 4 * qn + 4) : [hit.face.a, hit.face.b, hit.face.c];
+    const tri = corners.map((v) => d.gid[v]);
     const { sx, sy } = pc.scr;
     let best = null, bestD = 8;
-    for (let k = 0; k < 3; k++) {
-      const a = tri[k], b = tri[(k + 1) % 3];
+    for (let k = 0; k < tri.length; k++) {
+      const a = tri[k], b = tri[(k + 1) % tri.length];
       if (a === b || sx[a] !== sx[a] || sx[b] !== sx[b]) continue;
       const dd = segDist(x, y, sx[a], sy[a], sx[b], sy[b]);
       if (dd < bestD) { bestD = dd; best = [a, b]; }
     }
     if (best) return { kind: 'edge', groups: best };
-    return { kind: 'face', groups: [...new Set(tri)] };
+    return { kind: 'face', groups: [...new Set(tri)], corners: tri };
   }
 
   updateHover() {
@@ -564,7 +568,8 @@ export class VertexSelect {
       this.hoverEdge.material.color.set(col);
     } else {
       const pos = this.hoverFace.geometry.attributes.position;
-      const gs = h.groups.length === 3 ? h.groups : [h.groups[0], h.groups[1], h.groups[1]];
+      const c = h.corners || h.groups;
+      const gs = c.length === 4 ? [c[0], c[1], c[2], c[0], c[2], c[3]] : c.length === 3 ? [c[0], c[1], c[2], c[2], c[2], c[2]] : [c[0], c[1], c[1], c[1], c[1], c[1]];
       gs.forEach((g, i) => { const v = at(g); pos.setXYZ(i, v.x, v.y, v.z); });
       pos.needsUpdate = true; this.hoverFace.geometry.computeBoundingSphere();
       this.hoverFace.matrix.copy(M); this.hoverFace.matrixWorld.copy(M);
@@ -740,15 +745,16 @@ export class VertexSelect {
    *  positions are shared, the index lists points). */
   showEdgesFaces(d) {
     const sel = this.sel, I = d.geom.index.array, nI = d.geom.index.count, gid = d.gid;
+    const qi = quadInfo(d.geom); // a parametric shape: no lines along its quads' diagonals
     const F = [], E = [];
     for (let i = 0; i + 2 < nI; i += 3) {
       const a = gid[I[i]], b = gid[I[i + 1]], c = gid[I[i + 2]];
       const sa = sel[a], sb = sel[b], sc = sel[c];
       if (!(sa + sb + sc >= 2)) continue;
       if (sa && sb && sc) F.push(a, b, c);
-      if (sa && sb) E.push(a, b);
-      if (sb && sc) E.push(b, c);
-      if (sc && sa) E.push(c, a);
+      if (sa && sb && !isDiagonal(qi, I[i], I[i + 1])) E.push(a, b);
+      if (sb && sc && !isDiagonal(qi, I[i + 1], I[i + 2])) E.push(b, c);
+      if (sc && sa && !isDiagonal(qi, I[i + 2], I[i])) E.push(c, a);
     }
     const pos = new THREE.BufferAttribute(d.gp, 3);
     const big = d.ng > 65535;

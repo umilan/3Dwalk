@@ -215,10 +215,11 @@ export class PrimPanel {
     const q = quadEdges(g);
     if (q) return q;
     let w = wireCache.get(g);
-    if (!w || w.userData.ver !== (g.index?.version ?? 0) + (g.userData.editVer || 0) * 1e6) {
+    const ver = `${g.index?.version ?? 0}:${g.attributes.position.version}:${g.userData.editVer || 0}`;
+    if (!w || w.userData.ver !== ver) {
       w?.dispose();
       w = new THREE.WireframeGeometry(g);
-      w.userData.ver = (g.index?.version ?? 0) + (g.userData.editVer || 0) * 1e6;
+      w.userData.ver = ver;
       wireCache.set(g, w);
     }
     return w;

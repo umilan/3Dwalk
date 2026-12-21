@@ -1,8 +1,8 @@
 // Add (toolbar): 3D primitives, standing on their base (pivot at the bottom centre). Each one is parametric: its
 // sizes, segments, bevel and faces (quads or triangles) live in userData.primParams and the Selection panel's
-// "Parametric shape" section rebuilds the mesh from them. Quads are kept as pairs of triangles (the first
-// geometry.userData.quadTris triangles of the index: a b d · b c d = the quad a b c d), so the wireframe looks
-// can draw quad edges and OBJ export can write real quads.
+// "Parametric shape" section rebuilds the mesh from them. The mesh is triangles (two per quad); the quads are
+// listed in geometry.userData.quads (4 corners each, in winding order — independent of the index order, which a
+// BVH may shuffle), so the wireframes and mesh edit can show quads and OBJ export can write real quads.
 import * as THREE from 'three';
 
 /** [kind, label, icon] — the order of the Add menu. */
@@ -89,7 +89,8 @@ class Builder {
       if (triangles && (i / 4) % 2) idx.push(a, b, c, a, c, d); // Triangles: the diagonals alternate
       else idx.push(a, b, d, b, c, d);
     }
-    const quadTris = triangles ? 0 : this.quads.length / 2;
+    const quads = [];
+    if (!triangles) for (let i = 0; i < idx.length; i += 6) quads.push(idx[i], idx[i + 1], idx[i + 4], idx[i + 2]);
     for (let i = 0; i < this.tris.length; i += 3) {
       let [a, b, c] = this.tris.slice(i, i + 3);
       if (this.flipped(a, b, c)) [b, c] = [c, b];
@@ -100,7 +101,7 @@ class Builder {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setIndex(idx);
-    g.userData.quadTris = quadTris;
+    if (quads.length) g.userData.quads = quads;
     return g;
   }
   /** A grid of (nu+1) × (nv+1) vertices from at(i, j) → [x, y, z, nx, ny, nz]; quads between them. */
@@ -179,9 +180,7 @@ export function buildPrimitive(kind, params) {
     case 'sphere': {
       const R = p.dia / 2;
       if (p.type === 'ico') {
-        const g = new THREE.IcosahedronGeometry(R, p.detail).translate(0, R, 0);
-        g.userData.quadTris = 0;
-        return g;
+        return new THREE.IcosahedronGeometry(R, p.detail).translate(0, R, 0);
       }
       if (p.type === 'quad') { // a cube whose sides are grids, pushed out onto the sphere (tan spacing: even cells)
         const n = p.sub, sp = (x) => Math.tan(x * Math.PI / 4);
@@ -274,52 +273,58 @@ export function makePrimitive(kind, params) {
   return m;
 }
 
-// ------------------------------------------------------------------ quad edges
-const edgeCache = new WeakMap();
+// ------------------------------------------------------------------ quads
+const ekey = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
+const infoCache = new WeakMap();
 /**
- * The edges of a parametric mesh with quads (no diagonals), as a LineSegments geometry; null when it has no quads
- * or its shape was edited since (mesh edit).
+ * The quads of a parametric mesh: { q: [a, b, c, d, …] (corners in winding order), diag: Map(edge key → quad
+ * number) of their diagonals } — null when it has none, or its shape was edited since (mesh edit).
  */
+export function quadInfo(geom) {
+  const q = geom?.userData?.quads;
+  if (!q?.length || geom.userData.editVer || !geom.index) return null;
+  let c = infoCache.get(geom);
+  if (c?.q === q) return c;
+  const diag = new Map();
+  for (let i = 0; i < q.length; i += 4) { diag.set(ekey(q[i], q[i + 2]), i / 4); diag.set(ekey(q[i + 1], q[i + 3]), i / 4); }
+  c = { q, diag };
+  infoCache.set(geom, c);
+  return c;
+}
+/** Is the edge a b the diagonal of a quad (info from quadInfo)? */
+export const isDiagonal = (info, a, b) => !!info && info.diag.has(ekey(a, b));
+/** The quad (its number) whose diagonal is one of the triangle's edges, or -1. */
+export function quadOfTriangle(info, a, b, c) {
+  if (!info) return -1;
+  return info.diag.get(ekey(a, b)) ?? info.diag.get(ekey(b, c)) ?? info.diag.get(ekey(c, a)) ?? -1;
+}
+
+const edgeCache = new WeakMap();
+/** The edges of a parametric mesh with quads (no diagonals), as a LineSegments geometry; null without quads. */
 export function quadEdges(geom) {
-  const nq = quadCount(geom);
-  if (!nq) return null;
+  const info = quadInfo(geom);
+  if (!info) return null;
   const hit = edgeCache.get(geom);
-  if (hit && hit.userData.ver === geom.index.version) return hit;
-  const idx = geom.index.array, P = geom.attributes.position.array, seen = new Set(), out = [];
+  const ver = `${geom.index.version}:${geom.attributes.position.version}`; // points moved (mesh edit) → new lines
+  if (hit && hit.userData.ver === ver && hit.userData.q === info.q) return hit;
+  const idx = geom.index.array, n = geom.index.count, P = geom.attributes.position.array, seen = new Set(), out = [];
   const edge = (a, b) => {
-    const k = a < b ? a * 4194304 + b : b * 4194304 + a;
-    if (seen.has(k)) return;
+    const k = ekey(a, b);
+    if (seen.has(k) || info.diag.has(k)) return;
     seen.add(k);
     out.push(P[3 * a], P[3 * a + 1], P[3 * a + 2], P[3 * b], P[3 * b + 1], P[3 * b + 2]);
   };
-  for (let i = 0; i < nq * 3; i += 6) {
-    const q = quadAt(idx, i);
-    if (!q) return null;
-    edge(q[0], q[1]); edge(q[1], q[2]); edge(q[2], q[3]); edge(q[3], q[0]);
-  }
-  for (let i = nq * 3; i < idx.length; i += 3) { edge(idx[i], idx[i + 1]); edge(idx[i + 1], idx[i + 2]); edge(idx[i + 2], idx[i]); }
+  for (let i = 0; i + 2 < n; i += 3) { edge(idx[i], idx[i + 1]); edge(idx[i + 1], idx[i + 2]); edge(idx[i + 2], idx[i]); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
-  g.userData.ver = geom.index.version;
-  edgeCache.get(geom)?.dispose();
+  Object.assign(g.userData, { ver, q: info.q });
+  hit?.dispose();
   edgeCache.set(geom, g);
   return g;
 }
 
-/** How many triangles at the start of the index are quad pairs (0 when none, or the shape was edited since). */
-export function quadCount(geom) {
-  const nq = geom?.userData?.quadTris || 0;
-  if (!nq || geom.userData.editVer || !geom.index || geom.index.count < nq * 3) return 0;
-  return nq;
-}
-
-/**
- * The quad of the triangle pair at index i, in its winding order: a b d · b c d → a b c d, and the same pair
- * turned inside out (Flip normals) a d b · b d c → a d c b; null when the two triangles are no such pair.
- */
-export function quadAt(idx, i) {
-  const a = idx[i], x = idx[i + 1], y = idx[i + 2];
-  if (idx[i + 3] === x && idx[i + 5] === y) return [a, x, idx[i + 4], y];
-  if (idx[i + 3] === y && idx[i + 4] === x) return [a, x, idx[i + 5], y];
-  return null;
+/** Flip normals: the quads turn inside out with their triangles. */
+export function flipQuads(geom) {
+  const q = geom?.userData?.quads;
+  if (q) for (let i = 0; i < q.length; i += 4) { const t = q[i + 1]; q[i + 1] = q[i + 3]; q[i + 3] = t; }
 }
