@@ -67,6 +67,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', e.code === 'KeyS' ? 'save' : 'undo');
         return;
       }
+      // Mesh edit: ⌘+ / ⌘− (Ctrl) grow / shrink the selection (instead of the browser's zoom)
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract'].includes(e.code) && document.body.classList.contains('mesh-edit') && !isTyping(e)) {
+        e.preventDefault();
+        this.emit('action', e.code === 'Equal' || e.code === 'NumpadAdd' ? 'growSel' : 'shrinkSel');
+        return;
+      }
       // Cmd+, (Ctrl+,): the app's Settings (again: close them), like a Mac app's preferences — also while typing
       if (e.code === 'Comma' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
         e.preventDefault();

@@ -52,7 +52,7 @@ import { loadLocalFiles, loadURL, filesFromDataTransfer, filesFromInput, MODEL_E
 import { UNITS, unitLabel, formatLen, lenUnit } from './scale.js';
 import { TreePanel, isLocked } from './tree.js';
 import { PRIMITIVES, makePrimitive, quadEdges, flipQuads } from './primitives.js';
-import { extrude, bevel, bindMeshTools, MESH_OPS } from './meshops.js';
+import { extrude, bevel, bindMeshTools, MESH_OPS, growOnce } from './meshops.js';
 import { drawCancel } from './draw.js';
 import { PrimPanel } from './primpanel.js';
 import { MODES as OSEL_MODES } from './objsel.js';
@@ -3776,6 +3776,7 @@ class App {
         case 'insetTool': this.meshOpTool('inset'); break;
         case 'drawTool': this.meshOpTool('draw'); break;
         case 'sculptTool': this.meshOpTool('sculpt'); break;
+        case 'growSel': case 'shrinkSel': if (this.meshEdit) growOnce(this, a === 'growSel' ? 1 : -1); break;
         case 'simplifyTool': this.setTool(this.tool === 'simplify' ? null : 'simplify'); break;
         case 'vselTool': { // Shift+V: select points of the edited mesh (a selected mesh goes into mesh edit first)
           if (this.meshEdit) { this.setTool(this.tool === 'vsel' ? null : 'vsel'); break; }
