@@ -1229,3 +1229,14 @@ svg.lc { stroke-width: var(--icon-stroke, 2); }
 #vsel-box .segmented .vsel-pick svg { width: 16px; height: 16px; }
 #vsel-box.docked .segmented .vsel-pick { flex: 0 0 36px; }
 #vsel-box.docked .paint-mode:not(.vsel-reach) button:not(.vsel-pick) { font-size: 12px; padding-inline: 2px; }
+/* a Modeling tool's own settings (mesh edit → Tools) */
+.vsel-op-head { justify-content: space-between; }
+.vsel-op-name { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.vsel-op-name svg { width: 16px; height: 16px; }
+.vsel-op-name kbd { margin-left: 4px; }
+.vsel-op-head .btn { display: inline-flex; align-items: center; gap: 4px; }
+.vsel-op-hint { font-size: 12px; color: var(--text-dim); line-height: 1.4; }
+.vsel-amt label { font-size: 12px; color: var(--text-dim); min-width: 56px; }
+.vsel-amt input.num { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: var(--border); border-radius: 6px; background: var(--surface-hover); color: var(--text); font: inherit; font-size: 12px; }
+.vsel-amt input.num:focus { outline: none; border-color: var(--accent); }
+#vsel-box.docked .vsel-op-head + .vsel-op-hint { margin-top: -4px; }

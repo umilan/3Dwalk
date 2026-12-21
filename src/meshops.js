@@ -149,9 +149,8 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
     for (let g = 0; g < d.ng; g++) if (movG[g]) { m.x += dirs[3 * g]; m.y += dirs[3 * g + 1]; m.z += dirs[3 * g + 2]; }
     if (m.lengthSq() < 1e-12) m.set(0, 1, 0); else m.normalize();
     for (let g = 0; g < d.ng; g++) if (movG[g]) { dirsG[3 * g] = m.x; dirsG[3 * g + 1] = m.y; dirsG[3 * g + 2] = m.z; }
-    if (settings.gizmoSpace !== 'local') { setSetting('gizmoSpace', 'local'); app.gizmo?.sync(); }
   }
-  const oneWay = () => !inset && settings.gizmoSpace !== 'local';
+  const oneWay = () => !inset && !!settings.extrudeOneWay; // W (or the panel's Direction) switches
 
   // ---- the new vertices: copies of the moved triangles' vertices (faces) and 4 per wall
   const pos = geom.attributes.position, n0 = pos.count;
@@ -298,6 +297,7 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
       swap(before); vs.selectVerts(selVertsBefore); app.toast(`${Verb} cancelled`, '', 900); return;
     }
     vs.changed(geom);
+    setSetting(inset ? 'insetDist' : 'extrudeDist', +st.dist.toFixed(4));
     const newVerts = moving.filter((_, k) => k % 2 === 0);
     vs.selectVerts(newVerts);
     vs.recordSel();
@@ -316,12 +316,17 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
   const down = (e) => { if (e.button !== 0 && e.pointerType === 'mouse') { e.preventDefault(); e.stopImmediatePropagation(); finish(false); return; } e.preventDefault(); e.stopImmediatePropagation(); finish(true); };
   const up = (e) => { if (drag && e.pointerId === drag.pointerId) { e.preventDefault(); e.stopImmediatePropagation(); finish(true); } };
   const key = (e) => {
-    if (e.code === 'KeyW' && !inset && !e.metaKey && !e.ctrlKey) { setTimeout(() => { place(st.dist); showTip(st.last.x, st.last.y); }, 0); return; } // Local ↔ Global: the gizmo's W
+    if (e.code === 'KeyW' && !inset && !e.metaKey && !e.ctrlKey) { // each along its normal ↔ one direction
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!e.repeat) { setSetting('extrudeOneWay', !settings.extrudeOneWay); place(st.dist); showTip(st.last.x, st.last.y); app.vsel.render?.(); }
+      return;
+    }
     if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); finish(true); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); finish(false); }
   };
   const selVertsBefore = vs.selectedVerts(d);
   vs.changed(geom);
+  if (opts.value != null) { st.dist = opts.value; place(st.dist); finish(true); return; } // typed in the panel
   window.addEventListener('pointermove', move, true);
   if (drag) window.addEventListener('pointerup', up, true); else window.addEventListener('pointerdown', down, true);
   window.addEventListener('keydown', key, true);
@@ -332,7 +337,7 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
 export const MESH_OPS = [
   ['extrude', 'Extrude', 'extrude', 'E', 'Drag the blue arrow (or a selected face or edge) to pull it out — each along its own normal; W: one direction'],
   ['inset', 'Inset', 'inset', 'I', 'Drag the dot on a face\'s side into the face (or a selected face towards its middle)'],
-  ['bevel', 'Bevel', 'bevel', 'B', 'Drag the dot on an edge off it (or drag on the selected edges): they are cut off into a slanted face, wider the further you go'],
+  ['bevel', 'Bevel', 'bevel', 'B', 'Drag the dot on an edge off it, or the dot on a point into its corner (or drag on the selection): edges become a slanted face, points get their corner cut off — wider the further you go'],
   ['weld', 'Weld', 'weld', '', 'Drag on the selected points to the right: they merge, more the further you go'],
 ];
 
@@ -433,10 +438,15 @@ export function bevel(app, drag = null, opts = {}) {
   for (const f of faces) for (let k = 0; k < f.g.length; k++) { const key = ek(f.g[k], f.g[(k + 1) % f.g.length]); uses.set(key, (uses.get(key) || 0) + 1); }
   const bev = new Set();
   for (const [key, n] of uses) { const a = Math.floor(key / 4194304), b = key % 4194304; if (n === 2 && sel[a] && sel[b] && a !== b) bev.add(key); }
-  if (!bev.size) { app.toast('Select an edge between two faces to bevel', '', 1600); return; }
-  const isB = (a, b) => bev.has(ek(a, b));
+  // points (Points, or no whole edge selected): each selected corner is cut off by a face across its sides
+  const onPoints = vs.selType === 'point' || !bev.size;
+  if (onPoints) bev.clear();
   const bvx = new Uint8Array(d.ng);
+  if (onPoints) { const has = new Uint8Array(d.ng); for (const f of faces) for (const g of f.g) has[g] = 1; for (let g = 0; g < d.ng; g++) if (sel[g] && has[g]) bvx[g] = 1; }
   for (const key of bev) { bvx[Math.floor(key / 4194304)] = 1; bvx[key % 4194304] = 1; }
+  const nPts = bvx.reduce((a, b) => a + b, 0);
+  if (onPoints && !nPts) { app.toast('Select points or edges to bevel', '', 1600); return; }
+  const isB = (a, b) => bev.has(ek(a, b));
 
   mesh.updateWorldMatrix(true, false);
   const M = mesh.matrixWorld.clone(), scale = M.getMaxScaleOnAxis() || 1;
@@ -502,10 +512,10 @@ export function bevel(app, drag = null, opts = {}) {
   const id = (x) => (x.n != null ? `n${x.n}` : `g${x.g}`);
   const dirE = new Set();
   for (const f of out) for (let k = 0; k < f.c.length; k++) dirE.add(`${id(f.c[k])}>${id(f.c[(k + 1) % f.c.length])}`);
-  const nextOf = new Map(), srcOfPt = new Map();
+  const nextOf = new Map(), srcOfPt = new Map(), matOfPt = new Map();
   for (const f of out) for (let k = 0; k < f.c.length; k++) {
     const u = f.c[k], v = f.c[(k + 1) % f.c.length];
-    if (u.n != null) srcOfPt.set(u.n, f.src[k]);
+    if (u.n != null) { srcOfPt.set(u.n, f.src[k]); if (!matOfPt.has(u.n)) matOfPt.set(u.n, f.mat); }
     if (u.n == null || v.n == null || u.n === v.n || dirE.has(`${id(v)}>${id(u)}`)) continue;
     nextOf.set(v.n, u.n); // the gap goes the other way round
   }
@@ -521,7 +531,7 @@ export function bevel(app, drag = null, opts = {}) {
       if (cur === undefined) break;
       if (cur === start) { ok = true; break; }
     }
-    if (ok && loop.length >= 3) out.push({ c: loop.map((q) => ({ n: q })), src: loop.map((q) => srcOfPt.get(q)), mat: out[bevelFaces[0]]?.mat ?? 0, flat: true });
+    if (ok && loop.length >= 3) { out.push({ c: loop.map((q) => ({ n: q })), src: loop.map((q) => srcOfPt.get(q)), mat: out[bevelFaces[0]]?.mat ?? matOfPt.get(loop[0]) ?? 0, flat: true }); if (onPoints) bevelFaces.push(out.length - 1); }
   }
 
   // ---- the new geometry: every corner at a new point gets its own vertex (faces keep their own normals / uv)
@@ -601,7 +611,8 @@ export function bevel(app, drag = null, opts = {}) {
   const tip = document.createElement('div');
   tip.className = 'gizmo-tip';
   document.body.appendChild(tip);
-  const show = (x, y) => { tip.innerHTML = `<span class="gt-note">Bevel ${bev.size} edge${bev.size > 1 ? 's' : ''}</span><span class="gt-item">${formatLen(st.w)}</span><span class="gt-note">away: wider · ${drag ? 'release' : 'click / Enter'} · Esc</span>`; tip.style.transform = `translate(${Math.round(x + 16)}px, ${Math.round(y + 20)}px)`; };
+  const what = onPoints ? `${nPts} point${nPts > 1 ? 's' : ''}` : `${bev.size} edge${bev.size > 1 ? 's' : ''}`;
+  const show = (x, y) => { tip.innerHTML = `<span class="gt-note">Bevel ${what}</span><span class="gt-item">${formatLen(st.w)}</span><span class="gt-note">away: wider · ${drag ? 'release' : 'click / Enter'} · Esc</span>`; tip.style.transform = `translate(${Math.round(x + 16)}px, ${Math.round(y + 20)}px)`; };
   st.w = place(w0);
   if (opts.axis && drag) st.t0 = axisAt(app, opts.axis, drag.clientX, drag.clientY);
   vs.changed(geom);
@@ -625,6 +636,7 @@ export function bevel(app, drag = null, opts = {}) {
     opts.onEnd?.();
     if (!ok || st.w < 1e-6) { swap(before); vs.selectVerts(selBefore); app.toast('Bevel cancelled', '', 900); return; }
     vs.changed(geom);
+    setSetting('bevelWidth', +st.w.toFixed(4));
     const newSel = bevelFaces.flatMap((i) => loops[i]);
     vs.selectVerts(newSel);
     if (app.meshEdit) { vs.selType = 'face'; app.updateToolbarState(); }
@@ -646,6 +658,7 @@ export function bevel(app, drag = null, opts = {}) {
     if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); finish(true); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); finish(false); }
   };
+  if (opts.value != null) { st.w = place(opts.value); finish(true); return; } // typed in the panel
   window.addEventListener('pointermove', move, true);
   if (drag) window.addEventListener('pointerup', up, true); else window.addEventListener('pointerdown', down, true);
   window.addEventListener('keydown', key, true);
@@ -749,6 +762,10 @@ class MeshHandle {
     if (op === 'extrude' && vs.count) { this.hov = null; return; } // the selection's arrow
     vs.syncMesh();
     const pc = vs.projCtx(), d = pc?.d;
+    if (op === 'bevel' && d && vs.selType !== 'edge' && vs.selType !== 'face') { // a point under the pointer: cut its corner off
+      const g = vs.pointAt(e.clientX, e.clientY);
+      if (g >= 0) { this.hov = this.pointHandle(d, g); if (this.hov) return; }
+    }
     const c = d && vs.faceAt(e.clientX, e.clientY, pc);
     if (!c || new Set(c).size < 3) { this.hov = null; return; }
     const M = vs.mesh.matrixWorld;
@@ -775,6 +792,24 @@ class MeshHandle {
     const len = sum.length() / 2; // how far the bevel face's middle goes per unit of width
     if (len < 0.05) { this.hov = null; return; } // flat: nothing to cut
     this.hov = { kind: 'dot', axis: { o: mid, n: sum.normalize() }, k: 1 / len, groups: [a, b], type: 'edge', d };
+  }
+
+  /** Bevel on point g: the dot on it, dragged into the corner (the cut face's middle goes that way). */
+  pointHandle(d, g) {
+    const M = this.app.vsel.mesh.matrixWorld, E = this.app.vsel.elements(d).edges, p = this.at(d, g, M);
+    const sum = new THREE.Vector3(), u = new THREE.Vector3();
+    let n = 0, any = null;
+    for (let i = 0; i < E.length; i += 2) {
+      const o = E[i] === g ? E[i + 1] : E[i + 1] === g ? E[i] : -1;
+      if (o < 0 || o === g) continue;
+      u.copy(this.at(d, o, M)).sub(p);
+      if (u.lengthSq() < 1e-20) continue;
+      u.normalize(); sum.add(u); n++; any = any || u.clone();
+    }
+    if (!n) return null;
+    const len = sum.length() / n; // how far the cut face's middle goes per unit of width
+    if (len < 0.05) return { kind: 'dot', axis: { o: p, n: any }, k: 1, groups: [g], type: 'point', d }; // flat: along a side
+    return { kind: 'dot', axis: { o: p, n: sum.normalize() }, k: 1 / len, groups: [g], type: 'point', d };
   }
 
   /** The selection's middle and its mean normal (kept while the points and the selection stay). */

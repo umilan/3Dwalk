@@ -66,7 +66,11 @@ export const DEFAULTS = {
   alignLevel: true,      // Lidar align: only turn about the vertical and shift (scans are level)
   healSize: 'auto',      // Lidar heal: the new texture's size ('auto' keeps the scan's detail, or 2048 / 4096 / 8192)
   toolOnce: true,        // tools (paint, simplify, select points, measure) go back to Select after each use
-  meshOp: 'extrude',     // the Modeling tool (mesh edit): 'extrude', 'inset' or 'weld'
+  meshOp: 'extrude',     // the Modeling tool (mesh edit): 'extrude', 'inset', 'bevel' or 'weld'
+  extrudeOneWay: false,  // Extrude: all one way (the mean normal) instead of each face along its own normal (W)
+  extrudeDist: 0.2,      // the last Extrude / Inset / Bevel amount (m): the panel's field, Apply uses it
+  insetDist: 0.05,
+  bevelWidth: 0.05,
   vselMode: 'marquee',   // select points (mesh edit): 'marquee', 'lasso', 'poly' (polyline lasso) or 'brush'
   vselSize: 24,          // select points: brush radius, screen px
   vselThrough: false,    // select points: also the hidden ones (behind the surface)

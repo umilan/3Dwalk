@@ -1290,7 +1290,7 @@ const AXN = ['X', 'Y', 'Z'];
 function fmtLen(m, sign = true) { const t = formatLen(Math.abs(m)); return sign ? `${m < -5e-7 ? '−' : '+'}${t}` : t; }
 
 /** A typed length in metres: a number with an optional unit (mm, cm, m, km, in / ", ft / '); null if unreadable. */
-function parseLength(t) {
+export function parseLength(t) {
   const m = String(t).trim().replace(',', '.').replace('−', '-').match(/^([-+]?\d*\.?\d+(?:e[-+]?\d+)?)\s*(mm|cm|m|km|in|"|ft|')?$/i);
   if (!String(t).trim()) return 0;
   if (!m) return null;

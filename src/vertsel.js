@@ -14,7 +14,9 @@ import { icon } from './icons.js';
 import { bindBrushKeys } from './brushkeys.js';
 import { geometryEdited, fmtLen } from './simplify.js';
 import { flatten, autoMark } from './flatten.js';
-import { extrude, bevel } from './meshops.js';
+import { extrude, bevel, MESH_OPS } from './meshops.js';
+import { parseLength } from './gizmo.js';
+import { formatLen } from './scale.js';
 import { fillHoles, holeOutline } from './holes.js';
 
 const cache = new WeakMap(); // geometry → welded points (see data)
@@ -167,6 +169,7 @@ export class VertexSelect {
 
   // ---------------------------------------------------------------- UI
   render() {
+    if (this.app.tool === 'meshop' && this.app.meshEdit) { this.renderOp(); return; }
     const s = settings, mode = s.vselMode;
     const seg = (id, label, title) => `<button class="${this.active && mode === id ? 'active' : ''}" data-m="${id}" title="${title}">${label}</button>`;
     const w = this.weldInfo();
@@ -242,6 +245,54 @@ export class VertexSelect {
         this.reweld();
       };
     }
+  }
+
+  /** A Modeling tool is on: its own settings instead of the selection tools. */
+  renderOp() {
+    const s = settings, op = s.meshOp || 'extrude', O = MESH_OPS.find((o) => o[0] === op) || MESH_OPS[0];
+    const step = formatLen(0.01 * (s.shiftMult || 10));
+    const amt = (key, label, title) => `<div class="paint-row vsel-amt">
+        <label title="${title}">${label}</label>
+        <input class="num" type="text" data-amt="${key}" value="${formatLen(s[key])}" title="${title} — type a length (12cm, 0.5m, a bare number in the app's unit)">
+        <button class="btn small primary" data-p="apply" title="Apply this amount to the selection now"${this.count ? '' : ' disabled'}>Apply</button>
+      </div>`;
+    let body = '';
+    if (op === 'extrude') body = `<div class="segmented paint-mode" role="radiogroup" aria-label="Direction">
+        <button role="radio" aria-checked="${!s.extrudeOneWay}" class="${s.extrudeOneWay ? '' : 'active'}" data-dir="0" title="Every face goes out along its own normal (W toggles)">Along normals</button>
+        <button role="radio" aria-checked="${!!s.extrudeOneWay}" class="${s.extrudeOneWay ? 'active' : ''}" data-dir="1" title="Everything goes one way: the selection's mean normal (W toggles)">One direction</button>
+      </div>${amt('extrudeDist', 'Distance', 'How far the faces come out')}`;
+    else if (op === 'inset') body = amt('insetDist', 'Distance', 'How far the border moves in from the sides');
+    else if (op === 'bevel') body = amt('bevelWidth', 'Width', 'How far the cut goes along the sides — points: their corner is cut off; edges: a slanted face along them');
+    else body = `<div class="paint-row paint-sliders">
+        <label title="How far apart points may be and still merge — at the right end everything becomes one point">Weld <input type="range" data-k="vselWeld" min="0" max="1" step="0.01" value="${s.vselWeld}"${this.count > 1 || this.lastWeld ? '' : ' disabled'}><output class="vsel-weld-out">${this.weldInfo().label}</output></label>
+        <button class="btn small primary" data-p="weld" title="Merge the selected points that are this close"${this.count > 1 ? '' : ' disabled'}>Weld</button>
+      </div>`;
+    this.box.innerHTML = `
+      <div class="paint-row vsel-op-head">
+        <span class="vsel-op-name">${icon(O[2])}<b>${O[1]}</b>${O[3] ? `<kbd>${O[3]}</kbd>` : ''}</span>
+        <button class="btn small" data-p="select" title="Back to Select (V)">${icon('pick')}<span>Select</span></button>
+      </div>
+      <div class="vsel-op-hint">${O[4]}${op !== 'weld' ? ` · Shift: steps of ${step}` : ''}</div>
+      <div class="paint-row"><span class="vsel-count">${this.countLabel()}</span></div>
+      ${body}`;
+    const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
+    on('select', () => this.app.setTool(null));
+    on('weld', () => this.weld());
+    for (const b of this.box.querySelectorAll('[data-dir]')) b.onclick = () => { setSetting('extrudeOneWay', b.dataset.dir === '1'); this.render(); };
+    const inp = this.box.querySelector('[data-amt]');
+    if (inp) {
+      const read = () => { const v = parseLength(inp.value); if (v == null || v < 0) { inp.value = formatLen(s[inp.dataset.amt]); return null; } setSetting(inp.dataset.amt, v); inp.value = formatLen(v); return v; };
+      inp.onchange = read;
+      inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); const v = read(); if (v != null) apply(v); } };
+      const apply = (v) => {
+        if (!this.count || !(v > 0)) return;
+        if (op === 'bevel') bevel(this.app, null, { value: v }); else extrude(this.app, op, null, { value: v });
+        this.render();
+      };
+      on('apply', () => { const v = read(); if (v != null) apply(v); });
+    }
+    const r = this.box.querySelector('input[type=range]');
+    if (r) r.oninput = () => { setSetting('vselWeld', +r.value); this.box.querySelector('.vsel-weld-out').textContent = this.weldInfo().label; this.reweld(); };
   }
 
   tip() {
