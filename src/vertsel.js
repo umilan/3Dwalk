@@ -756,7 +756,10 @@ export class VertexSelect {
   recount() {
     let n = 0;
     if (this.sel) for (let i = 0; i < this.sel.length; i++) n += this.sel[i];
+    const had = this.count;
     this.count = n;
+    // everything deselected: back to any (the next pick decides again what clicks take)
+    if (had && !n && this.selType && this.app.meshEdit) { this.selType = null; this.app.updateToolbarState(); this.setHover(-1); }
     // the gizmo follows the points; the Transform section appears / goes with them
     const gz = this.app.gizmo;
     if (gz) {
