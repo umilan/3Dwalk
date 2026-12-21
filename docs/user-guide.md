@@ -56,8 +56,7 @@ The layout follows Figma:
 - **Right panel (P):** tabs **Design** (the selection, the models, the scene), **Settings** and **Help**. While walking a **Walk** tab appears.
 - **Bottom bar:** four buttons, each with a menu (rest the pointer on it; tap on phones): **Select** (Select, Lasso, Polyline lasso, Marquee, Brush), **Add** (3D shapes, then a 2D plane), **Measure** (Distance) and **Tools** (Paint, Simplify).
 - **The ground grid** is drawn in white at 25 % (black on a white background), so it shows on every background.
-- **View controls** (top right): home, zoom, fit, the walk figure, then the modes — 3D view, Walk, Fly (these stay when you fold the column).
-- **Top right:** home, zoom in / out, fit, and the walking figure. The ˄ button collapses them into one.
+- **View controls** (top right): zoom in, zoom out, fit, and the walk figure — drag the figure onto the model to walk there, or click it to walk from where you are.
 - **⌘\\** (or **\\**) hides and shows both panels. Drag a panel's inner edge to resize it; double-click the edge to reset.
 
 Double-click any slider, number field, colour or checkbox to reset it to its default.
@@ -70,7 +69,7 @@ Double-click any slider, number field, colour or checkbox to reset it to its def
 |---|---|---|
 | Select / 3D view | Shift+1 | Orbit (drag), pan (Space+drag or right-drag), zoom (wheel). Select and edit objects. |
 | Walk | Shift+2 | First person with gravity, collisions, jumping, stairs and ramps. |
-| Fly | Shift+3 or F | Free flight. Shift goes faster and through walls. |
+| Fly | hold Space while walking | Flies while you hold it; let go to walk (and fall) again. Shift goes faster and through walls. |
 
 **Walking**
 - **W A S D** move, the mouse looks (click to capture it, Esc to release), arrow keys also look.
@@ -300,9 +299,9 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 
 | Keys | Action |
 |---|---|
-| Shift+1 · Shift+2 · Shift+3 | 3D view · walk · fly |
+| Shift+1 · Shift+2 | 3D view · walk |
 | W A S D, arrows, mouse | move and look (walking) |
-| Space (hold) · F · N | jump / fly up while held · fly mode · no-clip |
+| Space (hold) · N | jump / fly while held · no-clip |
 | E / Q, C | fly up / down, crouch (hold 1 s still: drop a floor) |
 | Shift · wheel, + / − | run · speed |
 | R · O | start point · overview |

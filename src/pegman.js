@@ -1,5 +1,5 @@
-// "Pegman": drag the little figure from the toolbar onto the model to start walking there
-// (like Street View in Google Maps). A tap on the button arms it; the next tap on the model drops it.
+// "Pegman": drag the little figure from the view controls onto the model to start walking there
+// (like Street View in Google Maps). A click on it starts walking from where you are.
 import * as THREE from 'three';
 import { formatLen } from './scale.js';
 import { icon } from './icons.js';
@@ -123,9 +123,13 @@ export class Pegman {
     window.removeEventListener('pointercancel', this.onUp);
     this.ghost.hidden = true;
     if (!this.moved) {
-      // simple tap/click on the button: arm it, the next click on the model drops the figure
-      this.setArmed(!this.armed);
+      // a click on the figure: walk from where you are (standing on the floor under the camera)
       this.marker.visible = false;
+      const app = this.app;
+      if (!app.mode.orbit) { app.toast('Already walking — Esc goes back to the 3D view', '', 1500); return; }
+      if (!app.brushTool) app.setTool(null);
+      app.setMode('walk');
+      app.toast(`Walking — eye height ${formatLen(app.eyeHeight)} · hold ${app.isTouch ? 'Jump' : 'Space'} to fly`, '', 1800);
       return;
     }
     this.updateTarget(e);

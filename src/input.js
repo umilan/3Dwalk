@@ -123,10 +123,10 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', { KeyM: 'oselMarquee', KeyL: 'oselLasso', KeyP: 'oselBrush' }[code]);
         return;
       }
-      // Shift+1 / 2 / 3: orbit (3D view) / walk / fly
-      if (e.shiftKey && /^(Digit|Numpad)[123]$/.test(code)) {
+      // Shift+1 / 2: orbit (3D view) / walk (flying: hold Space while walking)
+      if (e.shiftKey && /^(Digit|Numpad)[12]$/.test(code)) {
         e.preventDefault();
-        if (!e.repeat) this.emit('action', ['modeOrbit', 'modeWalk', 'modeFly'][+code.slice(-1) - 1]);
+        if (!e.repeat) this.emit('action', ['modeOrbit', 'modeWalk'][+code.slice(-1) - 1]);
         return;
       }
       if (!e.repeat) {
@@ -136,7 +136,7 @@ export class Input extends EventTarget {
         } else if (code === 'Space') {
           this.emit('action', 'jump'); // jump (flying: up). Fly mode is F only — a double Space switched it by accident
         }
-        const map = { KeyF: 'toggleFly', KeyN: 'toggleNoclip', KeyO: 'toggleOrbit', KeyR: 'respawn', KeyT: 'tree',
+        const map = { KeyN: 'toggleNoclip', KeyO: 'toggleOrbit', KeyR: 'respawn', KeyT: 'tree',
           KeyM: 'measure', KeyH: 'help', KeyG: 'grid', Escape: 'escape', Backquote: 'settings',
           KeyP: 'props', KeyL: 'lassoKey', KeyX: 'xrayKey', Backslash: 'togglePanels', KeyV: 'selectTool', KeyI: 'pickMaterial', KeyB: 'paintTool', Backspace: 'backspace', Delete: 'deleteKey' };
         if (code === 'KeyB' && e.shiftKey) this.emit('action', 'simplifyTool');
@@ -295,7 +295,6 @@ export class Input extends EventTarget {
         e.preventDefault(); b.classList.add('pressed');
         if (act === 'up' || act === 'down') this.touchHeld[act] = true;
         else if (act === 'jump') { this.touchHeld.jump = true; this.emit('action', 'jump'); }
-        else if (act === 'fly') this.emit('action', 'toggleFly');
         else if (act === 'noclip') this.emit('action', 'toggleNoclip');
         else if (act === 'run') { this.runToggle = !this.runToggle; b.classList.toggle('on', this.runToggle); }
       });

@@ -540,9 +540,6 @@ body.touch #map-ctrls { top: calc(72px + var(--safe-top)); }
 }
 #map-ctrls .icon-btn { border-radius: var(--radius); }
 #map-ctrls .sep { width: 24px; height: 1px; background: var(--border-color); }
-#map-ctrls [data-id="viewCtrls"] { color: var(--text-dim); }
-#map-ctrls [data-id="viewCtrls"]:hover { color: var(--text); }
-#map-ctrls.collapsed > :not([data-id="viewCtrls"]):not(.keep) { display: none; }
 #map-ctrls [data-id="pegman"].on { background: var(--accent-soft); }
 #app:not(.has-model) #map-ctrls { display: none; }
 
