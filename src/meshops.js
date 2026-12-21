@@ -292,7 +292,7 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
     window.removeEventListener('keydown', key, true);
     tipEl.remove();
     vs._extrude = null;
-    opts.onEnd?.();
+    opts.onEnd?.(ok && Math.abs(st.dist) >= 1e-6);
     if (!ok || Math.abs(st.dist) < 1e-6) { // back as it was
       swap(before); vs.selectVerts(selVertsBefore); app.toast(`${Verb} cancelled`, '', 900); return;
     }
@@ -362,12 +362,19 @@ export function bindMeshTools(app) {
     e.preventDefault(); e.stopImmediatePropagation();
     try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
     const op = settings.meshOp || 'extrude';
-    if (op === 'weld') weldDrag(app, e); else if (op === 'bevel') bevel(app, e); else extrude(app, op, e);
+    const opts = { onEnd: (done) => toolDone(app, done) };
+    if (op === 'weld') weldDrag(app, e, opts.onEnd); else if (op === 'bevel') bevel(app, e, opts); else extrude(app, op, e, opts);
   }, true);
 }
 
+/** A drag of a Modeling tool (its handle or the selection) has ended: done → back to Select, the selection kept. */
+function toolDone(app, done) {
+  if (!done) return;
+  setTimeout(() => { if (app.meshEdit && app.tool === 'meshop') app.setTool(null); }, 0);
+}
+
 /** Weld by dragging: to the right merges the selected points that are closer than a growing distance (one undo step). */
-function weldDrag(app, e0) {
+function weldDrag(app, e0, onEnd) {
   const vs = app.vsel, d = vs.data();
   if (!d || vs.count < 2) { app.toast('Select at least two points to weld', '', 1400); return; }
   const t0 = 0;
@@ -396,6 +403,7 @@ function weldDrag(app, e0) {
       const st = app.undoStack || [];
       if (!ok && vs.lastWeld?.entry && st[st.length - 1] === vs.lastWeld.entry) { st.pop(); vs.lastWeld.entry.undo(true); vs.lastWeld = null; app.toast('Weld cancelled', '', 900); }
       else if (vs.lastWeld?.entry) app.toast(`Welded (${vs.weldInfo().label}) · ⌘Z undoes`, '', 1500);
+      onEnd?.(ok && !!vs.lastWeld?.entry);
       vs.render();
     });
   };
@@ -633,7 +641,7 @@ export function bevel(app, drag = null, opts = {}) {
     window.removeEventListener('keydown', key, true);
     tip.remove();
     vs._extrude = null;
-    opts.onEnd?.();
+    opts.onEnd?.(ok && st.w >= 1e-6);
     if (!ok || st.w < 1e-6) { swap(before); vs.selectVerts(selBefore); app.toast('Bevel cancelled', '', 900); return; }
     vs.changed(geom);
     setSetting('bevelWidth', +st.w.toFixed(4));
@@ -903,7 +911,7 @@ class MeshHandle {
     this.drag0 = { ...h, axis: { o: h.axis.o.clone(), n: h.axis.n.clone() } };
     this.paint();
     cv.style.cursor = 'grabbing';
-    const end = () => { this.dragging = false; this.key = null; this.hov = null; this.paint(); cv.style.cursor = ''; };
+    const end = (done) => { this.dragging = false; this.key = null; this.hov = null; this.paint(); cv.style.cursor = ''; toolDone(app, done); };
     const k = h.k || 1;
     const opts = { axis: this.drag0.axis, k, onDist: (dist) => { this.off = dist / k; }, onEnd: end };
     const op = this.op;
