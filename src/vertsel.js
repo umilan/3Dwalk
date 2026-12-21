@@ -14,6 +14,7 @@ import { icon } from './icons.js';
 import { bindBrushKeys } from './brushkeys.js';
 import { geometryEdited, fmtLen } from './simplify.js';
 import { flatten, autoMark } from './flatten.js';
+import { extrude } from './meshops.js';
 import { fillHoles, holeOutline } from './holes.js';
 
 const cache = new WeakMap(); // geometry → welded points (see data)
@@ -164,6 +165,7 @@ export class VertexSelect {
       <div class="paint-row paint-sliders">
         <label title="How far apart points may be and still merge — at the right end everything becomes one point">Weld <input type="range" data-k="vselWeld" min="0" max="1" step="0.01" value="${s.vselWeld}"${this.count > 1 || this.lastWeld ? '' : ' disabled'}><output class="vsel-weld-out">${w.label}</output></label>
         <button class="btn small" data-p="weld" title="Merge the selected points that are this close (move them to their middle)"${this.count > 1 ? '' : ' disabled'}>Weld</button>
+        <button class="btn small" data-p="extrude" title="Pull the selected faces (or edges) out, with walls along their sides — the pointer sets the distance, a click ends (E). Local axes: each along its own normal"${this.count ? '' : ' disabled'}>${icon('extrude')}<span>Extrude</span></button>
         <button class="btn small danger" data-p="delete" title="Remove the selected points and their triangles (Delete)"${this.count ? '' : ' disabled'}>${icon('trash')}<span>Delete</span></button>
       </div>
       <div class="paint-row paint-sliders vsel-flat">
@@ -192,6 +194,7 @@ export class VertexSelect {
     on('none', () => this.clear());
     on('weld', () => this.weld());
     on('delete', () => this.deletePoints());
+    on('extrude', () => extrude(this.app));
     on('flatten', () => { flatten(this); this.app.toolDone(); }); // then Select: a click away closes the box
     on('automark', () => autoMark(this));
     on('undo', () => this.app.undoDelete());
@@ -473,7 +476,7 @@ export class VertexSelect {
   /** Can a click take one point now? (mesh edit, Select or Select points with marquee / lasso, no drag) */
   get clickable() {
     const app = this.app;
-    if (!app.meshEdit || this.drag || app.brushTool || app.spacePan || !app.mode.orbit || app.gizmo?.drag) return false;
+    if (!app.meshEdit || this.drag || this._extrude || app.brushTool || app.spacePan || !app.mode.orbit || app.gizmo?.drag) return false;
     return !app.tool || (app.tool === 'vsel' && settings.vselMode !== 'brush' && settings.vselMode !== 'poly');
   }
 
@@ -1125,30 +1128,38 @@ export class VertexSelect {
     return { ...r, ms: performance.now() - t0 };
   }
 
+  /** New normals for the vertices around moved points: each vertex from its own triangles, then the copies of a
+   *  point that face about the same way (within 45°: a texture seam, a smooth surface) share one — hard edges stay hard. */
   smoothNormals(geom, verts) {
     const nrm = geom.attributes.normal;
     if (!nrm || !verts.size) return;
     const d = this.data();
     const want = new Uint8Array(d.ng);
     for (const v of verts) want[d.gid[v]] = 1;
-    const acc = new Float64Array(d.ng * 3), I = geom.index.array, nI = geom.index.count, P = d.P;
+    const nv = geom.attributes.position.count, acc = new Float64Array(nv * 3), I = geom.index.array, nI = geom.index.count, P = d.P;
     for (let i = 0; i + 2 < nI; i += 3) {
       const a = I[i], b = I[i + 1], c = I[i + 2];
-      const ga = d.gid[a], gb = d.gid[b], gc = d.gid[c];
-      if (!want[ga] && !want[gb] && !want[gc]) continue;
+      if (!want[d.gid[a]] && !want[d.gid[b]] && !want[d.gid[c]]) continue;
       const ux = P[3 * b] - P[3 * a], uy = P[3 * b + 1] - P[3 * a + 1], uz = P[3 * b + 2] - P[3 * a + 2];
       const vx = P[3 * c] - P[3 * a], vy = P[3 * c + 1] - P[3 * a + 1], vz = P[3 * c + 2] - P[3 * a + 2];
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      for (const g of [ga, gb, gc]) if (want[g]) { acc[3 * g] += nx; acc[3 * g + 1] += ny; acc[3 * g + 2] += nz; }
+      for (const v of [a, b, c]) { acc[3 * v] += nx; acc[3 * v + 1] += ny; acc[3 * v + 2] += nz; }
     }
+    const unit = (v) => { const l = Math.hypot(acc[3 * v], acc[3 * v + 1], acc[3 * v + 2]); return l > 1e-30 ? [acc[3 * v] / l, acc[3 * v + 1] / l, acc[3 * v + 2] / l] : null; };
     for (let g = 0; g < d.ng; g++) {
       if (!want[g]) continue;
-      const l = Math.hypot(acc[3 * g], acc[3 * g + 1], acc[3 * g + 2]);
-      if (l < 1e-30) continue;
-      for (let j = d.gOff[g]; j < d.gOff[g + 1]; j++) nrm.setXYZ(d.gItems[j], acc[3 * g] / l, acc[3 * g + 1] / l, acc[3 * g + 2] / l);
+      const cs = [];
+      for (let j = d.gOff[g]; j < d.gOff[g + 1]; j++) { const v = d.gItems[j], u = unit(v); if (u) cs.push([v, u]); }
+      for (const [v, u] of cs) {
+        let x = 0, y = 0, z = 0;
+        for (const [w, o] of cs) if (u[0] * o[0] + u[1] * o[1] + u[2] * o[2] > 0.7071) { x += acc[3 * w]; y += acc[3 * w + 1]; z += acc[3 * w + 2]; }
+        const l = Math.hypot(x, y, z) || 1;
+        nrm.setXYZ(v, x / l, y / l, z / l);
+      }
     }
     nrm.needsUpdate = true;
   }
+
 }
 
 function inPoly(poly, x, y) {

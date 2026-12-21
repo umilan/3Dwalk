@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
 import { objectForFace } from './physics.js';
 import { formatLen, lenUnit, LEN_UNITS } from './scale.js';
+import { pointDirs, islands } from './meshops.js';
 
 const DEG = 180 / Math.PI;
 /** Where the gizmo can sit (Pivot in the panel, Shift+W steps through them in this order). */
@@ -672,7 +673,7 @@ export class Gizmo {
   // ------------------------------------------------------------------ mesh edit: moving the selected points
 
   /** Before a drag or a field edit: the selected points as they are (and a snapshot for undo). */
-  startPoints() {
+  startPoints(norm = this.space === 'local') {
     const { mesh, v, d } = this.pts;
     const geom = d.geom, groups = [];
     for (let g = 0; g < d.ng; g++) if (v.sel[g]) groups.push(g);
@@ -686,16 +687,40 @@ export class Gizmo {
       if (v.sel[d.gid[a]] || v.sel[d.gid[b]] || v.sel[d.gid[c]]) { near.add(a); near.add(b); near.add(c); }
     }
     mesh.updateWorldMatrix(true, false);
-    return { mesh, v, d, geom, groups, gp0, selVerts, near, snap: v.snapshot(geom, [...near]),
+    const ps = { mesh, v, d, geom, groups, gp0, selVerts, near, snap: v.snapshot(geom, [...near]),
       M: mesh.matrixWorld.clone(), Minv: mesh.matrixWorld.clone().invert() };
+    if (norm) ps.norm = this.normInfo(ps);
+    return ps;
+  }
+
+  /**
+   * Local axes in mesh edit: along the normals. Each point's own direction out of the surface (moving along the
+   * gizmo's Y), and the selection's separate pieces, each with its own centre and axes (moving across, turning,
+   * scaling) — one face of a cube and the opposite one both go out, each grows around its own middle.
+   */
+  normInfo(ps) {
+    const { mesh, v, d, groups, M } = ps, k = new Map(groups.map((g, i) => [g, i]));
+    const want = new Uint8Array(d.ng); for (const g of groups) want[g] = 1;
+    const dirs = pointDirs(v, d, M, want);
+    const G0 = new THREE.Matrix4().compose(this.proxy.position, this.proxy.quaternion, new THREE.Vector3(1, 1, 1));
+    const isl = islands(v, d).map((list) => {
+      const mask = new Uint8Array(d.ng); for (const g of list) mask[g] = 1;
+      const ctx = { mesh, v, d };
+      const Q = list.length > 1 ? pointsFrame(ctx, new THREE.Quaternion(), mask) : this.proxy.quaternion.clone();
+      const c = pointsPivot(ctx, Q, new THREE.Vector3(), 'center', mask);
+      return { ks: list.map((g) => k.get(g)), Q, c, X: new THREE.Vector3(1, 0, 0).applyQuaternion(Q), Z: new THREE.Vector3(0, 0, 1).applyQuaternion(Q) };
+    });
+    return { G0, G0inv: G0.clone().invert(), isl, dirs: Float32Array.from(groups.flatMap((g) => [dirs[3 * g], dirs[3 * g + 1], dirs[3 * g + 2]])) };
   }
 
   /** Put the points at D × where they started (D in world space), live: positions, overlays, the cache. */
   movePoints(ps, D) {
     const { d, geom, groups, gp0, v } = ps, pos = geom.attributes.position, P = d.P;
     const L = new THREE.Matrix4().multiplyMatrices(ps.Minv, D).multiply(ps.M), q = new THREE.Vector3();
+    const out = ps.norm ? this.normPlace(ps, D) : null;
     groups.forEach((g, k) => {
-      q.set(gp0[3 * k], gp0[3 * k + 1], gp0[3 * k + 2]).applyMatrix4(L);
+      if (out) q.fromArray(out, 3 * k);
+      else q.set(gp0[3 * k], gp0[3 * k + 1], gp0[3 * k + 2]).applyMatrix4(L);
       d.gp[3 * g] = q.x; d.gp[3 * g + 1] = q.y; d.gp[3 * g + 2] = q.z;
       for (let j = d.gOff[g]; j < d.gOff[g + 1]; j++) {
         const vi = d.gItems[j];
@@ -707,6 +732,31 @@ export class Gizmo {
     // the points are still the same points (welded the same way): keep the cache valid for the new version
     d.sig = `${geom.userData.editVer || 0}:${pos.version}:${geom.index.count}:${pos.count}`;
     v.showPoints();
+  }
+
+  /** Local in mesh edit: where each point goes for D (the gizmo's move / turn / scale), piece by piece, in the mesh's space. */
+  normPlace(ps, D) {
+    const { gp0, M, Minv, norm } = ps, out = new Float32Array(gp0.length);
+    const X = new THREE.Matrix4().multiplyMatrices(norm.G0inv, D).multiply(norm.G0), e = X.elements;
+    const pure = Math.abs(e[0] - 1) + Math.abs(e[5] - 1) + Math.abs(e[10] - 1) + Math.abs(e[1]) + Math.abs(e[2]) + Math.abs(e[4]) + Math.abs(e[6]) + Math.abs(e[8]) + Math.abs(e[9]) < 1e-9;
+    const p = new THREE.Vector3(), off = new THREE.Vector3(), Di = new THREE.Matrix4(), R = new THREE.Matrix4();
+    for (const I of norm.isl) {
+      if (pure) off.set(0, 0, 0).addScaledVector(I.X, e[12]).addScaledVector(I.Z, e[14]);
+      else {
+        R.makeRotationFromQuaternion(I.Q);
+        Di.makeTranslation(I.c.x, I.c.y, I.c.z).multiply(R).multiply(X).multiply(R.clone().invert()).multiply(new THREE.Matrix4().makeTranslation(-I.c.x, -I.c.y, -I.c.z));
+      }
+      for (const k of I.ks) {
+        p.fromArray(gp0, 3 * k).applyMatrix4(M);
+        if (pure) { // across: the piece's own X / Z; along Y: each point out along its own normal
+          p.add(off);
+          p.x += norm.dirs[3 * k] * e[13]; p.y += norm.dirs[3 * k + 1] * e[13]; p.z += norm.dirs[3 * k + 2] * e[13];
+        } else p.applyMatrix4(Di);
+        p.applyMatrix4(Minv);
+        out[3 * k] = p.x; out[3 * k + 1] = p.y; out[3 * k + 2] = p.z;
+      }
+    }
+    return out;
   }
 
   /** After the drag: normals, bounds, collider and one undo step (or back where they were when cancelled). */
@@ -895,7 +945,7 @@ export class Gizmo {
   }
 
   begin() {
-    this.editPts = this.app.meshEdit && (this.pts = this.pointsCtx()) ? this.startPoints() : null;
+    this.editPts = this.app.meshEdit && (this.pts = this.pointsCtx()) ? this.startPoints(false) : null; // the fields: the scene's axes
     if (this.editPts) this.editPivot0 = this.values().pos.clone();
     this.edit = this.targets().map((o) => ({ o, before: snap(o) }));
   }
@@ -1111,13 +1161,13 @@ function pivotOf(objs, q, out = new THREE.Vector3(), mode = settings.gizmoPivot 
 }
 
 /** The pivot of the selected points (mesh edit), like pivotOf: a point of their box along q, or an origin. */
-function pointsPivot({ mesh, v, d }, q, out = new THREE.Vector3(), mode = 'center') { // mesh edit: always the centre
+function pointsPivot({ mesh, v, d }, q, out = new THREE.Vector3(), mode = 'center', sel = v.sel) { // mesh edit: always the centre
   if (mode === 'world') return out.set(0, 0, 0);
   mesh.updateWorldMatrix(true, false);
   if (mode === 'origin') return mesh.getWorldPosition(out);
   const inv = q.clone().invert(), box = new THREE.Box3(), c = new THREE.Vector3(), M = mesh.matrixWorld;
   for (let g = 0; g < d.ng; g++) {
-    if (!v.sel[g]) continue;
+    if (!sel[g]) continue;
     box.expandByPoint(c.set(d.gp[3 * g], d.gp[3 * g + 1], d.gp[3 * g + 2]).applyMatrix4(M).applyQuaternion(inv));
   }
   if (box.isEmpty()) return mesh.getWorldPosition(out);
@@ -1135,14 +1185,14 @@ function pointsPivot({ mesh, v, d }, q, out = new THREE.Vector3(), mode = 'cente
  * Local axes for the selected points (mesh edit): Y along their normal — the selected faces' (area-weighted),
  * else the faces touching the points — X along the edge (two points) or the mesh's X laid onto the plane.
  */
-function pointsFrame({ mesh, v, d }, out = new THREE.Quaternion()) {
+function pointsFrame({ mesh, v, d }, out = new THREE.Quaternion(), mask = v.sel) {
   mesh.updateWorldMatrix(true, false);
   const M = mesh.matrixWorld, gp = d.gp, gid = d.gid, I = d.geom.index?.array, nI = I ? d.geom.index.count : d.geom.attributes.position.count;
   const P = (g, o) => o.set(gp[3 * g], gp[3 * g + 1], gp[3 * g + 2]).applyMatrix4(M);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), full = new THREE.Vector3(), touch = new THREE.Vector3();
   for (let i = 0; i + 2 < nI; i += 3) {
     const ga = gid[I ? I[i] : i], gb = gid[I ? I[i + 1] : i + 1], gc = gid[I ? I[i + 2] : i + 2];
-    const na = v.sel[ga] ? 1 : 0, nb = v.sel[gb] ? 1 : 0, nc = v.sel[gc] ? 1 : 0;
+    const na = mask[ga] ? 1 : 0, nb = mask[gb] ? 1 : 0, nc = mask[gc] ? 1 : 0;
     if (!(na | nb | nc)) continue;
     P(ga, a); P(gb, b); P(gc, c);
     b.sub(a); c.sub(a); b.cross(c); // twice the area, along the normal
@@ -1152,7 +1202,7 @@ function pointsFrame({ mesh, v, d }, out = new THREE.Quaternion()) {
   if (n.lengthSq() < 1e-20) return mesh.getWorldQuaternion(out);
   n.normalize();
   const sel = [];
-  for (let g = 0; g < d.ng && sel.length < 3; g++) if (v.sel[g]) sel.push(g);
+  for (let g = 0; g < d.ng && sel.length < 3; g++) if (mask[g]) sel.push(g);
   const x = new THREE.Vector3();
   if (sel.length === 2) P(sel[1], x).sub(P(sel[0], a)); // an edge: X along it
   const flat = () => x.addScaledVector(n, -x.dot(n)).lengthSq() < 1e-12;

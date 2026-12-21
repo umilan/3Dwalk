@@ -123,6 +123,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', { KeyM: 'oselMarquee', KeyL: 'oselLasso', KeyP: 'oselBrush' }[code]);
         return;
       }
+      // E in mesh edit: extrude the selection
+      if (code === 'KeyE' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && document.body.classList.contains('mesh-edit')) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', 'extrude');
+        return;
+      }
       // 1 / 2 / 3 in mesh edit: select points / edges / faces
       if (!e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && /^(Digit|Numpad)[123]$/.test(code) && document.body.classList.contains('mesh-edit')) {
         e.preventDefault();

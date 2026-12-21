@@ -17,6 +17,7 @@ const P = {
   levelUp: '<path d="M14 9 9 4 4 9"/><path d="M20 20h-7a4 4 0 0 1-4-4V4"/>', // corner-left-up
   cube: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>', // box
   fit: '<circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>', // focus (corners with a dot)
+  extrude: '<path d="M4 20h16"/><path d="M6 20v-6h12v6"/><path d="M12 11V3"/><path d="m8.5 6.5 3.5-3.5 3.5 3.5"/>', // the app's own: a slab pulled up
   selPoint: '<path d="M7 5h12v14H5V7" opacity=".45"/><circle cx="5" cy="5" r="2.5" fill="currentColor"/>', // the app's own: a corner point
   selEdge: '<path d="M19 9v10H5V9" opacity=".45"/><path d="M4 5h16" stroke-width="3.5"/>', // the app's own: an edge
   selFace: '<rect width="16" height="16" x="4" y="4" rx="1" fill="currentColor" fill-opacity=".35"/>', // the app's own: a face

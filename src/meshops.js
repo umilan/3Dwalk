@@ -1,0 +1,281 @@
+// Mesh edit operations on the selected points / edges / faces: Extrude, and the helpers the gizmo uses to move
+// and scale a selection "along its normals" (Local axes): each point's own direction out of the surface, and the
+// selection's separate pieces (islands), each turned and scaled around its own centre.
+import * as THREE from 'three';
+import { quadInfo, quadOfTriangle } from './primitives.js';
+import { settings } from './settings.js';
+import { formatLen } from './scale.js';
+
+const ek = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
+
+/** A face's normal (Newell; its length is twice the area) from its welded points' positions gp. */
+function loopNormal(gp, c, out) {
+  out.set(0, 0, 0);
+  for (let k = 0; k < c.length; k++) {
+    const a = 3 * c[k], b = 3 * c[(k + 1) % c.length];
+    out.x += (gp[a + 1] - gp[b + 1]) * (gp[a + 2] + gp[b + 2]);
+    out.y += (gp[a + 2] - gp[b + 2]) * (gp[a] + gp[b]);
+    out.z += (gp[a] - gp[b]) * (gp[a + 1] + gp[b + 1]);
+  }
+  return out;
+}
+
+/**
+ * Each wanted point's direction out of the surface, in the scene (Float32Array, 3 per point): the mean of the
+ * normals of the selected faces it is a corner of (else of all its faces), lengthened so that it moves the same
+ * distance away from each of those faces ("even thickness": a cube corner moves by n1 + n2 + n3).
+ */
+export function pointDirs(vs, d, M, want) {
+  const el = vs.elements(d), sel = vs.sel, ng = d.ng;
+  const nm = new THREE.Matrix3().getNormalMatrix(M), n = new THREE.Vector3();
+  const normals = el.faces.map((c) => loopNormal(d.gp, c, new THREE.Vector3()).applyMatrix3(nm).normalize());
+  const whole = el.faces.map((c) => c.every((g) => sel?.[g]));
+  const hasSel = new Uint8Array(ng);
+  el.faces.forEach((c, f) => { if (whole[f]) for (const g of c) hasSel[g] = 1; });
+  const use = (f, g) => want[g] && (whole[f] || !hasSel[g]);
+  const sum = new Float64Array(ng * 3), dot = new Float64Array(ng), cnt = new Uint32Array(ng);
+  el.faces.forEach((c, f) => { n.copy(normals[f]); if (n.lengthSq() < 0.5) return; for (const g of c) if (use(f, g)) { sum[3 * g] += n.x; sum[3 * g + 1] += n.y; sum[3 * g + 2] += n.z; } });
+  const out = new Float32Array(ng * 3);
+  for (let g = 0; g < ng; g++) {
+    const l = Math.hypot(sum[3 * g], sum[3 * g + 1], sum[3 * g + 2]);
+    if (l > 1e-12) for (let i = 0; i < 3; i++) out[3 * g + i] = sum[3 * g + i] / l;
+  }
+  el.faces.forEach((c, f) => { n.copy(normals[f]); if (n.lengthSq() < 0.5) return; for (const g of c) if (use(f, g)) { dot[g] += out[3 * g] * n.x + out[3 * g + 1] * n.y + out[3 * g + 2] * n.z; cnt[g]++; } });
+  for (let g = 0; g < ng; g++) if (cnt[g]) { const k = 1 / Math.max(0.3, dot[g] / cnt[g]); out[3 * g] *= k; out[3 * g + 1] *= k; out[3 * g + 2] *= k; }
+  return out;
+}
+
+/** The selection's separate pieces: selected points joined by edges with both ends selected (lists of points). */
+export function islands(vs, d) {
+  const el = vs.elements(d), sel = vs.sel, parent = new Int32Array(d.ng);
+  for (let i = 0; i < d.ng; i++) parent[i] = i;
+  const find = (a) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+  const E = el.edges;
+  for (let i = 0; i < E.length; i += 2) if (sel[E[i]] && sel[E[i + 1]]) { const a = find(E[i]), b = find(E[i + 1]); if (a !== b) parent[a] = b; }
+  const m = new Map();
+  for (let g = 0; g < d.ng; g++) if (sel[g]) { const r = find(g); if (!m.has(r)) m.set(r, []); m.get(r).push(g); }
+  return [...m.values()];
+}
+
+// ------------------------------------------------------------------ extrude
+
+/**
+ * Extrude the selection of the edited mesh: whole faces (walls along their open sides), else whole edges (a wall
+ * along each). New points, then the distance follows the pointer until a click (Enter); Esc takes it back.
+ * Local axes: every point goes along its own normal; Global: all along the selection's mean normal.
+ */
+export function extrude(app) {
+  const vs = app.vsel;
+  vs.syncMesh();
+  const d = vs.data();
+  if (!d || !vs.count) { app.toast('Select faces or edges to extrude', '', 1400); return; }
+  if (app.gizmo?.drag || vs._extrude) return;
+  const geom = d.geom, mesh = vs.mesh, sel = vs.sel, el = vs.elements(d), gid = d.gid;
+  const I = geom.index.array, nI = geom.index.count, qi = quadInfo(geom);
+  const wholeF = el.faces.map((c) => c.every((g) => sel[g]));
+  const useFaces = vs.selType !== 'edge' && wholeF.some(Boolean); // whole faces pull as faces (also picked as points)
+  const E = el.edges, selE = [];
+  for (let i = 0; i < E.length; i += 2) if (sel[E[i]] && sel[E[i + 1]]) selE.push(E[i], E[i + 1]);
+  if (!useFaces && !selE.length) { app.toast(vs.selType === 'face' ? 'Select whole faces to extrude' : 'Select an edge or a face to extrude (single points have nothing to pull)', '', 1800); return; }
+
+  mesh.updateWorldMatrix(true, false);
+  const M = mesh.matrixWorld.clone(), Minv = M.clone().invert();
+  // ---- which triangles move (faces) and the walls' sides: [a, b] in the winding of the face they continue
+  const moveTri = new Uint8Array(nI / 3);
+  const sides = [];
+  let faceMat = 0;
+  if (useFaces) {
+    const quadSel = (qn) => [0, 1, 2, 3].every((k) => sel[gid[qi.q[4 * qn + k]]]);
+    for (let t = 0; t < nI / 3; t++) {
+      const a = I[3 * t], b = I[3 * t + 1], c = I[3 * t + 2];
+      if (!(sel[gid[a]] && sel[gid[b]] && sel[gid[c]])) continue;
+      const qn = quadOfTriangle(qi, a, b, c);
+      if (qn >= 0 && !quadSel(qn)) continue;
+      moveTri[t] = 1;
+    }
+    const cnt = new Map();
+    el.faces.forEach((c, f) => { if (wholeF[f]) for (let k = 0; k < c.length; k++) { const key = ek(c[k], c[(k + 1) % c.length]); cnt.set(key, (cnt.get(key) || 0) + 1); } });
+    el.faces.forEach((c, f) => { if (wholeF[f]) for (let k = 0; k < c.length; k++) { const a = c[k], b = c[(k + 1) % c.length]; if (cnt.get(ek(a, b)) === 1) sides.push(a, b); } });
+  } else {
+    // an edge's wall continues the face beside it: that face has a → b, so the wall takes b → a
+    const dir = new Map();
+    el.faces.forEach((c) => { for (let k = 0; k < c.length; k++) { const a = c[k], b = c[(k + 1) % c.length], key = ek(a, b); if (!dir.has(key)) dir.set(key, [a, b]); } });
+    for (let i = 0; i < selE.length; i += 2) { const ab = dir.get(ek(selE[i], selE[i + 1])) || [selE[i], selE[i + 1]]; sides.push(ab[1], ab[0]); }
+  }
+  // material: the group of the first moved / bordering triangle
+  if (geom.groups.length) {
+    let t0 = moveTri.indexOf(1);
+    if (t0 < 0) { const w = new Set(selE); for (let t = 0; t < nI / 3 && t0 < 0; t++) if (w.has(gid[I[3 * t]]) && w.has(gid[I[3 * t + 1]])) t0 = t; }
+    const gr = geom.groups.find((g) => 3 * Math.max(0, t0) >= g.start && 3 * Math.max(0, t0) < g.start + g.count);
+    faceMat = gr ? gr.materialIndex : 0;
+  }
+
+  // ---- the moving points and their directions (in the scene)
+  const movG = new Uint8Array(d.ng);
+  if (useFaces) { for (let t = 0; t < nI / 3; t++) if (moveTri[t]) { movG[gid[I[3 * t]]] = movG[gid[I[3 * t + 1]]] = movG[gid[I[3 * t + 2]]] = 1; } }
+  else for (const g of selE) movG[g] = 1;
+  const local = (app.gizmo?.space || settings.gizmoSpace) === 'local';
+  const dirs = pointDirs(vs, d, M, movG);
+  if (!local) { // Global: one direction, the mean of the points' own
+    const m = new THREE.Vector3();
+    for (let g = 0; g < d.ng; g++) if (movG[g]) m.x += dirs[3 * g], m.y += dirs[3 * g + 1], m.z += dirs[3 * g + 2];
+    if (m.lengthSq() < 1e-12) m.set(0, 1, 0); else m.normalize();
+    for (let g = 0; g < d.ng; g++) if (movG[g]) { dirs[3 * g] = m.x; dirs[3 * g + 1] = m.y; dirs[3 * g + 2] = m.z; }
+  }
+
+  // ---- the new vertices: copies of the moved triangles' vertices (faces) and 4 per wall
+  const pos = geom.attributes.position, n0 = pos.count;
+  const src = [];             // new vertex → the vertex it copies
+  const newOf = new Map();    // old vertex → its moving copy (faces)
+  const moving = [];          // [new vertex, point] that follow the distance
+  const newIdx = [];
+  if (useFaces) {
+    for (let t = 0; t < nI / 3; t++) if (moveTri[t]) for (let k = 0; k < 3; k++) {
+      const v = I[3 * t + k];
+      if (!newOf.has(v)) { newOf.set(v, n0 + src.length); moving.push(n0 + src.length, gid[v]); src.push(v); }
+    }
+  }
+  const anyVert = (g) => d.gItems[d.gOff[g]];
+  const walls = []; // [a0, b0, b1, a1] new vertex numbers per wall (0: where the points were, 1: moving)
+  for (let i = 0; i < sides.length; i += 2) {
+    const a = sides[i], b = sides[i + 1], base = n0 + src.length;
+    src.push(anyVert(a), anyVert(b), anyVert(b), anyVert(a));
+    moving.push(base + 2, b, base + 3, a);
+    walls.push(base, base + 1, base + 2, base + 3);
+  }
+  const added = src.length, nv = n0 + added;
+
+  // ---- grow the attributes and the index (the old ones are kept for undo)
+  const before = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads };
+  for (const [name, a] of Object.entries(geom.attributes)) {
+    const s = a.itemSize, Arr = a.isInterleavedBufferAttribute ? Float32Array : a.array.constructor;
+    const arr = new Arr(nv * s);
+    if (!a.isInterleavedBufferAttribute) arr.set(a.array.subarray(0, n0 * s));
+    else for (let v = 0; v < n0; v++) for (let c = 0; c < s; c++) arr[v * s + c] = a.getComponent(v, c);
+    for (let k = 0; k < added; k++) for (let c = 0; c < s; c++) arr[(n0 + k) * s + c] = a.getComponent(src[k], c);
+    geom.setAttribute(name, new THREE.BufferAttribute(arr, s, a.normalized));
+  }
+  const uv = geom.attributes.uv;
+  const tris = [];
+  for (let t = 0; t < nI / 3; t++) for (let k = 0; k < 3; k++) { const v = I[3 * t + k]; tris.push(moveTri[t] ? newOf.get(v) : v); }
+  const wallStart = tris.length;
+  const quads = geom.userData.quads ? geom.userData.quads.map((v) => newOf.get(v) ?? v) : [];
+  // a quad whose triangles all moved now uses the copies (above); one partly moved stays on the old vertices
+  if (geom.userData.quads) {
+    const q0 = geom.userData.quads;
+    for (let i = 0; i < q0.length; i += 4) if (![0, 1, 2, 3].every((k) => newOf.has(q0[i + k]))) for (let k = 0; k < 4; k++) quads[i + k] = q0[i + k];
+  }
+  for (let w = 0; w < walls.length; w += 4) {
+    const [a0, b0, b1, a1] = walls.slice(w, w + 4);
+    tris.push(a0, b0, a1, b0, b1, a1);
+    quads.push(a0, b0, b1, a1);
+    if (uv) { uv.setXY(a0, 0, 0); uv.setXY(b0, 1, 0); uv.setXY(b1, 1, 1); uv.setXY(a1, 0, 1); }
+  }
+  const big = nv > 65535;
+  geom.setIndex(new THREE.BufferAttribute(big ? new Uint32Array(tris) : new Uint16Array(tris), 1));
+  if (geom.groups.length && tris.length > wallStart) geom.addGroup(wallStart, tris.length - wallStart, faceMat);
+  geom.userData.quads = quads.length ? quads : undefined;
+  if (!geom.userData.quads) delete geom.userData.quads;
+  const after = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads };
+
+  // ---- the distance: follows the pointer
+  const P = geom.attributes.position, nrm = geom.attributes.normal;
+  const base = new Float32Array(moving.length / 2 * 3), dl = new Float32Array(moving.length / 2 * 3);
+  const L3 = new THREE.Matrix3().setFromMatrix4(Minv), tmp = new THREE.Vector3();
+  for (let k = 0; k < moving.length; k += 2) {
+    const v = moving[k], g = moving[k + 1], j = 3 * (k / 2);
+    base[j] = P.getX(v); base[j + 1] = P.getY(v); base[j + 2] = P.getZ(v);
+    tmp.set(dirs[3 * g], dirs[3 * g + 1], dirs[3 * g + 2]).applyMatrix3(L3); // a scene direction in the mesh's space
+    dl[j] = tmp.x; dl[j + 1] = tmp.y; dl[j + 2] = tmp.z;
+  }
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const place = (dist) => {
+    for (let k = 0; k < moving.length; k += 2) { const j = 3 * (k / 2); P.setXYZ(moving[k], base[j] + dl[j] * dist, base[j + 1] + dl[j + 1] * dist, base[j + 2] + dl[j + 2] * dist); }
+    P.needsUpdate = true;
+    if (nrm) { // the walls: flat
+      for (let w = 0; w < walls.length; w += 4) {
+        a.fromBufferAttribute(P, walls[w]); b.fromBufferAttribute(P, walls[w + 1]); c.fromBufferAttribute(P, walls[w + 3]);
+        b.sub(a); c.sub(a); b.cross(c).normalize();
+        for (let k = 0; k < 4; k++) nrm.setXYZ(walls[w + k], b.x, b.y, b.z);
+      }
+      nrm.needsUpdate = true;
+    }
+    geom.computeBoundingSphere();
+  };
+  // the mean direction on screen: how many scene metres a pixel along it is
+  const cam = app.viewer.camera, cv = app.viewer.renderer.domElement, r = cv.getBoundingClientRect();
+  const ctr = new THREE.Vector3(), md = new THREE.Vector3();
+  let nm = 0;
+  for (let g = 0; g < d.ng; g++) if (movG[g]) { nm++; ctr.add(a.fromArray(d.gp, 3 * g).applyMatrix4(M)); md.x += dirs[3 * g]; md.y += dirs[3 * g + 1]; md.z += dirs[3 * g + 2]; }
+  ctr.multiplyScalar(1 / Math.max(1, nm));
+  if (md.lengthSq() < 1e-12) md.set(0, 1, 0); else md.normalize();
+  const scr = (p) => { const s = p.clone().project(cam); return new THREE.Vector2((s.x + 1) / 2 * r.width, (1 - s.y) / 2 * r.height); };
+  const s0 = scr(ctr), unit = Math.max(1e-3, d.edge * M.getMaxScaleOnAxis());
+  let sv = scr(ctr.clone().addScaledVector(md, unit)).sub(s0);
+  if (sv.length() < 4) sv = new THREE.Vector2(0, -40); // looking along it: up on screen is out
+  const perPx = unit / sv.length(), dir2 = sv.normalize();
+  const what = useFaces ? 'faces' : 'edges';
+  const st = vs._extrude = { x0: null, y0: null, dist: 0 };
+  const tipEl = document.createElement('div');
+  tipEl.className = 'gizmo-tip';
+  document.body.appendChild(tipEl);
+  const showTip = (x, y) => {
+    tipEl.innerHTML = `<span class="gt-note">Extrude ${what}</span><span class="gt-item">${formatLen(st.dist)}</span><span class="gt-note">${local ? 'along normals' : 'one direction'} · click / Enter · Esc</span>`;
+    tipEl.style.transform = `translate(${Math.round(x + 16)}px, ${Math.round(y + 20)}px)`;
+  };
+  const move = (e) => {
+    if (st.x0 == null) { st.x0 = e.clientX; st.y0 = e.clientY; }
+    let dist = ((e.clientX - st.x0) * dir2.x + (e.clientY - st.y0) * dir2.y) * perPx + (st.start || 0);
+    if (e.shiftKey) { const step = 0.01 * (settings.shiftMult || 10); dist = Math.round(dist / step) * step; }
+    st.dist = dist;
+    place(dist);
+    showTip(e.clientX, e.clientY);
+  };
+  st.start = unit * 0.5; // starts out a little, so the new faces show at once
+  place(st.start); st.dist = st.start;
+  const pt = app.lastPointer || { x: r.left + s0.x, y: r.top + s0.y };
+  showTip(pt.x, pt.y);
+  const swap = (s) => {
+    for (const name of Object.keys(geom.attributes)) if (!(name in s.attrs)) geom.deleteAttribute(name);
+    for (const [name, at] of Object.entries(s.attrs)) geom.setAttribute(name, at);
+    geom.setIndex(s.index);
+    geom.clearGroups(); for (const g of s.groups) geom.addGroup(g.start, g.count, g.materialIndex);
+    if (s.quads) geom.userData.quads = s.quads; else delete geom.userData.quads;
+    vs.changed(geom);
+  };
+  const finish = (ok) => {
+    window.removeEventListener('pointermove', move, true);
+    window.removeEventListener('pointerdown', down, true);
+    window.removeEventListener('keydown', key, true);
+    tipEl.remove();
+    vs._extrude = null;
+    if (!ok || Math.abs(st.dist) < 1e-6) { // back as it was
+      swap(before); vs.selectVerts(selVertsBefore); app.toast('Extrude cancelled', '', 900); return;
+    }
+    vs.changed(geom);
+    const newVerts = moving.filter((_, k) => k % 2 === 0);
+    vs.selectVerts(newVerts);
+    vs.recordSel();
+    const label = `Extrude ${what}`;
+    const undo = () => {
+      const selNow = vs.mesh?.geometry === geom && vs.sel ? vs.selectedVerts(vs.data()) : newVerts;
+      swap(before);
+      if (vs.mesh?.geometry === geom) vs.selectVerts(selVertsBefore);
+      app.toast(`${label} undone`, '', 1000);
+      return () => { swap(after); if (vs.mesh?.geometry === geom) vs.selectVerts(selNow); app.toast(`${label} redone`, '', 1000); return undo; };
+    };
+    app.pushUndo({ undo });
+    app.renderSelection();
+    app.toast(`${label} · ${formatLen(st.dist)} — move them further with the gizmo (Local: along their normals) · ⌘Z undoes`, '', 2200);
+  };
+  const down = (e) => { if (e.button !== 0 && e.pointerType === 'mouse') { e.preventDefault(); e.stopImmediatePropagation(); finish(false); return; } e.preventDefault(); e.stopImmediatePropagation(); finish(true); };
+  const key = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); finish(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); finish(false); }
+  };
+  const selVertsBefore = vs.selectedVerts(d);
+  vs.changed(geom);
+  window.addEventListener('pointermove', move, true);
+  window.addEventListener('pointerdown', down, true);
+  window.addEventListener('keydown', key, true);
+}
