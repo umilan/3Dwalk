@@ -791,7 +791,7 @@ export class Gizmo {
       </div>
       ${v.points ? '' : pivotRow}
       ${row('pos', 'Position', v.pos, sizeUnit(), posTitle)}
-      ${v.points ? `<div class="xf-hint">${v.points.toLocaleString()} point${v.points > 1 ? 's' : ''}: rotate and scale them with the gizmo</div>` : v.multi ? '<div class="xf-hint">Rotate and scale several layers with the gizmo</div>' : `
+      ${v.points ? `<div class="xf-hint xf-hint-pts">${v.points.toLocaleString()} point${v.points > 1 ? 's' : ''}: rotate and scale them with the gizmo</div>` : v.multi ? '<div class="xf-hint">Rotate and scale several layers with the gizmo</div>' : `
       ${row('rot', 'Rotation', v.rot, '°', local ? 'Rotation in its parent (degrees, XYZ order)' : 'Rotation in the scene (degrees, XYZ order)')}
       ${row('scale', 'Scale', v.scale, '×', 'Scale factor of the layer (1 = as in the file)')}`}
       ${v.points ? '' : this.sizeRow(v, local)}`;

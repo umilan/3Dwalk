@@ -708,6 +708,29 @@ export class VertexSelect {
     return out;
   }
 
+  /** Whole faces, edges and points of the selection, and the mesh's totals (the Selection panel in mesh edit). */
+  stats() {
+    const d = this.mesh && this.data();
+    if (!d) return null;
+    const el = this.elements(d), sel = this.sel && this.sel.length === d.ng ? this.sel : null;
+    let faces = 0, edges = 0, points = 0, area = 0;
+    let pts = 0; for (let g = 0; g < d.ng; g++) pts += d.used[g] ? 1 : 0;
+    const box = new THREE.Box3(), v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    if (sel) {
+      this.mesh.updateWorldMatrix(true, false);
+      const M = this.mesh.matrixWorld, at = (g, o) => o.fromArray(d.gp, 3 * g).applyMatrix4(M);
+      for (let g = 0; g < d.ng; g++) if (sel[g]) { points++; box.expandByPoint(at(g, v)); }
+      for (const f of el.faces) {
+        if (!f.every((g) => sel[g])) continue;
+        faces++;
+        for (let k = 1; k + 1 < f.length; k++) { at(f[0], a); at(f[k], b); at(f[k + 1], c); area += b.sub(a).cross(c.sub(a)).length() / 2; }
+      }
+      for (let i = 0; i < el.edges.length; i += 2) if (sel[el.edges[i]] && sel[el.edges[i + 1]]) edges++;
+    }
+    return { faces, edges, points, area, size: box.isEmpty() ? null : box.getSize(new THREE.Vector3()),
+      total: { faces: el.faces.length, edges: el.edges.length / 2, points: pts } };
+  }
+
   /** The selection's words: points, or with Edges / Faces how many whole ones. */
   countLabel() {
     const n = this.count;
@@ -734,6 +757,7 @@ export class VertexSelect {
       const has = !!document.querySelector('#design-selection .xf-row [data-k="pos"]');
       if (has !== n > 0) this.app.renderSelection(); else if (n) gz.syncInputs();
     }
+    this.app.updateEditInfo?.();
     const wasShown = !this.box.hidden;
     if (this.shown !== wasShown) { this.syncBox(); return; }
     this.showPoints();
@@ -827,20 +851,21 @@ export class VertexSelect {
     this.update();
   }
 
-  /** Faces with all three corners selected and edges with both ends selected (by welded point: the point
-   *  positions are shared, the index lists points). */
+  /** The whole faces (a quad as one: no half quads lit along a diagonal) and edges of the selection, lit up.
+   *  Faces mode: only the edges of the selected faces. */
   showEdgesFaces(d) {
-    const sel = this.sel, I = d.geom.index.array, nI = d.geom.index.count, gid = d.gid;
-    const qi = quadInfo(d.geom); // a parametric shape: no lines along its quads' diagonals
-    const F = [], E = [];
-    for (let i = 0; i + 2 < nI; i += 3) {
-      const a = gid[I[i]], b = gid[I[i + 1]], c = gid[I[i + 2]];
-      const sa = sel[a], sb = sel[b], sc = sel[c];
-      if (!(sa + sb + sc >= 2)) continue;
-      if (sa && sb && sc) F.push(a, b, c);
-      if (sa && sb && !isDiagonal(qi, I[i], I[i + 1])) E.push(a, b);
-      if (sb && sc && !isDiagonal(qi, I[i + 1], I[i + 2])) E.push(b, c);
-      if (sc && sa && !isDiagonal(qi, I[i + 2], I[i])) E.push(c, a);
+    const sel = this.sel, el = this.elements(d), F = [], E = [];
+    const faceOnly = this.selType === 'face', inFace = faceOnly ? new Set() : null;
+    const ek = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
+    for (const c of el.faces) {
+      if (!c.every((g) => sel[g])) continue;
+      for (let k = 1; k + 1 < c.length; k++) F.push(c[0], c[k], c[k + 1]);
+      if (inFace) for (let k = 0; k < c.length; k++) inFace.add(ek(c[k], c[(k + 1) % c.length]));
+    }
+    const X = el.edges;
+    for (let i = 0; i < X.length; i += 2) {
+      const a = X[i], b = X[i + 1];
+      if (sel[a] && sel[b] && (!inFace || inFace.has(ek(a, b)))) E.push(a, b);
     }
     const pos = new THREE.BufferAttribute(d.gp, 3);
     const big = d.ng > 65535;
