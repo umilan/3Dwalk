@@ -54,6 +54,11 @@ export function compactGeometry(geom) {
     for (let i = 0; i < q.length; i += 4) if (q[i] < nv && remap[q[i]] >= 0 && remap[q[i + 1]] >= 0 && remap[q[i + 2]] >= 0 && remap[q[i + 3]] >= 0) nq.push(remap[q[i]], remap[q[i + 1]], remap[q[i + 2]], remap[q[i + 3]]);
     g.userData.quads = nq;
   }
+  if (geom.userData.ngons) { // larger faces too
+    const s = geom.userData.ngons, ns = [];
+    for (let i = 0; i < s.length;) { const n = s[i], c = Array.from(s.slice(i + 1, i + 1 + n)); if (c.every((v) => v < nv && remap[v] >= 0)) ns.push(n, ...c.map((v) => remap[v])); i += n + 1; }
+    g.userData.ngons = ns;
+  }
   return g;
 }
 

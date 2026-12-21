@@ -632,7 +632,7 @@ export class VertexSelect {
     if (!hit?.face) return null;
     // a parametric shape's quad counts as one face: its four sides are the edges (not the diagonal)
     const qi = quadInfo(geom), qn = quadOfTriangle(qi, hit.face.a, hit.face.b, hit.face.c);
-    const corners = qn >= 0 ? qi.q.slice(4 * qn, 4 * qn + 4) : [hit.face.a, hit.face.b, hit.face.c];
+    const corners = qn >= 0 ? qi.p[qn] : [hit.face.a, hit.face.b, hit.face.c];
     return [...corners].map((v) => d.gid[v]);
   }
 
@@ -675,9 +675,11 @@ export class VertexSelect {
       this.hoverEdge.matrix.identity(); this.hoverEdge.matrixWorld.identity();
       this.hoverEdge.material.color.set(col);
     } else {
-      const pos = this.hoverFace.geometry.attributes.position;
-      const c = h.corners || h.groups;
-      const gs = c.length === 4 ? [c[0], c[1], c[2], c[0], c[2], c[3]] : c.length === 3 ? [c[0], c[1], c[2], c[2], c[2], c[2]] : [c[0], c[1], c[1], c[1], c[1], c[1]];
+      const c = h.corners || h.groups, gs = [];
+      for (let k = 1; k + 1 < c.length; k++) gs.push(c[0], c[k], c[k + 1]); // a fan: triangles, quads and larger faces
+      while (gs.length < 6) gs.push(c[c.length - 1]);
+      let pos = this.hoverFace.geometry.attributes.position;
+      if (pos.count !== gs.length) { this.hoverFace.geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(gs.length * 3), 3)); pos = this.hoverFace.geometry.attributes.position; }
       gs.forEach((g, i) => { const v = at(g); pos.setXYZ(i, v.x, v.y, v.z); });
       pos.needsUpdate = true; this.hoverFace.geometry.computeBoundingSphere();
       this.hoverFace.matrix.copy(M); this.hoverFace.matrixWorld.copy(M);
@@ -785,7 +787,7 @@ export class VertexSelect {
     const faces = [], edges = [], seenE = new Set(), inQuad = new Set();
     const edge = (a, b) => { if (a === b) return; const k = a < b ? a * 4194304 + b : b * 4194304 + a; if (!seenE.has(k)) { seenE.add(k); edges.push(a, b); } };
     const face = (c) => { if (new Set(c).size < 3) { edge(c[0], c[1]); return; } faces.push(c); for (let k = 0; k < c.length; k++) edge(c[k], c[(k + 1) % c.length]); };
-    if (qi) for (let i = 0; i < qi.q.length; i += 4) face([gid[qi.q[i]], gid[qi.q[i + 1]], gid[qi.q[i + 2]], gid[qi.q[i + 3]]]);
+    if (qi) for (const P of qi.p) face(P.map((v) => gid[v]));
     for (let i = 0; i + 2 < nI; i += 3) {
       if (qi && quadOfTriangle(qi, I[i], I[i + 1], I[i + 2]) >= 0) continue;
       face([gid[I[i]], gid[I[i + 1]], gid[I[i + 2]]]);

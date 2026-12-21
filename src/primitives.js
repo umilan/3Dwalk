@@ -316,35 +316,53 @@ export function makePrimitive(kind, params) {
 const ekey = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
 const infoCache = new WeakMap();
 /**
- * The quads of a parametric mesh: { q: [a, b, c, d, …] (corners in winding order), diag: Map(edge key → quad
- * number) of their diagonals } — null when it has none. Edits keep them: moved points keep their quads; a quad
- * whose two triangles are no longer both in the mesh (deleted, welded, thinned) is a triangle or two from then on.
+ * The mesh's polygons of 4 or more corners — quads (userData.quads: 4 corners each) and larger faces
+ * (userData.ngons: [n, corner…, n, corner…]) — that the index still holds whole (all n − 2 triangles):
+ * { p: [[corner…]…], diag: Map(inner edge key → polygon number) } — null when it has none. Edits keep them: moved
+ * points keep their polygons; one whose triangles are no longer all in the mesh (deleted, welded, thinned) is
+ * triangles from then on.
  */
 export function quadInfo(geom) {
-  const q0 = geom?.userData?.quads;
-  if (!q0?.length || !geom.index) return null;
+  const q0 = geom?.userData?.quads, g0 = geom?.userData?.ngons;
+  if ((!q0?.length && !g0?.length) || !geom.index) return null;
   const idx = geom.index, ver = `${idx.version}:${idx.count}`;
   let c = infoCache.get(geom);
-  if (c?.q0 === q0 && c.ver === ver) return c.q.length ? c : null;
-  const tris = new Set(), I = idx.array, n = idx.count;
-  const tk = (a, b, d) => { const s = [a, b, d].sort((x, y) => x - y); return s[0] + ',' + s[1] + ',' + s[2]; };
-  for (let i = 0; i + 2 < n; i += 3) tris.add(tk(I[i], I[i + 1], I[i + 2]));
-  const q = [], diag = new Map();
-  for (let i = 0; i < q0.length; i += 4) {
-    const [a, b, cc, d] = [q0[i], q0[i + 1], q0[i + 2], q0[i + 3]];
-    const bd = tris.has(tk(a, b, d)) && tris.has(tk(b, cc, d)), ac = tris.has(tk(a, b, cc)) && tris.has(tk(a, cc, d));
-    if (!bd && !ac) continue;
-    const k = q.length / 4;
-    q.push(a, b, cc, d);
-    diag.set(ekey(bd ? b : a, bd ? d : cc), k);
+  if (c?.q0 === q0 && c.g0 === g0 && c.ver === ver) return c.p.length ? c : null;
+  const cand = [];
+  if (q0) for (let i = 0; i + 3 < q0.length; i += 4) cand.push([q0[i], q0[i + 1], q0[i + 2], q0[i + 3]]);
+  if (g0) for (let i = 0; i < g0.length;) { const n = g0[i]; if (!(n >= 3)) break; cand.push(Array.from(g0.slice(i + 1, i + 1 + n))); i += n + 1; }
+  const byV = new Map(), sets = cand.map((P) => new Set(P)), tris = cand.map(() => []);
+  cand.forEach((P, pi) => { for (const v of P) { let l = byV.get(v); if (!l) byV.set(v, (l = [])); l.push(pi); } });
+  const I = idx.array, n = idx.count;
+  for (let i = 0; i + 2 < n; i += 3) {
+    const a = I[i], b = I[i + 1], d = I[i + 2];
+    if (a === b || b === d || a === d) continue;
+    const l = byV.get(a);
+    if (l) for (const pi of l) if (sets[pi].has(b) && sets[pi].has(d)) { tris[pi].push(a, b, d); break; }
   }
-  c = { q0, ver, q, diag };
+  const p = [], diag = new Map();
+  cand.forEach((P, pi) => {
+    const T = tris[pi];
+    if (T.length / 3 !== P.length - 2) return;
+    const k = p.length;
+    p.push(P);
+    const sides = new Set(P.map((v, i) => ekey(v, P[(i + 1) % P.length])));
+    for (let t = 0; t < T.length; t += 3) for (const [x, y] of [[T[t], T[t + 1]], [T[t + 1], T[t + 2]], [T[t + 2], T[t]]]) { const key = ekey(x, y); if (!sides.has(key)) diag.set(key, k); }
+  });
+  c = { q0, g0, ver, p, diag };
   infoCache.set(geom, c);
-  return q.length ? c : null;
+  return p.length ? c : null;
 }
-/** Is the edge a b the diagonal of a quad (info from quadInfo)? */
+/** Store the faces of 4 or more corners (loops of vertex indices) as the mesh's quads and larger polygons. */
+export function setPolygons(geom, loops) {
+  const quads = [], ngons = [];
+  for (const L of loops) { if (L.length === 4) quads.push(...L); else if (L.length > 4) ngons.push(L.length, ...L); }
+  if (quads.length) geom.userData.quads = quads; else delete geom.userData.quads;
+  if (ngons.length) geom.userData.ngons = ngons; else delete geom.userData.ngons;
+}
+/** Is the edge a b inside a polygon (a quad's diagonal…) (info from quadInfo)? */
 export const isDiagonal = (info, a, b) => !!info && info.diag.has(ekey(a, b));
-/** The quad (its number) whose diagonal is one of the triangle's edges, or -1. */
+/** The polygon (its number) one of whose inner edges is one of the triangle's edges, or -1. */
 export function quadOfTriangle(info, a, b, c) {
   if (!info) return -1;
   return info.diag.get(ekey(a, b)) ?? info.diag.get(ekey(b, c)) ?? info.diag.get(ekey(c, a)) ?? -1;
@@ -358,7 +376,7 @@ export function quadEdges(geom) {
   const hit = edgeCache.get(geom);
   const Na = geom.attributes.normal;
   const ver = `${geom.index.version}:${geom.attributes.position.version}:${Na ? Na.version : -1}`; // points moved (mesh edit) → new lines
-  if (hit && hit.userData.ver === ver && hit.userData.q === info.q) return hit;
+  if (hit && hit.userData.ver === ver && hit.userData.q === info.p) return hit;
   const idx = geom.index.array, n = geom.index.count, P = geom.attributes.position.array, seen = new Set(), out = [], nrm = [];
   const N = Na && !Na.isInterleavedBufferAttribute ? Na.array : null; // the lines' normals: which way they face (mesh edit)
   const edge = (a, b) => {
@@ -372,7 +390,7 @@ export function quadEdges(geom) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
   if (N) g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  Object.assign(g.userData, { ver, q: info.q });
+  Object.assign(g.userData, { ver, q: info.p });
   hit?.dispose();
   edgeCache.set(geom, g);
   return g;

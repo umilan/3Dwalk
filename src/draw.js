@@ -5,7 +5,7 @@
 //   stroke enters it to where it leaves it (edge to edge), through as many faces as it goes.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { quadInfo, quadOfTriangle } from './primitives.js';
+import { quadInfo, quadOfTriangle, setPolygons } from './primitives.js';
 import { settings } from './settings.js';
 import { formatLen } from './scale.js';
 
@@ -23,7 +23,7 @@ function meshFaces(geom, gid) {
     const a = I[3 * t], b = I[3 * t + 1], c = I[3 * t + 2];
     const qn = quadOfTriangle(qi, a, b, c);
     if (qn >= 0) {
-      if (!quadFace.has(qn)) { quadFace.set(qn, faces.length); faces.push({ v: [...qi.q.slice(4 * qn, 4 * qn + 4)], mat: triMat[t] }); }
+      if (!quadFace.has(qn)) { quadFace.set(qn, faces.length); faces.push({ v: [...qi.p[qn]], mat: triMat[t] }); }
       triFace[t] = quadFace.get(qn);
       continue;
     }
@@ -105,12 +105,12 @@ function rebuild(geom, loops) {
   }
   geom.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(tris) : new Uint16Array(tris), 1));
   if (geom.groups.length) { geom.clearGroups(); for (const g of groups) geom.addGroup(g.start, g.count, g.m); }
-  geom.userData.quads = quads;
+  setPolygons(geom, L.map((l) => l.idx).filter((ix) => ix.length >= 4));
   return { byKey, first: n0, count: made.length };
 }
 
 const selNow = (vs) => (vs.sel && vs.count ? vs.selectedVerts(vs.data()) : []);
-const stateOf = (geom) => ({ attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads });
+const stateOf = (geom) => ({ attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads, ngons: geom.userData.ngons });
 
 /** One undo step for a geometry change (before → after), selecting sel afterwards. */
 function commit(app, geom, before, label, selVerts, selType) {
@@ -121,6 +121,7 @@ function commit(app, geom, before, label, selVerts, selType) {
     geom.setIndex(s.index);
     geom.clearGroups(); for (const g of s.groups) geom.addGroup(g.start, g.count, g.materialIndex);
     if (s.quads) geom.userData.quads = s.quads; else delete geom.userData.quads;
+    if (s.ngons) geom.userData.ngons = s.ngons; else delete geom.userData.ngons;
     vs.changed(geom);
   };
   vs.changed(geom);

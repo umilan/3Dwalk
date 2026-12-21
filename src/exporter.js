@@ -193,9 +193,9 @@ async function writeOBJ(root, sink, job, total) {
         await sink.put(t);
         await job.step(done / total);
       }
-      if (qi) for (let s = 0; s < qi.q.length; s += STEP * 4) {
+      if (qi) for (let s = 0; s < qi.p.length; s += STEP) {
         let t = '';
-        for (let i = s; i < Math.min(qi.q.length, s + STEP * 4); i += 4) t += `f ${refV(qi.q[i])} ${refV(qi.q[i + 1])} ${refV(qi.q[i + 2])} ${refV(qi.q[i + 3])}\n`;
+        for (let i = s; i < Math.min(qi.p.length, s + STEP); i++) t += `f ${qi.p[i].map(refV).join(' ')}\n`;
         await sink.put(t);
       }
     } else if (o.isLine) {

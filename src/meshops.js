@@ -2,7 +2,7 @@
 // and scale a selection "along its normals" (Local axes): each point's own direction out of the surface, and the
 // selection's separate pieces (islands), each turned and scaled around its own centre.
 import * as THREE from 'three';
-import { quadInfo, quadOfTriangle } from './primitives.js';
+import { quadInfo, quadOfTriangle, setPolygons } from './primitives.js';
 import { settings, setSetting } from './settings.js';
 import { formatLen } from './scale.js';
 import { drawPress } from './draw.js';
@@ -113,7 +113,7 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
   const sides = [], sideFace = [];
   let faceMat = 0;
   if (useFaces) {
-    const quadSel = (qn) => [0, 1, 2, 3].every((k) => sel[gid[qi.q[4 * qn + k]]]);
+    const quadSel = (qn) => qi.p[qn].every((v) => sel[gid[v]]);
     for (let t = 0; t < nI / 3; t++) {
       const a = I[3 * t], b = I[3 * t + 1], c = I[3 * t + 2];
       if (!(sel[gid[a]] && sel[gid[b]] && sel[gid[c]])) continue;
@@ -176,7 +176,7 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
   const added = src.length, nv = n0 + added;
 
   // ---- grow the attributes and the index (the old ones are kept for undo)
-  const before = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads };
+  const before = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads, ngons: geom.userData.ngons };
   for (const [name, a] of Object.entries(geom.attributes)) {
     const s = a.itemSize, Arr = a.isInterleavedBufferAttribute ? Float32Array : a.array.constructor;
     const arr = new Arr(nv * s);
@@ -206,7 +206,12 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
   if (geom.groups.length && tris.length > wallStart) geom.addGroup(wallStart, tris.length - wallStart, faceMat);
   geom.userData.quads = quads.length ? quads : undefined;
   if (!geom.userData.quads) delete geom.userData.quads;
-  const after = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads };
+  if (geom.userData.ngons) { // larger faces: on the copies when all their corners moved
+    const g0 = geom.userData.ngons, g1 = [];
+    for (let i = 0; i < g0.length;) { const n = g0[i], c = Array.from(g0.slice(i + 1, i + 1 + n)); g1.push(n, ...(c.every((v) => newOf.has(v)) ? c.map((v) => newOf.get(v)) : c)); i += n + 1; }
+    geom.userData.ngons = g1;
+  }
+  const after = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads, ngons: geom.userData.ngons };
 
   // ---- the distance: follows the pointer
   const P = geom.attributes.position, nrm = geom.attributes.normal;
@@ -215,9 +220,10 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
   for (let k = 0; k < moving.length; k += 2) {
     const v = moving[k], g = moving[k + 1], j = 3 * (k / 2);
     base[j] = P.getX(v); base[j + 1] = P.getY(v); base[j + 2] = P.getZ(v);
-    tmp.set(dirs[3 * g], dirs[3 * g + 1], dirs[3 * g + 2]).applyMatrix3(L3); // a scene direction in the mesh's space
+    if (opts.dir) tmp.copy(opts.dir).applyMatrix3(L3); // one direction for all (Alt + a gizmo arrow)
+    else tmp.set(dirs[3 * g], dirs[3 * g + 1], dirs[3 * g + 2]).applyMatrix3(L3); // a scene direction in the mesh's space
     dlN[j] = tmp.x; dlN[j + 1] = tmp.y; dlN[j + 2] = tmp.z;
-    tmp.set(dirsG[3 * g], dirsG[3 * g + 1], dirsG[3 * g + 2]).applyMatrix3(L3);
+    if (!opts.dir) tmp.set(dirsG[3 * g], dirsG[3 * g + 1], dirsG[3 * g + 2]).applyMatrix3(L3);
     dlG[j] = tmp.x; dlG[j + 1] = tmp.y; dlG[j + 2] = tmp.z;
   }
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
@@ -255,7 +261,7 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
   tipEl.className = 'gizmo-tip';
   document.body.appendChild(tipEl);
   const showTip = (x, y) => {
-    tipEl.innerHTML = `<span class="gt-note">${Verb} ${what}</span><span class="gt-item">${formatLen(st.dist)}</span><span class="gt-note">${inset ? 'towards the middle: deeper' : oneWay() ? 'one direction · W: each along its normal' : 'each along its normal · W: one direction'} · ${drag ? 'release' : 'click / Enter'} · Esc</span>`;
+    tipEl.innerHTML = `<span class="gt-note">${Verb} ${what}</span><span class="gt-item">${formatLen(st.dist)}</span><span class="gt-note">${inset ? 'towards the middle: deeper' : opts.dir ? 'along the gizmo arrow' : oneWay() ? 'one direction · W: each along its normal' : 'each along its normal · W: one direction'} · ${drag ? 'release' : 'click / Enter'} · Esc</span>`;
     tipEl.style.transform = `translate(${Math.round(x + 16)}px, ${Math.round(y + 20)}px)`;
   };
   const move = (e) => {
@@ -284,6 +290,7 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
     geom.setIndex(s.index);
     geom.clearGroups(); for (const g of s.groups) geom.addGroup(g.start, g.count, g.materialIndex);
     if (s.quads) geom.userData.quads = s.quads; else delete geom.userData.quads;
+    if (s.ngons) geom.userData.ngons = s.ngons; else delete geom.userData.ngons;
     vs.changed(geom);
   };
   const finish = (ok) => {
@@ -445,7 +452,7 @@ export function bevel(app, drag = null, opts = {}) {
   for (let t = 0; t < nI / 3; t++) {
     const a = I[3 * t], b = I[3 * t + 1], c = I[3 * t + 2];
     const qn = quadOfTriangle(qi, a, b, c);
-    if (qn >= 0) { if (!quadSeen.has(qn)) { quadSeen.add(qn); faces.push({ v: [...qi.q.slice(4 * qn, 4 * qn + 4)], mat: triMat[t] }); } continue; }
+    if (qn >= 0) { if (!quadSeen.has(qn)) { quadSeen.add(qn); faces.push({ v: [...qi.p[qn]], mat: triMat[t] }); } continue; }
     faces.push({ v: [a, b, c], mat: triMat[t] });
   }
   for (const f of faces) f.g = f.v.map((v) => gid[v]);
@@ -555,7 +562,7 @@ export function bevel(app, drag = null, opts = {}) {
   const src = [], vPt = []; // per new vertex: the vertex it copies, its point
   const loops = out.map((f) => f.c.map((x, k) => { if (x.g != null) return f.src[k]; src.push(f.src[k]); vPt.push(x.n); return n0 + src.length - 1; }));
   const added = src.length, nv = n0 + added;
-  const before = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads };
+  const before = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads, ngons: geom.userData.ngons };
   for (const [name, a] of Object.entries(geom.attributes)) {
     const sz = a.itemSize, Arr = a.isInterleavedBufferAttribute ? Float32Array : a.array.constructor;
     const arr = new Arr(nv * sz);
@@ -578,8 +585,8 @@ export function bevel(app, drag = null, opts = {}) {
   }
   geom.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(tris) : new Uint16Array(tris), 1));
   if (geom.groups.length) { geom.clearGroups(); for (const g of groups) geom.addGroup(g.start, g.count, g.m); }
-  geom.userData.quads = quads;
-  const after = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads };
+  setPolygons(geom, order.map((i) => loops[i]).filter((L) => L.length >= 4));
+  const after = { attrs: { ...geom.attributes }, index: geom.index, groups: geom.groups.map((g) => ({ ...g })), quads: geom.userData.quads, ngons: geom.userData.ngons };
 
   // ---- the width: follows the pointer
   const Pa = geom.attributes.position, nrm = geom.attributes.normal;
@@ -607,6 +614,7 @@ export function bevel(app, drag = null, opts = {}) {
     geom.setIndex(st.index);
     geom.clearGroups(); for (const g of st.groups) geom.addGroup(g.start, g.count, g.materialIndex);
     if (st.quads) geom.userData.quads = st.quads; else delete geom.userData.quads;
+    if (st.ngons) geom.userData.ngons = st.ngons; else delete geom.userData.ngons;
     vs.changed(geom);
   };
   // pointer: away from the beveled edges' middle on screen = wider

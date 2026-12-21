@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
 import { objectForFace } from './physics.js';
 import { formatLen, lenUnit, LEN_UNITS } from './scale.js';
-import { pointDirs, islands } from './meshops.js';
+import { pointDirs, islands, extrude } from './meshops.js';
 
 const DEG = 180 / Math.PI;
 /** Where the gizmo can sit (Pivot in the panel, Shift+W steps through them in this order). */
@@ -314,6 +314,12 @@ export class Gizmo {
     this.pressAt = performance.now();
     this.setHover(h);
     try { this.el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    // mesh edit: Alt + a move arrow extrudes the selection along that arrow (dragged like the arrow)
+    if (e.altKey && this.pts && this.app.meshEdit && h.kind === 'move') {
+      const n = this.axis(h.axis);
+      extrude(this.app, 'extrude', e, { axis: { o: this.proxy.position.clone(), n }, dir: n, onEnd: () => { this.setHover(null); this.sync(); } });
+      return;
+    }
     // Alt + a move handle: duplicate the selection first and move the copies (like Figma); one ⌘Z for both
     let dup = null;
     if (e.altKey && !this.pts && !this.app.meshEdit && (h.kind === 'move' || h.kind === 'plane' || h.kind === 'free')) {
