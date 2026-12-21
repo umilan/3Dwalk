@@ -1210,3 +1210,18 @@ svg.lc { stroke-width: var(--icon-stroke, 2); }
 .pp-foot { justify-content: flex-end; }
 .pp-foot .btn svg { width: 16px; height: 16px; margin-right: 4px; }
 .pp-hint { margin-left: 0; }
+
+/* Mesh edit: the points box docked in the right panel (Design → Points) */
+#right-panel #vsel-box.docked {
+  position: static; transform: none; width: auto; max-width: none; z-index: auto;
+  display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+  padding: 0 0 8px; background: none; border: 0; border-radius: 0; box-shadow: none;
+}
+#right-panel #vsel-box.docked[hidden] { display: none; }
+#vsel-box.docked .paint-row { gap: 8px; }
+#vsel-box.docked .segmented { flex: 1 1 100%; display: flex; }
+#vsel-box.docked .segmented button { flex: 1 1 0; min-width: 0; padding-inline: 4px; }
+#vsel-box.docked .paint-sliders label:not(.simp-merge) { flex: 1 1 100%; }
+#vsel-box.docked .simp-merge { flex: 0 0 auto; }
+#vsel-box.docked .vsel-model .btn, #vsel-box.docked .vsel-flat > .btn { flex: 1 1 0; justify-content: center; display: inline-flex; align-items: center; gap: 4px; }
+#vsel-box.docked .vsel-count { flex: 1 1 100%; }

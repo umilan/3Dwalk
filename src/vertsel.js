@@ -88,8 +88,33 @@ export class VertexSelect {
     window.addEventListener('keyup', (e) => { if (e.key === 'Shift' || e.key === 'Alt') mods(e); });
     window.addEventListener('blur', () => this.setMods(false, false));
     window.addEventListener('pointermove', mods, true);
-    new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.box.offsetHeight}px`); }).observe(this.box);
+    new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.docked ? 0 : this.box.offsetHeight}px`); }).observe(this.box);
+    // mesh edit: the box lives in the right panel (Design); with the panel closed it floats over the view
+    this.boxHome = this.box.parentNode;
+    const rp = document.getElementById('right-panel');
+    if (rp) new MutationObserver(() => this.dock()).observe(rp, { attributes: true, attributeFilter: ['hidden'] });
   }
+
+  get docked() { return this.box.classList.contains('docked'); }
+
+  /** Into the right panel's slot (mesh edit, panel open), else back over the view. */
+  dock() {
+    const slot = document.getElementById('me-points-slot'), rp = document.getElementById('right-panel');
+    const want = slot && rp && !rp.hidden ? slot : this.boxHome;
+    if (this.box.parentNode !== want) want.appendChild(this.box);
+    const docked = want !== this.boxHome;
+    if (docked !== this.docked) {
+      this.box.classList.toggle('docked', docked); this.box.classList.toggle('tool-box', !docked);
+      if (docked) document.documentElement.style.setProperty('--toolbox-h', '0px');
+      if (!this.box.hidden) this.render();
+    }
+  }
+
+  /** Before the panel is rebuilt: out of it, so it survives. */
+  undock() { if (this.box.parentNode !== this.boxHome) this.boxHome.appendChild(this.box); }
+
+  /** The box shows all through mesh edit (in the panel), and while the tool is on. */
+  get boxOn() { return this.shown || !!this.app.meshEdit; }
 
   /** Shift / Alt held: + or − cursor, and the drag under way adds / takes away (let go: as it started). */
   setMods(shift, alt) {
@@ -128,7 +153,7 @@ export class VertexSelect {
   get shown() { return this.active || !!(this.app.meshEdit && this.mesh === this.app.meshEdit && (this.count || this.holes)); }
 
   syncBox() {
-    const show = this.shown;
+    const show = this.boxOn;
     if (show && (this.box.hidden || !this.drag)) { this.box.hidden = false; if (!this._quiet) this.render(); }
     else if (!show) this.box.hidden = true;
     this.showPoints();
@@ -184,11 +209,11 @@ export class VertexSelect {
         <button class="btn small primary" data-p="fillholes" title="Close them with triangles as dense as the mesh around, textured like the ground beside them">Fill holes</button>
         <button class="btn small" data-p="leaveholes" title="Keep the holes">Leave</button>
       </div>` : ''}
-      <div class="paint-row">
+      ${this.docked ? '' : `<div class="paint-row">
         <span class="paint-tip">${this.tip()}</span>
         <button class="btn small" data-p="undo" title="Undo (⌘Z)">Undo</button>
         <button class="btn small" data-p="close" title="Back to looking around the mesh">Done</button>
-      </div>`;
+      </div>`}`;
     for (const b of this.box.querySelectorAll('[data-m]')) b.onclick = () => this.app.vselMode(b.dataset.m);
     for (const b of this.box.querySelectorAll('[data-t]')) b.onclick = () => this.setThrough(b.dataset.t === '1');
     for (const c of this.box.querySelectorAll('[data-c]')) c.onchange = (e) => setSetting(c.dataset.c, e.target.checked);
@@ -778,7 +803,7 @@ export class VertexSelect {
     }
     this.app.updateEditInfo?.();
     const wasShown = !this.box.hidden;
-    if (this.shown !== wasShown) { this.syncBox(); return; }
+    if (this.boxOn !== wasShown) { this.syncBox(); return; }
     this.showPoints();
     if (wasShown && !this.drag && !this._quiet) this.render();
     else if (wasShown) { const c = this.box.querySelector('.vsel-count'); if (c) c.innerHTML = this.countLabel(); }
