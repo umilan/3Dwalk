@@ -68,6 +68,12 @@ export const DEFAULTS = {
   toolOnce: true,        // tools (paint, simplify, select points, measure) go back to Select after each use
   meshOp: 'extrude',     // the Modeling tool (mesh edit): 'extrude', 'inset', 'bevel' or 'weld'
   editFacing: 70,        // mesh edit: faces / wire lines turned to the camera show stronger (0: flat see-through)
+  sculptMode: 'draw',    // Sculpt (mesh edit): 'draw' | 'smooth' | 'flatten' | 'grab'
+  sculptSize: 60,        // its radius on screen (px; [ and ])
+  sculptSharp: 0.5,      // 0 a soft edge … 1 a narrow peak
+  sculptImpact: 0.3,     // how much each dab moves (0 … 1)
+  sculptDir: 'add',      // Draw: 'add' (out) or 'sub' (in); Shift / Alt while held
+  sculptPressure: true,  // a pen's pressure scales the impact
   drawMode: 'free',      // Draw (mesh edit): 'free' (a polyline on a plane facing the camera) or 'mesh' (cut the faces)
   extrudeOneWay: false,  // Extrude: all one way (the mean normal) instead of each face along its own normal (W)
   extrudeDist: 0.2,      // the last Extrude / Inset / Bevel amount (m): the panel's field, Apply uses it

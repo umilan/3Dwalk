@@ -12,6 +12,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { settings, setSetting } from './settings.js';
 import { icon } from './icons.js';
 import { bindBrushKeys } from './brushkeys.js';
+import { SCULPT_MODES, sculptRing } from './sculpt.js';
 import { geometryEdited, fmtLen } from './simplify.js';
 import { flatten, autoMark } from './flatten.js';
 import { extrude, bevel, MESH_OPS } from './meshops.js';
@@ -266,7 +267,16 @@ export class VertexSelect {
         <button role="radio" aria-checked="${s.drawMode !== 'mesh'}" class="${s.drawMode !== 'mesh' ? 'active' : ''}" data-draw="free" title="Click points on a plane facing you: a new line, or a face when you close it">Free</button>
         <button role="radio" aria-checked="${s.drawMode === 'mesh'}" class="${s.drawMode === 'mesh' ? 'active' : ''}" data-draw="mesh" title="Drag across the mesh: the faces are cut along the stroke, edge to edge">On mesh</button>
       </div>`;
-    else if (op === 'bevel') body = amt('bevelWidth', 'Width', 'How far the cut goes along the sides — points: their corner is cut off; edges: a slanted face along them');
+    else if (op === 'sculpt') {
+      const segS = (val, cur, key, label, title) => `<button role="radio" aria-checked="${cur === val}" class="${cur === val ? 'active' : ''}" data-sc="${key}" data-v="${val}" title="${title}">${label}</button>`;
+      const sl = (key, label, title, min, max, step, val, out) => `<div class="paint-row paint-sliders"><label title="${title}">${label} <input type="range" data-sk="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><output>${out}</output></label></div>`;
+      body = `<div class="segmented paint-mode sc-modes" role="radiogroup" aria-label="Sculpt">${SCULPT_MODES.map(([id, l, t]) => segS(id, s.sculptMode || 'draw', 'sculptMode', l, t)).join('')}</div>
+        ${(s.sculptMode || 'draw') === 'draw' ? `<div class="segmented paint-mode" role="radiogroup" aria-label="Direction">${segS('add', s.sculptDir || 'add', 'sculptDir', '+ Out', 'Push the surface out (hold Shift)')}${segS('sub', s.sculptDir || 'add', 'sculptDir', '− In', 'Push the surface in (hold Alt)')}</div>` : ''}
+        ${sl('sculptSize', 'Radius', 'The brush radius on screen ([ and ])', 4, 400, 1, s.sculptSize, `${s.sculptSize} px`)}
+        ${sl('sculptSharp', 'Sharpness', 'Soft edge (0 %) … a narrow peak (100 %)', 0, 1, 0.01, s.sculptSharp, `${Math.round(s.sculptSharp * 100)} %`)}
+        ${sl('sculptImpact', 'Impact', 'How much each dab moves the surface', 0.01, 1, 0.01, s.sculptImpact, `${Math.round(s.sculptImpact * 100)} %`)}
+        <div class="paint-row"><label class="simp-merge" title="Apple Pencil / a pen: pressing harder sculpts more"><input type="checkbox" data-c="sculptPressure"${s.sculptPressure !== false ? ' checked' : ''}> Pen pressure</label></div>`;
+    } else if (op === 'bevel') body = amt('bevelWidth', 'Width', 'How far the cut goes along the sides — points: their corner is cut off; edges: a slanted face along them');
     else body = `<div class="paint-row paint-sliders">
         <label title="How far apart points may be and still merge — at the right end everything becomes one point">Weld <input type="range" data-k="vselWeld" min="0" max="1" step="0.01" value="${s.vselWeld}"${this.count > 1 || this.lastWeld ? '' : ' disabled'}><output class="vsel-weld-out">${this.weldInfo().label}</output></label>
         <button class="btn small primary" data-p="weld" title="Merge the selected points that are this close"${this.count > 1 ? '' : ' disabled'}>Weld</button>
@@ -276,12 +286,20 @@ export class VertexSelect {
         <span class="vsel-op-name">${icon(O[2])}<b>${O[1]}</b>${O[3] ? `<kbd>${O[3]}</kbd>` : ''}</span>
         <button class="btn small" data-p="select" title="Back to Select (V)">${icon('pick')}<span>Select</span></button>
       </div>
-      <div class="vsel-op-hint">${O[4]}${op === 'draw' ? ' · Shift: sides at 15° steps (Free)' : op !== 'weld' ? ` · Shift: steps of ${step}` : ''}</div>
-      <div class="paint-row"><span class="vsel-count">${this.countLabel()}</span></div>
+      <div class="vsel-op-hint">${O[4]}${op === 'draw' ? ' · Shift: sides at 15° steps (Free)' : op !== 'weld' && op !== 'sculpt' ? ` · Shift: steps of ${step}` : ''}</div>
+      ${op === 'sculpt' ? '' : `<div class="paint-row"><span class="vsel-count">${this.countLabel()}</span></div>`}
       ${body}`;
     const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
     on('select', () => this.app.setTool(null));
     on('weld', () => this.weld());
+    for (const b of this.box.querySelectorAll('[data-sc]')) b.onclick = () => { setSetting(b.dataset.sc, b.dataset.v); this.render(); sculptRing(this.app).updateRing(); };
+    for (const c of this.box.querySelectorAll('input[data-c]')) c.onchange = () => setSetting(c.dataset.c, c.checked);
+    for (const r of this.box.querySelectorAll('input[data-sk]')) r.oninput = () => {
+      const k = r.dataset.sk, v = +r.value;
+      setSetting(k, v);
+      r.nextElementSibling.textContent = k === 'sculptSize' ? `${v} px` : `${Math.round(v * 100)} %`;
+      sculptRing(this.app).updateRing();
+    };
     for (const b of this.box.querySelectorAll('[data-draw]')) b.onclick = () => { this.app.cancelDraw?.(); setSetting('drawMode', b.dataset.draw); this.render(); };
     for (const b of this.box.querySelectorAll('[data-dir]')) b.onclick = () => { setSetting('extrudeOneWay', b.dataset.dir === '1'); this.render(); };
     const inp = this.box.querySelector('[data-amt]');
@@ -296,7 +314,7 @@ export class VertexSelect {
       };
       on('apply', () => { const v = read(); if (v != null) apply(v); });
     }
-    const r = this.box.querySelector('input[type=range]');
+    const r = this.box.querySelector('input[type=range]:not([data-sk])');
     if (r) r.oninput = () => { setSetting('vselWeld', +r.value); this.box.querySelector('.vsel-weld-out').textContent = this.weldInfo().label; this.reweld(); };
   }
 

@@ -6,6 +6,7 @@ import { quadInfo, quadOfTriangle, setPolygons } from './primitives.js';
 import { settings, setSetting } from './settings.js';
 import { formatLen } from './scale.js';
 import { drawPress } from './draw.js';
+import { sculptPress, sculptRing, sculptSign } from './sculpt.js';
 
 const ek = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
 
@@ -347,6 +348,7 @@ export const MESH_OPS = [
   ['inset', 'Inset', 'inset', 'I', 'Drag the dot on a face\'s side into the face (or a selected face towards its middle)'],
   ['bevel', 'Bevel', 'bevel', 'B', 'Drag the dot on an edge off it, or the dot on a point into its corner (or drag on the selection): edges become a slanted face, points get their corner cut off — wider the further you go'],
   ['draw', 'Draw', 'pen', 'D', 'Free: click points on a plane facing you (the first point closes a face; double-click / Enter: a line). On mesh: drag across the faces to cut them along the stroke'],
+  ['sculpt', 'Sculpt', 'sculpt', 'S', 'Brush over the surface to shape it — Draw pushes out (Shift) or in (Alt), Smooth evens it, Flatten levels it, Grab drags it · [ ] size · a pen\'s pressure sets the strength'],
   ['weld', 'Weld', 'weld', '', 'Drag on the selected points to the right: they merge, more the further you go'],
 ];
 
@@ -354,10 +356,23 @@ export const MESH_OPS = [
 export function bindMeshTools(app) {
   const cv = app.viewer.renderer.domElement;
   const handle = new MeshHandle(app);
+  const ring = sculptRing(app); // Sculpt's brush ring follows the pointer (pen hover too)
+  window.addEventListener('pointermove', (e) => ring.updateRing(e.clientX, e.clientY, sculptSign(e)), true);
+  cv.addEventListener('pointerleave', () => { if (!app.vsel?._sculpt) { ring.x = null; ring.updateRing(); } });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Shift' || e.key === 'Alt') { if (e.key === 'Alt' && ring.active) e.preventDefault(); ring.updateRing(null, null, sculptSign(e)); } });
+  window.addEventListener('keyup', (e) => { if (e.key === 'Shift' || e.key === 'Alt') ring.updateRing(null, null, sculptSign(e)); });
   cv.addEventListener('pointerdown', (e) => {
     const vs = app.vsel;
     if (!app.meshEdit || app.tool !== 'meshop' || vs._extrude || vs._weldDrag || app.spacePan) return;
-    if ((e.pointerType === 'mouse' && e.button !== 0) || e.metaKey || e.ctrlKey || e.altKey || (e.shiftKey && settings.meshOp !== 'draw')) return;
+    const sculpting = settings.meshOp === 'sculpt';
+    if ((e.pointerType === 'mouse' && e.button !== 0) || e.metaKey || e.ctrlKey || (e.altKey && !sculpting) || (e.shiftKey && settings.meshOp !== 'draw' && !sculpting)) return;
+    if (sculpting) { // Sculpt: every press is a stroke (Shift: out, Alt: in)
+      e.preventDefault(); e.stopImmediatePropagation();
+      try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+      vs.syncMesh();
+      sculptPress(app, e);
+      return;
+    }
     if (app.gizmo?.root?.visible && app.gizmo.hit?.(e)) return; // the gizmo's handles stay the gizmo's
     vs.syncMesh();
     if ((settings.meshOp || 'extrude') === 'draw') { // Draw: every press is a point / a stroke

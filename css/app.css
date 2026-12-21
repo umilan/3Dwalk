@@ -1268,3 +1268,12 @@ body.touch #walkbar .wk-num { display: none; }
 .tex-proj .icon-btn.active { border-color: var(--accent); color: var(--text); background: var(--surface-hover); }
 .tex-sub .xf-row { margin-bottom: 6px; }
 .tex-sub .tex-none { font-size: 12px; margin: 0 0 6px; }
+
+/* Mesh edit → Sculpt: the brush ring (inner ring: full strength), + / − for Draw */
+#sculpt-ring { position: fixed; z-index: 30; pointer-events: none; border-radius: 50%; border: 2px solid #8fd0ff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.45); display: grid; place-items: center; }
+#sculpt-ring[hidden] { display: none; }
+#sculpt-ring.sub { border-color: #ff8a8a; }
+#sculpt-ring > span { border-radius: 50%; border: 1px dashed rgba(255, 255, 255, 0.75); }
+#sculpt-ring::after { content: attr(data-sign); position: absolute; right: -14px; top: -14px; font: 700 14px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+body.space-pan #sculpt-ring { visibility: hidden; }
+.sc-modes button { min-width: 0; flex: 1; }
