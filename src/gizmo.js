@@ -808,7 +808,7 @@ export class Gizmo {
     const local = this.space === 'local';
     let pos;
     if (t.length > 1 || !local) pos = centre;
-    else pos = o.position.clone().multiplyScalar(parentScale(o)); // in its parent, in metres
+    else pos = o.getWorldPosition(new THREE.Vector3()); // its origin in the scene: 0, 0, 0 is the grid's centre
     const e = new THREE.Euler().setFromQuaternion(local ? o.quaternion : o.getWorldQuaternion(new THREE.Quaternion()));
     return { multi: t.length > 1, centre, pos, size: sizeOf(t, this.frameQuat(t)), rot: new THREE.Vector3(e.x * DEG, e.y * DEG, e.z * DEG), scale: o.scale.clone() };
   }
@@ -827,7 +827,7 @@ export class Gizmo {
     const row = (kind, label, val, unit, title, extra = v.points ? '' : reset(kind)) => // unit: in the label's tooltip
       `<div class="xf-row"><span class="xf-label" title="${title}">${label} <span class="xf-unit">${unit}</span></span><div class="xf-fields">${SHOW.map((a) => field(kind, a, val, unit, title)).join('')}</div>${extra}</div>`;
     const pu = sizeUnit();
-    const posTitle = v.points ? `The centre of the selected points, in the scene (${pu})` : v.multi || !local ? `The pivot (see Pivot) in the scene (${pu})` : `Origin of the layer in its parent (${pu})`;
+    const posTitle = v.points ? `The centre of the selected points, in the scene (${pu})` : v.multi || !local ? `The pivot (see Pivot) in the scene (${pu})` : `Origin of the layer in the scene — 0, 0, 0 is the centre of the grid (${pu})`;
     const pv = settings.gizmoPivot || 'bottom';
     const opt = (id, label) => `<option value="${id}"${pv === id ? ' selected' : ''}>${label}</option>`;
     const pivotRow = `<div class="xf-row"><span class="xf-label" title="Where the gizmo sits; turning and scaling happen around it. Box points follow the axes (Global / Local). Shift+W: the next one">Pivot</span>
@@ -996,11 +996,7 @@ export class Gizmo {
       return;
     }
     if (kind === 'pos') {
-      if (t.length === 1 && local) {
-        const o = t[0];
-        o.position[axis] = val / parentScale(o);
-        o.updateMatrixWorld(true);
-      } else {
+      {
         const d = _v.set(0, 0, 0); d[axis] = val - v.pos[axis];
         _m.makeTranslation(d.x, d.y, d.z);
         for (const o of t) setWorld(o, _m2.multiplyMatrices(_m, o.matrixWorld));
@@ -1249,12 +1245,6 @@ function fmtSize(m) {
   return (Object.is(r, -0) ? 0 : r).toLocaleString(undefined, { maximumFractionDigits: d, useGrouping: false });
 }
 
-/** Metres per unit of the layer's parent (the model's units). */
-function parentScale(o) {
-  if (!o.parent) return 1;
-  o.parent.getWorldScale(_v2);
-  return _v2.x || 1;
-}
 
 
 // ------------------------------------------------------------------ remembered between sessions

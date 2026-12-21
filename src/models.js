@@ -169,9 +169,13 @@ export class ModelManager extends EventTarget {
   rescaleByFactor(entry, factor) { this.setUserScale(entry, entry.userScale * factor); }
 
   /** Take a model out of the scene without throwing it away (Remove model: ⌘Z puts it back). */
+  /** Every model keeps the place it has now (removing or bringing back one does not shift the others). */
+  pin() { for (const e of this.entries) if (!e.place) e.place = e.wrapper.position.clone(); }
+
   detach(entry) {
     const index = this.entries.indexOf(entry);
     if (index < 0) return -1;
+    this.pin();
     const par = entry.wrapper.parent;
     entry.home = par ? { par, i: par.children.indexOf(entry.wrapper) } : null; // its place (also in a project group), for ⌘Z
     par?.remove(entry.wrapper);
@@ -184,6 +188,7 @@ export class ModelManager extends EventTarget {
   /** Put a detached model back where it was in the list. */
   reattach(entry, index) {
     if (this.entries.includes(entry)) return;
+    this.pin(); entry.place ||= entry.wrapper.position.clone();
     const h = entry.home, content = this.viewer.content;
     let par = content;
     if (h?.par) for (let x = h.par; x; x = x.parent) if (x === content) { par = h.par; break; }

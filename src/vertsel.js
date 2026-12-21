@@ -201,6 +201,12 @@ export class VertexSelect {
         <button class="btn small" data-p="inset" title="Make the selected faces smaller inside their border, with a ring of new faces around them — moving the pointer towards their middle insets deeper, a click ends (I)"${this.count ? '' : ' disabled'}>${icon('inset')}<span>Inset</span></button>
         <button class="btn small" data-p="bevel" title="Cut the selected edges off into slanted faces — moving the pointer away makes them wider, a click ends (⌘B)"${this.count > 1 ? '' : ' disabled'}>${icon('bevel')}<span>Bevel</span></button>
       </div>
+      <div class="paint-row vsel-sub">
+        <div class="btn-group" role="group" aria-label="Subdivide the mesh">
+          <button class="btn small" data-p="subdiv" title="Split every face of the mesh into quads (a quad into 4) — the shape stays as it is">Subdivide</button>
+          <button class="btn small" data-p="subsmooth" title="Split every face into quads and round the mesh (Catmull-Clark) — a cube becomes a rounded box">Smooth</button>
+        </div>
+      </div>
       <div class="paint-row paint-sliders vsel-flat">
         <button class="btn small" data-p="automark" title="Lasso roughly around a bump, then keep only what sticks out of the surface around it (and what lies under it)"${this.count ? '' : ' disabled'}>Auto-mark</button>
         <button class="btn small" data-p="flatten" title="Rebuild the selection as the surface around it — removes bumps and blobs"${this.count ? '' : ' disabled'}>Flatten</button>
@@ -230,6 +236,8 @@ export class VertexSelect {
     on('extrude', () => extrude(this.app));
     on('inset', () => extrude(this.app, 'inset'));
     on('bevel', () => bevel(this.app));
+    on('subdiv', () => this.app.subdivide([this.mesh], false));
+    on('subsmooth', () => this.app.subdivide([this.mesh], true));
     on('flatten', () => { flatten(this); this.app.toolDone(); }); // then Select: a click away closes the box
     on('automark', () => autoMark(this));
     on('undo', () => this.app.undoDelete());

@@ -75,6 +75,8 @@ import { Pegman } from './pegman.js';
 import { Session, applyHiddenPaths, applyLockedPaths, applyDeletedPaths, newSourceId } from './session.js';
 import { planSave, chooseFile, saveEntry, saveFormat, planScene, saveScene } from './exporter.js';
 import { showSavePanel } from './savepanel.js';
+import { subdivideGeometry } from './subdivide.js';
+import { geomState, setGeomState } from './geomstate.js';
 import { buildDemoHouse } from './demo.js';
 import { icon } from './icons.js';
 import { VERSION } from './version.js';
@@ -1735,6 +1737,7 @@ class App {
         </div>
         ${meshes ? `<button class="btn small" data-s="sameMat" title="Select every object that uses the same material as the selection (same material, or same material name)">Select same material</button>` : ''}
         ${meshes && !this.meshEdit ? `<button class="btn small" data-s="flipNormals" title="Turn the faces of the selection (and everything inside it) inside out: what showed its back now shows its front — e.g. see into a box whose material is one-sided. ⌘S saves it into the file">Flip normals</button>` : ''}
+        ${meshes && !this.meshEdit ? `<div class="btn-group" role="group" aria-label="Subdivide"><button class="btn small" data-s="subdiv" title="Split every face of the selected meshes into quads (a quad into 4, a triangle into 3) — the shape stays as it is. Again: finer">Subdivide</button><button class="btn small" data-s="subsmooth" title="Split every face into quads and round the shape (Catmull-Clark) — a cube becomes a rounded box. Again: smoother">Smooth</button></div>` : ''}
         ${meshes ? `<button class="btn small" data-s="replaceTex" title="Choose an image: it becomes the texture of the selection (and everything inside it). ⌘S saves it into the file">Replace texture…</button>` : ''}
         ${this.dupParts(sel).length && !this.meshEdit ? `<button class="btn small" data-s="duplicate" title="Duplicate ${multi ? 'the selection' : 'this layer'} (⌘D): the copy goes right after the original, on the same level of Layers, with its own shape and the same (linked) materials">Duplicate <kbd>⌘D</kbd></button>` : ''}
         ${!this.meshEdit && (this.movableLayers(sel).length || this.topItems(sel).length) ? `<button class="btn small" data-s="group" title="Put ${multi ? 'the selection' : 'this layer'} into a new group (⌘G)">${icon('group')}Group <kbd>⌘G</kbd></button>` : ''}
@@ -1764,6 +1767,8 @@ class App {
     this.bindMaterialRow(el, sel);
     el.querySelector('[data-s="replaceTex"]')?.addEventListener('click', () => this.replaceTexture(sel));
     el.querySelector('[data-s="flipNormals"]')?.addEventListener('click', () => this.flipNormals(sel));
+    el.querySelector('[data-s="subdiv"]')?.addEventListener('click', () => this.subdivide(sel, false));
+    el.querySelector('[data-s="subsmooth"]')?.addEventListener('click', () => this.subdivide(sel, true));
   }
 
   /**
@@ -3369,6 +3374,45 @@ class App {
     const undo = () => { for (const g of inPlace) flipGeometry(g); apply('from'); done('Undone: flip normals'); return () => { for (const g of inPlace) flipGeometry(g); apply('to'); done('Redone: flip normals'); return undo; }; };
     this.pushUndo({ undo });
     done();
+  }
+
+  /**
+   * Actions → Subdivide / Smooth (and in mesh edit, Tools): every face of the selected meshes splits into quads
+   * (subdivide.js); Smooth also rounds them. The geometry changes in place (a shape shared with objects outside the
+   * selection gets its own copy); one ⌘Z.
+   */
+  subdivide(sel, smooth) {
+    const meshes = new Set();
+    for (const o of sel) o?.traverse((x) => { if (x.isMesh && !x.isInstancedMesh && !x.userData.lookPart && !x.userData.measurePart && x.geometry?.attributes?.position) meshes.add(x); });
+    if (!meshes.size) { this.toast('No meshes in the selection', 'warn'); return; }
+    let tris = 0;
+    for (const m of meshes) { const g = m.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; }
+    if (tris * 4 > 4e6) { this.toast(`Too dense to subdivide here (${Math.round(tris).toLocaleString()} triangles would become ${Math.round(tris * 4).toLocaleString()}+)`, 'warn', 3500); return; }
+    const users = new Map();
+    for (const e of this.models.entries) e.inner.traverse((x) => { if (x.isMesh && x.geometry) { if (!users.has(x.geometry)) users.set(x.geometry, []); users.get(x.geometry).push(x); } });
+    const steps = []; // { geom, before, after } in place · { meshes, from, to } copies
+    let faces = 0;
+    for (const g of new Set([...meshes].map((m) => m.geometry))) {
+      const { geom: made, faces: f } = subdivideGeometry(g, smooth);
+      faces += f;
+      const mine = [...meshes].filter((m) => m.geometry === g);
+      if ((users.get(g) || []).some((m) => !meshes.has(m))) { made.userData = { ...g.userData, quads: made.userData.quads, ngons: made.userData.ngons }; delete made.userData.paintBvh; steps.push({ meshes: mine, from: g, to: made }); continue; }
+      const before = geomState(g);
+      setGeomState(g, { attrs: { ...made.attributes }, index: made.index, groups: made.groups, quads: made.userData.quads, ngons: made.userData.ngons });
+      steps.push({ geom: g, before, after: geomState(g) });
+    }
+    const apply = (k) => {
+      for (const s of steps) {
+        if (s.geom) { setGeomState(s.geom, s[k]); this.vsel.changed(s.geom); } else { for (const m of s.meshes) m.geometry = k === 'after' ? s.to : s.from; this.scheduleColliderRebuild(); }
+      }
+      if (this.meshEdit) { this.vsel.sel = null; this.vsel.syncMesh(); this.vsel.recount(); this.vsel.render(); }
+      this.viewer.requestRender?.(); this.renderSelection();
+    };
+    apply('after');
+    const what = smooth ? 'Smoothed' : 'Subdivided';
+    this.toast(`${what}: ${faces.toLocaleString()} faces — ⌘Z undoes`, '', 1800);
+    const undo = () => { apply('before'); this.toast(`Undone: ${what.toLowerCase()}`, '', 1000); return () => { apply('after'); return undo; }; };
+    this.pushUndo({ undo });
   }
 
   /** Actions → Replace texture…: an image file becomes the texture of the selected objects. */
