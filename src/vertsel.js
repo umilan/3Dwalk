@@ -812,6 +812,7 @@ export class VertexSelect {
     }
     this.app.updateToolbarState();
     if (!this.box.hidden) this.render();
+    this.showPoints(); // points / edges / faces: what is lit follows the mode
     this.setHover(-1); this.updateHover();
     if (fromUi) this.app.toast(this.selType ? `Select ${this.selType}s` : 'Select points, edges or faces', '', 900);
   }
@@ -976,10 +977,13 @@ export class VertexSelect {
   showPoints() {
     const pts = this.points;
     const d = this.mesh && this.sel && this.count ? cache.get(this.mesh.geometry) : null;
-    pts.visible = !!(this.shown && d);
-    this.selFaces.visible = this.selEdges.visible = pts.visible;
-    if (!pts.visible) return;
+    const on = !!(this.shown && d), t = this.selType; // what is lit shows the selection mode: points · edges · faces (+ their sides)
+    pts.visible = on && (t !== 'edge' && t !== 'face');
+    this.selEdges.visible = on && t !== 'point';
+    this.selFaces.visible = on && (t === 'face' || !t);
+    if (!on) return;
     this.showEdgesFaces(d);
+    if (!pts.visible) return;
     const arr = new Float32Array(this.count * 3);
     let k = 0;
     for (let g = 0; g < this.sel.length; g++) if (this.sel[g]) { arr[k++] = d.gp[3 * g]; arr[k++] = d.gp[3 * g + 1]; arr[k++] = d.gp[3 * g + 2]; }
