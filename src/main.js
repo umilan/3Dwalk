@@ -265,6 +265,7 @@ class App {
         ['opBevel', 'bevel', 'Bevel (B) — drag the dot on an edge off it'],
         ['opDraw', 'pen', 'Draw (D) — Free: click points on a plane facing you; On mesh: drag across faces to cut them'],
         ['opSculpt', 'sculpt', 'Sculpt (S) — brush over the surface to shape it: Draw, Smooth, Flatten, Grab'],
+        ['opGrow', 'grow', 'Grow — take in more around the selection: drag the dot out (in: less), or Grow / Shrink in the panel'],
         ['opWeld', 'weld', 'Weld — drag right on the selected points to merge them'],
       ]) mk(tb, id, ic, title).classList.add('me-only');
       const s3 = document.createElement('div'); s3.className = 'sep me-only'; tb.appendChild(s3);
@@ -361,7 +362,7 @@ class App {
         else this.showToolMenu('tools', $('#tools-menu').hidden || !$('#tools-menu').contains(document.activeElement), true);
         break;
       case 'mePick': if (isTouch && (!this.tool || this.tool === 'vsel')) this.showToolMenu('mePick', $('#me-sel-menu').hidden); else this.setTool(null); break;
-      case 'opExtrude': case 'opInset': case 'opBevel': case 'opWeld': case 'opDraw': case 'opSculpt': this.meshOpTool(id.slice(2).toLowerCase()); break;
+      case 'opExtrude': case 'opInset': case 'opBevel': case 'opWeld': case 'opDraw': case 'opSculpt': case 'opGrow': this.meshOpTool(id.slice(2).toLowerCase()); break;
       case 'pick': if (isTouch && !this.meshEdit && (!this.tool || this.tool === 'osel')) this.showToolMenu('pick', $('#osel-menu').hidden); else this.setTool(null); break; // touch (no hover): a tap on the active Select opens its menu
       case 'edit': this.setMode('orbit'); break; // the 3D view (keeps the tool)
       case 'measure': this.setTool('measure'); break;
@@ -1148,6 +1149,7 @@ class App {
     el.innerHTML = `<div class="section-title">Walk</div>
       <p class="muted">Hold ${k('Space')} to fly while you hold it (on touch: the Jump button).</p>
       <div class="row"><label for="w-noclip">Through walls (no-clip) ${k('N')}</label><input id="w-noclip" type="checkbox" data-default="false" ${this.mode.noclip ? 'checked' : ''}></div>
+      <div class="divider"></div>
       <div class="section-title">Speed</div>
       <div class="row"><label for="w-speed">${fly ? 'Fly' : 'Walk'} speed</label>
         ${this.sliderField('w-speed', fly ? { min: 1, max: 200, step: 1, value: Math.round(base * this.speedMult), def: base, unit: 'm/s' } : { min: 0.2, max: 20, step: 0.1, value: +(base * this.speedMult).toFixed(1), def: base, unit: 'm/s' })}</div>
@@ -1384,11 +1386,11 @@ class App {
     rows.push(select('behindMarkers', 'Other markers (point pairs, hole outlines, boxes)', BEHIND_MODES));
     rows.push(check('isoLocal', 'Isolate (Shift+A) shows the layer on its own: at 0, 0 on the ground, without the scene\'s turn and scale'));
     rows.push(slider('viewSnap', 'Snap to front / top / side views within', 0, 10, 0.5, '°'));
-    rows.push('<div class="section-title">Tools</div>');
+    rows.push('<div class="divider"></div><div class="section-title">Tools</div>');
     rows.push(check('toolOnce', 'Back to Select after each use (stroke, selection, dimension)'));
     rows.push(slider('gizmoSize', 'Gizmo size (centre to arrow tip)', 50, 240, 5, 'px'));
     rows.push(slider('shiftMult', 'Shift step (gizmo snaps to 1 cm / 1° / 1 % × this; fields change this much faster)', 1, 100, 1, '×'));
-    rows.push('<div class="section-title">Panels</div>');
+    rows.push('<div class="divider"></div><div class="section-title">Panels</div>');
     rows.push(check('panelDim', 'Dim panels when not in use'));
     if (settings.panelDim) {
       rows.push('<div class="subgroup" aria-label="Dimming settings">');
@@ -1399,20 +1401,20 @@ class App {
       rows.push(slider('panelHover', 'Opacity on hover', 10, 100, 1, '%'));
       rows.push('</div>');
     }
-    rows.push('<div class="section-title">Layers</div>');
+    rows.push('<div class="divider"></div><div class="section-title">Layers</div>');
     rows.push(slider('treeIndent', 'Indent', 0, 32, 1, 'px'));
     rows.push(slider('treeGap', 'Gap', 0, 24, 1, 'px'));
     rows.push('<p class="muted">Indent: shift per level. Gap: space between chevron, icon and name.</p>');
-    rows.push('<div class="section-title">Phones</div>');
+    rows.push('<div class="divider"></div><div class="section-title">Phones</div>');
     rows.push(slider('touchSens', 'Drag look speed', 0.2, 3, 0.1, '×'));
     rows.push(slider('joySens', 'Joystick sensitivity', 0.3, 3, 0.1, '×'));
     rows.push('<p class="muted">Joystick: above 1× a smaller push reaches full speed; below 1× the top speed is lower.</p>');
     rows.push(check('gyro', 'Gyroscope look'));
-    rows.push('<div class="section-title">Loading</div>');
+    rows.push('<div class="divider"></div><div class="section-title">Loading</div>');
     rows.push(select('loadMode', 'Opening files with a model open', [['ask', 'Ask'], ['add', 'Add to scene'], ['replace', 'Replace']]));
     rows.push(check('restoreLast', 'Reopen last model & view on start'));
     rows.push(select('maxPoints', 'Max points per cloud', [[1e6, '1 M'], [3e6, '3 M'], [5e6, '5 M'], [1e7, '10 M'], [2e7, '20 M'], [5e7, '50 M']]));
-    rows.push('<div class="section-title">Advanced</div>');
+    rows.push('<div class="divider"></div><div class="section-title">Advanced</div>');
     rows.push(slider('iconStroke', 'Icon line thickness', 1, 3, 0.25, 'px'));
     rows.push('<div class="btn-row"><button class="btn small" id="reset-settings">Reset settings</button></div>');
     el.innerHTML = rows.join('');

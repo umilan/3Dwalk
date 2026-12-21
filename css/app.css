@@ -1303,3 +1303,25 @@ body.space-pan #sculpt-ring { visibility: hidden; }
 .note-board textarea:focus { border-color: var(--measure); }
 .note-board .nb-foot { display: flex; justify-content: space-between; font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, 0.5); font-variant-numeric: tabular-nums; }
 body.tool-annotate #viewport canvas { cursor: crosshair !important; }
+
+/* Mesh edit → Grow: the dot beside the selection (like the Inset / Bevel dot) and the reach ring while dragging */
+.grow-dot {
+  position: fixed; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; z-index: 20; cursor: grab;
+  background: #3d9bff; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); touch-action: none;
+}
+.grow-dot:hover { background: #6fb4ff; }
+.grow-dot.drag { background: #8cc4ff; cursor: grabbing; }
+.grow-ring { position: fixed; left: 0; top: 0; z-index: 19; border: 1.5px dashed #3d9bff; border-radius: 50%; pointer-events: none; }
+.grow-btns { gap: 8px; }
+.grow-btns .btn { flex: 1; justify-content: center; }
+
+/* Mesh edit → Grow: the dot beside the selection (like the Inset / Bevel dot) and the reach ring while dragging */
+.grow-dot {
+  position: fixed; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; z-index: 20; cursor: grab;
+  background: #3d9bff; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); touch-action: none;
+}
+.grow-dot:hover { background: #6fb4ff; }
+.grow-dot.drag { background: #8cc4ff; cursor: grabbing; }
+.grow-ring { position: fixed; left: 0; top: 0; z-index: 19; border: 1.5px dashed #3d9bff; border-radius: 50%; pointer-events: none; }
+.grow-btns { gap: 8px; }
+.grow-btns .btn { flex: 1; justify-content: center; }

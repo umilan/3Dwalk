@@ -7,6 +7,8 @@ import { settings, setSetting } from './settings.js';
 import { formatLen } from './scale.js';
 import { drawPress } from './draw.js';
 import { geomState, setGeomState } from './geomstate.js';
+import { GrowHandle, growOnce } from './grow.js';
+export { growOnce };
 import { sculptPress, sculptRing, sculptSign } from './sculpt.js';
 
 const ek = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
@@ -345,6 +347,7 @@ export const MESH_OPS = [
   ['bevel', 'Bevel', 'bevel', 'B', 'Drag the dot on an edge off it, or the dot on a point into its corner (or drag on the selection): edges become a slanted face, points get their corner cut off — wider the further you go'],
   ['draw', 'Draw', 'pen', 'D', 'Free: click points on a plane facing you (the first point closes a face; double-click / Enter: a line). On mesh: drag across the faces to cut them along the stroke'],
   ['sculpt', 'Sculpt', 'sculpt', 'S', 'Brush over the surface to shape it — Draw pushes out (Shift) or in (Alt), Smooth evens it, Flatten levels it, Grab drags it · [ ] size · a pen\'s pressure sets the strength'],
+  ['grow', 'Grow', 'grow', '', 'Take in more of what is around the selection: drag the blue dot away from it (back towards it: less), or set the amount and press Grow / Shrink'],
   ['weld', 'Weld', 'weld', '', 'Drag on the selected points to the right: they merge, more the further you go'],
 ];
 
@@ -352,6 +355,7 @@ export const MESH_OPS = [
 export function bindMeshTools(app) {
   const cv = app.viewer.renderer.domElement;
   const handle = new MeshHandle(app);
+  const growHandle = (app.growHandle = new GrowHandle(app));
   const ring = sculptRing(app); // Sculpt's brush ring follows the pointer (pen hover too)
   window.addEventListener('pointermove', (e) => ring.updateRing(e.clientX, e.clientY, sculptSign(e)), true);
   cv.addEventListener('pointerleave', () => { if (!app.vsel?._sculpt) { ring.x = null; ring.updateRing(); } });
@@ -375,6 +379,13 @@ export function bindMeshTools(app) {
       e.preventDefault(); e.stopImmediatePropagation();
       try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
       drawPress(app, e);
+      return;
+    }
+    if (settings.meshOp === 'grow') { // Grow: the dot, or a press on the selection, drags the reach
+      const hg = growHandle.hit(e.clientX, e.clientY) || (vs.count && (() => { const h = vs.elementAt(e.clientX, e.clientY); return h && h.groups.every((g) => vs.sel[g]); })());
+      if (!hg) return;
+      try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+      growHandle.drag(e); e.stopImmediatePropagation();
       return;
     }
     if (handle.hit(e.clientX, e.clientY)) { // the Extrude arrow, the Inset / Bevel dot
@@ -745,7 +756,7 @@ class MeshHandle {
 
   get wanted() {
     const a = this.app, vs = a.vsel;
-    return !!(a.meshEdit && a.tool === 'meshop' && this.op !== 'weld' && this.op !== 'draw' && a.mode.orbit && !vs._extrude && !vs._weldDrag && !a.spacePan);
+    return !!(a.meshEdit && a.tool === 'meshop' && this.op !== 'weld' && this.op !== 'draw' && this.op !== 'grow' && a.mode.orbit && !vs._extrude && !vs._weldDrag && !a.spacePan);
   }
 
   paint() { this.mat.color.set(this.dragging ? 0x8cc4ff : this.hover ? 0x6fb4ff : 0x3d9bff); }

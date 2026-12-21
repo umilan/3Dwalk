@@ -73,6 +73,9 @@ export const DEFAULTS = {
   sculptSharp: 0.5,      // 0 a soft edge … 1 a narrow peak
   sculptImpact: 0.3,     // how much each dab moves (0 … 1)
   sculptDir: 'add',      // Draw: 'add' (out) or 'sub' (in); Shift / Alt while held
+  growMode: 'rings',     // Grow (mesh edit): 'rings' (steps along edges) or 'dist' (how far along the surface)
+  growRings: 1,          // Grow: rings per Grow / Shrink press (the drag sets it too)
+  growDist: 0.1,         // Grow: distance per press (m)
   sculptPressure: true,  // a pen's pressure scales the impact
   drawMode: 'free',      // Draw (mesh edit): 'free' (a polyline on a plane facing the camera) or 'mesh' (cut the faces)
   extrudeOneWay: false,  // Extrude: all one way (the mean normal) instead of each face along its own normal (W)
