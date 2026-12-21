@@ -1,6 +1,7 @@
 // Looks: how selected layers are drawn (original materials, solid colour, clay, matcap, rim light, x-ray,
 // wireframe, normals…). A look set on a layer applies to every mesh below it, unless a deeper layer has its own.
 import * as THREE from 'three';
+import { applyProjection } from './texproj.js';
 import { quadEdges } from './primitives.js';
 
 /** Menu of looks. `color`: the look uses the colour picker (value = default colour). `soon`: listed, not built yet. */
@@ -202,6 +203,7 @@ export function applyLooks(entry) {
     if (o.isMesh) {
       setMeshLook(o, look);
       if (adj) o.material = Array.isArray(o.material) ? o.material.map((m) => adjusted(m, adj)) : adjusted(o.material, adj);
+      if (adj?.proj || o.geometry?.userData.uvProj) applyProjection(o.geometry, adj?.proj || null);
     }
     for (const c of [...o.children]) walk(c, look, adj);
   };
@@ -212,7 +214,8 @@ export function applyLooks(entry) {
 // Material section → Adjust: colour, texture on / off, opacity, roughness, metalness, glow, double-sided — on top
 // of whatever the layer shows (its own material or a look). Set on a layer, they reach every mesh below it; a
 // deeper layer's own values win, key by key.
-export const ADJ_KEYS = ['color', 'tex', 'opacity', 'rough', 'metal', 'glow', 'double', 'flat'];
+export const ADJ_KEYS = ['color', 'tex', 'opacity', 'rough', 'metal', 'glow', 'double', 'flat', 'repX', 'repY', 'offX', 'offY', 'rot'];
+// also 'proj' (Texture projection): not a material setting — it gives the meshes new texture coordinates
 
 /** The adjustments that apply to o (merged from the top layer down), or null. */
 export function effectiveAdj(o) {
@@ -234,6 +237,25 @@ function standardOf(m) {
     roughness: m.shininess != null ? Math.sqrt(2 / (m.shininess + 2)) : 0.8, metalness: 0,
   });
   if (m.normalScale && c.normalScale) c.normalScale.copy(m.normalScale);
+  return c;
+}
+
+const mapCache = new WeakMap(); // texture → Map(placement → copy sharing its image)
+/** Material → Texture transformation: the texture repeated (tiling), moved (offset) and turned (rotation, degrees). */
+function placedMap(t, adj) {
+  const rx = adj.repX ?? 1, ry = adj.repY ?? 1, ox = adj.offX ?? 0, oy = adj.offY ?? 0, r = adj.rot ?? 0;
+  if (!t || (rx === 1 && ry === 1 && !ox && !oy && !r)) return t;
+  const key = `${rx},${ry},${ox},${oy},${r}`;
+  let per = mapCache.get(t);
+  if (!per) mapCache.set(t, (per = new Map()));
+  let c = per.get(key);
+  if (!c) {
+    c = t.clone(); // the same image, its own placement
+    c.wrapS = c.wrapT = THREE.RepeatWrapping;
+    c.repeat.set(rx, ry); c.offset.set(ox, oy); c.center.set(0.5, 0.5); c.rotation = THREE.MathUtils.degToRad(r);
+    c.needsUpdate = true;
+    per.set(key, c);
+  }
   return c;
 }
 
@@ -260,8 +282,8 @@ export function adjusted(m, adj) {
   }
   // no own choice: the side follows the source (the file's, or Settings → Show back faces)
   if (adj.double == null && c !== m && c.side !== m.side) { c.side = m.side; c.needsUpdate = true; }
-  // the texture: off, or the source's current one (painting and healing may swap it)
-  const map = adj.tex === false ? null : m.map ?? null;
+  // the texture: off, or the source's current one (painting and healing may swap it), tiled / moved / turned
+  const map = adj.tex === false ? null : placedMap(m.map ?? null, adj);
   if (c.map !== map) { c.map = map; c.needsUpdate = true; }
   if (adj.glow && c.emissive) { const em = adj.tex === false ? null : m.map ?? null; if (c.emissiveMap !== em) { c.emissiveMap = em; c.needsUpdate = true; } }
   return c;

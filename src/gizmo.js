@@ -896,7 +896,7 @@ export class Gizmo {
         }
       });
     });
-    el.querySelectorAll('.xf-field:not(.xf-size) input').forEach((inp) => {
+    el.querySelectorAll('.xf-field:not(.xf-size) input[data-k]').forEach((inp) => {
       inp.addEventListener('change', () => {
         let val = parseFloat(String(inp.value).replace(',', '.'));
         if (!Number.isFinite(val)) { this.syncInputs(); return; }
@@ -908,7 +908,7 @@ export class Gizmo {
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); e.stopPropagation(); });
     });
     // drag the axis letter (like Figma): position 1 cm / rotation 1° / scale 1 % a pixel; Shift × the Shift multiplier
-    el.querySelectorAll('.xf-ax').forEach((ax) => {
+    el.querySelectorAll('.xf-ax[data-k]').forEach((ax) => {
       ax.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         const inp = ax.parentElement.querySelector('input');

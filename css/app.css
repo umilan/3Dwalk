@@ -1260,3 +1260,11 @@ svg.lc { stroke-width: var(--icon-stroke, 2); }
 #walkbar .wk-num { position: absolute; right: 2px; bottom: 1px; font: 600 9px/1 var(--mono, ui-monospace, monospace); color: var(--text-dim, #8a8f98); background: none; border: 0; padding: 0; pointer-events: none; }
 #walkbar .icon-btn.on .wk-num { color: inherit; opacity: 0.8; }
 body.touch #walkbar .wk-num { display: none; }
+
+/* Material → Texture projection (five icon buttons) and Texture transformation (Tiling · Offset · Rotation) */
+.tex-sub { margin-top: 4px; }
+.tex-proj { display: flex; gap: 6px; margin: 4px 0 10px; }
+.tex-proj .icon-btn { width: 32px; height: 32px; border: 1px solid transparent; }
+.tex-proj .icon-btn.active { border-color: var(--accent); color: var(--text); background: var(--surface-hover); }
+.tex-sub .xf-row { margin-bottom: 6px; }
+.tex-sub .tex-none { font-size: 12px; margin: 0 0 6px; }
