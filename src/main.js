@@ -596,15 +596,16 @@ class App {
     return k.length === 1 && !k[0].isMesh && !k[0].isPoints ? k[0] : e.inner;
   }
 
-  /** The point Add places a shape on: the surface at the centre of the view, else the ground under the orbit point. */
-  addPoint() {
-    const r = this.viewer.renderer.domElement.getBoundingClientRect();
-    const hit = this.pick(this.mode.orbit ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
-    if (hit) return hit.point.clone();
-    const t = this.mode.orbit ? this.orbit.target.clone() : this.viewer.camera.position.clone().add(this.viewer.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize().multiplyScalar(3));
-    t.y = this.tree?.isolated?.length ? this.viewer.gridAnchor?.y ?? 0 : this.groundY ?? this.viewer.gridY ?? 0;
-    return t;
+  /** Where something new goes (Add's shapes, files added to the scene): in the 3D view the ground under the point the
+   *  camera turns around; walking: the ground where you look; a clean project: the origin. `skip`: the entry being added. */
+  addPoint(skip = null) {
+    const gy = this.tree?.isolated?.length ? this.viewer.gridAnchor?.y ?? 0 : this.groundY ?? this.viewer.gridY ?? 0;
+    // a clean project (nothing in it yet): the origin
+    if (!this.models.entries.some((e) => e !== skip && e.inner.children.length)) return new THREE.Vector3(0, gy === Infinity ? 0 : gy, 0);
+    if (this.mode.orbit) return this.orbit.target.clone().setY(gy); // the 3D view: where the camera turns around, on the ground
+    return this.dropPoint(); // walking / flying: on the ground where you look
   }
+
 
   /** Add a primitive (1 m, upright, standing on the point under the view centre); selected; one ⌘Z; kept with the session. */
   async addPrimitive(kind) {
@@ -2525,7 +2526,7 @@ class App {
       entry.source = opts.source || null;
       const st = opts.state;
       // opened next to other models: it stands on the ground where the view points (pointing at the sky: under the camera)
-      if (!st && opts.keep && !opts.quiet && this.models.entries.length > 1) { entry.place = this.dropPoint(); this.models.layout(); }
+      if (!st && opts.keep && !opts.quiet && this.models.entries.length > 1) { entry.place = this.addPoint(entry); this.models.layout(); }
       if (st) {
         if (st.upAxis && st.upAxis !== entry.upAxis) { entry.upAxis = st.upAxis; this.models.applyOrientation(entry); }
         if (st.mpu > 0) entry.mpu = st.mpu;
