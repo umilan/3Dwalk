@@ -164,7 +164,7 @@ export class MaterialsPanel {
       b.title = `${b.dataset.sort === 'count' ? 'Sort by how many objects use it' : `Sort by ${b.dataset.sort}`}${on ? ' — click again to reverse' : ''}`;
     });
     if (this.list.querySelector('.mat-rename')) return; // don't pull the field away while typing
-    if (!this.rows.length) { this.list.innerHTML = `<div class="empty">${this.app.models.entries.length ? 'No materials (points or lines only).' : 'No model loaded.'}</div>`; return; }
+    if (!this.rows.length) { this.list.innerHTML = `<div class="empty">${this.app.models.entries.length ? 'No materials (points or lines only).' : 'Nothing open yet.'}</div>`; return; }
     const sel = this.selectedKeys();
     this.list.innerHTML = this.rows.map((r, i) => {
       const on = sel.has(r.key), n = r.meshes.length;

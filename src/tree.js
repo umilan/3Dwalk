@@ -439,7 +439,7 @@ export class TreePanel {
     const entries = this.app.models.entries;
     this.showSearchCount(null); // set again below while searching
     this._scan = null;
-    if (!entries.length) { this.isolated = null; this.renderIsoBar(null); this.list.innerHTML = `<div class="empty">${this.app.blankProject ? 'Empty — add a shape or open a file.' : 'No model loaded.'}</div>`; return; }
+    if (!entries.length) { this.isolated = null; this.renderIsoBar(null); this.list.innerHTML = `<div class="empty">${this.app.blankProject ? 'Empty — add a shape or open a file.' : 'Nothing open yet.'}</div>`; return; }
     this.autoExpanded ||= new WeakSet();
     for (const e of entries) if (!this.autoExpanded.has(e)) { this.autoExpanded.add(e); this.autoExpand(e); }
     const keep = this.filter ? this.addedSet() : null;
@@ -478,7 +478,7 @@ export class TreePanel {
     for (const r of roots || this.topLevel()) walk(r, 0);
     this.setExpandButton(anyOpen);
     if (budget <= 0) out.push('<div class="empty">… list truncated, use search</div>');
-    this.list.innerHTML = out.join('');
+    this.list.innerHTML = out.join('') || '<div class="empty">Empty — add a shape or open a file.</div>'; // all deleted
     this.markGroups('gs', this.selection);
     this.markChildren(this.selection);
     if (this.hoverRow) this.markGroups('gh', [this.hoverRow]);

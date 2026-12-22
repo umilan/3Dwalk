@@ -2360,16 +2360,18 @@ class App {
       const f = saveFormat(es[0].formats?.[0] || 'glb');
       save.title = `Save as… (⌘S) — the edited model as .${f.ext}${es.length > 1 ? ' (each model its own file)' : ''}: visible layers, replaced textures and plain looks`;
     }
-    if (!es.length) { name.textContent = this.blankProject ? 'New file' : 'No model'; meta.textContent = this.blankProject ? 'Empty — add a shape or open a file' : 'Open or drop a 3D file'; name.title = ''; meta.title = ''; return; }
-    if (es.length === 1) {
-      name.textContent = es[0].name; name.title = es[0].name;
-      meta.textContent = this.modelStats(es[0]);
-    } else {
-      name.textContent = `${es.length} models`; name.title = es.map((e) => e.name).join('\n');
-      const tris = es.reduce((a, e) => a + (e.stats.tris || 0), 0), pts = es.reduce((a, e) => a + (e.stats.points || 0), 0);
-      meta.textContent = [tris ? `${tris.toLocaleString()} triangles` : '', pts ? `${pts.toLocaleString()} points` : ''].filter(Boolean).join(' · ');
-    }
-    meta.title = meta.textContent;
+    // what is in the scene now (counted live — deleted layers no longer count); no talk of "models"
+    let tris = 0, pts = 0, objs = 0;
+    for (const e of es) e.inner.traverse((x) => {
+      if (x.userData.measurePart || x.userData.lookPart) return;
+      if (x.isMesh) { objs++; const g = x.geometry; tris += (g.index ? g.index.count : g.attributes.position?.count || 0) / 3; }
+      else if (x.isPoints) { objs++; pts += x.geometry.attributes.position.count; }
+      else if (x.userData.measure) objs++;
+    });
+    if (!objs) { name.textContent = es.length || this.blankProject ? 'Empty scene' : 'Nothing open'; meta.textContent = es.length || this.blankProject ? 'Add a shape or open a file' : 'Open or drop a 3D file'; name.title = ''; meta.title = ''; return; }
+    name.textContent = es.length === 1 ? es[0].name : 'Scene'; name.title = es.map((e) => e.name).join('\n');
+    meta.textContent = [tris ? `${Math.round(tris).toLocaleString()} triangles` : '', pts ? `${pts.toLocaleString()} points` : ''].filter(Boolean).join(' · ');
+    meta.title = es.length === 1 ? this.modelStats(es[0]) : meta.textContent;
   }
 
   renderModels() {
@@ -2378,7 +2380,7 @@ class App {
     if (this.tree?.selected) { el.innerHTML = ''; return; } // like Figma: with a selection only its properties show
     const single = this.models.entries.length === 1;
     if (!this.models.entries.length) {
-      el.innerHTML = `<div class="empty">${this.blankProject ? 'An empty file: add a shape (the cube in the bottom bar) or open one.' : 'No model loaded.'}<br><br><button class="btn" id="m-open">Open files…</button></div>`;
+      el.innerHTML = `<div class="empty">${this.blankProject ? 'An empty scene: add a shape (the cube in the bottom bar) or open a file.' : 'Nothing open yet.'}<br><br><button class="btn" id="m-open">Open files…</button></div>`;
       el.querySelector('#m-open').onclick = () => $('#file-input').click();
       return;
     }
