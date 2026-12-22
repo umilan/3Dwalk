@@ -266,7 +266,7 @@ export class VertexSelect {
         </div>
         ${mode === 'brush' && this.active && this.app.tool === 'vsel' ? `<span class="paint-sliders vsel-size"><label title="Brush size on screen ([ and ])">Size <input type="range" data-k="vselSize" min="4" max="200" step="1" value="${s.vselSize}"><output>${s.vselSize}</output></label></span>` : ''}
       </div>
-      <div class="row sel-mod"><label for="vs-through" title="Also take points behind walls and the surface — off: only the points you can see">Through walls <kbd>X</kbd></label><input id="vs-through" type="checkbox" class="switch" role="switch" data-through${s.vselThrough ? ' checked' : ''}></div>
+      <div class="row sel-mod"><label for="vs-through" title="Also take points behind walls and the surface — off: only the points you can see">Through walls</label><input id="vs-through" type="checkbox" class="switch" role="switch" data-through${s.vselThrough ? ' checked' : ''}></div>
       ${this.docked ? '' : symHtml(undefined, this)}
       <div class="vs-sec vs-sym">${this.docked ? symHtml(undefined, this, false) : ''}</div>
       ${this.docked ? '' : `<div class="paint-row"><span class="vsel-count">${this.countLabel()}</span></div>`}
@@ -319,6 +319,7 @@ export class VertexSelect {
       };
     }
     this.placeSections();
+    this.app.updateToolbarState?.(); // the bar lights the action whose section now shows (Weld · Selection menu)
   }
 
   /** A Modeling tool is on: its own settings instead of the selection tools. */

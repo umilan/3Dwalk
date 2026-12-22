@@ -305,7 +305,7 @@ class App {
         ['opExtrude', 'extrude', 'Extrude (E) — drag the blue arrow (or a selected face) out along the normal'],
         ['opInset', 'inset', 'Inset (I) — drag the dot on a face\'s side into the face'],
         ['opBevel', 'bevel', 'Bevel (B) — drag the dot on an edge off it'],
-        ['opWeld', 'weld', 'Weld — merge the selected points that are close together; its Distance slider in the panel then adjusts it'],
+        ['opWeld', 'weld', 'Weld (X) — merge the selected points that are close together; its Distance slider in the panel then adjusts it'],
         ['opSculpt', 'sculpt', 'Sculpt (S) — brush over the surface to shape it: Draw, Smooth, Flatten, Grab'],
         ['simplify', 'simplify', 'Simplify (Shift+B) — brush over dense areas to thin them out'],
       ]) mk(tb, id, ic, title).classList.add('me-only');
@@ -1276,6 +1276,7 @@ class App {
     // portrait phones: the walk sheet takes the bottom, so a panel sheet closes when walking starts
     if (walking && (this.sheets || document.body.classList.contains('land')) && (this.leftOpen || this.rightOpen)) queueMicrotask(() => { this.setLeft(false, false); this.setRight(false, null, false); });
     // two groups: the tool (select / measure) and the mode (edit = the 3D view / walk / fly)
+    const adjOn = this.meshEdit && this.vsel?.mesh === this.meshEdit && !this.tool ? this.vsel.adjustPart?.()?.id : null; // the action whose section shows (Weld · Grow…)
     const toolId = this.tool === 'annotate' ? 'measure' : ['measure', 'paint', 'simplify', 'vsel', 'osel'].includes(this.tool) ? this.tool : 'pick'; // Annotation lives in Measure's menu
     const modeId = this.mode.orbit ? 'edit' : this.mode.fly ? 'fly' : 'walk';
     for (const b of document.querySelectorAll('#toolbar .icon-btn, #walkbar .icon-btn, #map-ctrls .icon-btn, .side-toggle .icon-btn')) {
@@ -1291,6 +1292,7 @@ class App {
       if (id === 'mePick') on = !this.tool || this.tool === 'vsel';
       if (id === 'meSym') on = !!settings.sculptSym;
       if (/^op[A-Z]/.test(id)) on = this.tool === 'meshop' && settings.meshOp === id.slice(2).toLowerCase();
+      if (adjOn && (id === 'opWeld' ? adjOn === 'weld' : id === 'meSelOps' && adjOn !== 'weld')) on = true; // its section is open in the panel
       if (id === 'selPoint' || id === 'selEdge' || id === 'selFace') on = this.vsel?.selType === { selPoint: 'point', selEdge: 'edge', selFace: 'face' }[id];
       b.classList.toggle('on', on);
       if (id === 'panelL') b.classList.toggle('open', !!this.leftOpen);
@@ -3926,7 +3928,7 @@ class App {
         case 'inset': extrude(this, 'inset'); break;
         case 'bevel': bevel(this); break;
         case 'gizmoPivotKey': this.gizmo.nextPivot(); break; // Shift+W: where the gizmo sits
-        case 'xrayKey': if (this.meshEdit) this.vsel.setThrough(!settings.vselThrough); else if (this.tool === 'osel') this.osel.setThrough(!settings.oselThrough); break; // X: select through walls
+        case 'xrayKey': if (this.meshEdit) { if (!this.tool || this.tool === 'vsel') this.vsel.weld(); } /* X in mesh edit: Weld */ else if (this.tool === 'osel') this.osel.setThrough(!settings.oselThrough); break; // X: select through walls
         case 'togglePanels': { const any = this.leftOpen || this.rightOpen; this.setLeft(!any); this.setRight(!any); break; }
         case 'help': this.toggleRightTab('help'); break;
         case 'settings': this.toggleRightTab('settings'); break;
