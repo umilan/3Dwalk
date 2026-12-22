@@ -259,9 +259,7 @@ export class VertexSelect {
         <label class="simp-merge sel-through" title="Also take points behind walls and the surface — off: only the points you can see (X toggles)"><input type="checkbox" data-through${s.vselThrough ? ' checked' : ''}> Through walls</label>
         ${mode === 'brush' && this.active && this.app.tool === 'vsel' ? `<span class="paint-sliders vsel-size"><label title="Brush size on screen ([ and ])">Size <input type="range" data-k="vselSize" min="4" max="200" step="1" value="${s.vselSize}"><output>${s.vselSize}</output></label></span>` : ''}
       </div>
-      <div class="paint-row">
-        <span class="vsel-count">${this.countLabel()}</span>
-      </div>
+      ${this.docked ? '' : `<div class="paint-row"><span class="vsel-count">${this.countLabel()}</span></div>`}
       <div class="vs-sec vs-adjust">${adj ? `<div class="divider"></div><div class="section-title">${adj.title}</div>
       ${adj.body}
       <div class="paint-row vs-apply"><button class="btn primary" data-p="applyadj" title="Keep it as it is and close these settings (Esc)">Apply <kbd>Esc</kbd></button></div>` : ''}</div>
@@ -356,7 +354,7 @@ export class VertexSelect {
         <button class="btn small" data-p="select" title="Back to Select (V)">${icon('pick')}<span>Select</span></button>
       </div>
       <div class="vsel-op-hint">${O[4]}${op === 'draw' ? ' · Shift: sides at 15° steps (Free)' : op !== 'sculpt' ? ` · Shift: steps of ${step}` : ''}</div>
-      ${op === 'sculpt' ? '' : `<div class="paint-row"><span class="vsel-count">${this.countLabel()}</span></div>`}
+      ${op === 'sculpt' || this.docked ? '' : `<div class="paint-row"><span class="vsel-count">${this.countLabel()}</span></div>`}
       ${body}`;
     const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
     on('select', () => this.app.setTool(null));

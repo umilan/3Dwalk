@@ -3611,13 +3611,11 @@ class App {
         const n = (k, w) => `${k.toLocaleString()} ${w}${k === 1 ? '' : 's'}`;
         const t = st.total, u = lenUnit(), A = st.area, au = u === 'mm' ? ['mm²', 1e6] : u === 'cm' ? ['cm²', 1e4] : ['m²', 1];
         el.innerHTML = `<div class="row"><label title="The whole mesh">Geometry</label><span class="val">${n(t.faces, 'face')} · ${n(t.edges, 'edge')} · ${n(t.points, 'point')}</span></div>
-          <div class="row"><label title="Selected in mesh edit: whole faces (all corners), whole edges (both ends) and points">Selected</label><span class="val">${st.points ? `${n(st.faces, 'face')} · ${n(st.edges, 'edge')} · ${n(st.points, 'point')}` : 'nothing'}</span></div>
-          ${st.size ? `<div class="row sub"><label title="The selected points' box in the scene: width × depth × height">Size</label><span class="val">${formatLen(st.size.x)} × ${formatLen(st.size.z)} × ${formatLen(st.size.y)}</span></div>` : ''}
-          ${st.faces ? `<div class="row sub"><label title="The area of the selected faces">Area</label><span class="val">${(A * au[1]).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${au[0]}</span></div>` : ''}`;
+          ${st.size ? `<div class="row"><label title="The selected points' box in the scene: width × depth × height">Size</label><span class="val">${formatLen(st.size.x)} × ${formatLen(st.size.z)} × ${formatLen(st.size.y)}</span></div>` : ''}
+          ${st.faces ? `<div class="row"><label title="The area of the selected faces">Area</label><span class="val">${(A * au[1]).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${au[0]}</span></div>` : ''}
+          <div class="row"><label title="Selected in mesh edit: whole faces (all corners), whole edges (both ends) and points">Selected</label><span class="val">${st.points ? `${n(st.faces, 'face')} · ${n(st.edges, 'edge')} · ${n(st.points, 'point')}` : 'nothing'}</span></div>`;
       }
     }
-    const h = document.querySelector('#design-selection .xf-hint-pts');
-    if (h && st) h.textContent = `${st.points.toLocaleString()} point${st.points === 1 ? '' : 's'}: rotate and scale them with the gizmo`;
   }
 
   exitMeshEdit(update = true) {
