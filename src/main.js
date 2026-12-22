@@ -77,7 +77,7 @@ import { MeshSave } from './meshsave.js';
 import { planSave, chooseFile, saveEntry, saveFormat, planScene, saveScene } from './exporter.js';
 import { showSavePanel } from './savepanel.js';
 import { subdivideGeometry } from './subdivide.js';
-import { ObjectSymmetry } from './objsym.js';
+import { ObjectSymmetry, withMirrors } from './objsym.js';
 import { ToolDock } from './tooldock.js';
 import { initBarTips } from './bartip.js';
 import { LayerMenu } from './layermenu.js';
@@ -2648,6 +2648,7 @@ class App {
       tmp.applyMatrix4(o.matrixWorld);
       box.union(tmp);
     });
+    for (const c of withMirrors([root]).slice(1)) box.union(this.visibleBounds(c)); // a Symmetry group: its mirrored copies too
     return box;
   }
 

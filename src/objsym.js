@@ -39,6 +39,9 @@ export function makeMirrorPlane(kind, size, ax = 'x') {
   return m;
 }
 
+/** What a layer's box covers: itself, and for a Symmetry group its mirrored copies too (they aren't its children). */
+export function withMirrors(objs) { return INSTANCE ? objs.flatMap((o) => (o.children?.some((c) => c.userData.symPlane) ? [o, ...INSTANCE.copiesOf(o).filter((c) => c.visible)] : [o])) : objs; }
+
 /** A Symmetry group's mirrored copies (for saving: they aren't layers of the model). */
 export function mirroredCopiesOf(g) { return INSTANCE ? INSTANCE.copiesOf(g) : []; }
 

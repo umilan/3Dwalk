@@ -6,6 +6,7 @@ import { OrientedBoxHelper } from './obb.js';
 import { icon } from './icons.js';
 import { formatLen } from './scale.js';
 import { settings, setSetting } from './settings.js';
+import { withMirrors } from './objsym.js';
 
 /** Icon + tooltip for an object's kind (file, group/folder, mesh, points…), Figma-layers style. */
 function typeIcon(o, hasKids) {
@@ -955,7 +956,7 @@ export class TreePanel {
   /** Bounding box of the whole selection. */
   selectionBox(list = this.selection) {
     const box = new THREE.Box3(), tmp = new THREE.Box3();
-    for (const o of list) {
+    for (const o of withMirrors(list)) { // (a Symmetry group: with its mirrored copies)
       o.updateWorldMatrix(true, true);
       o.traverse((m) => { // like setFromObject, without a Symmetry's mirror (a marker) unless it is what is selected
         if (!m.geometry?.attributes?.position || (m.userData.symPlane && m !== o)) return;

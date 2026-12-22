@@ -10,6 +10,7 @@ import { settings, setSetting } from './settings.js';
 import { objectForFace } from './physics.js';
 import { formatLen, lenUnit, LEN_UNITS } from './scale.js';
 import { pointDirs, islands, extrude } from './meshops.js';
+import { withMirrors } from './objsym.js';
 
 const DEG = 180 / Math.PI;
 /** Where the gizmo can sit (Pivot in the panel, Shift+W steps through them in this order). */
@@ -1153,7 +1154,7 @@ export function pivotOf(objs, q, out = new THREE.Vector3(), mode = settings.gizm
   if (mode === 'world') return out.set(0, 0, 0);
   if (mode === 'origin') return objs[0].getWorldPosition(out);
   const inv = q.clone().invert(), box = new THREE.Box3(), c = new THREE.Vector3();
-  for (const o of objs) {
+  for (const o of withMirrors(objs)) { // (a Symmetry group: with its mirrored copies)
     o.updateWorldMatrix(true, true);
     o.traverse((m) => {
       const g = m.geometry;
@@ -1233,7 +1234,7 @@ function pointsFrame({ mesh, v, d }, out = new THREE.Quaternion(), mask = v.sel)
 /** The size (metres) of objs' box along the axes q, as a vector (x, y, z). */
 function sizeOf(objs, q) {
   const inv = q.clone().invert(), box = new THREE.Box3(), c = new THREE.Vector3();
-  for (const o of objs) {
+  for (const o of withMirrors(objs)) { // (a Symmetry group: with its mirrored copies)
     o.updateWorldMatrix(true, true);
     o.traverse((m) => {
       const g = m.geometry;
