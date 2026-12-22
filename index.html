@@ -166,6 +166,12 @@
   <div id="drop-overlay" hidden><div>Drop to load</div></div>
   <input id="file-input" type="file" multiple hidden>
 </div>
+<!-- the version on the start card straight away (main.js and three.js take a while to load) -->
+<script type="module" async>
+  import { VERSION } from './src/version.js';
+  const v = document.getElementById('welcome-version');
+  if (v && !v.textContent) v.textContent = `v${VERSION}`;
+</script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>
