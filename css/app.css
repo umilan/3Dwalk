@@ -1412,3 +1412,7 @@ body.walking #map-ctrls [data-id="pegman"].on:hover, #map-ctrls [data-id="pegman
 .sel-switch.icons button { display: inline-flex; align-items: center; justify-content: center; padding-inline: 0; width: 36px; }
 .sel-switch.icons svg { width: 16px; height: 16px; }
 #design-selection:empty + #design-models:empty + #design-scene > .divider:first-child { display: none; }
+
+/* Number fields as invisible sliders (numdrag.js) */
+input[type="number"]:not(:focus):not(:disabled), input.num:not(:focus):not(:disabled) { cursor: ew-resize; }
+body.num-dragging, body.num-dragging * { cursor: ew-resize !important; user-select: none; }

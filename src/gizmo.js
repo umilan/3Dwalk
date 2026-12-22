@@ -160,6 +160,7 @@ export class Gizmo {
 
   /** The objects the selection moves: a whole model moves its content (the app keeps its own units and axes above). */
   targets() {
+    if (this.override) return [this.override]; // something else to place (Texture projection's projector)
     const out = [];
     if (this.app.meshEdit) return out; // editing a mesh: the gizmo takes its selected points (pointsCtx)
     for (const o of this.app.tree?.selection || []) {
@@ -783,6 +784,7 @@ export class Gizmo {
   commit(states, what = 'Transform') {
     const ch = states.filter((s) => s.after && !same(s.before, s.after));
     if (!ch.length) { this.app.onTransformed(true); return; }
+    if (ch[0].o.userData.onCommit) { ch[0].o.userData.onCommit(what); this.app.onTransformed(true); return; } // it keeps its own history
     for (const s of ch) {
       if (!ORIG.has(s.o)) ORIG.set(s.o, s.before);
       s.o.userData.moved = !same(s.after, ORIG.get(s.o)); // back as in the file: nothing to remember
@@ -820,7 +822,7 @@ export class Gizmo {
     const v = this.values();
     if (!v) return '';
     const local = this.space === 'local';
-    const field = (kind, ax, val, unit, title) => `<label class="xf-field" title="${title}"><span class="xf-ax ax-${NM[ax].toLowerCase()}" data-k="${kind}" data-a="${ax}" title="Drag to change ${NM[ax]}">${NM[ax]}</span><input type="number" step="any" data-k="${kind}" data-a="${ax}" value="${kind === 'pos' ? posIn(val[ax]) : num(val[ax], PREC[kind])}" aria-label="${title} ${NM[ax]}"></label>`;
+    const field = (kind, ax, val, unit, title) => `<label class="xf-field" title="${title}"><span class="xf-ax ax-${NM[ax].toLowerCase()}" data-k="${kind}" data-a="${ax}" title="Drag to change ${NM[ax]}">${NM[ax]}</span><input type="number" step="any" data-k="${kind}" data-a="${ax}" data-drag-step="${kind === 'scale' ? 0.01 : 1}" value="${kind === 'pos' ? posIn(val[ax]) : num(val[ax], PREC[kind])}" aria-label="${title} ${NM[ax]}"></label>`;
     const KEY = { pos: 'p', rot: 'q', scale: 's' }, NAME = { pos: 'position', rot: 'rotation', scale: 'scale' };
     const tg = this.targets();
     const reset = (kind) => {

@@ -80,6 +80,8 @@ import { ObjectSymmetry } from './objsym.js';
 import { ToolDock } from './tooldock.js';
 import { initBarTips } from './bartip.js';
 import { LayerMenu } from './layermenu.js';
+import { ProjectorEdit } from './projgizmo.js';
+import { initNumberDrag } from './numdrag.js';
 import { initSelectSwitches } from './selswitch.js';
 import { geomState, setGeomState } from './geomstate.js';
 import { buildDemoHouse } from './demo.js';
@@ -184,7 +186,9 @@ class App {
     this.toolDock = new ToolDock(this); // tool settings boxes in the right panel
     initBarTips(); // the bars' short tooltips, at once
     this.layerMenu = new LayerMenu(this); // Layers → ⋯ per row: rename, duplicate, reset, info, delete
+    this.projEdit = new ProjectorEdit(this); // Texture projection: the projector as a yellow wireframe, placed with the gizmo
     initSelectSwitches(); // small dropdowns (2–4 choices) shown as switches
+    initNumberDrag(); // number fields: drag to change
     this.aligner = new Aligner(this);
     this.session = new Session(this);
     // remember whether the last click was in a panel / tool bar (then A = fit view) or in the 3D view
@@ -2147,7 +2151,7 @@ class App {
     const fld = (key, ax, val, step, title) => `<label class="xf-field" title="${title}"><span class="xf-ax pp-ax">${ax}</span><input type="number" step="${step}" data-tx="${key}" value="${+(+val).toFixed(4)}" aria-label="${title}"></label>`;
     const row = (label, title, fields) => `<div class="xf-row"><span class="xf-label" title="${title}">${label}</span><div class="xf-fields" style="grid-template-columns:repeat(2,minmax(0,1fr))">${fields}</div></div>`;
     return `<div class="subgroup adjust-sub tex-sub">
-      <div class="row adj-head"><span class="sub-title">Texture projection</span></div>
+      <div class="row adj-head"><span class="sub-title">Texture projection</span>${pj !== 'uv' ? `<button type="button" class="btn small${this.projEdit?.active ? ' primary' : ''}" data-proj-edit title="${this.projEdit?.active ? 'Stop placing the projector (Esc)' : 'Show the projector as a yellow wireframe and place it with the gizmo: move, turn, scale (tile size)'}">${this.projEdit?.active ? 'Done' : 'Place'}</button>` : ''}</div>
       <div class="tex-proj" role="radiogroup" aria-label="Texture projection">${PROJECTIONS.map(([id, label, ic, tip]) => `<button type="button" class="icon-btn${pj === id ? ' active' : ''}" role="radio" aria-checked="${pj === id}" data-proj="${id}" title="${label} — ${tip}">${icon(ic)}</button>`).join('')}</div>
       <div class="row adj-head"><span class="sub-title">Texture transformation</span><button type="button" class="btn small" data-tx-reset ${['repX', 'repY', 'offX', 'offY', 'rot'].some((k) => a[k] != null) ? '' : 'disabled'} title="Tiling 1 × 1, no offset, no rotation">Reset</button></div>
       ${hasMap ? '' : '<div class="muted tex-none">No texture on this material yet — these apply once it has one.</div>'}
@@ -2226,9 +2230,12 @@ class App {
     };
     for (const b of box.querySelectorAll('[data-proj]')) b.onclick = () => {
       const id = b.dataset.proj;
-      setMany({ proj: id === 'uv' ? null : id }, `Texture projection: ${PROJECTIONS.find((p) => p[0] === id)[1]}`);
-      for (const x of box.querySelectorAll('[data-proj]')) { x.classList.toggle('active', x === b); x.setAttribute('aria-checked', x === b); }
+      const same = (sel[0].userData.matAdj?.proj || 'uv') === id;
+      if (!same) setMany({ proj: id === 'uv' ? null : id, pm: null }, `Texture projection: ${PROJECTIONS.find((p) => p[0] === id)[1]}`); // a new kind: fitted again
+      if (id === 'uv') this.projEdit.stop(); else this.projEdit.start(sel[0]); // the projector on the canvas, the gizmo on it
+      this.renderSelection();
     };
+    box.querySelector('[data-proj-edit]')?.addEventListener('click', () => { if (this.projEdit.active) this.projEdit.stop(); else { this.projEdit.start(sel[0]); this.renderSelection(); } });
     for (const inp of box.querySelectorAll('[data-tx]')) {
       const key = inp.dataset.tx;
       const apply = () => {

@@ -194,20 +194,27 @@ function setMeshLook(mesh, look) {
   }
 }
 
+/** The projector (pm: a frame in owner's space, 16 numbers) in mesh's own space. */
+export function projFrame(mesh, owner, pm) {
+  owner.updateWorldMatrix(true, false);
+  mesh.updateWorldMatrix(true, false);
+  return mesh.matrixWorld.clone().invert().multiply(owner.matrixWorld).multiply(new THREE.Matrix4().fromArray(pm));
+}
+
 /** Re-apply looks under a model (after any change). */
 export function applyLooks(entry) {
-  const walk = (o, look, adj) => {
+  const walk = (o, look, adj, pOwner) => {
     if (o.userData.lookPart || o.userData.measure) return;
     if (o.userData.look) look = o.userData.look.mode === 'original' ? null : o.userData.look;
-    if (o.userData.matAdj) adj = { ...(adj || {}), ...o.userData.matAdj };
+    if (o.userData.matAdj) { adj = { ...(adj || {}), ...o.userData.matAdj }; if ('proj' in o.userData.matAdj) pOwner = o; }
     if (o.isMesh) {
       setMeshLook(o, look);
       if (adj) o.material = Array.isArray(o.material) ? o.material.map((m) => adjusted(m, adj)) : adjusted(o.material, adj);
-      if (adj?.proj || o.geometry?.userData.uvProj) applyProjection(o.geometry, adj?.proj || null);
+      if (adj?.proj || o.geometry?.userData.uvProj) applyProjection(o.geometry, adj?.proj || null, adj?.pm && pOwner ? projFrame(o, pOwner, adj.pm) : null);
     }
-    for (const c of [...o.children]) walk(c, look, adj);
+    for (const c of [...o.children]) walk(c, look, adj, pOwner);
   };
-  walk(entry.wrapper, null, null);
+  walk(entry.wrapper, null, null, null);
 }
 
 // ------------------------------------------------------------------ adjustments
@@ -323,7 +330,10 @@ export function restoreLooks(entry, list = []) {
     if (!o) continue;
     if (BY_ID.has(l.mode) && !BY_ID.get(l.mode).soon) o.userData.look = l.mode === 'copy' ? { mode: 'copy', src: l.src, file: l.file } : { mode: l.mode, color: l.color };
     if (typeof l.name === 'string' && l.name) o.userData.matName = l.name; // its own material, unlinked from the file's
-    if (l.adj && typeof l.adj === 'object') o.userData.matAdj = Object.fromEntries(ADJ_KEYS.filter((k) => l.adj[k] != null).map((k) => [k, l.adj[k]]));
+    if (l.adj && typeof l.adj === 'object') {
+      o.userData.matAdj = Object.fromEntries([...ADJ_KEYS, 'proj'].filter((k) => l.adj[k] != null).map((k) => [k, l.adj[k]])); // proj: Texture projection
+      if (o.userData.matAdj.proj && Array.isArray(l.adj.pm) && l.adj.pm.length === 16 && l.adj.pm.every(Number.isFinite)) o.userData.matAdj.pm = l.adj.pm; // its projector
+    }
   }
   applyLooks(entry);
 }
