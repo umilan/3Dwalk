@@ -438,7 +438,7 @@ export class TreePanel {
     const entries = this.app.models.entries;
     this.showSearchCount(null); // set again below while searching
     this._scan = null;
-    if (!entries.length) { this.isolated = null; this.renderIsoBar(null); this.list.innerHTML = '<div class="empty">No model loaded.</div>'; return; }
+    if (!entries.length) { this.isolated = null; this.renderIsoBar(null); this.list.innerHTML = `<div class="empty">${this.app.blankProject ? 'Empty — add a shape or open a file.' : 'No model loaded.'}</div>`; return; }
     this.autoExpanded ||= new WeakSet();
     for (const e of entries) if (!this.autoExpanded.has(e)) { this.autoExpanded.add(e); this.autoExpand(e); }
     const keep = this.filter ? this.addedSet() : null;

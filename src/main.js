@@ -1358,7 +1358,8 @@ class App {
     tui.querySelector('[data-act="gyro"]').classList.toggle('on', this.input.gyro.active);
     const hasContent = this.models.entries.length > 0;
     if ($('#welcome').hidden && !hasContent) this.updateReopen();
-    if ($('#welcome').hidden !== hasContent) { $('#welcome').hidden = hasContent; if (this._loadingOn) this.placeLoadingCard(true); }
+    const noCard = hasContent || !!this.blankProject; // (New file: an empty project, not the welcome card)
+    if ($('#welcome').hidden !== noCard) { $('#welcome').hidden = noCard; if (this._loadingOn) this.placeLoadingCard(true); }
     $('#app').classList.toggle('has-model', hasContent);
     $('#crosshair').hidden = !this.input.locked || this.mode.orbit;
     const hint = $('#hint');
@@ -2354,7 +2355,7 @@ class App {
       const f = saveFormat(es[0].formats?.[0] || 'glb');
       save.title = `Save as… (⌘S) — the edited model as .${f.ext}${es.length > 1 ? ' (each model its own file)' : ''}: visible layers, replaced textures and plain looks`;
     }
-    if (!es.length) { name.textContent = 'No model'; meta.textContent = 'Open or drop a 3D file'; name.title = ''; meta.title = ''; return; }
+    if (!es.length) { name.textContent = this.blankProject ? 'New file' : 'No model'; meta.textContent = this.blankProject ? 'Empty — add a shape or open a file' : 'Open or drop a 3D file'; name.title = ''; meta.title = ''; return; }
     if (es.length === 1) {
       name.textContent = es[0].name; name.title = es[0].name;
       meta.textContent = this.modelStats(es[0]);
@@ -2372,7 +2373,7 @@ class App {
     if (this.tree?.selected) { el.innerHTML = ''; return; } // like Figma: with a selection only its properties show
     const single = this.models.entries.length === 1;
     if (!this.models.entries.length) {
-      el.innerHTML = '<div class="empty">No model loaded.<br><br><button class="btn" id="m-open">Open files…</button></div>';
+      el.innerHTML = `<div class="empty">${this.blankProject ? 'An empty file: add a shape (the cube in the bottom bar) or open one.' : 'No model loaded.'}<br><br><button class="btn" id="m-open">Open files…</button></div>`;
       el.querySelector('#m-open').onclick = () => $('#file-input').click();
       return;
     }
@@ -3140,6 +3141,7 @@ class App {
     this.tree.setSelection([], null);
     const out = () => { for (const e of list) this.models.detach(e); this.orbit.target.set(0, 0, 0); this.orbit.update(); this.updateSceneExtents?.(); this.updateHud(); this.tree.render(); this.renderDesign(); };
     const back = () => { list.forEach((e, i) => this.models.reattach(e, i)); this.updateSceneExtents?.(); this.updateHud(); this.tree.render(); this.renderDesign(); };
+    this.blankProject = true; // an empty project to work in: no welcome card over it
     out();
     this.toast('New file — ⌘Z brings back what was open', '', 2200);
     const undo = () => { back(); this.toast('Undone: New file', '', 1000); return () => { out(); this.toast('Redone: New file', '', 1000); return undo; }; };
