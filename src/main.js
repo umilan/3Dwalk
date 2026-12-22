@@ -73,7 +73,6 @@ import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks, setLookEntrie
 import { PROJECTIONS } from './texproj.js';
 import { Pegman } from './pegman.js';
 import { Projects, ago } from './projects.js';
-import { selectedSlots, slotSource, assignFaceMaterial } from './facemat.js';
 import { Session, applyHiddenPaths, applyLockedPaths, applyDeletedPaths, newSourceId } from './session.js';
 import { MeshSave } from './meshsave.js';
 import { planSave, chooseFile, saveEntry, saveFormat, planScene, saveScene } from './exporter.js';
@@ -125,6 +124,14 @@ function editNormalsOf(o) {
   };
   n.customProgramCacheKey = () => 'editFacing';
   return n;
+}
+
+/** Mesh edit's stand-in for a material in the chosen style (Settings → Mesh edit: surfaces). */
+function editSurfaceOf(o, style) {
+  if (style === 'normals') return editNormalsOf(o);
+  const m = new THREE.MeshStandardMaterial({ color: style === 'clay' ? 0xb8bcc2 : 0xdfe6ef, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, flatShading: false });
+  m.userData = { editDim: true, dimOf: o, editStyle: style };
+  return m;
 }
 
 /** Mesh edit's wire: white lines, bright where their face turns to the camera, faint behind (facing contrast). */
@@ -227,6 +234,7 @@ class App {
     });
     document.documentElement.style.setProperty('--icon-stroke', settings.iconStroke ?? 2);
     onSettingChange((k) => {
+      if (k === 'editSurface' && this.meshEdit) { this.setEditNormals(false); this.setEditNormals(true); } // the edited mesh's surfaces in the new style
       if (k === 'gridAlignModel' || k === 'isoLocal') this.onIsolationChanged();
       if (k === 'groundPlane' || k === 'collisions') this.updateHud();
       if (k === 'eyeHeight' || k === 'gravity') this.setPersonScale(this.personScale, true);
@@ -1417,6 +1425,7 @@ class App {
     rows.push(select('units', 'Units (sizes, positions, dimension lines)', [['mm', 'Millimetres (mm)'], ['cm', 'Centimetres (cm)'], ['m', 'Metres (m)']]));
     rows.push(check('doubleSided', 'Show back faces'));
     rows.push(slider('pointSize', 'Point size', 0.2, 5, 0.1, '×'));
+    rows.push(select('editSurface', 'Mesh edit: surfaces', [['normals', 'Normals (colour by direction, see-through)'], ['clay', 'Clay (solid grey)'], ['xray', 'X-ray (see-through grey)'], ['material', 'Own material']]));
     rows.push(slider('editFacing', 'Mesh edit: facing contrast (faces and lines turned to you show stronger)', 0, 100, 5, '%'));
     rows.push(check('playAnimations', 'Play animations'));
     rows.push(check('showFps', 'Show FPS'));
@@ -1819,7 +1828,7 @@ class App {
     this.boolTool.bind(el);
     el.querySelector('[data-s="subsmooth"]')?.addEventListener('click', () => this.subdivide(sel, true));
     if (this.meshEdit) { // a note / dimension line picked while editing a mesh: the mesh's tools stay here, not floating
-      el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Editing ${esc(this.meshEdit.name || 'mesh')} · Select tool</div><div id="me-points-slot"></div><div id="me-adjust-slot" class="sec-slot" hidden></div><div id="me-sym-slot" class="sec-slot"></div><div id="me-mat-slot" class="sec-slot"></div>`);
+      el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Editing ${esc(this.meshEdit.name || 'mesh')} · Select tool</div><div id="me-points-slot"></div><div id="me-adjust-slot" class="sec-slot" hidden></div><div id="me-sym-slot" class="sec-slot"></div>`);
       this.vsel.dock(); this.vsel.syncBox();
     }
   }
@@ -1836,8 +1845,7 @@ class App {
       <div class="divider"></div><div class="section-title">Select tool</div>
       <div id="me-points-slot"></div>
       <div id="me-adjust-slot" class="sec-slot" hidden></div>
-      <div id="me-sym-slot" class="sec-slot"></div>
-      <div id="me-mat-slot" class="sec-slot"></div>`; // (Fit: A; finish editing: Esc or × in the bar)
+      <div id="me-sym-slot" class="sec-slot"></div>`; // (Fit: A; finish editing: Esc or × in the bar)
     this.gizmo.bindPanel(el);
     this.updateEditInfo();
     this.vsel.dock();
@@ -2088,7 +2096,7 @@ class App {
    * The material field's menu: every material in the project (swatch, name, objects); a pick gives it to sel.
    * A search field on top filters as you type (name or kind); ↑ / ↓ move through the results, Enter picks, Esc closes.
    */
-  showMaterialMenu(anchor, sel, onPick = null) {
+  showMaterialMenu(anchor, sel) {
     if (document.querySelector('.mat-menu')) { document.querySelector('.mat-menu').remove(); anchor.setAttribute('aria-expanded', 'false'); return; }
     const rows = this.materialsPanel.rowsNow(), keys = this.materialsPanel.selectedKeys(sel);
     const bg = (r) => (r.swatch.startsWith('url(') ? `background-image:${r.swatch}` : `background:${r.swatch}`);
@@ -2131,12 +2139,9 @@ class App {
     const away = (e) => { if (!m.contains(e.target) && !anchor.contains(e.target)) close(); };
     document.addEventListener('pointerdown', away, true);
     const pick = (i) => {
-      const r = shown[i], ok = (x) => this.models.entryOf(x);
-      // faces of an edited mesh (onPick): the material's other user, so a row the mesh now shares is not read as its own
-      const src = (onPick && r?.meshes.find((x) => ok(x) && !sel.includes(x))) || r?.meshes.find(ok);
+      const r = shown[i], src = r?.meshes.find((x) => this.models.entryOf(x));
       close();
       anchor.focus();
-      if (src && onPick) { onPick(src); return; }
       if (src) { this.applyPickedMaterial(src); this.renderSelection(); requestAnimationFrame(() => document.querySelector('#design-selection .mat-field')?.focus()); }
     };
     input.addEventListener('input', () => { active = 0; draw(); list.scrollTop = 0; });
@@ -3635,29 +3640,7 @@ class App {
   }
 
   /** Mesh edit: the selected faces · edges · points (and their size and area) in the Selection panel, live. */
-  /** Mesh edit → Material: the selected faces' material (a field like the layers'; its menu gives them another). */
-  renderFaceMat() {
-    const slot = document.getElementById('me-mat-slot');
-    if (!slot) return;
-    const mesh = this.meshEdit, sk = mesh && this.vsel.mesh === mesh ? selectedSlots(this.vsel) : null;
-    if (!sk?.tris.length) { slot.innerHTML = ''; slot.hidden = true; return; }
-    const mats = [...sk.slots].map((i) => (Array.isArray(mesh.material) ? mesh.material[i] : mesh.material) || null);
-    const one = sk.slots.size === 1 ? mats[0] : null, src = one ? slotSource(mesh, [...sk.slots][0]) : null;
-    const sw = (m) => (m?.map?.image?.src ? `background-image:url(${m.map.image.src});background-size:cover` : `background:#${m?.color?.getHexString?.() || 'cccccc'}`);
-    const row = one ? this.materialsPanel.rowsNow().find((r) => r.meshes.includes(src)) : null; // the name the menu shows
-    const name = one ? esc(row?.name || one.name || (src === mesh ? 'Its own material' : src?.name) || 'Material') : `Mixed (${sk.slots.size})`;
-    slot.hidden = false;
-    slot.innerHTML = `<div class="divider"></div><div class="section-title">Material <span class="sec-count" title="Selected faces">(${sk.tris.length} tri${sk.tris.length === 1 ? '' : 's'})</span></div>
-      <div class="mat-field-row"><button type="button" class="mat-field" aria-haspopup="menu" aria-expanded="false" title="The selected faces' material — click to give them another one from the project (pick this mesh's own to put them back on it)">
-        <span class="mat-swatch${one ? '' : ' mixed'}" style="${one ? sw(one) : ''}"></span><span class="mat-field-name${one ? '' : ' muted'}">${name}</span><span class="mat-caret">${icon('caret')}</span></button></div>`;
-    slot.querySelector('.mat-field').onclick = (ev) => this.showMaterialMenu(ev.currentTarget, [mesh], (src2) => { assignFaceMaterial(this, src2); this.renderFaceMat(); });
-  }
-
-  /** Re-apply the looks of the model a mesh is in (after its faces' materials changed). */
-  relook(mesh) { const e = this.models.entryOf(mesh); if (e) applyLooks(e); this.materialsPanel?.invalidate(); }
-
   updateEditInfo() {
-    this.renderFaceMat();
     const el = document.getElementById('me-geo');
     const st = el && this.meshEdit ? this.vsel.stats() : null;
     if (el) {
@@ -3693,7 +3676,10 @@ class App {
     const cur = this._editMat, m = this.meshEdit;
     if (on && m && !cur) {
       const orig = m.material;
-      const shown = Array.isArray(orig) ? orig.map(editNormalsOf) : editNormalsOf(orig);
+      const style = settings.editSurface || 'normals';
+      if (style === 'material') return; // Settings → Mesh edit: surfaces — its own material, as it is
+      const of = (o) => editSurfaceOf(o, style);
+      const shown = Array.isArray(orig) ? orig.map(of) : of(orig);
       m.material = shown;
       this._editMat = { mesh: m, orig, shown };
       this.syncEditXray();
@@ -3714,7 +3700,8 @@ class App {
       const shows = mesh.material === cur.shown;
       for (const x of [cur.shown].flat()) x.dispose();
       cur.orig = mat;
-      cur.shown = Array.isArray(mat) ? mat.map(editNormalsOf) : editNormalsOf(mat);
+      const of = (o) => editSurfaceOf(o, settings.editSurface || 'normals');
+      cur.shown = Array.isArray(mat) ? mat.map(of) : of(mat);
       this.syncEditXray();
       if (shows) mesh.material = cur.shown;
       else if (mesh.material === base) mesh.material = mat;
@@ -3726,8 +3713,8 @@ class App {
   syncEditXray() {
     const cur = this._editMat;
     if (!cur) return;
-    const on = true;
     for (const m of [cur.shown].flat()) {
+      const on = m.userData.editStyle !== 'clay'; // clay: solid; normals and x-ray: see-through
       if (m.transparent === on) continue;
       m.transparent = on; m.opacity = on ? 0.35 : 1; m.depthWrite = !on; m.needsUpdate = true;
     }

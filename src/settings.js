@@ -67,6 +67,7 @@ export const DEFAULTS = {
   healSize: 'auto',      // Lidar heal: the new texture's size ('auto' keeps the scan's detail, or 2048 / 4096 / 8192)
   toolOnce: true,        // tools (paint, simplify, select points, measure) go back to Select after each use
   meshOp: 'extrude',     // the Modeling tool (mesh edit): 'extrude', 'inset', 'bevel', 'draw' or 'sculpt'
+  editSurface: 'normals', // mesh edit: how the edited mesh's faces show — normals, clay, xray (white glass) or material (its own)
   editFacing: 70,        // mesh edit: faces / wire lines turned to the camera show stronger (0: flat see-through)
   sculptMode: 'draw',    // Sculpt (mesh edit): 'draw' | 'smooth' | 'flatten' | 'grab'
   sculptSize: 60,        // its radius on screen (px; [ and ])

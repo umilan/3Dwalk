@@ -1,6 +1,5 @@
 // Looks: how selected layers are drawn (original materials, solid colour, clay, matcap, rim light, x-ray,
 // wireframe, normals…). A look set on a layer applies to every mesh below it, unless a deeper layer has its own.
-import { composeFaceMats } from './facemat.js';
 import * as THREE from 'three';
 import { applyProjection } from './texproj.js';
 import { quadEdges } from './primitives.js';
@@ -210,7 +209,6 @@ export function applyLooks(entry) {
     if (o.userData.matAdj) { adj = { ...(adj || {}), ...o.userData.matAdj }; if ('proj' in o.userData.matAdj) pOwner = o; }
     if (o.isMesh) {
       setMeshLook(o, look);
-      composeFaceMats(o); // materials given to some faces in mesh edit (facemat.js)
       if (adj) o.material = Array.isArray(o.material) ? o.material.map((m) => adjusted(m, adj)) : adjusted(o.material, adj);
       if (adj?.proj || o.geometry?.userData.uvProj) applyProjection(o.geometry, adj?.proj || null, adj?.pm && pOwner ? projFrame(o, pOwner, adj.pm) : null);
     }
@@ -320,9 +318,9 @@ function fromPath(entry, path) {
 export function serializeLooks(entry) {
   const out = [];
   entry.wrapper.traverse((o) => {
-    if (o.userData.lookPart || !(o.userData.look || o.userData.matAdj || o.userData.matName || o.userData.faceMats?.length)) return;
+    if (o.userData.lookPart || !(o.userData.look || o.userData.matAdj || o.userData.matName)) return;
     out.push({ path: pathOf(entry, o), ...(o.userData.look || {}), ...(o.userData.matAdj ? { adj: { ...o.userData.matAdj } } : {}),
-      ...(o.userData.matName ? { name: o.userData.matName } : {}), ...(o.userData.faceMats?.length ? { faceMats: o.userData.faceMats } : {}) });
+      ...(o.userData.matName ? { name: o.userData.matName } : {}) });
   });
   return out;
 }
@@ -331,7 +329,6 @@ export function restoreLooks(entry, list = []) {
     const o = fromPath(entry, l.path);
     if (!o) continue;
     if (BY_ID.has(l.mode) && !BY_ID.get(l.mode).soon) o.userData.look = l.mode === 'copy' ? { mode: 'copy', src: l.src, file: l.file } : { mode: l.mode, color: l.color };
-    if (Array.isArray(l.faceMats)) o.userData.faceMats = l.faceMats.map((r) => (r && typeof r === 'object' ? { src: String(r.src), file: +r.file || 0 } : null)); // faces' materials (facemat.js)
     if (typeof l.name === 'string' && l.name) o.userData.matName = l.name; // its own material, unlinked from the file's
     if (l.adj && typeof l.adj === 'object') {
       o.userData.matAdj = Object.fromEntries([...ADJ_KEYS, 'proj'].filter((k) => l.adj[k] != null).map((k) => [k, l.adj[k]])); // proj: Texture projection
