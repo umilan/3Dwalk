@@ -1148,7 +1148,7 @@ function setWorld(o, w) {
  * The pivot of objs (world point, into out): a point of their box measured along the axes q (Global: the
  * scene's, Local: the first layer's), the first layer's origin, or the scene's origin — settings.gizmoPivot.
  */
-function pivotOf(objs, q, out = new THREE.Vector3(), mode = settings.gizmoPivot || 'bottom') {
+export function pivotOf(objs, q, out = new THREE.Vector3(), mode = settings.gizmoPivot || 'bottom') {
   if (objs.length && objs.every((o) => o.userData.symPlane)) mode = 'origin'; // a mirror plane / point: always its middle (where it mirrors)
   if (mode === 'world') return out.set(0, 0, 0);
   if (mode === 'origin') return objs[0].getWorldPosition(out);

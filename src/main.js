@@ -63,7 +63,7 @@ import { helpHTML } from './help.js';
 import { Painter } from './paint.js';
 import { Simplifier } from './simplify.js';
 import { VertexSelect } from './vertsel.js';
-import { Gizmo, applyMovedPaths, origTransform } from './gizmo.js';
+import { Gizmo, applyMovedPaths, origTransform, pivotOf } from './gizmo.js';
 import { Healer } from './heal.js';
 import { Outliner } from './outline.js';
 import { BEHIND_MODES } from './behind.js';
@@ -623,7 +623,8 @@ class App {
   }
 
 
-  /** Add a primitive (1 m, upright, standing on the point under the view centre); selected; one ⌘Z; kept with the session. */
+  /** Add a primitive (1 m, upright, with the gizmo's pivot — bottom centre: standing on the grid — on the scene's origin);
+   *  selected; one ⌘Z; kept with the session. */
   async addPrimitive(kind) {
     if (this.meshEdit) this.exitMeshEdit();
     if (!this.models.entries.length) await this.newScene();
@@ -636,7 +637,10 @@ class App {
     // names stay unique among siblings: Cube, Cube 2, …
     const taken = new Set(parent.children.map((c) => c.name));
     if (taken.has(m.name)) { let n = 2; while (taken.has(`${m.name} ${n}`)) n++; m.name = `${m.name} ${n}`; }
-    const p = this.addPoint();
+    const p = new THREE.Vector3(); // always the scene's origin, 0, 0, 0
+    // the gizmo's pivot (Pivot: bottom centre — standing on the grid —, centre of the box — around the origin —, …) on it
+    m.position.copy(p); m.updateMatrixWorld(true);
+    if (settings.gizmoPivot !== 'world') p.sub(pivotOf([m], new THREE.Quaternion()).sub(p));
     parent.updateWorldMatrix(true, false);
     const world = new THREE.Matrix4().makeTranslation(p.x, p.y, p.z); // upright, 1 m (the world is in metres)
     const local = parent.matrixWorld.clone().invert().multiply(world);
