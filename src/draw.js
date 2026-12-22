@@ -301,9 +301,48 @@ function knife(app, e0) {
       return Math.max(0, Math.min(1, den > 1e-12 ? (bb * ew - dw) / den : 0.5));
     };
     const cross = []; // { a, b, key, t, from, to } or 'break'
-    for (let i = 0; i + 1 < samples.length; i++) {
+    // a stroke's end inside a face (or where it came onto the mesh from outside) runs on to that face's side
+    // along the stroke, so the faces it starts and ends in are cut through too, not only those it crosses
+    const sideOf = (fi, x, y, dx, dy) => {
+      const g = faces[fi].g, n = g.length;
+      let best = null;
+      for (let k = 0; k < n; k++) {
+        const a = g[k], b = g[(k + 1) % n];
+        if (a === b) continue;
+        const pa = S(a), pb = S(b), sx = pb[0] - pa[0], sy = pb[1] - pa[1];
+        const den = dx * sy - dy * sx;
+        if (Math.abs(den) < 1e-9) continue;
+        const qx = pa[0] - x, qy = pa[1] - y;
+        const tt = (qx * sy - qy * sx) / den, uu = (qx * dy - qy * dx) / den;
+        if (uu < -1e-6 || uu > 1 + 1e-6 || tt < 0) continue;
+        if (!best || tt < best.tt) best = { a, b, key: ek(a, b), tt };
+      }
+      if (!best) return null;
+      const nb = (edgeFaces.get(best.key) || []).find((f) => f !== fi);
+      return { a: best.a, b: best.b, key: best.key, t: tOnEdge(best.a, best.b, x + dx * best.tt, y + dy * best.tt), nb: nb ?? -1 };
+    };
+    const dirFrom = (i, step) => { // the stroke's screen direction leaving sample i (step +1 forward, -1 backward), over a few px
+      const s0 = samples[i];
+      for (let j = i + step; j >= 0 && j < samples.length && samples[j]; j += step) {
+        const dx = samples[j].x - s0.x, dy = samples[j].y - s0.y, l = Math.hypot(dx, dy);
+        if (l > 3) return [dx / l, dy / l];
+      }
+      return null;
+    };
+    for (let i = 0; i < samples.length; i++) {
       const s0 = samples[i], s1 = samples[i + 1];
-      if (!s0 || !s1) { cross.push('break'); continue; }
+      if (s0 && !samples[i - 1]) { // a run starts: back to the side it came in by
+        const d = dirFrom(i, 1), c = d && sideOf(s0.f, s0.x, s0.y, -d[0], -d[1]);
+        cross.push('break');
+        if (c) cross.push({ a: c.a, b: c.b, key: c.key, t: c.t, from: c.nb, to: s0.f });
+      }
+      if (s0 && !s1) { // a run ends: on to the side it would leave by
+        const d = dirFrom(i, -1), c = d && sideOf(s0.f, s0.x, s0.y, -d[0], -d[1]);
+        if (c) cross.push({ a: c.a, b: c.b, key: c.key, t: c.t, from: s0.f, to: c.nb });
+        cross.push('break');
+        continue;
+      }
+      if (!s0 || !s1) continue;
       if (s0.f === s1.f) continue;
       let cur = s0.f, prevKey = -1, sPrev = -1e-6, ok = false;
       const rx = s1.x - s0.x, ry = s1.y - s0.y;
