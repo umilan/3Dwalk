@@ -356,8 +356,11 @@ export class MeasureTool {
       const mode = this.app.meshEdit && settings.behindMeasure !== 'show' ? 'faint' : settings.behindMeasure || 'hide'; // mesh edit: always seen (to move them onto points)
       const back = mode !== 'show' && !sel.includes(item) && this.behind([a, b, a.clone().add(b).multiplyScalar(0.5)]);
       const hide = back && mode === 'hide', faint = back && mode === 'faint';
+      const grey = !!this.app.meshEdit && !sel.includes(item); // mesh edit: grey until selected (the mesh's selection is yellow)
+      lab.classList.toggle('grey', grey);
       for (const c of item.children) if (c.userData.measurePart) {
         c.visible = !hide;
+        c.material.color.setHex(grey ? 0x9aa0a8 : COLOR);
         if (c.material.userData.baseOpacity == null) c.material.userData.baseOpacity = c.material.opacity;
         c.material.opacity = c.material.userData.baseOpacity * (faint ? FAINT : 1);
       }

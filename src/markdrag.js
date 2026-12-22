@@ -166,6 +166,8 @@ export class MarkDrag {
         });
         this.handles.set(it, hs);
       }
+      const grey = !!app.meshEdit && !sel.includes(it);
+      hs.forEach((h) => h.classList.toggle('grey', grey));
       m.endsOf(it).forEach((p, i) => {
         const s = p.project(cam), h = hs[i];
         h.hidden = s.z > 1;

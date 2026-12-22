@@ -228,6 +228,7 @@ export class AnnotateTool {
       const s = w.clone().project(cam);
       if (s.z > 1 || (back && mode === 'hide')) { n.pin.hidden = true; continue; }
       n.pin.hidden = false;
+      n.pin.classList.toggle('grey', !!this.app.meshEdit && !(this.app.tree?.selection || []).includes(n.item)); // mesh edit: grey until selected
       n.pin.style.opacity = back ? String(FAINT) : '';
       n.pin.style.left = `${(s.x * 0.5 + 0.5) * el.clientWidth - (this.app.viewer.underL || 0)}px`;
       n.pin.style.top = `${(-s.y * 0.5 + 0.5) * el.clientHeight}px`;

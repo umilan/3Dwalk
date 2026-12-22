@@ -1426,3 +1426,7 @@ body.mark-dragging, body.mark-dragging * { cursor: grabbing !important; user-sel
 
 /* Actions: always listed; disabled ones still say why on hover */
 #design-selection .btn-row .btn:disabled { pointer-events: auto; cursor: not-allowed; }
+/* Mesh edit: notes and dimension lines grey until selected (yellow is the mesh's selection there) */
+.note-pin.grey { border-color: #9aa0a8; }
+.measure-end.grey { background: #9aa0a8; }
+.measure-label.grey:not(.selected) { color: #c9ced6; }

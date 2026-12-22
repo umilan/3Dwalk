@@ -7,6 +7,7 @@
 import { polyTip, isDoubleClick } from './polytip.js';
 import { quadInfo, quadOfTriangle, isDiagonal } from './primitives.js';
 import * as THREE from 'three';
+import { fatLines, setFatSegments } from './fatlines.js';
 import { followBehind } from './behind.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { settings, setSetting } from './settings.js';
@@ -20,6 +21,18 @@ import { symHtml, bindSym, withTwins } from './meshsym.js';
 import { parseLength } from './gizmo.js';
 import { formatLen } from './scale.js';
 import { fillHoles, holeOutline } from './holes.js';
+
+/** A square dot with a black border (drawn white: the material's colour fills it). */
+function squareDot() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1b1f26'; g.fillRect(2, 2, 28, 28);
+  g.fillStyle = '#ffffff'; g.fillRect(8, 8, 16, 16);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 
 const cache = new WeakMap(); // geometry → welded points (see data)
 
@@ -38,18 +51,20 @@ export class VertexSelect {
     this.selType = null; // what a click takes: 'point' | 'edge' | 'face', or null (any — the first pick decides)
     this.drag = null;
     this.lastWeld = null; // { entry, verts } — moving the slider right after Weld redoes it
-    this.points = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffd84d, size: 6, sizeAttenuation: false, depthTest: false, transparent: true }));
+    // selected points: square yellow dots with a black border (like the ends of a dimension line, but square)
+    this.points = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffd84d, size: 10, sizeAttenuation: false, depthTest: false, transparent: true, map: squareDot(), alphaTest: 0.3 }));
     this.points.matrixAutoUpdate = false; this.points.matrixWorldAutoUpdate = false;
     this.points.renderOrder = 3; this.points.raycast = () => {}; this.points.visible = false;
     app.viewer.helpers.add(this.points);
     // the selection's edges (both ends selected) and faces (all three corners) light up too
-    this.selFaces = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffcc33, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    this.selEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.9, depthTest: false }));
-    for (const o of [this.selFaces, this.selEdges]) {
+    this.selFaces = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffcc33, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    this.selEdges = fatLines(0xffd84d, 3); // thick, over a black outline
+    this.selEdgesBg = fatLines(0x000000, 6);
+    for (const o of [this.selFaces, this.selEdges, this.selEdgesBg]) {
       o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; o.raycast = () => {}; o.visible = false; o.frustumCulled = false;
       app.viewer.helpers.add(o);
     }
-    this.selFaces.renderOrder = 2; this.selEdges.renderOrder = 3;
+    this.selFaces.renderOrder = 2; this.selEdgesBg.renderOrder = 3; this.selEdges.renderOrder = 3.5; this.points.renderOrder = 4;
     // the outline of holes an edit left
     this.holes = null;
     this.holeLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xff4d4d, depthTest: false, transparent: true }));
@@ -1002,7 +1017,7 @@ export class VertexSelect {
     const d = this.mesh && this.sel && this.count ? cache.get(this.mesh.geometry) : null;
     const on = !!(this.shown && d), t = this.selType; // what is lit shows the selection mode: points · edges · faces (+ their sides)
     pts.visible = on && (t !== 'edge' && t !== 'face');
-    this.selEdges.visible = on && t !== 'point';
+    this.selEdges.visible = this.selEdgesBg.visible = on && t !== 'point';
     this.selFaces.visible = on && (t === 'face' || !t);
     if (!on) return;
     this.showEdgesFaces(d);
@@ -1013,7 +1028,7 @@ export class VertexSelect {
     pts.geometry.dispose();
     pts.geometry = new THREE.BufferGeometry();
     pts.geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    pts.material.size = this.count < 2000 ? 6 : this.count < 20000 ? 4 : 3; // many points: smaller dots, the mesh still shows
+    pts.material.size = this.count < 2000 ? 10 : this.count < 20000 ? 7 : 5; // many points: smaller dots, the mesh still shows
     this.update();
   }
 
@@ -1035,19 +1050,20 @@ export class VertexSelect {
     }
     const pos = new THREE.BufferAttribute(d.gp, 3);
     const big = d.ng > 65535;
-    for (const [o, list] of [[this.selFaces, F], [this.selEdges, E]]) {
+    for (const o of [this.selEdges, this.selEdgesBg]) setFatSegments(o, d.gp, E);
+    for (const [o, list] of [[this.selFaces, F]]) {
       o.geometry.dispose();
       o.geometry = new THREE.BufferGeometry();
       o.geometry.setAttribute('position', pos);
       o.geometry.setIndex(new THREE.BufferAttribute(big ? new Uint32Array(list) : new Uint16Array(list), 1));
     }
-    this.selEdges.material.opacity = E.length > 60000 ? 0.5 : 0.9; // many edges: lighter, the mesh still shows
+    this.selEdges.material.uniforms.opacity.value = this.selEdgesBg.material.uniforms.opacity.value = E.length > 60000 ? 0.5 : 1; // many edges: lighter, the mesh still shows
   }
 
   update() {
     if ((this.points.visible || this.holeLines.visible) && this.mesh) {
       this.mesh.updateWorldMatrix(true, false);
-      for (const o of [this.points, this.holeLines, this.selFaces, this.selEdges]) o.matrixWorld.copy(this.mesh.matrixWorld);
+      for (const o of [this.points, this.holeLines, this.selFaces, this.selEdges, this.selEdgesBg]) o.matrixWorld.copy(this.mesh.matrixWorld);
     }
   }
 
