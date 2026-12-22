@@ -24,6 +24,8 @@
 | Parametric shape | a shape from Add with its parameters (size, segments, bevel …), rebuilt when they change | `userData.primParams`, `primitives.js`, `primpanel.js` |
 | Plate | an image opened as a flat upright rectangle | `userData.imagePlate`, `loaders.js` |
 | Dimension line | a measurement: two points and their length, a layer under the object it starts on | `userData.measure`, `measure.js` |
+| Tool | a way of working in the view, in the bottom bar; it stays on until Esc (principle 8) | `app.tool`, `MESH_OPS` |
+| Action | one step done to the selection, in the right panel; greyed out without a selection | panel buttons |
 | Symmetry plane | the plane (or point) a mirror works across, shown as a sheet in the axis' colour | `symmetry.js` |
 | Live mirror | a mirrored copy that follows its original (shares its shape) | `userData.symLink`, `objsym.js` |
 | Note | an annotation: a numbered pin with up to 500 characters of text | `annotate.js` |

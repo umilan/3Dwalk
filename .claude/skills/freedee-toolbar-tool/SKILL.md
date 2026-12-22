@@ -26,3 +26,7 @@ description: Add a tool to FreeDee's bottom toolbar or one of its menus (Select,
 ## Finish
 
 One ⌘Z per create / delete / edit (`freedee-undo`), the Help / README / user guide, a headless test that clicks the canvas and reads the tool's state from `window.app`.
+
+## Settings box
+
+A tool with settings has a `.tool-box` element in `index.html`; add its id and name to `BOXES` in `src/tooldock.js` so it docks at the top of the right panel's Design tab while the panel is open (it floats over the view only when the panel is closed). Only actual tools go in the bar — one-step actions on the selection go in the right panel (docs/principles.md §8).

@@ -24,7 +24,7 @@ export class ObjectSelect {
     this.lasso = document.getElementById('vsel-lasso');
     this.bind();
     bindBrushKeys(this, 'oselSize', 4, 200, { alt: false }); // [ and ]: brush size
-    new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.box.offsetHeight}px`); }).observe(this.box);
+    new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.box.classList.contains('docked') ? 0 : this.box.offsetHeight}px`); }).observe(this.box);
   }
 
   get mode() { return MODES.some(([m]) => m === settings.oselMode) ? settings.oselMode : 'marquee'; }

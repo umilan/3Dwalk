@@ -192,6 +192,16 @@ export class VertexSelect {
         <button class="btn small" data-p="invert" title="Select the others">Invert</button>
         <button class="btn small" data-p="none" title="Clear the selection (Esc)"${this.count ? '' : ' disabled'}>None</button>
       </div>
+      <div class="paint-row vsel-grow">
+        <span class="vsel-grow-l" title="Take in more of what is around the selection, or give some back (⌘+ / ⌘−)">Grow</span>
+        <div class="segmented paint-mode" role="radiogroup" aria-label="Grow by">
+          <button role="radio" aria-checked="${s.growMode !== 'dist'}" class="${s.growMode !== 'dist' ? 'active' : ''}" data-gm="rings" title="Rows of neighbours along the edges">Rings</button>
+          <button role="radio" aria-checked="${s.growMode === 'dist'}" class="${s.growMode === 'dist' ? 'active' : ''}" data-gm="dist" title="How far along the surface">Distance</button>
+        </div>
+        <input class="num vsel-grow-amt" type="text" data-gamt value="${s.growMode === 'dist' ? formatLen(s.growDist) : s.growRings}" title="${s.growMode === 'dist' ? 'A length (12cm, 0.5m)' : 'Rings: 1–20'} · Enter grows, Shift+Enter shrinks"${this.count ? '' : ' disabled'}>
+        <button class="btn small icon-only" data-p="shrink" title="Shrink the selection (⌘−)" aria-label="Shrink"${this.count ? '' : ' disabled'}>${icon('minus')}</button>
+        <button class="btn small icon-only" data-p="grow" title="Grow the selection (⌘+)" aria-label="Grow"${this.count ? '' : ' disabled'}>${icon('plus')}</button>
+      </div>
       <div class="paint-row paint-sliders">
         <label title="How far apart points may be and still merge — at the right end everything becomes one point">Weld <input type="range" data-k="vselWeld" min="0" max="1" step="0.01" value="${s.vselWeld}"${this.count > 1 || this.lastWeld ? '' : ' disabled'}><output class="vsel-weld-out">${w.label}</output></label>
         <button class="btn small" data-p="weld" title="Merge the selected points that are this close (move them to their middle)"${this.count > 1 ? '' : ' disabled'}>Weld</button>
@@ -234,6 +244,18 @@ export class VertexSelect {
     on('none', () => this.clear());
     on('weld', () => this.weld());
     on('delete', () => this.deletePoints());
+    on('grow', () => growOnce(this.app, 1));
+    on('shrink', () => growOnce(this.app, -1));
+    for (const b of this.box.querySelectorAll('[data-gm]')) b.onclick = () => { setSetting('growMode', b.dataset.gm); this.render(); };
+    const ga = this.box.querySelector('[data-gamt]');
+    if (ga) {
+      const read = () => {
+        if (s.growMode === 'dist') { const v = parseLength(ga.value); if (v == null || !(v > 0)) { ga.value = formatLen(s.growDist); return false; } setSetting('growDist', v); ga.value = formatLen(v); return true; }
+        const n = Math.round(+ga.value); if (!(n >= 1 && n <= 20)) { ga.value = s.growRings; return false; } setSetting('growRings', n); ga.value = n; return true;
+      };
+      ga.onchange = read;
+      ga.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (read()) growOnce(this.app, e.shiftKey ? -1 : 1); } };
+    }
     on('extrude', () => extrude(this.app));
     on('inset', () => extrude(this.app, 'inset'));
     on('bevel', () => bevel(this.app));
@@ -291,41 +313,18 @@ export class VertexSelect {
           <input class="num" type="text" data-symoff value="${formatLen(s.sculptSymOffset || 0)}" title="Type a length (12cm, -0.5m, a bare number in the app's unit) · ↑ ↓ step">
           <button class="btn small" data-p="symcentre" title="Put the plane through the middle of the mesh">Centre</button>
           <button class="btn small" data-p="symzero" title="Back to the mesh's origin (0)">Origin</button></div>` : ''}`;
-    } else if (op === 'grow') {
-      const gm = s.growMode || 'rings', seg = (v, l, t) => `<button role="radio" aria-checked="${gm === v}" class="${gm === v ? 'active' : ''}" data-gm="${v}" title="${t}">${l}</button>`;
-      const dis = this.count ? '' : ' disabled';
-      body = `<div class="segmented paint-mode" role="radiogroup" aria-label="Grow by">${seg('rings', 'Rings', 'Steps along the edges: each ring takes in the next row of neighbours')}${seg('dist', 'Distance', 'How far along the surface from the selection')}</div>
-        ${gm === 'rings'
-          ? `<div class="paint-row paint-sliders"><label title="Rows of neighbours per press">Rings <input type="range" data-gr min="1" max="20" step="1" value="${s.growRings}"><output>${s.growRings}</output></label></div>`
-          : `<div class="paint-row vsel-amt"><label title="How far along the surface">Distance</label><input class="num" type="text" data-gd value="${formatLen(s.growDist)}" title="Type a length (12cm, 0.5m, a bare number in the app's unit) · Enter grows, Shift+Enter shrinks"></div>`}
-        <div class="paint-row grow-btns"><button class="btn small" data-p="shrink" title="Give back the outer ring / this distance of the selection"${dis}>${icon('minus')}<span>Shrink</span></button><button class="btn small primary" data-p="grow" title="Take in this much more around the selection"${dis}>${icon('plus')}<span>Grow</span></button></div>`;
     } else if (op === 'bevel') body = amt('bevelWidth', 'Width', 'How far the cut goes along the sides — points: their corner is cut off; edges: a slanted face along them');
-    else body = `<div class="paint-row paint-sliders">
-        <label title="How far apart points may be and still merge — at the right end everything becomes one point">Weld <input type="range" data-k="vselWeld" min="0" max="1" step="0.01" value="${s.vselWeld}"${this.count > 1 || this.lastWeld ? '' : ' disabled'}><output class="vsel-weld-out">${this.weldInfo().label}</output></label>
-        <button class="btn small primary" data-p="weld" title="Merge the selected points that are this close"${this.count > 1 ? '' : ' disabled'}>Weld</button>
-      </div>`;
     this.box.innerHTML = `
       <div class="paint-row vsel-op-head">
         <span class="vsel-op-name">${icon(O[2])}<b>${O[1]}</b>${O[3] ? `<kbd>${O[3]}</kbd>` : ''}</span>
         <button class="btn small" data-p="select" title="Back to Select (V)">${icon('pick')}<span>Select</span></button>
       </div>
-      <div class="vsel-op-hint">${O[4]}${op === 'draw' ? ' · Shift: sides at 15° steps (Free)' : op === 'grow' ? ((s.growMode || 'rings') === 'dist' ? ` · Shift: steps of ${step}` : '') : op !== 'weld' && op !== 'sculpt' ? ` · Shift: steps of ${step}` : ''}</div>
+      <div class="vsel-op-hint">${O[4]}${op === 'draw' ? ' · Shift: sides at 15° steps (Free)' : op !== 'sculpt' ? ` · Shift: steps of ${step}` : ''}</div>
       ${op === 'sculpt' ? '' : `<div class="paint-row"><span class="vsel-count">${this.countLabel()}</span></div>`}
       ${body}`;
     const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
     on('select', () => this.app.setTool(null));
     on('weld', () => this.weld());
-    on('grow', () => growOnce(this.app, 1));
-    on('shrink', () => growOnce(this.app, -1));
-    for (const b of this.box.querySelectorAll('[data-gm]')) b.onclick = () => { setSetting('growMode', b.dataset.gm); this.render(); };
-    const gr = this.box.querySelector('[data-gr]');
-    if (gr) gr.oninput = () => { setSetting('growRings', +gr.value); gr.nextElementSibling.textContent = gr.value; };
-    const gd = this.box.querySelector('[data-gd]');
-    if (gd) {
-      const read = () => { const v = parseLength(gd.value); if (v == null || !(v > 0)) { gd.value = formatLen(s.growDist); return null; } setSetting('growDist', v); gd.value = formatLen(v); return v; };
-      gd.onchange = read;
-      gd.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (read() != null) growOnce(this.app, e.shiftKey ? -1 : 1); } };
-    }
     for (const b of this.box.querySelectorAll('[data-sym]')) b.onclick = () => { setSetting('sculptSym', b.dataset.sym); this.render(); };
     const so = this.box.querySelector('[data-symoff]');
     if (so) {
@@ -360,8 +359,6 @@ export class VertexSelect {
       };
       on('apply', () => { const v = read(); if (v != null) apply(v); });
     }
-    const r = this.box.querySelector('input[type=range]:not([data-sk]):not([data-gr])');
-    if (r) r.oninput = () => { setSetting('vselWeld', +r.value); this.box.querySelector('.vsel-weld-out').textContent = this.weldInfo().label; this.reweld(); };
   }
 
   tip() {

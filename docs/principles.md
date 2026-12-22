@@ -54,3 +54,16 @@ How FreeDee should feel, and the rules every feature follows. When a request lea
 
 - Everything works by touch: long-press for what hover does, bottom sheets on phones, the walk sticks.
 - Pens (Apple Pencil): pressure where it means something (Sculpt), hover shows the brush.
+
+## 8. Tools are ways of working; actions are things done to the selection
+
+- **Tool** (bottom bar, a key such as E, I, B, S): a mode you stay in and work with in the view — drag a handle,
+  brush, click points. It lights up while on and Esc leaves it. Extrude, Inset, Bevel, Draw, Sculpt, Simplify,
+  Paint, Measure, the Select shapes.
+- **Action** (right panel, often ⌘-key): one step done to what is selected — Grow / Shrink, Weld, Delete,
+  Flatten, Subdivide, Symmetry, Flip normals. It is greyed out until there is a selection it applies to, and is
+  never in the bottom bar.
+- **A tool's settings** sit in the right panel: in mesh edit under Tools (`vertsel.renderOp`), otherwise at the top
+  of Design under the tool's name (`tooldock.js`). Only while the right panel is closed does a settings box float
+  over the view. Don't add a new floating box.
+

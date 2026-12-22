@@ -7,7 +7,7 @@ import { settings, setSetting } from './settings.js';
 import { formatLen } from './scale.js';
 import { drawPress } from './draw.js';
 import { geomState, setGeomState } from './geomstate.js';
-import { GrowHandle, growOnce } from './grow.js';
+import { growOnce } from './grow.js';
 export { growOnce };
 import { sculptPress, sculptRing, sculptSign, updateSculptSymmetry } from './sculpt.js';
 
@@ -347,15 +347,12 @@ export const MESH_OPS = [
   ['bevel', 'Bevel', 'bevel', 'B', 'Drag the dot on an edge off it, or the dot on a point into its corner (or drag on the selection): edges become a slanted face, points get their corner cut off — wider the further you go'],
   ['draw', 'Draw', 'pen', 'D', 'Free: click points on a plane facing you (the first point closes a face; double-click / Enter: a line). On mesh: drag across the faces to cut them along the stroke'],
   ['sculpt', 'Sculpt', 'sculpt', 'S', 'Brush over the surface to shape it — Draw pushes out (Shift) or in (Alt), Smooth evens it, Flatten levels it, Grab drags it · [ ] size · a pen\'s pressure sets the strength'],
-  ['grow', 'Grow', 'grow', '', 'Take in more of what is around the selection: drag the blue dot away from it (back towards it: less), or set the amount and press Grow / Shrink'],
-  ['weld', 'Weld', 'weld', '', 'Drag on the selected points to the right: they merge, more the further you go'],
 ];
 
 /** With a Modeling tool on: a press on the selection runs it (the drag sets how much); elsewhere a click selects as usual. */
 export function bindMeshTools(app) {
   const cv = app.viewer.renderer.domElement;
   const handle = new MeshHandle(app);
-  const growHandle = (app.growHandle = new GrowHandle(app));
   const ring = sculptRing(app); // Sculpt's brush ring follows the pointer (pen hover too)
   app.viewer.onUpdate(() => updateSculptSymmetry(app)); // Sculpt symmetry: its plane in the view
   window.addEventListener('pointermove', (e) => ring.updateRing(e.clientX, e.clientY, sculptSign(e)), true);
@@ -364,7 +361,7 @@ export function bindMeshTools(app) {
   window.addEventListener('keyup', (e) => { if (e.key === 'Shift' || e.key === 'Alt') ring.updateRing(null, null, sculptSign(e)); });
   cv.addEventListener('pointerdown', (e) => {
     const vs = app.vsel;
-    if (!app.meshEdit || app.tool !== 'meshop' || vs._extrude || vs._weldDrag || app.spacePan) return;
+    if (!app.meshEdit || app.tool !== 'meshop' || vs._extrude || app.spacePan) return;
     const sculpting = settings.meshOp === 'sculpt';
     if ((e.pointerType === 'mouse' && e.button !== 0) || e.metaKey || e.ctrlKey || (e.altKey && !sculpting) || (e.shiftKey && settings.meshOp !== 'draw' && !sculpting)) return;
     if (sculpting) { // Sculpt: every press is a stroke (Shift: out, Alt: in)
@@ -382,13 +379,6 @@ export function bindMeshTools(app) {
       drawPress(app, e);
       return;
     }
-    if (settings.meshOp === 'grow') { // Grow: the dot, or a press on the selection, drags the reach
-      const hg = growHandle.hit(e.clientX, e.clientY) || (vs.count && (() => { const h = vs.elementAt(e.clientX, e.clientY); return h && h.groups.every((g) => vs.sel[g]); })());
-      if (!hg) return;
-      try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
-      growHandle.drag(e); e.stopImmediatePropagation();
-      return;
-    }
     if (handle.hit(e.clientX, e.clientY)) { // the Extrude arrow, the Inset / Bevel dot
       e.preventDefault(); e.stopImmediatePropagation();
       try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
@@ -401,7 +391,7 @@ export function bindMeshTools(app) {
     try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
     const op = settings.meshOp || 'extrude';
     const opts = { onEnd: (done) => toolDone(app, done) };
-    if (op === 'weld') weldDrag(app, e, opts.onEnd); else if (op === 'bevel') bevel(app, e, opts); else extrude(app, op, e, opts);
+    if (op === 'bevel') bevel(app, e, opts); else extrude(app, op, e, opts);
   }, true);
 }
 
@@ -409,47 +399,6 @@ export function bindMeshTools(app) {
 function toolDone(app, done) {
   if (!done) return;
   setTimeout(() => { if (app.meshEdit && app.tool === 'meshop') app.setTool(null); }, 0);
-}
-
-/** Weld by dragging: to the right merges the selected points that are closer than a growing distance (one undo step). */
-function weldDrag(app, e0, onEnd) {
-  const vs = app.vsel, d = vs.data();
-  if (!d || vs.count < 2) { app.toast('Select at least two points to weld', '', 1400); return; }
-  const t0 = 0;
-  setSetting('vselWeld', t0);
-  vs.lastWeld = { entry: null, verts: vs.selectedVerts(d) };
-  const tip = document.createElement('div');
-  tip.className = 'gizmo-tip';
-  document.body.appendChild(tip);
-  const show = (x, y) => { tip.innerHTML = `<span class="gt-note">Weld</span><span class="gt-item">${vs.weldInfo().label}</span><span class="gt-note">right: more · release ends · Esc</span>`; tip.style.transform = `translate(${Math.round(x + 16)}px, ${Math.round(y + 20)}px)`; };
-  vs._weldDrag = true;
-  show(e0.clientX, e0.clientY);
-  const move = (e) => {
-    const t = Math.min(1, Math.max(0, (e.clientX - e0.clientX) / 320));
-    setSetting('vselWeld', t);
-    vs.reweld();
-    show(e.clientX, e.clientY);
-    requestAnimationFrame(() => show(e.clientX, e.clientY)); // the label after the weld
-  };
-  const end = (ok) => {
-    window.removeEventListener('pointermove', move, true);
-    window.removeEventListener('pointerup', up, true);
-    window.removeEventListener('keydown', key, true);
-    tip.remove();
-    vs._weldDrag = false;
-    requestAnimationFrame(() => {
-      const st = app.undoStack || [];
-      if (!ok && vs.lastWeld?.entry && st[st.length - 1] === vs.lastWeld.entry) { st.pop(); vs.lastWeld.entry.undo(true); vs.lastWeld = null; app.toast('Weld cancelled', '', 900); }
-      else if (vs.lastWeld?.entry) app.toast(`Welded (${vs.weldInfo().label}) · ⌘Z undoes`, '', 1500);
-      onEnd?.(ok && !!vs.lastWeld?.entry);
-      vs.render();
-    });
-  };
-  const up = (e) => { if (e.pointerId === e0.pointerId) { e.preventDefault(); e.stopImmediatePropagation(); end(true); } };
-  const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); end(false); } };
-  window.addEventListener('pointermove', move, true);
-  window.addEventListener('pointerup', up, true);
-  window.addEventListener('keydown', key, true);
 }
 
 // ------------------------------------------------------------------ bevel
@@ -757,7 +706,7 @@ class MeshHandle {
 
   get wanted() {
     const a = this.app, vs = a.vsel;
-    return !!(a.meshEdit && a.tool === 'meshop' && this.op !== 'weld' && this.op !== 'draw' && this.op !== 'grow' && a.mode.orbit && !vs._extrude && !vs._weldDrag && !a.spacePan);
+    return !!(a.meshEdit && a.tool === 'meshop' && this.op !== 'draw' && a.mode.orbit && !vs._extrude && !a.spacePan);
   }
 
   paint() { this.mat.color.set(this.dragging ? 0x8cc4ff : this.hover ? 0x6fb4ff : 0x3d9bff); }

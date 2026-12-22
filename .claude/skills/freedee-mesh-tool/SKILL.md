@@ -1,12 +1,13 @@
 ---
 name: freedee-mesh-tool
-description: Add or change a mesh-edit (Modeling) tool in FreeDee — the MESH_OPS entry, its toolbar button and key, the right panel's tool settings, pointer handling, geometry rebuild with quads / ngons, undo and tests. Use for anything like extrude, inset, bevel, draw, sculpt or weld.
+description: Add or change a mesh-edit (Modeling) tool in FreeDee — the MESH_OPS entry, its toolbar button and key, the right panel's tool settings, pointer handling, geometry rebuild with quads / ngons, undo and tests. Use for anything like extrude, inset, bevel, draw or sculpt.
 ---
 
 # Mesh-edit tools
 
 ## Wiring (copy what Draw / Sculpt do)
 
+0. **Tool or action?** (docs/principles.md §8) Something you work with in the view (drag, brush, click) is a tool: follow the steps below. A one-step change of the selection (like Grow, Weld, Delete, Flatten) is an action: a button in the points box (`vertsel.render`), disabled while `this.count` is 0 — no toolbar button, no MESH_OPS entry.
 1. **`MESH_OPS`** in `src/meshops.js`: `[id, label, icon, key, description]` — the description is the panel hint.
 2. **Toolbar:** the mesh-edit group in `main.js` (`['opDraw', 'pen', 'Draw (D) — …']`), and the `case 'opExtrude': … case 'opSculpt':` click line. Button state comes from `/^op[A-Z]/` in `updateToolbarState`.
 3. **Key:** `src/input.js` next to `KeyD` / `KeyS`: only when `body.mesh-edit`, emit `'<op>Tool'`; in `main.js` `case '<op>Tool': this.meshOpTool('<op>')`. Don't take keys the walk mode or the app already use (see the Help table in `src/help.js`).

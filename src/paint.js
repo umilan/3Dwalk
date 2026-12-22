@@ -35,7 +35,7 @@ export class Painter {
     this.alt = false; // Alt held: the next click picks
     this.setAlt = bindBrushKeys(this, 'paintSize', 2, 200);
     // messages go below the paint box (desktop: it sits where they would)
-    new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.box.offsetHeight}px`); }).observe(this.box);
+    new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.box.classList.contains('docked') ? 0 : this.box.offsetHeight}px`); }).observe(this.box);
   }
 
   get color() { return settings.paintColor || '#6aa84f'; }

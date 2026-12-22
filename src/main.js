@@ -77,6 +77,7 @@ import { planSave, chooseFile, saveEntry, saveFormat, planScene, saveScene } fro
 import { showSavePanel } from './savepanel.js';
 import { subdivideGeometry } from './subdivide.js';
 import { ObjectSymmetry } from './objsym.js';
+import { ToolDock } from './tooldock.js';
 import { geomState, setGeomState } from './geomstate.js';
 import { buildDemoHouse } from './demo.js';
 import { icon } from './icons.js';
@@ -177,6 +178,7 @@ class App {
     this.healer = new Healer(this);
     this.primPanel = new PrimPanel(this);
     this.objSym = new ObjectSymmetry(this); // Actions → Symmetry: mirror copies / flips
+    this.toolDock = new ToolDock(this); // tool settings boxes in the right panel
     this.aligner = new Aligner(this);
     this.session = new Session(this);
     // remember whether the last click was in a panel / tool bar (then A = fit view) or in the 3D view
@@ -270,8 +272,6 @@ class App {
         ['opBevel', 'bevel', 'Bevel (B) — drag the dot on an edge off it'],
         ['opDraw', 'pen', 'Draw (D) — Free: click points on a plane facing you; On mesh: drag across faces to cut them'],
         ['opSculpt', 'sculpt', 'Sculpt (S) — brush over the surface to shape it: Draw, Smooth, Flatten, Grab'],
-        ['opGrow', 'grow', 'Grow — take in more around the selection: drag the dot out (in: less), or Grow / Shrink in the panel'],
-        ['opWeld', 'weld', 'Weld — drag right on the selected points to merge them'],
       ]) mk(tb, id, ic, title).classList.add('me-only');
       const s3 = document.createElement('div'); s3.className = 'sep me-only'; tb.appendChild(s3);
       for (const [id, ic, title] of [
@@ -367,7 +367,7 @@ class App {
         else this.showToolMenu('tools', $('#tools-menu').hidden || !$('#tools-menu').contains(document.activeElement), true);
         break;
       case 'mePick': if (isTouch && (!this.tool || this.tool === 'vsel')) this.showToolMenu('mePick', $('#me-sel-menu').hidden); else this.setTool(null); break;
-      case 'opExtrude': case 'opInset': case 'opBevel': case 'opWeld': case 'opDraw': case 'opSculpt': case 'opGrow': this.meshOpTool(id.slice(2).toLowerCase()); break;
+      case 'opExtrude': case 'opInset': case 'opBevel': case 'opDraw': case 'opSculpt': this.meshOpTool(id.slice(2).toLowerCase()); break;
       case 'pick': if (isTouch && !this.meshEdit && (!this.tool || this.tool === 'osel')) this.showToolMenu('pick', $('#osel-menu').hidden); else this.setTool(null); break; // touch (no hover): a tap on the active Select opens its menu
       case 'edit': this.setMode('orbit'); break; // the 3D view (keeps the tool)
       case 'measure': this.setTool('measure'); break;

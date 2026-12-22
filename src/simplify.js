@@ -74,7 +74,7 @@ export class Simplifier {
     this.bind();
     this.alt = false; // Alt held: the next click picks
     this.setAlt = bindBrushKeys(this, 'simpSize', 8, 300);
-    new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.box.offsetHeight}px`); }).observe(this.box);
+    new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.box.classList.contains('docked') ? 0 : this.box.offsetHeight}px`); }).observe(this.box);
   }
 
   setActive(on) {
