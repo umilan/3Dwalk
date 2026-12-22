@@ -311,7 +311,7 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 | H | help |
 | G · ⌘' | ground grid |
 | Shift+M (walking: M) | measure |
-| B · Shift+B | paint · simplify |
+| B · Shift+B | paint · simplify (mesh edit) |
 | [ · ] · hold Alt | brush smaller · larger · pick |
 | I | pick material |
 | W · Shift+W | Global / Local axes · next pivot |
