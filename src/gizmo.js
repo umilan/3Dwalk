@@ -11,6 +11,7 @@ import { objectForFace } from './physics.js';
 import { formatLen, lenUnit, LEN_UNITS } from './scale.js';
 import { pointDirs, islands, extrude } from './meshops.js';
 import { withMirrors } from './objsym.js';
+import { placeFaces, placeOnFace } from './faceplace.js';
 import { applyCustom, followCustom, startPivotEdit, pivotDragMove, endPivotEdit } from './pivotedit.js';
 
 const DEG = 180 / Math.PI;
@@ -353,7 +354,7 @@ export class Gizmo {
     } else if (h.kind === 'plane') d.n = this.axis(h.axis);
     else if (h.kind === 'free') d.n = tc.clone();
     if (d.n) d.X0 = this.onPlane(e, d.n);
-    if (h.kind === 'free' && !this.pts) d.flatN = flatNormal(this.objs); // a flat thing (a 2D plane) lies down on the surface
+    if (h.kind === 'free' && !this.pts) d.pf = placeFaces(this.objs); // face placing (faceplace.js): a face of its box laid on the surface
     d.ps = this.screen(P0);
     if (h.kind === 'rotate') {
       d.K = this.axis(h.axis);
@@ -379,11 +380,25 @@ export class Gizmo {
     const d = this.drag, h = d.h, P = d.P0;
     let D = null, tip = null; // tip: [label, value] pairs for the little readout by the pointer
     const surf = h.kind === 'free' && !e.altKey ? this.surfaceAt(e) : null;
-    if (surf) { // the dot: put the pivot on the surface under the pointer, its side of the box facing into it
+    if (surf && d.pf) { // face placing: the face of the selection's box that turns least lies on the surface under the pointer
+      const T = surf.p;
+      if (e.shiftKey) { // Shift: on the grid along the surface (the axis across it keeps the surface's height)
+        const step = 0.01 * (settings.shiftMult || 10);
+        let across = 0, best = -1;
+        for (let i = 0; i < 3; i++) { const dd = Math.abs(AX[i].dot(surf.n)); if (dd > best) { best = dd; across = i; } }
+        for (let i = 0; i < 3; i++) if (i !== across) T.setComponent(i, Math.round(T.getComponent(i) / step) * step);
+      }
+      const r = placeOnFace(d.pf, T, surf.n);
+      D = r.D;
+      this.proxy.position.copy(P).applyMatrix4(D);
+      this.proxy.quaternion.copy(r.R).multiply(d.q0);
+      const turn = 2 * Math.acos(Math.min(1, Math.abs(r.R.w))) * 180 / Math.PI;
+      tip = [['', 'Face placing'], ['Δ', fmtLen(this.proxy.position.distanceTo(P), false)]];
+      if (turn > 0.05) tip.push(['∠', `${turn.toFixed(1)}°`]);
+    } else if (surf) { // the dot (points): put the pivot on the surface under the pointer, its side of the box facing into it
       const side = sideDir(d.q0);
       const R = new THREE.Quaternion();
-      if (d.flatN) R.setFromUnitVectors(d.flatN.dot(surf.n) >= 0 ? d.flatN : d.flatN.clone().negate(), surf.n); // flat: its face along the surface (the side nearer to it, the least turn)
-      else if (side) R.setFromUnitVectors(side, surf.n.clone().negate());
+      if (side) R.setFromUnitVectors(side, surf.n.clone().negate());
       const T = surf.p;
       if (e.shiftKey) { // Shift: on the grid along the surface (the axis across it keeps the surface's height)
         const step = 0.01 * (settings.shiftMult || 10);
@@ -1308,20 +1323,6 @@ export function applyMovedPaths(entry, list = []) {
 }
 
 /** The outward direction of the box side the pivot sits on (Pivot: bottom, top, a side), in world, or null. */
-/** One flat object (a 2D plane: no thickness along one of its own axes) → that axis in the scene, or null. */
-function flatNormal(objs) {
-  if (objs.length !== 1) return null;
-  const o = objs[0], box = new THREE.Box3();
-  o.updateWorldMatrix(true, true);
-  const inv = o.matrixWorld.clone().invert(), m = new THREE.Matrix4();
-  o.traverse((x) => { if (x.geometry && (x.isMesh || x.isPoints) && !x.userData.lookPart && !x.userData.measurePart) { if (!x.geometry.boundingBox) x.geometry.computeBoundingBox(); box.union(x.geometry.boundingBox.clone().applyMatrix4(m.multiplyMatrices(inv, x.matrixWorld))); } });
-  if (box.isEmpty()) return null;
-  const s = box.getSize(new THREE.Vector3()), big = Math.max(s.x, s.y, s.z);
-  const k = [s.x, s.y, s.z].findIndex((v) => v <= big * 1e-4);
-  if (!(big > 0) || k < 0) return null;
-  return new THREE.Vector3().setComponent(k, 1).transformDirection(o.matrixWorld);
-}
-
 function sideDir(q) {
   const v = { bottom: [0, -1, 0], top: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0], front: [0, 0, 1], back: [0, 0, -1] }[settings.gizmoPivot || 'bottom'];
   return v ? new THREE.Vector3(...v).applyQuaternion(q) : null;
