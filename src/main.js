@@ -4427,7 +4427,9 @@ class App {
       for (const g of list) {
         if (!g.parent) continue;
         const par = g.parent;
-        const kids = g.userData.folder ? this.tree.childrenOf(g) : this.tree.childrenOf(g).filter((c) => !c.userData.measure);
+        const own = (c) => !c.userData.symPart && !c.userData.symPlane; // a Symmetry: only its originals come out
+        const kids = g.userData.folder ? this.tree.childrenOf(g) : this.tree.childrenOf(g).filter((c) => !c.userData.measure && own(c));
+        for (const pl of g.children.filter((c) => c.userData.symPlane)) remove(pl); // its mirror goes (the mirrored copies with it)
         let i = par.children.indexOf(g);
         for (const k of kids) {
           touch(k);
@@ -4436,7 +4438,7 @@ class App {
           move(k, par, i++);
           freed.push(k);
         }
-        if (!this.tree.childrenOf(g).length && !g.children.some((c) => c.userData.measure)) remove(g); // (a group that also holds dimension lines stays)
+        if (!this.tree.childrenOf(g).filter(own).length && !g.children.some((c) => c.userData.measure)) remove(g); // (a group that also holds dimension lines stays)
       }
     }, { select: () => freed });
     this.toast(`Ungrouped: ${freed.length} layer${freed.length === 1 ? '' : 's'}`, '', 1200);
