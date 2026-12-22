@@ -2,7 +2,9 @@
 // on through each point where four edges meet (quad meshes: around a cube, a cylinder, a ring of a sphere) and stops
 // where it can't (a corner of three or five edges, an open border). Double-click a face to take its face loop — the
 // ring of quads across the edge nearest the click and the one opposite it. Shift adds to the selection. The Loop
-// button turns the selected edges into their whole loops.
+// button turns the selected edges into their whole loops; with only points selected it takes the loop through each
+// point, and each further click turns to the next direction (where four edges meet: the two loops crossing there;
+// a pole: one run across it per pair of opposite edges — a whole meridian; a corner: one run along each edge), the same way for every point (the most parallel one).
 
 /** Points next to each point, and the faces at each point (by welded point; faces from vs.elements). */
 function topo(el) {
@@ -109,4 +111,55 @@ export function loopAt(vs, h, x, y, op) {
   }
   vs.clickElement({ kind: h.kind, groups: [...pts] }, op);
   return true;
+}
+
+/** The loops through point p: [{ pts, dir }] — two where four edges meet (one per opposite pair), else one per edge. */
+function pointOptions(el, t, gp, p) {
+  const n = [...(t.nb.get(p) || [])], out = [];
+  const dir = (q) => { const v = [gp[3 * q] - gp[3 * p], gp[3 * q + 1] - gp[3 * p + 1], gp[3 * q + 2] - gp[3 * p + 2]]; const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
+  const used = new Set();
+  for (const q of n) {
+    if (used.has(q)) continue;
+    const pts = edgeLoop(el, p, q, t);
+    if (n.length === 4 && out.some((o) => o.pts.has(q))) continue; // the same loop as one already listed (its opposite edge)
+    const dq = dir(q);
+    if (n.length >= 6 && n.length % 2 === 0) { // a pole (sphere top): the run straight across it too — a whole meridian
+      let q2 = -1, best = 2;
+      for (const r of n) { if (r === q || used.has(r)) continue; const dr = dir(r), dd = dr[0] * dq[0] + dr[1] * dq[1] + dr[2] * dq[2]; if (dd < best) { best = dd; q2 = r; } }
+      if (q2 >= 0) { used.add(q2); for (const g of edgeLoop(el, p, q2, t)) pts.add(g); }
+    }
+    used.add(q);
+    out.push({ pts, dir: dq });
+  }
+  return out;
+}
+
+const selKey = (vs) => { const k = []; if (vs.sel) for (let i = 0; i < vs.sel.length; i++) if (vs.sel[i]) k.push(i); return k.join(); };
+
+/** The Loop button: selected edges → their loops; only points → their loop, and again → the next direction. */
+export function loopButton(vs) {
+  const d = vs.data();
+  if (!d || !vs.sel) return 0;
+  let cyc = vs._loopCycle;
+  if (cyc && cyc.geom === d.geom && cyc.key === selKey(vs)) cyc.k = (cyc.k + 1) % cyc.n; // clicked again: the next direction
+  else {
+    const el = vs.elements(d), t = topo(el);
+    const seeds = [];
+    for (let i = 0; i < vs.sel.length; i++) if (vs.sel[i]) seeds.push(i);
+    const hasEdge = (() => { for (let i = 0; i < el.edges.length; i += 2) if (vs.sel[el.edges[i]] && vs.sel[el.edges[i + 1]]) return true; return false; })();
+    if (hasEdge || !seeds.length) { vs._loopCycle = null; return growToLoops(vs); }
+    const opts = seeds.map((p) => pointOptions(el, t, d.gp, p)).filter((o) => o.length);
+    if (!opts.length) return 0;
+    cyc = vs._loopCycle = { geom: d.geom, seeds, opts, n: opts[0].length, k: 0 };
+  }
+  // direction k: the first point's k-th loop; every other point its loop most parallel to it
+  const ref = cyc.opts[0][cyc.k].dir, all = new Set(cyc.seeds);
+  for (const o of cyc.opts) {
+    let best = o[0], bd = -1;
+    for (const x of o) { const dd = Math.abs(x.dir[0] * ref[0] + x.dir[1] * ref[1] + x.dir[2] * ref[2]); if (dd > bd) { bd = dd; best = x; } }
+    for (const g of best.pts) all.add(g);
+  }
+  vs.clickElement({ kind: 'edge', groups: [...all] }, 'set');
+  cyc.key = selKey(vs);
+  return all.size;
 }

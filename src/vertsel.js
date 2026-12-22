@@ -22,7 +22,7 @@ import { parseLength } from './gizmo.js';
 import { formatLen } from './scale.js';
 import { fillHoles, holeOutline } from './holes.js';
 import { capHoles } from './caps.js';
-import { growToLoops } from './loopsel.js';
+import { loopButton } from './loopsel.js';
 import { bridgeHtml, bindBridge } from './bridge.js';
 import { areaSelect, visTest } from './areasel.js';
 import { applyElems, invertElems, faceMask, edgeTest, elemSnapshot, elemRestore, elemSame, elemDeleteTest } from './elemsel.js';
@@ -211,7 +211,7 @@ export class VertexSelect {
         <button class="btn small" data-p="all" title="Select all points (⌘A)">All</button>
         <button class="btn small" data-p="invert" title="Select the others">Invert</button>
         <button class="btn small" data-p="none" title="Clear the selection (Esc)"${this.count ? '' : ' disabled'}>None</button>
-        <button class="btn small" data-p="loop" title="Grow the selected edges into their whole edge loops (or double-click an edge; a face: its face loop)"${this.count > 1 ? '' : ' disabled'}>Loop</button>
+        <button class="btn small" data-p="loop" title="Loop: the selected edges grow into their whole edge loops; with points selected, the loop through each point — click again for the next direction (or double-click an edge; a face: its face loop)"${this.count ? '' : ' disabled'}>Loop</button>
       </div>
       <div class="paint-row vsel-grow">
         <span class="vsel-grow-l" title="Take in more of what is around the selection, or give some back (⌘+ / ⌘−)">Grow</span>
@@ -287,7 +287,7 @@ export class VertexSelect {
     on('subdiv', () => this.app.subdivide([this.mesh], false));
     on('cap', () => capHoles(this));
     bindBridge(this, this.box);
-    on('loop', () => { if (!growToLoops(this)) this.app.toast('Select an edge (two points side by side) to take its loop', '', 1800); });
+    on('loop', () => { if (!loopButton(this)) this.app.toast('Select points or edges to take their loops', '', 1800); });
     on('subsmooth', () => this.app.subdivide([this.mesh], true));
     on('flatten', () => { flatten(this); this.app.toolDone(); }); // then Select: a click away closes the box
     on('automark', () => autoMark(this));
