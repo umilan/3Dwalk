@@ -824,6 +824,7 @@ export class TreePanel {
    * something is selected — the same level as the selection. `deeper` (double-click) goes one level into the selection.
    */
   pickTarget(obj, deeper = false) {
+    if (obj.userData.symPlane) return obj; // a shown mirror plane: itself
     const chain = []; // file wrapper … obj, as listed in Layers
     for (let o = obj; o; o = this.logicalParent(o)) chain.unshift(o);
     const last = chain.length - 1;
@@ -919,6 +920,7 @@ export class TreePanel {
 
   setSelection(list, primary, reveal = false) {
     const before = this.selection, prim0 = this.selected;
+    if (this.redirect) { list = [...new Set(list.map(this.redirect).filter(Boolean))]; primary = primary && this.redirect(primary); } // (a live mirror copy: its original)
     this.selection = list;
     this.selected = list.length ? (primary && list.includes(primary) ? primary : list[list.length - 1]) : null;
     this.refreshHighlight(true);

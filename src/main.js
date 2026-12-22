@@ -187,6 +187,7 @@ class App {
     this.healer = new Healer(this);
     this.primPanel = new PrimPanel(this);
     this.objSym = new ObjectSymmetry(this); // Actions → Symmetry: mirror copies / flips
+    this.tree.redirect = (o) => this.objSym.redirect(o); // a live mirror copy can't be selected: its original is
     this.toolDock = new ToolDock(this); // tool settings boxes in the right panel
     initBarTips(); // the bars' short tooltips, at once
     this.layerMenu = new LayerMenu(this); // Layers → ⋯ per row: rename, duplicate, reset, info, delete
@@ -4477,6 +4478,7 @@ class App {
         break;
       }
     }
+    if (opts.select) for (const h of this.objSym.pickPlanes(rc)) { if (!best || h.distance < best.distance) best = { point: h.point.clone(), object: h.object, distance: h.distance }; break; } // a shown mirror plane
     // points
     const clouds = [];
     for (const e of this.models.entries) for (const p of e.pointClouds) if (isVisible(p) && !(skipLocked && isLocked(p))) clouds.push(p);

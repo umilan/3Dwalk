@@ -72,9 +72,15 @@ function exportCopy(entry, ext) {
     if (!named.has(k)) { const c = m.clone(); c.name = name; named.set(k, c); }
     return named.get(k);
   };
-  const skip = (o) => !o.visible || o.userData.measure || o.userData.measurePart || o.userData.lookPart || o.userData.symPlane; // (the mirror plane is a helper)
+  const skip = (o) => !o.visible || o.userData.measure || o.userData.measurePart || o.userData.lookPart;
   const copy = (o) => {
+    if (o.userData.symPlane) return mirrorMarker(o, ext);
+    const ud = o.userData;
+    if (ud.symLink || ud.symOp || ud.symDim) { o.userData = { ...ud }; delete o.userData.symLink; delete o.userData.symOp; delete o.userData.symDim; } // (links to other layers: not for the file)
     const c = o.clone(false);
+    o.userData = ud;
+    if (ud.symLink) c.userData.symmetry = `mirror of ${ud.symLink.src.name || 'a layer'}`;
+    if (o.children.some((k) => k.userData.symPlane)) c.userData.symmetry = 'group';
     if (o.isMesh || o.isPoints || o.isLine) {
       c.material = materialFor(o);
       if (o.isMesh) c.geometry = compactGeometry(o.geometry); // simplified: drop the vertices no triangle uses
@@ -83,13 +89,49 @@ function exportCopy(entry, ext) {
       delete c.userData.matName;
       delete c.userData.origMaterial; delete c.userData.look;
     }
-    for (const k of o.children) if (!skip(k)) c.add(copy(k));
+    for (const k of o.children) if (!skip(k)) { const kc = copy(k); if (kc) c.add(kc); }
     return c;
   };
   const root = copy(entry.inner);
   root.visible = true;
   root.updateMatrixWorld(true);
+  // a mirrored layer (negative scale): OBJ / STL / PLY write world positions, so turn its triangles round to keep
+  // them facing out (glTF / USD keep the mirror in the node and turn them themselves)
+  if (ext === 'obj' || ext === 'stl' || ext === 'ply') root.traverse((o) => { if (o.isMesh && o.matrixWorld.determinant() < 0) o.geometry = flipWinding(o.geometry); });
   return root;
+}
+
+/**
+ * The Symmetry group's mirror plane / point, written so the symmetry can be rebuilt from the names: a "Mirror plane"
+ * (its normal: local Z) or "Mirror point" next to "Symmetry"'s original and "… mirrored" copy. Nothing to see: an
+ * empty node in glTF / USD, a few loose points (the plane's corners, or its middle) in OBJ; left out of STL / PLY.
+ */
+function mirrorMarker(o, ext) {
+  if (ext === 'stl' || ext === 'ply') return null;
+  const sp = o.userData.symPlane, h = (sp.size || 1) / 2;
+  let c;
+  if (ext === 'obj') {
+    const pts = sp.kind === 'point' ? [0, 0, 0] : [-h, -h, 0, h, -h, 0, h, h, 0, -h, h, 0];
+    c = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), new THREE.PointsMaterial());
+  } else c = new THREE.Object3D();
+  c.name = o.name;
+  c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale);
+  c.userData = { symmetry: sp.kind === 'point' ? 'mirror point' : 'mirror plane (normal: local Z)', size: sp.size };
+  return c;
+}
+
+/** A copy of a geometry with every triangle (and quad / n-gon) turned round. */
+function flipWinding(g) {
+  const f = g.clone();
+  f.userData = { ...g.userData }; // (not shared with the shown one)
+  if (!f.index) { const n = f.attributes.position.count, I = new Uint32Array(n); for (let i = 0; i < n; i++) I[i] = i; f.setIndex(new THREE.BufferAttribute(I, 1)); }
+  const I = f.index.array.slice();
+  for (let i = 0; i + 2 < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; }
+  f.setIndex(new THREE.BufferAttribute(I, 1));
+  const q = g.userData?.quads, ng = g.userData?.ngons;
+  if (q) { const r = Array.from(q); for (let i = 0; i + 3 < r.length; i += 4) { const t = r[i + 1]; r[i + 1] = r[i + 3]; r[i + 3] = t; } f.userData.quads = r; }
+  if (ng) { const r = Array.from(ng); for (let i = 0; i < r.length;) { const n = r[i]; if (!(n >= 3)) break; const seg = r.slice(i + 2, i + 1 + n).reverse(); r.splice(i + 2, n - 1, ...seg); i += n + 1; } f.userData.ngons = r; }
+  return f;
 }
 
 // ------------------------------------------------------------------ writing in pieces
@@ -292,7 +334,7 @@ async function write(root, ext, clips, sink, job, total) {
       const input = plainRoot ? root.children : root;
       job.onProgress?.(null, `Building ${ext.toUpperCase()}… (no % for this step)`);
       await new Promise((r) => setTimeout(r, 30));
-      const run = (animations) => new GLTFExporter().parseAsync(input, { binary: ext === 'glb', animations, onlyVisible: true });
+      const run = (animations) => new GLTFExporter().parseAsync(input, { binary: ext === 'glb', animations, onlyVisible: false }); // (hidden layers are left out already; the mirror marker is an empty node)
       let out;
       try { out = await run(clips || []); } catch (err) { if (!clips?.length || err.name === 'RangeError') throw err; out = await run([]); } // a clip may target a deleted layer
       if (job.cancel) throw cancelled();

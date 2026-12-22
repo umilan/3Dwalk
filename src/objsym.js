@@ -50,9 +50,38 @@ export function planeMirror(plane) {
 /** Stop a live mirror without a session step (the session replays its own). */
 export function unlinkMirror(c) {
   if (!c.userData.symLink) return;
+  setDim(c, false);
   delete c.userData.symLink;
   LINKS.delete(c);
   c.traverse((x) => { if (x.isMesh) x.geometry = cloneGeom(x.geometry); });
+}
+
+/** A see-through stand-in for a material (userData.dimOf: the real one, which saving writes). */
+const DIMS = new WeakMap();
+function dimOf(m) {
+  let d = DIMS.get(m);
+  if (!d) { d = m.clone(); d.userData = { ...m.userData, editDim: true, dimOf: m }; d.transparent = true; d.depthWrite = false; DIMS.set(m, d); }
+  d.opacity = (m.opacity ?? 1) * 0.3;
+  if (d.color && m.color) d.color.copy(m.color);
+  if (d.map !== m.map) { d.map = m.map; d.needsUpdate = true; }
+  return d;
+}
+
+/** Dim a live copy (its original is selected) or show it as it is again. */
+function setDim(c, on) {
+  c.traverse((x) => {
+    if (!x.isMesh) return;
+    const was = x.userData.symDim;
+    if (on) {
+      if (was && x.material === was.shown) { x.material = Array.isArray(was.orig) ? was.orig.map(dimOf) : dimOf(was.orig); was.shown = x.material; return; }
+      const orig = x.material; // (new, or changed meanwhile)
+      x.material = Array.isArray(orig) ? orig.map(dimOf) : dimOf(orig);
+      x.userData.symDim = { orig, shown: x.material };
+    } else if (was) {
+      if (x.material === was.shown) x.material = was.orig;
+      delete x.userData.symDim;
+    }
+  });
 }
 
 const pathOf = (app, o) => { const e = app.models.entryOf(o), p = []; for (let x = o; x && x !== e.inner; x = x.parent) p.unshift(x.parent.children.indexOf(x)); return { e, path: p.join('/') }; };
@@ -144,9 +173,10 @@ export class ObjectSymmetry {
 
   /** The live-link line for a selected copy (Selection section). */
   linkHtml(sel) {
-    const c = sel.find((o) => o.userData.symLink && LINKS.has(o));
-    if (!c) return '';
-    return `<div class="row osym-link"><span class="muted">Live mirror of <b>${(c.userData.symLink.src.name || 'a layer').replace(/</g, '&lt;')}</b></span><button class="btn small" data-osym-unlink title="Stop following the original (the copy stays where it is)">Unlink</button></div>`;
+    const cs = this.app.meshEdit ? [] : this.linksOf(sel);
+    if (!cs.length) return '';
+    const nm = cs.length === 1 ? `<b>${(cs[0].name || 'the copy').replace(/</g, '&lt;')}</b>` : `${cs.length} copies`;
+    return `<div class="row osym-link"><span class="muted">${nm} mirrors this (dimmed, locked)</span><button class="btn small" data-osym-unlink title="Make the mirrored copy a layer of its own: it stops following and can be selected and edited">Unlink</button></div>`;
   }
 
   bind(el, sel) {
@@ -156,7 +186,7 @@ export class ObjectSymmetry {
       for (const b of el.querySelectorAll('[data-osym-th]')) b.onclick = () => this.placeThrough(pl, b.dataset.osymTh);
       el.querySelector('[data-osym-flip]')?.addEventListener('click', () => this.flip(this.originalsOf(pl), planeMirror(pl)));
     }
-    el.querySelector('[data-osym-unlink]')?.addEventListener('click', () => { for (const o of sel) if (o.userData.symLink) this.unlink(o, true); this.app.renderSelection(); });
+    el.querySelector('[data-osym-unlink]')?.addEventListener('click', () => { for (const c of this.linksOf(sel)) this.unlink(c, true); this.app.renderSelection(); });
   }
 
   /** Actions → Symmetry…: a live mirrored copy right away (in a Symmetry group with a mirror plane to move). */
@@ -319,6 +349,7 @@ export class ObjectSymmetry {
   /** Stop following (moved on its own, or Unlink): kept with the session. */
   unlink(c, quiet = false) {
     if (!c.userData.symLink) return;
+    setDim(c, false);
     delete c.userData.symLink;
     LINKS.delete(c);
     // its own shape again, so editing one no longer changes the other
@@ -353,6 +384,49 @@ export class ObjectSymmetry {
       c.traverse((x) => { if (x.isMesh) b.push(x); });
       if (a.length === b.length) b.forEach((m, k) => { if (m.geometry !== a[k].geometry) m.geometry = a[k].geometry; });
     }
-    // (the mirror is a layer of its own now: the Mirror plane in the Symmetry group)
+    this.showState();
+  }
+
+  /** The mirror plane shows only while something in its Symmetry group is selected; a live copy dims while its
+   *  original is selected (it can't be picked itself — a click picks the original). */
+  showState() {
+    const sel = this.app.tree.selection, scene = this.app.viewer.scene;
+    const within = (o, root) => { for (let x = o; x; x = x.parent) if (x === root) return true; return false; };
+    const planes = new Set();
+    for (const c of LINKS) {
+      const L = c.userData.symLink;
+      if (L?.plane) planes.add(L.plane);
+      setDim(c, !!L && sel.some((s) => within(s, L.src)));
+    }
+    for (const pl of planes) {
+      const g = pl.parent, show = !!g && within(pl, scene) && sel.some((s) => within(s, g));
+      if (pl.material.visible !== show) pl.material.visible = show;
+    }
+  }
+
+  /** Clicking or selecting a live copy (or a part of it) picks the matching part of its original. */
+  redirect(o) {
+    for (let x = o; x; x = x.parent) {
+      const L = x.userData?.symLink;
+      if (!L || !LINKS.has(x)) continue;
+      if (x === o) return L.src;
+      const a = [], b = [];
+      x.traverse((n) => a.push(n)); L.src.traverse((n) => b.push(n));
+      return a.length === b.length ? b[a.indexOf(o)] : L.src;
+    }
+    return o;
+  }
+
+  /** The shown mirror planes hit by a ray (they aren't in the walk collider), nearest first. */
+  pickPlanes(rc) {
+    const list = [];
+    for (const c of LINKS) { const pl = c.userData.symLink?.plane; if (pl?.material.visible && !list.includes(pl)) list.push(pl); }
+    return list.length ? rc.intersectObjects(list, false) : [];
+  }
+
+  /** The live copies the selection is about: of a selected original, or of a selected plane / Symmetry group. */
+  linksOf(sel) {
+    const pl = this.planeOf(sel);
+    return [...LINKS].filter((c) => { const L = c.userData.symLink; return L && (sel.includes(L.src) || (pl && L.plane === pl)); });
   }
 }
