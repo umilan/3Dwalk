@@ -95,6 +95,18 @@ export class SymmetryView {
     this.group.visible = true;
   }
 
+  /** A plane of the scene: through point c, square to normal n (unit), size × size metres. */
+  showWorldPlane(c, n, size, color = 0xffffff) {
+    const up = Math.abs(n.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+    const U = new THREE.Vector3().crossVectors(up, n).normalize(), V = new THREE.Vector3().crossVectors(n, U).normalize();
+    this.group.matrixAutoUpdate = false;
+    this.group.matrix.makeBasis(U.multiplyScalar(size), V.multiplyScalar(size), n.clone()).setPosition(c);
+    this.group.matrixWorldNeedsUpdate = true;
+    for (const m of [this.fill, this.ghost, this.edge, this.cross]) { m.visible = true; m.material.color.setHex(color); }
+    this.ball.visible = false;
+    this.group.visible = true;
+  }
+
   /** A mirror point (scene) — for central symmetry. */
   showPoint(p, color = 0xffffff, radius = 0.03) {
     this.group.matrixAutoUpdate = false;

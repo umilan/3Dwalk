@@ -76,6 +76,7 @@ import { Session, applyHiddenPaths, applyLockedPaths, applyDeletedPaths, newSour
 import { planSave, chooseFile, saveEntry, saveFormat, planScene, saveScene } from './exporter.js';
 import { showSavePanel } from './savepanel.js';
 import { subdivideGeometry } from './subdivide.js';
+import { ObjectSymmetry } from './objsym.js';
 import { geomState, setGeomState } from './geomstate.js';
 import { buildDemoHouse } from './demo.js';
 import { icon } from './icons.js';
@@ -175,6 +176,7 @@ class App {
     this.gizmo = new Gizmo(this);
     this.healer = new Healer(this);
     this.primPanel = new PrimPanel(this);
+    this.objSym = new ObjectSymmetry(this); // Actions → Symmetry: mirror copies / flips
     this.aligner = new Aligner(this);
     this.session = new Session(this);
     // remember whether the last click was in a panel / tool bar (then A = fit view) or in the 3D view
@@ -1738,13 +1740,14 @@ class App {
         ${meshes ? `<button class="btn small" data-s="sameMat" title="Select every object that uses the same material as the selection (same material, or same material name)">Select same material</button>` : ''}
         ${meshes && !this.meshEdit ? `<button class="btn small" data-s="flipNormals" title="Turn the faces of the selection (and everything inside it) inside out: what showed its back now shows its front — e.g. see into a box whose material is one-sided. ⌘S saves it into the file">Flip normals</button>` : ''}
         ${meshes && !this.meshEdit ? `<div class="btn-group" role="group" aria-label="Subdivide"><button class="btn small" data-s="subdiv" title="Split every face of the selected meshes into quads (a quad into 4, a triangle into 3) — the shape stays as it is. Again: finer">Subdivide</button><button class="btn small" data-s="subsmooth" title="Split every face into quads and round the shape (Catmull-Clark) — a cube becomes a rounded box. Again: smoother">Smooth</button></div>` : ''}
+        ${!this.meshEdit && this.dupParts(sel).length ? `<button class="btn small${this.objSym.open ? ' active' : ''}" data-s="symmetry" aria-pressed="${this.objSym.open}" title="Mirror the selection across a plane (X, Y, Z) or through a point: a mirrored copy — live, it follows the original — or flipped in place">${icon('symmetry')}Symmetry…</button>` : ''}
         ${meshes ? `<button class="btn small" data-s="replaceTex" title="Choose an image: it becomes the texture of the selection (and everything inside it). ⌘S saves it into the file">Replace texture…</button>` : ''}
         ${this.dupParts(sel).length && !this.meshEdit ? `<button class="btn small" data-s="duplicate" title="Duplicate ${multi ? 'the selection' : 'this layer'} (⌘D): the copy goes right after the original, on the same level of Layers, with its own shape and the same (linked) materials">Duplicate <kbd>⌘D</kbd></button>` : ''}
         ${!this.meshEdit && (this.movableLayers(sel).length || this.topItems(sel).length) ? `<button class="btn small" data-s="group" title="Put ${multi ? 'the selection' : 'this layer'} into a new group (⌘G)">${icon('group')}Group <kbd>⌘G</kbd></button>` : ''}
         ${!this.meshEdit && sel.some((x) => this.canUngroup(x)) ? `<button class="btn small" data-s="ungroup" title="Take the layers out of the group and remove it (⌘⇧G)">${icon('ungroup')}Ungroup <kbd>⇧⌘G</kbd></button>` : ''}
         ${sel.some((x) => !x.userData.measure) ? (() => { const locked = sel.every((x) => x.userData.locked); return `<button class="btn small${locked ? ' active' : ''}" data-s="lock" aria-pressed="${locked}" title="${locked ? 'Unlock: selectable in the view again' : 'Lock: not selectable in the view (Layers still selects it); a duplicate is locked too'} (⇧⌘L)">${icon(locked ? 'lock' : 'unlock')}${locked ? 'Unlock' : 'Lock'}</button>`; })() : ''}
         ${meas.length || sel.some((x) => !x.userData.entry && !x.userData.measure) ? `<button class="btn small danger" data-s="delete" title="Delete ${multi ? 'the selection' : 'this layer'} (Delete) — ⌘Z brings it back">Delete</button>` : ''}
-      </div>`;
+      </div>${this.objSym.linkHtml(sel)}${this.objSym.sectionHtml(sel)}`;
     el.querySelector('[data-s="delete"]')?.addEventListener('click', () => this.deleteSelected());
     el.querySelector('[data-s="duplicate"]')?.addEventListener('click', () => this.duplicateSelected());
     el.querySelector('[data-s="lock"]')?.addEventListener('click', () => this.toggleLockSelected());
@@ -1768,6 +1771,8 @@ class App {
     el.querySelector('[data-s="replaceTex"]')?.addEventListener('click', () => this.replaceTexture(sel));
     el.querySelector('[data-s="flipNormals"]')?.addEventListener('click', () => this.flipNormals(sel));
     el.querySelector('[data-s="subdiv"]')?.addEventListener('click', () => this.subdivide(sel, false));
+    el.querySelector('[data-s="symmetry"]')?.addEventListener('click', () => { this.objSym.open = !this.objSym.open; this.renderSelection(); if (this.objSym.open) setTimeout(() => $('.osym-row')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0); });
+    this.objSym.bind(el, sel);
     el.querySelector('[data-s="subsmooth"]')?.addEventListener('click', () => this.subdivide(sel, true));
   }
 

@@ -78,6 +78,10 @@ export const DEFAULTS = {
   growDist: 0.1,         // Grow: distance per press (m)
   sculptSym: '',         // Sculpt symmetry: '' off, or the axis as shown — 'x', 'y' (depth), 'z' (up); mirrors across the plane square to it
   sculptSymOffset: 0,    // Sculpt symmetry: the plane's distance from the mesh's origin along that axis (m)
+  osymAxis: 'x',         // Actions → Symmetry: 'x', 'y' (depth), 'z' (up) or 'point'
+  osymThrough: 'middle', // Symmetry: the plane through 'origin', the selection's 'middle' or its 'side'
+  osymOffset: 0,         // Symmetry: the plane moved along its axis (m)
+  osymLive: true,        // Symmetry: a mirror copy follows its original
   sculptPressure: true,  // a pen's pressure scales the impact
   drawMode: 'free',      // Draw (mesh edit): 'free' (a polyline on a plane facing the camera) or 'mesh' (cut the faces)
   extrudeOneWay: false,  // Extrude: all one way (the mean normal) instead of each face along its own normal (W)

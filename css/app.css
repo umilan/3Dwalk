@@ -1352,3 +1352,16 @@ body.space-pan #sculpt-ring-mirror { visibility: hidden; }
 .sym-axes button.ax-x { color: #ff6b84; } .sym-axes button.ax-y { color: #6fdc7a; } .sym-axes button.ax-z { color: #6fb4ff; }
 .sym-axes button.active.ax-x { background: rgba(255, 77, 106, 0.22); } .sym-axes button.active.ax-y { background: rgba(95, 212, 106, 0.22); } .sym-axes button.active.ax-z { background: rgba(77, 163, 255, 0.22); }
 .sym-off .btn { flex: none; }
+
+/* Actions → Symmetry */
+.osym-row { gap: 8px; }
+.osym-row > label { flex: none; width: 64px; }
+.osym-row .segmented { flex: 1; }
+.osym-row .segmented button { flex: 1; min-width: 0; }
+.osym-row input.num { flex: 1; }
+.section-title .osym-close { margin-left: auto; font-size: 16px; line-height: 1; }
+.osym-link { gap: 8px; }
+.osym-link .muted { flex: 1; }
+.btn[data-s="symmetry"] { display: inline-flex; align-items: center; gap: 4px; }
+.btn[data-s="symmetry"] svg { width: 16px; height: 16px; flex: none; }
+.btn[data-s="symmetry"].active { border-color: var(--accent); color: var(--accent); }

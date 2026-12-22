@@ -6,6 +6,7 @@ import { makePrimitive, buildPrimitive, primParams } from './primitives.js';
 import { settings } from './settings.js';
 import { serializeLooks } from './looks.js';
 import { movedPaths } from './gizmo.js';
+import { linkMirror, unlinkMirror } from './objsym.js';
 
 const DB_NAME = '3dwalk';
 const STORE = 'kv';
@@ -92,6 +93,22 @@ export function applyDeletedPaths(entry, paths = []) {
       o.parent.remove(o);
       insert(par, o, p.i);
       if (p.m) new THREE.Matrix4().fromArray(p.m).decompose(o.position, o.quaternion, o.scale);
+      entry.deleted.push(p);
+      continue;
+    }
+    if (p?.sym != null) { // Actions → Symmetry: a live mirror copy (or its unlink)
+      const o = at(p.sym);
+      if (!o) continue;
+      if (p.off) unlinkMirror(o);
+      else {
+        const src = at(p.src);
+        if (!src) continue;
+        const a = [], b = [];
+        src.traverse((x) => { if (x.isMesh) a.push(x); });
+        o.traverse((x) => { if (x.isMesh) b.push(x); });
+        if (a.length === b.length) b.forEach((m, k) => { m.geometry = a[k].geometry; });
+        linkMirror(o, src, new THREE.Matrix4().fromArray(p.m));
+      }
       entry.deleted.push(p);
       continue;
     }
