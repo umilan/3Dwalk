@@ -80,10 +80,10 @@ export function symHtml(title = 'Mirror selections, moves and sculpting across a
   const s = settings;
   return `<div class="paint-row sym-row"><label title="${title}">Symmetry</label>
     <div class="segmented paint-mode sym-axes" role="radiogroup" aria-label="Symmetry axis">${[['', 'Off', 'No symmetry'], ...SYM_AXES.map(([a, l]) => [a, l, `Mirror across the plane square to ${l}${a === 'z' ? ' (up)' : a === 'y' ? ' (depth)' : ''}`])].map(([a, l, t]) => `<button role="radio" aria-checked="${(s.sculptSym || '') === a}" class="${(s.sculptSym || '') === a ? 'active' : ''}${a ? ` ax-${a}` : ''}" data-sym="${a}" title="${t}">${l}</button>`).join('')}</div></div>
-    ${s.sculptSym ? `<div class="paint-row vsel-amt sym-off"><label title="Where the plane stands: its distance from the mesh's origin along ${s.sculptSym.toUpperCase()}">Offset</label>
+    ${s.sculptSym ? `<div class="paint-row vsel-amt sym-off"><label title="Where the plane stands: its distance from the world's 0,0,0 along ${s.sculptSym.toUpperCase()}">Offset</label>
       <input class="num" type="text" data-symoff value="${formatLen(s.sculptSymOffset || 0)}" title="Type a length (12cm, -0.5m, a bare number in the app's unit) · ↑ ↓ step">
       <button class="btn small" data-p="symcentre" title="Put the plane through the middle of the mesh">Centre</button>
-      <button class="btn small" data-p="symzero" title="Back to the mesh's origin (0)">Origin</button></div>` : ''}`;
+      <button class="btn small" data-p="symzero" title="Through the world's 0,0,0">Origin</button></div>` : ''}`;
 }
 
 /** Wire the Symmetry rows in the points box. Turning it on mirrors the current selection too. */

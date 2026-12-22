@@ -1,7 +1,7 @@
 // Symmetry: the mirror plane (or point) a tool works across, and how it is shown in the view. Shared by Sculpt's
 // symmetry and meant for the object Symmetry tool to come, so both look and read the same:
-// - a plane is picked by an axis as the panel shows them (X, Y depth, Z up) and an offset (metres) from the object's
-//   origin along that axis — the plane stands square to the axis;
+// - a plane is picked by an axis as the panel shows them (X, Y depth, Z up) and an offset (metres) from the world's
+//   origin (0,0,0) along that axis — the plane stands square to the axis (offset 0: through 0,0,0);
 // - in the view it is a see-through sheet in the axis' colour (X red, Y green, Z blue, like the gizmo) with a solid
 //   outline, a little larger than the object, drawn over everything faintly and solid where it is in front;
 // - a point (central symmetry, for later) shows as a small ball with three short axis lines.
@@ -13,7 +13,7 @@ export const SYM_AXES = [['x', 'X', 0xff4d6a], ['y', 'Y', 0x5fd46a], ['z', 'Z', 
 const WORLD = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 0, 1), z: new THREE.Vector3(0, 1, 0) }; // shown axis → scene
 
 /**
- * The mirror plane for object o along shown axis ax at offset (metres from o's origin):
+ * The mirror plane for object o along shown axis ax at offset (metres from the world's 0,0,0 along the axis):
  * { a: the object's axis (0 x · 1 y · 2 z), c: the plane's coordinate on it (object space), s: its sign to the shown axis }.
  */
 export function symPlane(o, ax, offset = 0) {
@@ -22,8 +22,10 @@ export function symPlane(o, ax, offset = 0) {
   const M = o.matrixWorld, cols = [0, 1, 2].map((i) => new THREE.Vector3().setFromMatrixColumn(M, i));
   let a = 0, best = -1;
   cols.forEach((c, i) => { const d = Math.abs(c.clone().normalize().dot(WORLD[ax])); if (d > best) { best = d; a = i; } });
-  const s = Math.sign(cols[a].dot(WORLD[ax])) || 1, len = cols[a].length() || 1;
-  return { a, s, c: (offset * s) / len };
+  const s = Math.sign(cols[a].dot(WORLD[ax])) || 1;
+  // through the world point offset·axis (0,0,0 at offset 0), in o's own space
+  const inv = new THREE.Matrix4().copy(M).invert(), p = WORLD[ax].clone().multiplyScalar(offset).applyMatrix4(inv);
+  return { a, s, c: p.getComponent(a) };
 }
 
 /** The point p (object space) mirrored across the plane, in place. */
@@ -45,10 +47,9 @@ export function symCentre(o, ax) {
   const g = o.geometry;
   if (!g) return 0;
   g.computeBoundingBox();
-  const sp = symPlane(o, ax, 0);
-  const k = ['x', 'y', 'z'][sp.a], mid = (g.boundingBox.min[k] + g.boundingBox.max[k]) / 2;
-  const len = new THREE.Vector3().setFromMatrixColumn(o.matrixWorld, sp.a).length() || 1;
-  return mid * len * sp.s;
+  const sp = symPlane(o, ax, 0), k = ['x', 'y', 'z'][sp.a], mid = (g.boundingBox.min[k] + g.boundingBox.max[k]) / 2;
+  const c1 = symPlane(o, ax, 1).c - sp.c; // c moves linearly with the offset
+  return Math.abs(c1) > 1e-12 ? (mid - sp.c) / c1 : 0;
 }
 
 /** The sheet in the view. One per user (a tool); show() each frame it should be seen, hide() otherwise. */
