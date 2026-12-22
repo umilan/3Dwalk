@@ -11,6 +11,7 @@ import { objectForFace } from './physics.js';
 import { formatLen, lenUnit, LEN_UNITS } from './scale.js';
 import { pointDirs, islands, extrude } from './meshops.js';
 import { withMirrors } from './objsym.js';
+import { applyCustom, followCustom, startPivotEdit, pivotDragMove, endPivotEdit } from './pivotedit.js';
 
 const DEG = 180 / Math.PI;
 /** Where the gizmo can sit (Pivot in the panel, Shift+W steps through them in this order). */
@@ -139,6 +140,7 @@ export class Gizmo {
     // pointer: on the window, before OrbitControls and the app's own input see it
     window.addEventListener('pointermove', (e) => this.onMove(e), { capture: true });
     window.addEventListener('pointerdown', (e) => this.onDown(e), { capture: true });
+    window.addEventListener('contextmenu', (e) => { if (performance.now() - (this._noMenu || 0) < 3000) { this._noMenu = 0; e.preventDefault(); e.stopPropagation(); } }, { capture: true }); // after a right-drag on the gizmo
     window.addEventListener('pointerup', (e) => this.onUp(e), { capture: true });
     window.addEventListener('pointercancel', (e) => this.onUp(e, true), { capture: true });
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.drag) { e.stopPropagation(); e.preventDefault(); this.onUp(e, true); } }, { capture: true });
@@ -209,6 +211,7 @@ export class Gizmo {
       this.frameQuat(this.objs, p.quaternion);
       pivotOf(this.objs, p.quaternion, p.position);
     }
+    applyCustom(this); // a pivot moved or turned by right-dragging (pivotedit.js)
     p.updateMatrixWorld(true);
   }
 
@@ -310,9 +313,18 @@ export class Gizmo {
 
   onDown(e) {
     this.pressAt = 0;
-    if (e.target !== this.el || e.button !== 0 || this.app.spacePan || e.metaKey || this.drag) return; // ⌘ / Space: the view
+    if (e.target !== this.el || (e.button !== 0 && e.button !== 2) || this.app.spacePan || e.metaKey || this.drag) return; // ⌘ / Space: the view
     const h = this.hit(e);
     if (!h) return;
+    if (e.button === 2) { // right-drag: the pivot itself — the dot moves it (snapping to points), an arc turns its axes
+      if (!startPivotEdit(this, e, h)) return;
+      e.stopPropagation(); e.preventDefault();
+      this.setHover(h);
+      try { this.el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+      document.body.classList.add('gizmo-drag');
+      this.app.orbit.enabled = false;
+      return;
+    }
     e.stopPropagation(); e.preventDefault(); // OrbitControls and the app don't see this press
     this.pressAt = performance.now();
     this.setHover(h);
@@ -363,6 +375,7 @@ export class Gizmo {
   }
 
   dragMove(e) {
+    if (this.drag.pivot) { pivotDragMove(this, e); return; }
     const d = this.drag, h = d.h, P = d.P0;
     let D = null, tip = null; // tip: [label, value] pairs for the little readout by the pointer
     const surf = h.kind === 'free' && !e.altKey ? this.surfaceAt(e) : null;
@@ -654,6 +667,8 @@ export class Gizmo {
     document.body.classList.remove('gizmo-drag');
     this.app.orbit.enabled = this.app.mode.orbit;
     try { this.el.releasePointerCapture(d.id); } catch { /* ignore */ }
+    if (d.pivot) { endPivotEdit(this, d, cancel); this.setHover(null); return; }
+    if (!cancel) followCustom(this); // a moved / turned pivot goes along with the selection
     const what = { move: 'Move', plane: 'Move', free: 'Move', rotate: 'Rotate', scale: 'Scale', scale2: 'Scale' }[d.h.kind];
     if (d.dup && (cancel || !d.far)) { // Alt-click without a drag (or Esc): no copies after all
       for (const st of d.start) put(st.o, st.before);
