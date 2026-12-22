@@ -132,7 +132,7 @@ Select one or more layers in the 3D view and a gizmo appears, by default at the 
 |---|---|---|---|
 | Arrow | move along an axis | snap the pivot to the grid | — |
 | Triangle (outside an arc) | move in that plane | snap to the grid | — |
-| Centre dot | place the selection on the surface under the pointer, like a sticker | snap along the surface, keeping its height | move in the screen's plane instead |
+| Centre dot | place the selection on the surface under the pointer, like a sticker (a flat thing such as a 2D plane always lies flat on the face, whatever the pivot) | snap along the surface, keeping its height | move in the screen's plane instead |
 | Grey cube | scale along its axis | scale all three axes 1:1:1 | snap the scale to 1 % steps |
 | Square (inside an arc) | scale along two axes | all three axes 1:1:1 | snap the scale |
 | Arc | rotate | 15° steps | — |
