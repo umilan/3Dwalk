@@ -16,6 +16,7 @@ import { SCULPT_MODES, sculptRing } from './sculpt.js';
 import { geometryEdited, fmtLen } from './simplify.js';
 import { flatten, autoMark } from './flatten.js';
 import { extrude, bevel, MESH_OPS, growOnce } from './meshops.js';
+import { SYM_AXES, symCentre } from './symmetry.js';
 import { parseLength } from './gizmo.js';
 import { formatLen } from './scale.js';
 import { fillHoles, holeOutline } from './holes.js';
@@ -283,7 +284,13 @@ export class VertexSelect {
         ${sl('sculptSize', 'Radius', 'The brush radius on screen ([ and ])', 4, 400, 1, s.sculptSize, `${s.sculptSize} px`)}
         ${sl('sculptSharp', 'Sharpness', 'Soft edge (0 %) … a narrow peak (100 %)', 0, 1, 0.01, s.sculptSharp, `${Math.round(s.sculptSharp * 100)} %`)}
         ${sl('sculptImpact', 'Impact', 'How much each dab moves the surface', 0.01, 1, 0.01, s.sculptImpact, `${Math.round(s.sculptImpact * 100)} %`)}
-        <div class="paint-row"><label class="simp-merge" title="Apple Pencil / a pen: pressing harder sculpts more"><input type="checkbox" data-c="sculptPressure"${s.sculptPressure !== false ? ' checked' : ''}> Pen pressure</label></div>`;
+        <div class="paint-row"><label class="simp-merge" title="Apple Pencil / a pen: pressing harder sculpts more"><input type="checkbox" data-c="sculptPressure"${s.sculptPressure !== false ? ' checked' : ''}> Pen pressure</label></div>
+        <div class="paint-row sym-row"><label title="Mirror every stroke across a plane: pick the axis it stands square to (the mesh's own axis closest to it)">Symmetry</label>
+          <div class="segmented paint-mode sym-axes" role="radiogroup" aria-label="Symmetry axis">${[['', 'Off', 'No symmetry'], ...SYM_AXES.map(([a, l]) => [a, l, `Mirror across the plane square to ${l}${a === 'z' ? ' (up)' : a === 'y' ? ' (depth)' : ''}`])].map(([a, l, t]) => `<button role="radio" aria-checked="${(s.sculptSym || '') === a}" class="${(s.sculptSym || '') === a ? 'active' : ''}${a ? ` ax-${a}` : ''}" data-sym="${a}" title="${t}">${l}</button>`).join('')}</div></div>
+        ${s.sculptSym ? `<div class="paint-row vsel-amt sym-off"><label title="Where the plane stands: its distance from the mesh's origin along ${s.sculptSym.toUpperCase()}">Offset</label>
+          <input class="num" type="text" data-symoff value="${formatLen(s.sculptSymOffset || 0)}" title="Type a length (12cm, -0.5m, a bare number in the app's unit) · ↑ ↓ step">
+          <button class="btn small" data-p="symcentre" title="Put the plane through the middle of the mesh">Centre</button>
+          <button class="btn small" data-p="symzero" title="Back to the mesh's origin (0)">Origin</button></div>` : ''}`;
     } else if (op === 'grow') {
       const gm = s.growMode || 'rings', seg = (v, l, t) => `<button role="radio" aria-checked="${gm === v}" class="${gm === v ? 'active' : ''}" data-gm="${v}" title="${t}">${l}</button>`;
       const dis = this.count ? '' : ' disabled';
@@ -319,6 +326,18 @@ export class VertexSelect {
       gd.onchange = read;
       gd.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (read() != null) growOnce(this.app, e.shiftKey ? -1 : 1); } };
     }
+    for (const b of this.box.querySelectorAll('[data-sym]')) b.onclick = () => { setSetting('sculptSym', b.dataset.sym); this.render(); };
+    const so = this.box.querySelector('[data-symoff]');
+    if (so) {
+      const set = (v) => { setSetting('sculptSymOffset', v); so.value = formatLen(v); };
+      so.onchange = () => { const v = parseLength(so.value); if (v == null) so.value = formatLen(s.sculptSymOffset || 0); else set(v); };
+      so.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); so.onchange(); so.blur(); }
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); set(+((s.sculptSymOffset || 0) + (e.key === 'ArrowUp' ? 1 : -1) * 0.01 * (e.shiftKey ? 10 : 1)).toFixed(4)); }
+      };
+    }
+    on('symcentre', () => { if (this.mesh) { setSetting('sculptSymOffset', +symCentre(this.mesh, s.sculptSym).toFixed(4)); this.render(); } });
+    on('symzero', () => { setSetting('sculptSymOffset', 0); this.render(); });
     for (const b of this.box.querySelectorAll('[data-sc]')) b.onclick = () => { setSetting(b.dataset.sc, b.dataset.v); this.render(); sculptRing(this.app).updateRing(); };
     for (const c of this.box.querySelectorAll('input[data-c]')) c.onchange = () => setSetting(c.dataset.c, c.checked);
     for (const r of this.box.querySelectorAll('input[data-sk]')) r.oninput = () => {

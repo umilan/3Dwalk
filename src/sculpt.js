@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { settings } from './settings.js';
 import { bindBrushKeys } from './brushkeys.js';
+import { symPlane, mirrorPoint, mirrorDir, SymmetryView } from './symmetry.js';
 
 export const SCULPT_MODES = [
   ['draw', 'Draw', 'Push the surface out (+) or in (−) under the brush'],
@@ -27,6 +28,10 @@ class Ring {
     this.el.hidden = true;
     this.el.innerHTML = '<span></span>';
     document.body.appendChild(this.el);
+    this.mirror = document.createElement('div'); // Symmetry: the brush's twin across the plane
+    this.mirror.id = 'sculpt-ring-mirror';
+    this.mirror.hidden = true;
+    document.body.appendChild(this.mirror);
     this.alt = false;
     bindBrushKeys(this, 'sculptSize', 4, 400, { alt: false });
   }
@@ -35,8 +40,9 @@ class Ring {
   updateRing(x, y, sign) {
     if (x != null) { this.x = x; this.y = y; }
     if (sign != null) this.sign = sign;
-    if (!this.active || this.x == null) { this.el.hidden = true; return; }
+    if (!this.active || this.x == null) { this.el.hidden = true; this.mirror.hidden = true; return; }
     const d = settings.sculptSize * 2;
+    this.placeMirror(d);
     this.el.hidden = false;
     Object.assign(this.el.style, { width: `${d}px`, height: `${d}px`, left: `${this.x - d / 2}px`, top: `${this.y - d / 2}px` });
     const mode = settings.sculptMode || 'draw';
@@ -46,6 +52,34 @@ class Ring {
     const inner = Math.round(d * (1 - (settings.sculptSharp ?? 0.5)) * 0.8);
     Object.assign(this.el.firstChild.style, { width: `${inner}px`, height: `${inner}px` });
   }
+}
+
+/** Symmetry on: a dashed twin of the ring where the mirrored dab lands (hidden off the mesh). */
+Ring.prototype.placeMirror = function (d) {
+  const app = this.app, vs = app.vsel, ax = settings.sculptSym;
+  const mesh = vs?.mesh, g = mesh?.geometry;
+  if (!ax || !mesh || !g?.attributes?.position) { this.mirror.hidden = true; return; }
+  g.userData.paintBvh ||= new MeshBVH(g, { maxLeafSize: 16 }); // dropped after each stroke: build it again
+  const cam = app.viewer.camera, r = app.viewer.renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((this.x - r.left) / r.width) * 2 - 1, -((this.y - r.top) / r.height) * 2 + 1), cam);
+  mesh.updateWorldMatrix(true, false);
+  const h = g.userData.paintBvh.raycastFirst(ray.ray.clone().applyMatrix4(mesh.matrixWorld.clone().invert()), THREE.DoubleSide);
+  const sp = h && symPlane(mesh, ax, settings.sculptSymOffset || 0);
+  if (!sp) { this.mirror.hidden = true; return; }
+  const q = mirrorPoint(h.point.clone(), sp).applyMatrix4(mesh.matrixWorld).project(cam);
+  if (q.z > 1) { this.mirror.hidden = true; return; }
+  const x = r.left + (q.x * 0.5 + 0.5) * r.width, y = r.top + (-q.y * 0.5 + 0.5) * r.height;
+  this.mirror.hidden = false;
+  Object.assign(this.mirror.style, { width: `${d}px`, height: `${d}px`, left: `${x - d / 2}px`, top: `${y - d / 2}px` });
+};
+
+let symView = null;
+/** The symmetry sheet while Sculpt is on with Symmetry (called every frame from bindMeshTools). */
+export function updateSculptSymmetry(app) {
+  symView ||= new SymmetryView(app);
+  const vs = app.vsel, ax = settings.sculptSym;
+  if (app.meshEdit && app.tool === 'meshop' && settings.meshOp === 'sculpt' && ax && vs?.mesh) symView.showPlane(vs.mesh, ax, settings.sculptSymOffset || 0);
+  else symView.hide();
 }
 
 let ring = null;
@@ -135,6 +169,7 @@ export function sculptPress(app, e0) {
     if (W > 0) c.multiplyScalar(1 / W);
     return { c, n: n.lengthSq() > 1e-12 ? n.normalize() : null };
   };
+  const sym = settings.sculptSym ? symPlane(mesh, settings.sculptSym, settings.sculptSymOffset || 0) : null; // Symmetry: the mirror plane (mesh space)
   const pressure = (e) => (e.pointerType === 'pen' && settings.sculptPressure !== false && e.pressure > 0 ? e.pressure : 1);
   let dirty = false, last = null, moved = 0;
   const changedGs = new Set();
@@ -146,17 +181,23 @@ export function sculptPress(app, e0) {
     // spacing: a dab every ~R/6 of travel, so slow and fast strokes build up alike
     if (last) { moved += h.point.distanceTo(last); if (moved < R / 6) return; moved = 0; }
     last = h.point.clone();
-    const pts = inRadius(h.point, R);
-    if (!pts.length) return;
+    const done = dabAt(h.point, h.face.normal, R, e, null);
+    if (sym && done) dabAt(mirrorPoint(h.point.clone(), sym), mirrorDir(h.face.normal.clone(), sym), R, e, done);
+  };
+  /** One dab around c (mesh space); skip: points the other half's dab already moved. Returns the points moved. */
+  const dabAt = (c, faceN, R, e, skip) => {
+    let pts = inRadius(c, R);
+    if (skip) { const keep = []; for (let k = 0; k < pts.length; k += 2) if (!skip.has(pts[k])) keep.push(pts[k], pts[k + 1]); pts = keep; }
+    if (!pts.length) return null;
     const mode = settings.sculptMode || 'draw', imp = (settings.sculptImpact ?? 0.3) * pressure(e);
     if (mode === 'draw') {
       const { n } = areaPlane(pts);
-      const nn = n || h.face.normal.clone();
+      const nn = n || faceN.clone();
       const amt = sculptSign(e) * imp * R * 0.12;
       for (let k = 0; k < pts.length; k += 2) { const g = pts[k], w = pts[k + 1] * amt; gp[3 * g] += nn.x * w; gp[3 * g + 1] += nn.y * w; gp[3 * g + 2] += nn.z * w; }
     } else if (mode === 'flatten') {
       const { c, n } = areaPlane(pts);
-      if (!n) return;
+      if (!n) return null;
       for (let k = 0; k < pts.length; k += 2) {
         const g = pts[k], w = Math.min(1, pts[k + 1] * imp * 0.6);
         const dd = (gp[3 * g] - c.x) * n.x + (gp[3 * g + 1] - c.y) * n.y + (gp[3 * g + 2] - c.z) * n.z;
@@ -180,6 +221,7 @@ export function sculptPress(app, e0) {
     for (let k = 0; k < pts.length; k += 2) { gs.push(pts[k]); changedGs.add(pts[k]); }
     write(gs);
     dirty = true;
+    return new Set(gs);
   };
   // Grab: the points under the brush at the press follow the pointer in the plane facing the camera
   let grab = null;
@@ -190,8 +232,13 @@ export function sculptPress(app, e0) {
     const R = (settings.sculptSize * perPx(pw)) / scale;
     const pts = inRadius(h.point, R);
     const camDir = new THREE.Vector3(); cam.getWorldDirection(camDir);
-    grab = { pts, start: Float32Array.from(pts.filter((_, i) => i % 2 === 0).flatMap((g) => [gp[3 * g], gp[3 * g + 1], gp[3 * g + 2]])),
-      plane: new THREE.Plane().setFromNormalAndCoplanarPoint(camDir, pw), p0: pw };
+    const startOf = (list) => Float32Array.from(list.filter((_, i) => i % 2 === 0).flatMap((g) => [gp[3 * g], gp[3 * g + 1], gp[3 * g + 2]]));
+    grab = { pts, start: startOf(pts), plane: new THREE.Plane().setFromNormalAndCoplanarPoint(camDir, pw), p0: pw };
+    if (sym) { // the twin: the points around the mirrored spot (not already grabbed) follow the mirrored move
+      const mine = new Set(pts.filter((_, i) => i % 2 === 0)), all = inRadius(mirrorPoint(h.point.clone(), sym), R), m = [];
+      for (let k = 0; k < all.length; k += 2) if (!mine.has(all[k])) m.push(all[k], all[k + 1]);
+      grab.mpts = m; grab.mstart = startOf(m);
+    }
   }
   const grabTo = (e) => {
     const r = rayAt(e.clientX, e.clientY), p = r.intersectPlane(grab.plane, new THREE.Vector3());
@@ -203,6 +250,14 @@ export function sculptPress(app, e0) {
       const g = grab.pts[k], w = grab.pts[k + 1] * s;
       gp[3 * g] = grab.start[j] + dl.x * w; gp[3 * g + 1] = grab.start[j + 1] + dl.y * w; gp[3 * g + 2] = grab.start[j + 2] + dl.z * w;
       gs.push(g); changedGs.add(g);
+    }
+    if (grab.mpts?.length) {
+      const ml = mirrorDir(dl.clone(), sym);
+      for (let k = 0, j = 0; k < grab.mpts.length; k += 2, j += 3) {
+        const g = grab.mpts[k], w = grab.mpts[k + 1] * s;
+        gp[3 * g] = grab.mstart[j] + ml.x * w; gp[3 * g + 1] = grab.mstart[j + 1] + ml.y * w; gp[3 * g + 2] = grab.mstart[j + 2] + ml.z * w;
+        gs.push(g); changedGs.add(g);
+      }
     }
     write(gs);
     dirty = true;

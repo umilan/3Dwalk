@@ -76,6 +76,8 @@ export const DEFAULTS = {
   growMode: 'rings',     // Grow (mesh edit): 'rings' (steps along edges) or 'dist' (how far along the surface)
   growRings: 1,          // Grow: rings per Grow / Shrink press (the drag sets it too)
   growDist: 0.1,         // Grow: distance per press (m)
+  sculptSym: '',         // Sculpt symmetry: '' off, or the axis as shown — 'x', 'y' (depth), 'z' (up); mirrors across the plane square to it
+  sculptSymOffset: 0,    // Sculpt symmetry: the plane's distance from the mesh's origin along that axis (m)
   sculptPressure: true,  // a pen's pressure scales the impact
   drawMode: 'free',      // Draw (mesh edit): 'free' (a polyline on a plane facing the camera) or 'mesh' (cut the faces)
   extrudeOneWay: false,  // Extrude: all one way (the mean normal) instead of each face along its own normal (W)

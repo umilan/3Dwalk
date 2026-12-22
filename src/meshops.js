@@ -9,7 +9,7 @@ import { drawPress } from './draw.js';
 import { geomState, setGeomState } from './geomstate.js';
 import { GrowHandle, growOnce } from './grow.js';
 export { growOnce };
-import { sculptPress, sculptRing, sculptSign } from './sculpt.js';
+import { sculptPress, sculptRing, sculptSign, updateSculptSymmetry } from './sculpt.js';
 
 const ek = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
 
@@ -357,6 +357,7 @@ export function bindMeshTools(app) {
   const handle = new MeshHandle(app);
   const growHandle = (app.growHandle = new GrowHandle(app));
   const ring = sculptRing(app); // Sculpt's brush ring follows the pointer (pen hover too)
+  app.viewer.onUpdate(() => updateSculptSymmetry(app)); // Sculpt symmetry: its plane in the view
   window.addEventListener('pointermove', (e) => ring.updateRing(e.clientX, e.clientY, sculptSign(e)), true);
   cv.addEventListener('pointerleave', () => { if (!app.vsel?._sculpt) { ring.x = null; ring.updateRing(); } });
   window.addEventListener('keydown', (e) => { if (e.key === 'Shift' || e.key === 'Alt') { if (e.key === 'Alt' && ring.active) e.preventDefault(); ring.updateRing(null, null, sculptSign(e)); } });

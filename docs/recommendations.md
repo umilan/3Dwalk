@@ -59,6 +59,8 @@ Dimension lines, notes, and (next) any marker repeat the same code: anchor path 
 
 ## 7. Feature ideas that fit the principles
 
+- Object Symmetry tool: reuse `symmetry.js` (`symPlane`, `mirrorPoint`, `SymmetryView.showPlane` / `showPoint`) so the plane or point looks and reads the same as Sculpt's.
+
 - Sculpt: X symmetry, Inflate, Pinch / crease, a mask from the selection, falloff presets, dynamic subdivision for low-poly meshes.
 - Notes: a list in the left panel (jump to a note, reorder), a colour per note, @mentions or an author once there is sharing, export as a PDF / CSV issue list.
 - Image plates: lock to a wall (place on the surface under the drop point), opacity slider for tracing, a "reference" flag that keeps them out of export.
