@@ -19,7 +19,7 @@ import { flatten, autoMark, flattenLive, reflatten } from './flatten.js';
 import { extrude, bevel, MESH_OPS, growOnce } from './meshops.js';
 import { growLive, regrow } from './grow.js';
 import { sliderRow, lenRange, bindLive, liveRedo } from './liveslider.js';
-import { symHtml, bindSym, withTwins } from './meshsym.js';
+import { symHtml, bindSym, withTwins, toggleSym } from './meshsym.js';
 import { formatLen } from './scale.js';
 import { fillHoles, holeOutline } from './holes.js';
 import { capHoles } from './caps.js';
@@ -232,9 +232,17 @@ export class VertexSelect {
     return true;
   }
 
+  /** The bottom bar's Symmetry: on (mirrors the selection too) or off. */
+  toggleSym() {
+    toggleSym();
+    this.mirrorSelection?.();
+    this.render();
+    this.app.updateToolbarState();
+  }
+
   /** Docked in the panel: the adjust and actions parts go to their own sections (around Transform). */
   placeSections() {
-    const pairs = [['.vs-adjust', 'me-adjust-slot']];
+    const pairs = [['.vs-adjust', 'me-adjust-slot'], ['.vs-sym', 'me-sym-slot']];
     for (const [cls, id] of pairs) {
       const slot = document.getElementById(id), part = this.box.querySelector(cls);
       if (!slot) continue;
@@ -259,7 +267,8 @@ export class VertexSelect {
         ${mode === 'brush' && this.active && this.app.tool === 'vsel' ? `<span class="paint-sliders vsel-size"><label title="Brush size on screen ([ and ])">Size <input type="range" data-k="vselSize" min="4" max="200" step="1" value="${s.vselSize}"><output>${s.vselSize}</output></label></span>` : ''}
       </div>
       <div class="row sel-mod"><label for="vs-through" title="Also take points behind walls and the surface — off: only the points you can see">Through walls <kbd>X</kbd></label><input id="vs-through" type="checkbox" data-through${s.vselThrough ? ' checked' : ''}></div>
-      ${symHtml(undefined, this)}
+      ${this.docked ? '' : symHtml(undefined, this)}
+      <div class="vs-sec vs-sym">${this.docked ? symHtml(undefined, this, false) : ''}</div>
       ${this.docked ? '' : `<div class="paint-row"><span class="vsel-count">${this.countLabel()}</span></div>`}
       <div class="vs-sec vs-adjust">${adj || this.holesLive ? `<div class="divider"></div><div class="section-title">${adj ? adj.title : 'Selection – Flatten'}</div>
       ${this.holesLive ? `<div class="paint-row vsel-holes">

@@ -75,8 +75,12 @@ export function mirrorMove(vs, d, groups, gp0, q) {
 }
 
 /** The Symmetry rows (points box and Sculpt's settings). */
-export function symHtml(title = 'Mirror selections, moves and sculpting across a plane: pick the axis it stands square to (the mesh\'s own axis closest to it)', vs = null) {
+export function symHtml(title = 'Mirror selections, moves and sculpting across a plane: pick the axis it stands square to (the mesh\'s own axis closest to it)', vs = null, check = true) {
   const s = settings;
+  if (!check) { // the panel: the bottom bar's Symmetry button turns it on/off; on, its own section with the axis and offset
+    if (!s.sculptSym) return '';
+    return `<div class="divider"></div><div class="section-title">Symmetry</div>${symHtml(title, vs).replace(/^<div class="row sel-mod">.*?<\/div>/, '')}`;
+  }
   // a selection modifier, like Through walls: a checkbox; on, its axis and where the plane stands
   const chk = `<div class="row sel-mod"><label for="vs-sym" title="${title}">Symmetry</label><input id="vs-sym" type="checkbox" data-symchk${s.sculptSym ? ' checked' : ''}></div>`;
   if (!s.sculptSym) return chk;
@@ -101,6 +105,11 @@ function offRange(vs) {
   const pad = (hi - lo) * 0.1 || 1;
   lo -= pad; hi += pad;
   return { min: +lo.toFixed(5), max: +hi.toFixed(5), step: +((hi - lo) / 500).toPrecision(3) };
+}
+
+/** Symmetry on (its last axis) or off — the bottom bar's button. */
+export function toggleSym() {
+  if (settings.sculptSym) { setSetting('symLast', settings.sculptSym); setSetting('sculptSym', ''); } else setSetting('sculptSym', settings.symLast || 'x');
 }
 
 /** Wire the Symmetry rows in the points box. Turning it on mirrors the current selection too. */

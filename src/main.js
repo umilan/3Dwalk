@@ -289,6 +289,7 @@ class App {
         ['opExtrude', 'extrude', 'Extrude (E) — drag the blue arrow (or a selected face) out along the normal'],
         ['opInset', 'inset', 'Inset (I) — drag the dot on a face\'s side into the face'],
         ['opBevel', 'bevel', 'Bevel (B) — drag the dot on an edge off it'],
+        ['meSym', 'symmetry', 'Symmetry — mirror selections, moves and sculpting across a plane (on/off); its axis and offset show in the panel'],
         ['opWeld', 'weld', 'Weld — merge the selected points that are close together; its Distance slider in the panel then adjusts it'],
         ['opDraw', 'pen', 'Draw (D) — Free: click points on a plane facing you; On mesh: drag across faces to cut them'],
         ['opSculpt', 'sculpt', 'Sculpt (S) — brush over the surface to shape it: Draw, Smooth, Flatten, Grab'],
@@ -384,6 +385,7 @@ class App {
       case 'add': this.showToolMenu('add', $('#add-menu').hidden || !$('#add-menu').contains(document.activeElement), true); break; // opened by hover: a click keeps it and takes the keyboard
       case 'meSelOps': this.showToolMenu('meSelOps', $('#me-selops-menu').hidden || !$('#me-selops-menu').contains(document.activeElement), true); break;
       case 'mePick': if (isTouch && (!this.tool || this.tool === 'vsel')) this.showToolMenu('mePick', $('#me-sel-menu').hidden); else this.setTool(null); break;
+      case 'meSym': this.vsel.toggleSym(); break; // on/off: its axis and offset in the panel's Symmetry section
       case 'opWeld': this.vsel.weld(); break; // done to the selection at once; the panel's Weld section adjusts it
       case 'opExtrude': case 'opInset': case 'opBevel': case 'opDraw': case 'opSculpt': this.meshOpTool(id.slice(2).toLowerCase()); break;
       case 'pick': if (isTouch && !this.meshEdit && (!this.tool || this.tool === 'osel')) this.showToolMenu('pick', $('#osel-menu').hidden); else this.setTool(null); break; // touch (no hover): a tap on the active Select opens its menu
@@ -1269,6 +1271,7 @@ class App {
       if (id === 'walkMeasure') on = this.tool === 'measure';
       if (id === 'pegman') on = !!this.pegman?.armed || !this.mode.orbit; // armed, or walking / flying
       if (id === 'mePick') on = !this.tool || this.tool === 'vsel';
+      if (id === 'meSym') on = !!settings.sculptSym;
       if (/^op[A-Z]/.test(id)) on = this.tool === 'meshop' && settings.meshOp === id.slice(2).toLowerCase();
       if (id === 'selPoint' || id === 'selEdge' || id === 'selFace') on = this.vsel?.selType === { selPoint: 'point', selEdge: 'edge', selFace: 'face' }[id];
       b.classList.toggle('on', on);
@@ -1805,7 +1808,7 @@ class App {
     this.boolTool.bind(el);
     el.querySelector('[data-s="subsmooth"]')?.addEventListener('click', () => this.subdivide(sel, true));
     if (this.meshEdit) { // a note / dimension line picked while editing a mesh: the mesh's tools stay here, not floating
-      el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Editing ${esc(this.meshEdit.name || 'mesh')} · Select tool</div><div id="me-points-slot"></div><div id="me-adjust-slot" class="sec-slot" hidden></div>`);
+      el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Editing ${esc(this.meshEdit.name || 'mesh')} · Select tool</div><div id="me-points-slot"></div><div id="me-adjust-slot" class="sec-slot" hidden></div><div id="me-sym-slot" class="sec-slot"></div>`);
       this.vsel.dock(); this.vsel.syncBox();
     }
   }
@@ -1821,7 +1824,8 @@ class App {
       ${this.gizmo.panelHtml()}
       <div class="divider"></div><div class="section-title">Select tool</div>
       <div id="me-points-slot"></div>
-      <div id="me-adjust-slot" class="sec-slot" hidden></div>`; // (Fit: A; finish editing: Esc or × in the bar)
+      <div id="me-adjust-slot" class="sec-slot" hidden></div>
+      <div id="me-sym-slot" class="sec-slot"></div>`; // (Fit: A; finish editing: Esc or × in the bar)
     this.gizmo.bindPanel(el);
     this.updateEditInfo();
     this.vsel.dock();
