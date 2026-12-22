@@ -1451,3 +1451,6 @@ body.mark-dragging, body.mark-dragging * { cursor: grabbing !important; user-sel
 .vs-apply kbd { margin-left: 6px; background: rgba(255,255,255,.22); color: inherit; border-color: transparent; }
 /* the adjust / actions sections of mesh edit (slots in the panel, around Transform) */
 .sec-slot .section-body { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding-bottom: 8px; }
+/* a tool's settings under the selection's Transform: a section like the others (a line above, none below) */
+#tool-slot-anchor > #tool-slot { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+#tool-slot-anchor > #tool-slot:not([hidden])::before { content: ''; display: block; height: 1px; background: var(--border-color); margin: 16px -16px; }

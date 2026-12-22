@@ -1703,6 +1703,7 @@ class App {
     const o = this.tree?.selected;
     this.gizmo?.sync();
     this.vsel?.undock(); // the points box may sit in this section: keep it out of the rebuild
+    this.toolDock?.undock(); // and a tool's settings (under Transform)
     if (o && this.meshEdit === o && this.tree.selection.length <= 1) { this.renderEditPanel(el, o); return; }
     if (!o || !this.models.entries.length) {
       this.primPanel?.updateWire();
@@ -1744,6 +1745,7 @@ class App {
       ${pts ? `<div class="row"><label>Points</label><span class="val">${pts.toLocaleString()}</span></div>` : ''}
       <div class="row"><label for="sel-vis">Visible</label><input id="sel-vis" type="checkbox" title="⌘+Shift+H" ${sel.every((x) => x.visible) ? 'checked' : ''}></div>
       ${this.gizmo.panelHtml()}
+      <div id="tool-slot-anchor" class="sec-slot"></div>
       ${this.primPanel.panelHtml(sel)}
       ${allMeas || sel.every((x) => x.userData.symPlane) ? (sel.every((x) => x.userData.symPlane) ? '<p class="muted">Move or turn the mirror (gizmo) — the mirrored copy follows it.</p>' : '') : `<div class="divider"></div><div class="section-title">${nMat === 1 ? 'Material' : 'Materials'} <span class="sec-count" title="${nMat} different material${nMat === 1 ? '' : 's'} in the selection (and inside it)">(${nMat})</span></div>${this.lookRows(sel)}`}
       ${allMeas ? '' : this.healer.panelHtml(sel)}
@@ -1814,10 +1816,10 @@ class App {
     el.innerHTML = `<div class="section-title">Editing mesh</div>
       <div class="row"><label>Mesh</label><span class="val sel-name-val" title="${esc(o.name || o.type)}">${esc(o.name || o.type)}</span></div>
       <div id="me-geo"></div>
+      ${this.gizmo.panelHtml()}
       <div class="divider"></div><div class="section-title">Select tool</div>
       <div id="me-points-slot"></div>
       <div id="me-adjust-slot" class="sec-slot" hidden></div>
-      ${this.gizmo.panelHtml()}
       <div id="me-actions-slot" class="sec-slot"></div>
       <div class="divider"></div>
       <div class="btn-row">
