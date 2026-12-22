@@ -7,6 +7,7 @@
 // Merge layers (option): a surface hidden right behind the one under the brush (within Depth, any object) is
 // removed first, so doubled scan layers or two sheets lying on each other become one surface.
 import { bindBrushKeys } from './brushkeys.js';
+import { markEdited } from './meshsave.js';
 import * as THREE from 'three';
 import { formatLen } from './scale.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -23,6 +24,7 @@ export function geometryEdited(geom) {
   simplified.add(geom);
   delete geom.userData.paintBvh;
   geom.userData.editVer = (geom.userData.editVer || 0) + 1;
+  markEdited(geom); // kept with the session (meshsave.js)
 }
 
 /** The exporter's copy of a simplified geometry: only the vertices still in use. Others are returned as they are. */
@@ -616,9 +618,11 @@ export class Simplifier {
     delete w.geom.userData.paintBvh;
     simplified.add(w.geom);
     w.geom.userData.editVer = (w.geom.userData.editVer || 0) + 1;
+    markEdited(w.geom);
   }
 
   endStroke() {
+    this.app.session?.saveState(); // the thinned mesh is kept with the session
     const s = this.stroke;
     this.stroke = null;
     if (!s) return;

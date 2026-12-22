@@ -73,6 +73,7 @@ import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks, setLookEntrie
 import { PROJECTIONS } from './texproj.js';
 import { Pegman } from './pegman.js';
 import { Session, applyHiddenPaths, applyLockedPaths, applyDeletedPaths, newSourceId } from './session.js';
+import { MeshSave } from './meshsave.js';
 import { planSave, chooseFile, saveEntry, saveFormat, planScene, saveScene } from './exporter.js';
 import { showSavePanel } from './savepanel.js';
 import { subdivideGeometry } from './subdivide.js';
@@ -196,6 +197,7 @@ class App {
     initNumberDrag(); // number fields: drag to change
     this.aligner = new Aligner(this);
     this.session = new Session(this);
+    this.meshSave = new MeshSave(this); // mesh edits kept with the session
     // remember whether the last click was in a panel / tool bar (then A = fit view) or in the 3D view
 
     this.buildToolbar();
@@ -2526,6 +2528,7 @@ class App {
         if (Array.isArray(st.place)) entry.place = new THREE.Vector3().fromArray(st.place); // where it was put when opened
         applyDeletedPaths(entry, st.deleted);
         applyMovedPaths(entry, st.moved);
+        await this.meshSave.restore(entry, st.geos); // edited meshes get their last shape back
         if (!entry.rawSize.lengthSq()) { const bx = new THREE.Box3().setFromObject(entry.orient); if (!bx.isEmpty()) entry.rawSize = bx.getSize(new THREE.Vector3()).divideScalar(this.models.scaleOf(entry) || 1); } // a new scene: its size comes from what was added
         applyHiddenPaths(entry, st.hidden);
         applyLockedPaths(entry, st.locked);

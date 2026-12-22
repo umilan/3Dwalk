@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { Brush, Evaluator, ADDITION, SUBTRACTION, INTERSECTION } from 'three-bvh-csg';
 import { settings, setSetting } from './settings.js';
 import { buildPrimitive, primParams } from './primitives.js';
+import { markEdited, isEdited } from './meshsave.js';
 
 const OPS = { union: ADDITION, subtract: SUBTRACTION, intersect: INTERSECTION };
 const SIGN = { union: '+', subtract: '−', intersect: '∩' };
@@ -122,6 +123,7 @@ function combine(am, a, others, op, name) {
   }
   const m = toMesh(r, name);
   if (m) am.decompose(m.position, m.quaternion, m.scale);
+  if (m && [a, ...others].flat().some((x) => isEdited(x.geometry))) markEdited(m.geometry); // its replay would start from the unedited mesh
   return m;
 }
 

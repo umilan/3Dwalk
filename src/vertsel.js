@@ -1117,6 +1117,7 @@ export class VertexSelect {
 
   changed(geom) {
     geometryEdited(geom);
+    this.app.session?.saveState(); // the edited mesh is kept with the session (meshsave.js)
     geom.computeBoundingSphere(); geom.computeBoundingBox();
     this.app.scheduleColliderRebuild();
   }

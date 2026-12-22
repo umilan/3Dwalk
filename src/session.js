@@ -38,10 +38,21 @@ async function tx(mode, fn) {
     t.onabort = () => reject(t.error || new Error('aborted'));
   });
 }
-const idbGet = (k) => tx('readonly', (s) => s.get(k));
-const idbPut = (k, v) => tx('readwrite', (s) => s.put(v, k));
-const idbDel = (k) => tx('readwrite', (s) => s.delete(k));
-const idbKeys = () => tx('readonly', (s) => s.getAllKeys());
+export const idbGet = (k) => tx('readonly', (s) => s.get(k));
+export const idbPut = (k, v) => tx('readwrite', (s) => s.put(v, k));
+export const idbDel = (k) => tx('readwrite', (s) => s.delete(k));
+export const idbKeys = () => tx('readonly', (s) => s.getAllKeys());
+
+/** The stored mesh shapes (meshsave.js) the open session or Reopen still refers to. */
+export function referencedGeoKeys() {
+  const keys = new Set();
+  for (const k of [STATE_KEY, RECENT_KEY]) {
+    let st = {};
+    try { st = JSON.parse(localStorage.getItem(k) || '{}'); } catch { /* ignore */ }
+    for (const e of st.entries || []) for (const g of e.geos || []) keys.add(g.key);
+  }
+  return keys;
+}
 
 let nextSourceId = Date.now();
 export const newSourceId = () => String(nextSourceId++);
@@ -273,7 +284,7 @@ export class Session {
     if (!this.app.models.entries.length) return; // keep the last models' adjustments for Reopen
     const entries = this.app.models.entries.map((e) => ({
       id: e.source?.id, mpu: e.mpu, userScale: e.userScale, upAxis: e.upAxis,
-      name: e.name, flat: !!e.flat, place: e.place?.toArray(), visible: e.wrapper.visible, hidden: hiddenPaths(e), locked: lockedPaths(e), fileLocked: !!e.wrapper.userData.locked, deleted: e.deleted || [], moved: movedPaths(e), measures: this.app.measure.serialize(e), notes: this.app.annotate?.serialize(e) || [], looks: serializeLooks(e),
+      name: e.name, flat: !!e.flat, place: e.place?.toArray(), visible: e.wrapper.visible, hidden: hiddenPaths(e), locked: lockedPaths(e), fileLocked: !!e.wrapper.userData.locked, deleted: e.deleted || [], moved: movedPaths(e), measures: this.app.measure.serialize(e), notes: this.app.annotate?.serialize(e) || [], looks: serializeLooks(e), geos: this.app.meshSave?.list(e) || [],
     }));
     const prev = this.readState();
     const project = this.app.projectTree?.() || [];

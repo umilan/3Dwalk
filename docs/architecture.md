@@ -17,7 +17,7 @@ FreeDee is a static web app: plain ES modules, no build step, no CDN. `index.htm
 | Mesh edit | `vertsel.js`, `meshops.js`, `draw.js`, `sculpt.js`, `symmetry.js`, `objsym.js`, `meshsym.js`, `tooldock.js`, `bartip.js`, `layermenu.js`, `selswitch.js`, `projgizmo.js`, `numdrag.js`, `markdrag.js`, `fatlines.js`, `boolean.js`, `caps.js`, `loopsel.js`, `bridge.js`, `grow.js`, `subdivide.js`, `geomstate.js`, `flatten.js`, `holes.js` | point selection, delete, weld · Modeling tools (extrude, inset, bevel, their handles) · Draw (free polyline / knife) · Sculpt brush · Grow / shrink the selection · geometry snapshots for undo · flatten, fill holes |
 | Brushes | `paint.js`, `simplify.js`, `brushkeys.js` | paint and clone, the simplify brush, shared brush keys |
 | Lidar | `heal.js` + `healcore.js`, `align.js` + `aligncore.js` + `align-worker.js` | Heal (weld, charts, atlas, GPU bake), Align (FFT search, ICP, point pairs) |
-| Saving | `exporter.js`, `savepanel.js`, `session.js` | Save as… in the source format; session state in localStorage and files in IndexedDB |
+| Saving | `exporter.js`, `savepanel.js`, `session.js`, `meshsave.js` | Save as… in the source format; session state in localStorage and files in IndexedDB |
 | Misc | `settings.js`, `icons.js`, `version.js` | persistent settings, the SVG icon set, the app version |
 
 `healcore.js` and `aligncore.js` have no three.js dependency, so they can also run in node for tests and in the align worker.
@@ -100,7 +100,7 @@ Looks and adjustments are saved with the session (`serializeLooks` / `restoreLoo
 ## Settings and session
 
 - `settings.js`: `DEFAULTS`, the live `settings` object, `setSetting(key, value)` (saves and notifies `onSettingChange` listeners). `load()` merges stored values over the defaults and holds one-time migrations.
-- `session.js`: dropped files go to IndexedDB; the small state (units, scale, up axis, hidden / deleted / moved paths, measurements, looks, viewpoint) goes to localStorage, saved 300 ms after `session.saveState()`. Objects are addressed by child-index paths from `entry.inner`.
+- `session.js`: dropped files go to IndexedDB; the small state (units, scale, up axis, hidden / deleted / moved paths, measurements, looks, viewpoint) goes to localStorage, saved 300 ms after `session.saveState()`. Objects are addressed by child-index paths from `entry.inner`. Meshes changed in mesh edit (`markEdited`, called from `geometryEdited`) are stored whole in IndexedDB by `meshsave.js` (`geo:<source>:<id>` keys); the state lists `{ path, key }` per entry (`geos`), and they are put back after the layer edits and moves are replayed, so the last shape wins over any replay. Copies use `cloneGeom` so each keeps its own key.
 
 ## Walking
 

@@ -5,6 +5,7 @@
 // Mirror copy: a mirrored duplicate (⌘D's copy, in Layers right after the original). Live: the copy keeps
 // following its original — moves, turns, scaling and mesh edits (it shares the shape) — until it is moved on its
 // own (then it lets go) or Unlink. Flip in place: the selection itself is mirrored. One ⌘Z each; kept with the session.
+import { cloneGeom } from './meshsave.js';
 import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
 import { SymmetryView, SYM_AXES } from './symmetry.js';
@@ -25,7 +26,7 @@ export function unlinkMirror(c) {
   if (!c.userData.symLink) return;
   delete c.userData.symLink;
   LINKS.delete(c);
-  c.traverse((x) => { if (x.isMesh) x.geometry = x.geometry.clone(); });
+  c.traverse((x) => { if (x.isMesh) x.geometry = cloneGeom(x.geometry); });
 }
 
 const pathOf = (app, o) => { const e = app.models.entryOf(o), p = []; for (let x = o; x && x !== e.inner; x = x.parent) p.unshift(x.parent.children.indexOf(x)); return { e, path: p.join('/') }; };
@@ -189,7 +190,7 @@ export class ObjectSymmetry {
     delete c.userData.symLink;
     LINKS.delete(c);
     // its own shape again, so editing one no longer changes the other
-    c.traverse((x) => { if (x.isMesh) x.geometry = x.geometry.clone(); });
+    c.traverse((x) => { if (x.isMesh) x.geometry = cloneGeom(x.geometry); });
     if (this.app.models.entryOf(c)) { const { e, path } = pathOf(this.app, c); e.deleted.push({ sym: path, off: true }); this.app.session.saveState(); }
     if (!quiet) this.app.toast('Mirror copy moved on its own — it no longer follows the original', '', 2000); else this.app.toast('Unlinked: the copy stays as it is', '', 1400);
   }

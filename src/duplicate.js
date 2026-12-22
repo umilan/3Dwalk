@@ -3,6 +3,8 @@
 // (they stay linked). Looks, adjustments and names come along; the app's own parts (look overlays, dimension
 // lines) do not — applyLooks makes the overlays again.
 
+import { cloneGeom } from './meshsave.js';
+
 const SKIP = (o) => o.userData.lookPart || o.userData.measure || o.userData.measurePart;
 
 /** A copy of the layer's own data (objects such as the file's material stay shared, plain values are copied). */
@@ -29,7 +31,7 @@ export function duplicateNode(o) {
     cp.userData = copyData(src.userData);
     if (SKIP(src)) { drop.push(cp); return; }
     if (cp.geometry) {
-      if (!geos.has(src.geometry)) geos.set(src.geometry, src.geometry.clone());
+      if (!geos.has(src.geometry)) geos.set(src.geometry, cloneGeom(src.geometry));
       cp.geometry = geos.get(src.geometry);
     }
     if (src.isMesh && 'origMaterial' in src.userData) cp.material = src.userData.origMaterial; // the look is applied again
