@@ -520,6 +520,7 @@ export function flatten(vs) {
   };
   const entry = { undo };
   app.pushUndo(entry);
+  vs._flat = { entry, geom }; // its settings show in the panel; changing them redoes it (reflatten)
   vs.lastWeld = null;
   vs.selectVerts(coreVerts);
   const parts = [`Flattened ${regionVerts.length.toLocaleString()} vertices`];
@@ -930,4 +931,20 @@ export function autoMark(vs) {
 function fmt(v, vs) {
   const m = v * (vs.mesh.matrixWorld.getMaxScaleOnAxis() || 1);
   return formatLen(m);
+}
+
+/** The last Flatten can still be adjusted (nothing else happened since). */
+export function flattenLive(vs) {
+  const f = vs._flat, st = vs.app.undoStack || [];
+  return f && vs.mesh?.geometry === f.geom && st[st.length - 1] === f.entry ? f : null;
+}
+
+/** Flatten again with the panel's settings now: the last one undone (its selection back), then made again — one ⌘Z. */
+export function reflatten(vs) {
+  const f = flattenLive(vs);
+  if (!f) return;
+  vs.app.undoStack.pop();
+  f.entry.undo(true);
+  flatten(vs);
+  vs.render();
 }

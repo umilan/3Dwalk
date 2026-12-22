@@ -77,6 +77,7 @@ export const DEFAULTS = {
   growRings: 1,          // Grow: rings per Grow / Shrink press (the drag sets it too)
   growDist: 0.1,         // Grow: distance per press (m)
   growRandom: 0,         // Grow: how much the new border dissolves at random, 0–1 (0: a clean grow / shrink)
+  symLast: 'x',          // Symmetry: the axis it comes back on with (the Symmetry button)
   sculptSym: '',         // Mesh edit symmetry (selection, moving points, Sculpt): '' off, or the axis as shown — 'x', 'y' (depth), 'z' (up); mirrors across the plane square to it
   sculptSymOffset: 0,    // Mesh edit symmetry: the plane's distance from the mesh's origin along that axis (m)
   osymAxis: 'x',         // Actions → Symmetry: 'x', 'y' (depth), 'z' (up) or 'point'

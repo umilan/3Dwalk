@@ -15,8 +15,9 @@ import { icon } from './icons.js';
 import { bindBrushKeys } from './brushkeys.js';
 import { SCULPT_MODES, sculptRing } from './sculpt.js';
 import { geometryEdited, fmtLen } from './simplify.js';
-import { flatten, autoMark } from './flatten.js';
+import { flatten, autoMark, flattenLive, reflatten } from './flatten.js';
 import { extrude, bevel, MESH_OPS, growOnce } from './meshops.js';
+import { growLive, regrow } from './grow.js';
 import { symHtml, bindSym, withTwins } from './meshsym.js';
 import { parseLength } from './gizmo.js';
 import { formatLen } from './scale.js';
@@ -195,6 +196,7 @@ export class VertexSelect {
     const s = settings, mode = s.vselMode;
     const seg = (id, label, title) => `<button class="${this.active && mode === id ? 'active' : ''}" data-m="${id}" title="${title}">${label}</button>`;
     const w = this.weldInfo();
+    const gl = growLive(this), st = this.app.undoStack || [], wl = this.lastWeld && (!this.lastWeld.entry || st[st.length - 1] === this.lastWeld.entry);
     this.box.innerHTML = `
       <div class="paint-row">
         <div class="segmented paint-mode" role="group" aria-label="Selection shape">
@@ -204,23 +206,23 @@ export class VertexSelect {
           <button class="${s.vselThrough ? '' : 'active'}" data-t="0" title="Only points you can see (X toggles)">Visible</button>
           <button class="${s.vselThrough ? 'active' : ''}" data-t="1" title="Also points behind walls and the surface (X toggles)">Through walls</button>
         </div>
-        ${mode === 'brush' ? `<span class="paint-sliders vsel-size"><label title="Brush size on screen ([ and ])">Size <input type="range" data-k="vselSize" min="4" max="200" step="1" value="${s.vselSize}"><output>${s.vselSize}</output></label></span>` : ''}
+        ${mode === 'brush' && this.active && this.app.tool === 'vsel' ? `<span class="paint-sliders vsel-size"><label title="Brush size on screen ([ and ])">Size <input type="range" data-k="vselSize" min="4" max="200" step="1" value="${s.vselSize}"><output>${s.vselSize}</output></label></span>` : ''}
       </div>
       <div class="paint-row">
         <span class="vsel-count">${this.countLabel()}</span>
       </div>
-      <div class="paint-row vsel-grow">
-        <span class="vsel-grow-l" title="Take in more of what is around the selection, or give some back (⌘+ / ⌘−)">Grow</span>
+      ${gl ? `<div class="paint-row vsel-grow">
+        <span class="vsel-grow-l" title="The last ${gl.sign > 0 ? 'Grow' : 'Shrink'} (Selection button, ⌘+ / ⌘−): change these to redo it">${gl.sign > 0 ? 'Grow' : 'Shrink'}</span>
         <div class="segmented paint-mode" role="radiogroup" aria-label="Grow by">
           <button role="radio" aria-checked="${s.growMode !== 'dist'}" class="${s.growMode !== 'dist' ? 'active' : ''}" data-gm="rings" title="Rows of neighbours along the edges">Rings</button>
           <button role="radio" aria-checked="${s.growMode === 'dist'}" class="${s.growMode === 'dist' ? 'active' : ''}" data-gm="dist" title="How far along the surface">Distance</button>
         </div>
-        <input class="num vsel-grow-amt" type="text" data-gamt value="${s.growMode === 'dist' ? formatLen(s.growDist) : s.growRings}" title="${s.growMode === 'dist' ? 'A length (12cm, 0.5m)' : 'Rings: 1–20'} — how much Grow / Shrink (the Selection button, ⌘+ / ⌘−) take · Enter grows, Shift+Enter shrinks"${this.count ? '' : ' disabled'}>
+        <input class="num vsel-grow-amt" type="text" data-gamt value="${s.growMode === 'dist' ? formatLen(s.growDist) : s.growRings}" title="${s.growMode === 'dist' ? 'A length (12cm, 0.5m)' : 'Rings: 1–20'} — how much it takes"${this.count ? '' : ' disabled'}>
       </div>
-      <div class="paint-row paint-sliders vsel-grow-rnd"><label title="Randomize: Grow / Shrink break the new border up at random — more the further out (0%: a clean edge)">Randomize <input type="range" data-k="growRandom" min="0" max="1" step="0.01" value="${s.growRandom || 0}"><output>${Math.round((s.growRandom || 0) * 100)}%</output></label></div>
+      <div class="paint-row paint-sliders vsel-grow-rnd"><label title="Randomize: break the new border up at random — more the further out (0%: a clean edge)">Randomize <input type="range" data-k="growRandom" min="0" max="1" step="0.01" value="${s.growRandom || 0}"><output>${Math.round((s.growRandom || 0) * 100)}%</output></label></div>` : ''}
       ${symHtml()}
       <div class="paint-row paint-sliders">
-        <label title="How far apart points may be and still merge — at the right end everything becomes one point">Weld <input type="range" data-k="vselWeld" min="0" max="1" step="0.01" value="${s.vselWeld}"${this.count > 1 || this.lastWeld ? '' : ' disabled'}><output class="vsel-weld-out">${w.label}</output></label>
+        ${wl ? `<label title="The last Weld: how far apart points may be and still merge — at the right end everything becomes one point">Weld <input type="range" data-k="vselWeld" min="0" max="1" step="0.01" value="${s.vselWeld}"><output class="vsel-weld-out">${w.label}</output></label>` : ''}
         <button class="btn small" data-p="weld" title="Merge the selected points that are this close (move them to their middle)"${this.count > 1 ? '' : ' disabled'}>Weld</button>
         <button class="btn small danger" data-p="delete" title="Remove the selected points and their triangles (Delete)"${this.count ? '' : ' disabled'}>${icon('trash')}<span>Delete</span></button>
       </div>
@@ -240,10 +242,12 @@ export class VertexSelect {
       <div class="paint-row paint-sliders vsel-flat">
         <button class="btn small" data-p="automark" title="Lasso roughly around a bump, then keep only what sticks out of the surface around it (and what lies under it)"${this.count ? '' : ' disabled'}>Auto-mark</button>
         <button class="btn small" data-p="flatten" title="Rebuild the selection as the surface around it — removes bumps and blobs"${this.count ? '' : ' disabled'}>Flatten</button>
+      </div>
+      ${flattenLive(this) ? `<div class="paint-row paint-sliders vsel-flat vsel-flat-set">
         <label title="How many rings of points outside the selection ease into the flat patch">Blend <input type="range" data-k="vselBlend" min="0" max="6" step="1" value="${s.vselBlend}"><output>${s.vselBlend}</output></label>
         <label class="simp-merge" title="Merge the crowded points of the flattened patch to the spacing around it"><input type="checkbox" data-c="vselThin"${s.vselThin ? ' checked' : ''}> Thin</label>
         <label class="simp-merge" title="Repaint the patch with the texture of the ground beside it"><input type="checkbox" data-c="vselTex"${s.vselTex ? ' checked' : ''}> Texture</label>
-      </div>
+      </div>` : ''}
       ${this.holesLive ? `<div class="paint-row vsel-holes">
         <span class="vsel-holes-q">${icon('warn')}<span>Flatten left <b>${this.holes.loops.length}</b> hole${this.holes.loops.length > 1 ? 's' : ''} (outlined in red) — fill them?</span></span>
         <button class="btn small primary" data-p="fillholes" title="Close them with triangles as dense as the mesh around, textured like the ground beside them">Fill holes</button>
@@ -256,20 +260,20 @@ export class VertexSelect {
       </div>`}`;
     for (const b of this.box.querySelectorAll('[data-m]')) b.onclick = () => (b.dataset.m === 'select' ? this.app.setTool(null) : this.app.vselMode(b.dataset.m));
     for (const b of this.box.querySelectorAll('[data-t]')) b.onclick = () => this.setThrough(b.dataset.t === '1');
-    for (const c of this.box.querySelectorAll('[data-c]')) c.onchange = (e) => setSetting(c.dataset.c, e.target.checked);
+    for (const c of this.box.querySelectorAll('[data-c]')) c.onchange = (e) => { setSetting(c.dataset.c, e.target.checked); if (c.dataset.c === 'vselThin' || c.dataset.c === 'vselTex') reflatten(this); };
     const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
     on('weld', () => this.weld());
     on('delete', () => this.deletePoints());
     bindSym(this);
-    for (const b of this.box.querySelectorAll('[data-gm]')) b.onclick = () => { setSetting('growMode', b.dataset.gm); this.render(); };
+    for (const b of this.box.querySelectorAll('[data-gm]')) b.onclick = () => { setSetting('growMode', b.dataset.gm); regrow(this.app); this.render(); };
     const ga = this.box.querySelector('[data-gamt]');
     if (ga) {
       const read = () => {
         if (s.growMode === 'dist') { const v = parseLength(ga.value); if (v == null || !(v > 0)) { ga.value = formatLen(s.growDist); return false; } setSetting('growDist', v); ga.value = formatLen(v); return true; }
         const n = Math.round(+ga.value); if (!(n >= 1 && n <= 20)) { ga.value = s.growRings; return false; } setSetting('growRings', n); ga.value = n; return true;
       };
-      ga.onchange = read;
-      ga.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (read()) growOnce(this.app, e.shiftKey ? -1 : 1); } };
+      ga.onchange = () => { if (read()) regrow(this.app); };
+      ga.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); ga.blur(); } }; // (blur: change → redo)
     }
     on('extrude', () => extrude(this.app));
     on('inset', () => extrude(this.app, 'inset'));
@@ -278,13 +282,15 @@ export class VertexSelect {
     on('cap', () => capHoles(this));
     bindBridge(this, this.box);
     on('subsmooth', () => this.app.subdivide([this.mesh], true));
-    on('flatten', () => { flatten(this); this.app.toolDone(); }); // then Select: a click away closes the box
+    on('flatten', () => { flatten(this); this.app.toolDone(); this.render(); }); // then Select: a click away closes the box; its settings show
     on('automark', () => autoMark(this));
     on('undo', () => this.app.undoDelete());
     on('fillholes', () => { this.fillHoles(); this.app.toolDone(); });
     on('leaveholes', () => this.setHoles(null));
     on('close', () => this.app.setTool(null));
     for (const r of this.box.querySelectorAll('input[type=range]')) {
+      if (r.dataset.k === 'growRandom') r.onchange = () => regrow(this.app); // let go: redo the grow
+      if (r.dataset.k === 'vselBlend') r.onchange = () => reflatten(this); // let go: flatten again
       r.oninput = () => {
         const k = r.dataset.k;
         setSetting(k, +r.value);
@@ -1216,7 +1222,10 @@ export class VertexSelect {
     const geom = d.geom, pos = geom.attributes.position;
     const verts = this.selectedVerts(d);
     const groups = this.clusters(d, this.weldInfo().r).filter((c) => c.length > 1);
-    if (!groups.length) { if (!again) this.app.toast('No selected points are that close — move the Weld slider right', '', 2000); return; }
+    if (!groups.length) {
+      if (!again) { this.lastWeld = { entry: null, verts }; this.render(); this.app.toast('No selected points are that close — move the Weld slider right', '', 2000); } // its slider shows
+      return;
+    }
     // vertices whose normals change: every copy of the moved points and of their neighbours
     const moved = new Uint8Array(d.ng);
     for (const c of groups) for (const g of c) moved[g] = 1;

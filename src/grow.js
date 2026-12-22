@@ -93,15 +93,43 @@ export function grown(vs, d, base, mode, amount, random = 0) {
   return sel;
 }
 
-/** Grow (or shrink) the selection once by the panel's amount — one ⌘Z. */
+/** Grow (or shrink) the selection once by the panel's amount — one ⌘Z. Its settings then show in the panel, and
+ *  changing them redoes this grow (growLive / regrow). */
 export function growOnce(app, sign) {
   const vs = app.vsel;
   vs.syncMesh();
   const d = vs.data();
   if (!d || !vs.count) { app.toast('Select something to grow first', '', 1400); return; }
-  const mode = settings.growMode || 'rings', amt = sign * (mode === 'rings' ? settings.growRings : settings.growDist);
-  const before = vs.count;
-  vs.sel = grown(vs, d, vs.sel, mode, amt, +settings.growRandom || 0);
-  vs.lastWeld = null; vs.recount(); vs.recordSel(); vs.render();
+  const before = vs.count, st = app.undoStack || [];
+  const gl = { sign, base: vs.sel.slice(), prevRec: vs._rec, geom: d.geom, below: st[st.length - 1] };
+  apply(vs, d, gl);
+  vs.lastGrow = gl;
+  vs.render();
   if (vs.count === before) app.toast(sign > 0 ? 'Nothing more around it' : 'Nothing left to give back', '', 1100);
+}
+
+function apply(vs, d, gl) {
+  const mode = settings.growMode || 'rings', amt = gl.sign * (mode === 'rings' ? settings.growRings : settings.growDist);
+  const st = vs.app.undoStack || [], n = st.length;
+  vs.sel = grown(vs, d, gl.base, mode, amt, +settings.growRandom || 0);
+  vs.lastWeld = null; vs.recount(); vs.recordSel();
+  gl.entry = st.length > n ? st[st.length - 1] : null;
+}
+
+/** The last Grow / Shrink can still be adjusted (nothing else happened since). */
+export function growLive(vs) {
+  const gl = vs.lastGrow, st = vs.app.undoStack || [];
+  if (!gl || vs.mesh?.geometry !== gl.geom) return null;
+  return st[st.length - 1] === (gl.entry || gl.below) ? gl : null;
+}
+
+/** Redo the last Grow / Shrink with the panel's settings now (the same one ⌘Z). */
+export function regrow(app) {
+  const vs = app.vsel, gl = growLive(vs), d = vs.data();
+  if (!gl || !d || gl.base.length !== d.ng) return;
+  const st = app.undoStack || [];
+  if (gl.entry) st.pop();
+  vs._rec = gl.prevRec;
+  apply(vs, d, gl);
+  vs.render();
 }

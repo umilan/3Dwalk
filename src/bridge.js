@@ -252,15 +252,15 @@ export function bridgeHtml(vs) {
   const s = settings, live = vs._bridge && vs.mesh?.geometry.index === vs._bridge.after.index;
   const pct = (v) => `${Math.round(v * 100)}%`;
   return `<div class="paint-row vsel-bridge">
-      <button class="btn small${live ? ' active' : ''}" data-p="bridge" title="A tube between two selected faces (or patches of faces), or between the rims of two holes — select points or edges on both rims">Bridge</button>
-      <label class="br-num" title="Rings of faces along the tube">Segments <input type="number" class="num" data-br="bridgeSegs" min="1" max="64" step="1" value="${s.bridgeSegs}"></label>
-      <label class="br-num" title="Turn one end by whole points (when the tube comes out twisted)">Twist <input type="number" class="num" data-br="bridgeTwist" min="-64" max="64" step="1" value="${s.bridgeTwist}"></label>
+      <button class="btn small${live ? ' active' : ''}" data-p="bridge" title="A tube between two selected faces (or patches of faces), or between the rims of two holes — select points or edges on both rims; then its settings show here">Bridge</button>
+      ${live ? `<label class="br-num" title="Rings of faces along the tube">Segments <input type="number" class="num" data-br="bridgeSegs" min="1" max="64" step="1" value="${s.bridgeSegs}"></label>
+      <label class="br-num" title="Turn one end by whole points (when the tube comes out twisted)">Twist <input type="number" class="num" data-br="bridgeTwist" min="-64" max="64" step="1" value="${s.bridgeTwist}"></label>` : ''}
     </div>
-    <div class="paint-row paint-sliders vsel-bridge">
+    ${live ? `<div class="paint-row paint-sliders vsel-bridge">
       <label title="0: a straight tube · 100%: leaves each side square to its surface (faces on the same side make a handle)">Arc <input type="range" data-br="bridgeArc" min="0" max="1" step="0.01" value="${s.bridgeArc}"><output>${pct(s.bridgeArc)}</output></label>
       <label title="Thinner (left) or fatter (right) in the middle">Bulge <input type="range" data-br="bridgeBulge" min="-1" max="1" step="0.01" value="${s.bridgeBulge}"><output>${pct(s.bridgeBulge)}</output></label>
       <label class="simp-merge" title="Smooth shading along the tube (off: faceted)"><input type="checkbox" data-br="bridgeSmooth"${s.bridgeSmooth !== false ? ' checked' : ''}> Smooth</label>
-    </div>`;
+    </div>` : ''}`;
 }
 
 /** Wire the Bridge row: the button makes a bridge (one ⌘Z); a setting changed right after re-makes it. */
@@ -281,6 +281,7 @@ export function bindBridge(vs, box) {
     app.pushUndo({ undo });
     app.toast(`Bridge · ${settings.bridgeSegs} segments — change the settings to adjust it · ⌘Z undoes`, '', 2200);
     app.renderSelection?.();
+    vs.render(); // its settings show
   };
   const remake = () => { // the last bridge again, with the new settings (the same ⌘Z)
     const rec = vs._bridge;
