@@ -825,6 +825,7 @@ class App {
     });
     $('#welcome-open').onclick = () => $('#file-input').click();
     $('#welcome-demo').onclick = () => this.loadDemo();
+    $('#welcome-new').onclick = () => { this.blankProject = true; this.updateHud(); this.renderFileBar(); this.tree.render(); this.renderDesign(); }; // an empty scene to work in (like ☰ → New file)
     $('#welcome-version').textContent = `v${VERSION}`;
     $('#welcome-reopen').onclick = async () => {
       const r = await this.session.reopenable();
