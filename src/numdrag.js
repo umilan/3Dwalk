@@ -47,6 +47,8 @@ export function initNumberDrag() {
     const k = e.shiftKey ? 10 : e.altKey ? 0.1 : 1;
     const dec = Math.max(0, -Math.floor(Math.log10(st.step * k)) + 0);
     let n = st.v0 + (dx + dy) * st.step * k;
+    const deg = st.unit.trim() === '°' || st.inp.dataset.k === 'rot' || st.inp.dataset.tx === 'rot' || st.inp.dataset.deg != null;
+    if (deg && e.shiftKey) n = Math.round((st.v0 + (dx + dy)) / 15) * 15; // an angle with Shift: whole 15° steps
     const min = parseFloat(st.inp.min), max = parseFloat(st.inp.max);
     if (Number.isFinite(min)) n = Math.max(min, n);
     if (Number.isFinite(max)) n = Math.min(max, n);

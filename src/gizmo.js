@@ -405,7 +405,7 @@ export class Gizmo {
       let da = a - d.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
       d.a = a; d.angle += da;
       let th = -d.angle * d.sgn; // screen y points down: clockwise on screen
-      if (e.shiftKey) { const st = (settings.shiftMult || 10) * Math.PI / 180; th = Math.round(th / st) * st; } // Shift: 1° × the Shift step
+      if (e.shiftKey) { const st = ROT_SNAP * Math.PI / 180; th = Math.round(th / st) * st; } // Shift: 15° steps (30, 45, 90 …)
       d.th = th;
       tip = [[AXN[h.axis], `${th >= 0 ? '+' : '−'}${Math.abs(th * 180 / Math.PI).toFixed(1)}°`]];
       const R = new THREE.Matrix4().makeRotationAxis(d.K, th);
@@ -485,7 +485,8 @@ export class Gizmo {
       if (e.key === 'Escape') { e.preventDefault(); this.closeEdit(); }
       else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.target.tagName === 'INPUT') {
         e.preventDefault(); // ↑ / ↓: one step (1 cm, 1°, 1 %) · Shift: 10
-        e.target.value = stepValue(e.target.value, unit, (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1));
+        e.target.value = unit === '°' && e.shiftKey ? snapDeg(e.target.value, e.key === 'ArrowUp' ? 1 : -1) // Shift: to the next 15°
+          : stepValue(e.target.value, unit, (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1));
         e.target.classList.remove('bad');
       }
     });
@@ -910,7 +911,15 @@ export class Gizmo {
         this.setField(inp.dataset.k, inp.dataset.a, val);
         this.end();
       });
-      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); e.stopPropagation(); });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') inp.blur();
+        else if (inp.dataset.k === 'rot' && e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { // Shift+↑ / ↓: the next 15°
+          e.preventDefault();
+          inp.value = snapDeg(inp.value, e.key === 'ArrowUp' ? 1 : -1);
+          inp.dispatchEvent(new Event('change'));
+        }
+        e.stopPropagation();
+      });
     });
     // drag the axis letter (like Figma): position 1 cm / rotation 1° / scale 1 % a pixel; Shift × the Shift multiplier
     el.querySelectorAll('.xf-ax[data-k]').forEach((ax) => {
@@ -928,6 +937,7 @@ export class Gizmo {
         const move = (ev) => {
           const step = (k === 'size' ? UNIT_M[sizeUnit()] : k === 'pos' ? unitStep() : { rot: 1, scale: 0.01 }[k]) * (ev.shiftKey ? settings.shiftMult || 10 : 1);
           let val = start + Math.round(ev.clientX - x0) * step;
+          if (k === 'rot' && ev.shiftKey) val = Math.round((start + (ev.clientX - x0)) / ROT_SNAP) * ROT_SNAP; // Shift: whole 15° steps
           if (k === 'scale' || k === 'size') val = Math.max(val, k === 'size' ? UNIT_M[sizeUnit()] / 10 : 1e-4);
           this.setField(k, a, val);
           inp.value = k === 'size' ? fmtSize(val) : k === 'pos' ? posIn(val) : num(val, PREC[k]);
@@ -1321,6 +1331,14 @@ function parseFactor(t) {
  * ↑ / ↓ in a typed field: change the number by n steps, keeping what was typed after it. A step is one of the
  * unit written (mm, cm, in), 1 cm in metres, 1° for angles, 1 % for a factor (0.01, or 1 when written as %).
  */
+const ROT_SNAP = 15; // Shift with rotation: 15° steps, so 45 and 90 are easy to reach
+
+/** The next multiple of 15° above (dir 1) or below (-1) the number in text, as text. */
+function snapDeg(text, dir) {
+  const v = parseFloat(String(text).replace(',', '.').replace('−', '-')) || 0;
+  return String(dir > 0 ? (Math.floor(v / ROT_SNAP + 1e-6) + 1) * ROT_SNAP : (Math.ceil(v / ROT_SNAP - 1e-6) - 1) * ROT_SNAP);
+}
+
 function stepValue(text, unit, n) {
   const t = String(text).trim().replace(',', '.').replace('−', '-');
   const m = t.match(/^([-+]?\d*\.?\d*)\s*(.*)$/);
