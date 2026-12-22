@@ -14,7 +14,7 @@ function typeIcon(o, hasKids) {
   if (o.userData.entry) return ['tFile', 'Model file'];
   if (o.userData.folder) return ['tFolder', 'Group of models'];
   if (o.userData.symPlane) return o.userData.symPlane.kind === 'point' ? ['mirrorPoint', 'Mirror point — move it to move the mirrored copy'] : ['mirrorPlane', 'Mirror plane — move or turn it to move the mirrored copy'];
-  if (o.children.some((c) => c.userData.symPlane)) return ['symmetry', 'Symmetry: an original, its live mirrored copy and the mirror plane'];
+  if (o.children.some((c) => c.userData.symPlane)) return ['symmetry', 'Symmetry: everything in it is shown mirrored across its Mirror plane'];
   if (o.isSkinnedMesh) return ['tSkinned', 'Skinned mesh'];
   if (o.isInstancedMesh) return ['tInstanced', `Instanced mesh ×${o.count}`];
   if (o.isMesh) return ['tMesh', 'Mesh'];
@@ -137,6 +137,7 @@ export class TreePanel {
       const obj = row && this.byId.get(+row.dataset.id);
       if (!obj || ev.target.closest('.tcaret, .teye, .tlock')) return;
       if (performance.now() - (this._tapDbl || 0) < 600) return; // already handled as a double tap
+      if (obj.userData.symPart) return; // a mirrored copy: nothing to rename or open
       if (ev.target.closest('.tname')) { this.rename(obj); return; } // double-click the name: rename (like Figma)
       this.openRow(obj);
     });
@@ -250,7 +251,7 @@ export class TreePanel {
       if (ev.button !== 0 || ev.pointerType === 'touch' || this.query || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
       const row = ev.target.closest('.tnode');
       const o = row && this.byId.get(+row.dataset.id);
-      if (!o || ev.target.closest('.tcaret, .teye, .tlock, .tmore, .tname-edit') || o.userData.measure) return;
+      if (!o || ev.target.closest('.tcaret, .teye, .tlock, .tmore, .tname-edit') || o.userData.measure || o.userData.symPart) return;
       st = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, o, on: false };
     });
     list.addEventListener('pointermove', (ev) => {
@@ -406,7 +407,11 @@ export class TreePanel {
   childrenOf(o) {
     if (o.userData.folder) return o.children.filter((c) => this.isItem(c)).flatMap((c) => this.rowsOf(c));
     const e = o.userData.entry;
-    return e ? e.inner.children : o.children.filter((c) => !c.userData.measurePart && !c.userData.lookPart); // a measurement's line / dots and look overlays are not layers
+    if (e) return e.inner.children;
+    const kids = o.children.filter((c) => !c.userData.measurePart && !c.userData.lookPart && !c.userData.symGhost); // a measurement's line / dots and look overlays are not layers
+    const pl = kids.find((c) => c.userData.symPlane);
+    if (pl && this.app.objSym) return [...kids.filter((c) => c !== pl), pl, ...this.app.objSym.copiesOf(o)]; // Symmetry: originals, the mirror, the mirrored copies
+    return kids;
   }
 
   /**
@@ -492,6 +497,8 @@ export class TreePanel {
     if (this.selection.includes(o)) cls.push('selected');
     if (!effectiveVisible(o)) cls.push('hidden-obj');
     if (o.userData.measure) cls.push('tmeasure');
+    const mirrored = !!o.userData.symPart; // a mirrored copy: made from its original, not a layer of its own
+    if (mirrored) cls.push('tmirrored');
     const caret = `<span class="tcaret ${leaf ? 'leaf' : ''} ${open ? 'open' : ''}">${icon('chevron')}</span>`;
     if (!o.visible) cls.push('own-hidden');
     const own = !!o.userData.locked, inLocked = !own && isLocked(o);
@@ -501,7 +508,8 @@ export class TreePanel {
     const eye = `<span class="teye" title="${o.visible ? 'Hide' : 'Show'}" role="button" aria-label="${o.visible ? 'Hide' : 'Show'}">${icon(o.visible ? 'eye' : 'eyeOff')}</span>`;
     const t = typeLabel(o, this.app);
     const [ti, tt] = typeIcon(o, kids.length > 0);
-    const tico = `<span class="ticon ${ti}" title="${tt}">${icon(ti)}</span>`;
+    const tico = `<span class="ticon ${ti}" title="${mirrored ? `Mirrored copy of ${esc(o.userData.src?.name || 'a layer')} — shown only: it follows its original (a click selects the original)` : tt}">${icon(ti)}</span>`;
+    if (mirrored) return `<div class="${cls.join(' ')}" data-id="${o.id}" data-depth="${depth}" style="padding-left:calc(${depth} * var(--tree-indent, 8px))" role="treeitem" aria-disabled="true">${caret}${tico}<span class="tname">${esc(name)}</span>${!leaf ? `<span class="ttype">${kids.length}</span>` : ''}</div>`;
     return `<div class="${cls.join(' ')}" data-id="${o.id}" data-depth="${depth}" style="padding-left:calc(${depth} * var(--tree-indent, 8px))" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${this.filter ? this.measureCount(o) : kids.length}</span>` : ''}<span class="tmore" role="button" title="More — rename, duplicate, reset, info, delete" aria-label="More actions">${icon('more')}</span>${lock}${eye}</div>`;
   }
 

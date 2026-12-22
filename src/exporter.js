@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { quadInfo, quadOfTriangle } from './primitives.js';
 import { compactGeometry } from './simplify.js';
+import { mirroredCopiesOf } from './objsym.js';
 
 /** Format written for a loaded format (missing = can't write it here: glb instead). */
 const WRITES = { glb: 'glb', gltf: 'gltf', obj: 'obj', stl: 'stl', ply: 'ply', usdz: 'usdz', usda: 'usdz', usdc: 'usdz', usd: 'usdz' };
@@ -76,10 +77,12 @@ function exportCopy(entry, ext) {
   const copy = (o) => {
     if (o.userData.symPlane) return mirrorMarker(o, ext);
     const ud = o.userData;
-    if (ud.symLink || ud.symOp || ud.symDim) { o.userData = { ...ud }; delete o.userData.symLink; delete o.userData.symOp; delete o.userData.symDim; } // (links to other layers: not for the file)
+    if (ud.symLink || ud.symOp || ud.symDim || ud.symPart) { o.userData = { ...ud }; for (const k of ['symLink', 'symOp', 'symDim', 'symPart', 'src']) delete o.userData[k]; } // (links to other layers: not for the file)
     const c = o.clone(false);
     o.userData = ud;
     if (ud.symLink) c.userData.symmetry = `mirror of ${ud.symLink.src.name || 'a layer'}`;
+    if (ud.symPart && ext === 'obj' && !/ mirrored$/.test(c.name)) c.name = `${c.name || 'Layer'} mirrored`; // (OBJ has no groups: each part says it)
+    if (ud.symPart && o.parent?.userData.mirrorRoot) c.userData.symmetry = `mirror of ${ud.src?.name || 'a layer'}`;
     if (o.children.some((k) => k.userData.symPlane)) c.userData.symmetry = 'group';
     if (o.isMesh || o.isPoints || o.isLine) {
       c.material = materialFor(o);
@@ -90,6 +93,19 @@ function exportCopy(entry, ext) {
       delete c.userData.origMaterial; delete c.userData.look;
     }
     for (const k of o.children) if (!skip(k)) { const kc = copy(k); if (kc) c.add(kc); }
+    // a Symmetry group: its mirrored copies too (made by the mirror, not layers of the model), after the plane
+    if (o.children.some((k) => k.userData.symPlane)) {
+      o.updateWorldMatrix(true, false);
+      const inv = o.matrixWorld.clone().invert();
+      for (const m of mirroredCopiesOf(o)) {
+        if (!m.visible) continue;
+        m.updateWorldMatrix(true, false);
+        const kc = copy(m);
+        new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld).decompose(kc.position, kc.quaternion, kc.scale);
+        kc.matrixAutoUpdate = true;
+        c.add(kc);
+      }
+    }
     return c;
   };
   const root = copy(entry.inner);

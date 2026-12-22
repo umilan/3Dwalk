@@ -2523,6 +2523,7 @@ class App {
       entry = this.models.addEntry(results, name);
       if (!entry) { restoreOld(); return false; }
       entry.source = opts.source || null;
+      this.objSym.adopt(entry); // a saved Symmetry (its Mirror plane marker): a Symmetry again
       const st = opts.state;
       // opened next to other models: it stands on the ground where the view points (pointing at the sky: under the camera)
       if (!st && opts.keep && !opts.quiet && this.models.entries.length > 1) { entry.place = this.addPoint(entry); this.models.layout(); }
@@ -4478,6 +4479,7 @@ class App {
         break;
       }
     }
+    if (best && opts.select) best.object = this.objSym.redirect(best.object); // a mirrored copy: its original
     if (opts.select) for (const h of this.objSym.pickPlanes(rc)) { if (!best || h.distance < best.distance) best = { point: h.point.clone(), object: h.object, distance: h.distance }; break; } // a shown mirror plane
     // points
     const clouds = [];

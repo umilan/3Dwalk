@@ -123,6 +123,7 @@ export function applyDeletedPaths(entry, paths = []) {
       const o = at(p.sym);
       if (!o) continue;
       if (p.off) unlinkMirror(o);
+      else if (p.plane != null) { o.visible = false; o.userData.symGhost = true; } // (v0.305: a copy layer; the Symmetry group makes its own now)
       else {
         const src = at(p.src);
         if (!src) continue;
