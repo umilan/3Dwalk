@@ -1,2 +1,2 @@
 // App version: bump on every change that is pushed (MAJOR.MINOR.PATCH).
-export const VERSION = '0.316.0';
+export const VERSION = '0.316.1';
