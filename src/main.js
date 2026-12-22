@@ -1788,6 +1788,10 @@ class App {
     el.querySelector('[data-s="cut"]')?.addEventListener('click', () => this.boolTool.toggle('cut'));
     this.boolTool.bind(el);
     el.querySelector('[data-s="subsmooth"]')?.addEventListener('click', () => this.subdivide(sel, true));
+    if (this.meshEdit) { // a note / dimension line picked while editing a mesh: the mesh's tools stay here, not floating
+      el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Editing ${esc(this.meshEdit.name || 'mesh')} · Tools</div><div id="me-points-slot"></div>`);
+      this.vsel.dock(); this.vsel.syncBox();
+    }
   }
 
   /**
