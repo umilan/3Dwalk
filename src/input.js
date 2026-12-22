@@ -179,7 +179,7 @@ export class Input extends EventTarget {
           // 3D view: hold Space to pan with the left mouse button (like Figma); no jump / fly toggle
           this.emit('spacePan', true);
         } else if (code === 'Space') {
-          this.emit('action', 'jump'); // jump (flying: up). Fly mode is F only — a double Space switched it by accident
+          this.emit('action', 'jump'); // jump (flying: up). hold it to fly; a double Space switched fly mode by accident
         }
         const map = { KeyN: 'toggleNoclip', KeyO: 'toggleOrbit', KeyR: 'respawn', KeyT: 'tree',
           KeyM: 'measure', KeyH: 'help', KeyG: 'grid', Escape: 'escape', Backquote: 'settings',
@@ -187,6 +187,7 @@ export class Input extends EventTarget {
         if (code === 'KeyB' && e.shiftKey) this.emit('action', 'simplifyTool');
         else if (code === 'KeyV' && e.shiftKey) this.emit('action', 'vselTool');
         else if (map[code] && !(code === 'KeyL' && e.altKey)) this.emit('action', map[code]);
+        if (code === 'KeyF' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) this.emit('action', 'walkKey'); // F: walk mode on / off
         if (code === 'KeyA') this.emit('action', e.shiftKey ? 'isolateKey' : 'fitKey');
         if (code === 'KeyW' && !e.metaKey && !e.ctrlKey && !e.altKey && this.orbitView) this.emit('action', e.shiftKey ? 'gizmoPivotKey' : 'gizmoSpaceKey'); // W: Global ↔ Local · Shift+W: next pivot
         // Alt+L: collapse the selected folder (or the whole tree) · Alt+Shift+L: expand all — like Figma

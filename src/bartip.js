@@ -1,7 +1,8 @@
 // Bar tooltips: the bottom bar's (and the walk bar's) buttons show a small dark label at once on hover — just the
 // tool's name and its key (e.g. "Extrude  E"), no explanation. The button's long title becomes its aria-label
 // (screen readers keep the explanation) and is taken off so the browser's slow tooltip never shows as well.
-const BARS = '#toolbar, #walkbar';
+const BARS = '#toolbar, #walkbar, #map-ctrls';
+const HINT = new Set(['pegman']); // these keep their explanation as a second line
 
 /** "Extrude (E) — drag …" → { name: 'Extrude', key: 'E' }. */
 export function shortTip(title) {
@@ -34,11 +35,14 @@ export function initBarTips() {
     if (b.classList.contains('menu-open')) { hide(); return; }
     cur = b;
     const { name, key } = shortTip(b.dataset.tip);
-    tip.innerHTML = `<span>${name.replace(/</g, '&lt;')}</span>${key ? `<kbd>${key}</kbd>` : ''}`;
+    const hint = HINT.has(b.dataset.id) ? b.dataset.tip.split(' — ')[1] : '';
+    tip.innerHTML = `<span>${name.replace(/</g, '&lt;')}</span>${key ? `<kbd>${key}</kbd>` : ''}${hint ? `<small>${hint.replace(/</g, '&lt;')}</small>` : ''}`;
     tip.hidden = false;
     const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
-    tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(r.top - h - 8)}px)`;
+    const side = b.closest('#map-ctrls'); // the view controls (top right): to their left
+    if (side) tip.style.transform = `translate(${Math.round(r.left - w - 8)}px, ${Math.round(r.top + r.height / 2 - h / 2)}px)`;
+    else tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(r.top - h - 8)}px)`;
   });
   document.addEventListener('pointerdown', hide, true);
   document.addEventListener('pointerout', (e) => { if (cur && !cur.contains(e.relatedTarget)) hide(); });

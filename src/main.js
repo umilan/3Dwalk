@@ -318,7 +318,7 @@ class App {
     mk(mc, 'zoomIn', 'plus', 'Zoom in');
     mk(mc, 'zoomOut', 'minus', 'Zoom out');
     mk(mc, 'fitView', 'fit', 'Fit to view — the selection, or everything (A)');
-    mk(mc, 'pegman', 'pegman', 'Walk: drag the figure onto the model to walk there · click it to walk from where you are (Shift+2) · hold Space to fly');
+    mk(mc, 'pegman', 'pegman', 'Walk mode (F) — Click, or drag and drop onto the model, to enable');
     bindMeshTools(this);
     this.initToolMenus();
     this.initPanelTab();
@@ -1237,7 +1237,7 @@ class App {
       if (id === 'edit' || id === 'walk' || id === 'fly') on = id === modeId;
       if (id === 'walkPick') on = !this.tool && !this.walkNoTool;
       if (id === 'walkMeasure') on = this.tool === 'measure';
-      if (id === 'pegman') on = !!this.pegman?.armed;
+      if (id === 'pegman') on = !!this.pegman?.armed || !this.mode.orbit; // armed, or walking / flying
       if (id === 'mePick') on = !this.tool || this.tool === 'vsel';
       if (/^op[A-Z]/.test(id)) on = this.tool === 'meshop' && settings.meshOp === id.slice(2).toLowerCase();
       if (id === 'selPoint' || id === 'selEdge' || id === 'selFace') on = this.vsel?.selType === { selPoint: 'point', selEdge: 'edge', selFace: 'face' }[id];
@@ -3783,6 +3783,7 @@ class App {
         case 'toggleOrbit': this.setOrbit(!this.mode.orbit, false); break;
         case 'modeOrbit': this.setTool(null); this.setMode('orbit'); break;
         case 'modeWalk': this.setTool(null); this.setMode('walk'); break;
+        case 'walkKey': if (this.mode.orbit) { this.setTool(null); this.setMode('walk'); } else this.setMode('orbit'); break; // F: walk mode on / off
         // A (fit) and Shift+A (isolate) only in select mode (Select tool, or the plain 3D view); while walking A strafes
         case 'fitKey':
           if (this.meshEdit && this.mode.orbit) this.fitEditSelection(); // mesh edit: the selected points (also with a tool on)

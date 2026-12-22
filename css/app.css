@@ -139,7 +139,6 @@ body.touch .side-toggle { display: none; } /* phones: the panels open from the â
 #map-ctrls, .side-toggle { transition: opacity 1s linear; }
 body:not(.panels-active):not(.resizing):not(.no-panel-dim) :is(#map-ctrls, .side-toggle) { opacity: var(--panel-alpha, 0.75); }
 body.panels-active :is(#map-ctrls, .side-toggle) { opacity: var(--panel-hover, 0.9); transition: opacity .15s ease; }
-#map-ctrls [data-id="pegman"].on { background: var(--accent-soft); }
 /* Walking: the corner buttons are bare white icons with a soft shadow (readable on light and dark scenes) */
 body.walking :is(.side-toggle, #map-ctrls) { background: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; }
 body.walking :is(.side-toggle, #map-ctrls) .icon-btn { color: #fff; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 6px rgba(0, 0, 0, 0.25)); }
@@ -544,7 +543,6 @@ body.touch #map-ctrls { top: calc(72px + var(--safe-top)); }
 }
 #map-ctrls .icon-btn { border-radius: var(--radius); }
 #map-ctrls .sep { width: 24px; height: 1px; background: var(--border-color); }
-#map-ctrls [data-id="pegman"].on { background: var(--accent-soft); }
 #app:not(.has-model) #map-ctrls { display: none; }
 
 /* ---------- â‹¯ menu ---------- */
@@ -1381,3 +1379,8 @@ body.space-pan #sculpt-ring-mirror { visibility: hidden; }
 .bar-tip { position: fixed; left: 0; top: 0; z-index: 60; display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; background: #111318; color: #e8ecf1; font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
 .bar-tip[hidden] { display: none; }
 .bar-tip kbd { font: 600 11px/1 var(--mono, ui-monospace, monospace); color: var(--text-dim, #8a8f98); background: none; border: 0; padding: 0; }
+.bar-tip { flex-wrap: wrap; max-width: 260px; }
+.bar-tip small { flex: 1 1 100%; font-size: 12px; color: var(--text-dim, #8a8f98); white-space: normal; }
+/* walk mode on: the figure's button lit blue, like an active tool */
+body.walking #map-ctrls [data-id="pegman"].on, #map-ctrls [data-id="pegman"].on { background: var(--accent); filter: none; }
+body.walking #map-ctrls [data-id="pegman"].on:hover, #map-ctrls [data-id="pegman"].on:hover { background: var(--accent-hover); }
