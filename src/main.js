@@ -2887,15 +2887,16 @@ class App {
 
   onVisibilityChanged() { this.scheduleColliderRebuild(); this.session.saveState(); }
 
-  /** keepGround: layers were only moved / turned / scaled — the grid and the ground stay where they are. */
+  /** The view's size and the ground grid (fixed on 0, 0, 0, sized to cover the scene). keepGround: (no longer used). */
   updateSceneExtents(keepGround = false) {
     const b = this.models.bounds();
     if (b.isEmpty()) return;
     const size = b.getSize(new THREE.Vector3());
     const max = Math.max(size.x, size.y, size.z);
     this.viewer.setSceneScale(max);
-    const y = keepGround && this.groundY != null ? this.groundY : b.min.y;
-    this.viewer.setGrid(Math.max(size.x, size.z), y);
+    const y = 0; // the ground grid (and the ground plane / walking ground) stays on the scene's origin: models open standing on it
+    void keepGround;
+    this.viewer.setGrid(Math.max(Math.abs(b.min.x), Math.abs(b.max.x), Math.abs(b.min.z), Math.abs(b.max.z)) * 2, y); // centred on 0, 0, 0: covering the scene
     this.groundY = y;
   }
 
