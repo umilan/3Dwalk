@@ -23,6 +23,7 @@ import { formatLen } from './scale.js';
 import { fillHoles, holeOutline } from './holes.js';
 import { capHoles } from './caps.js';
 import { growToLoops } from './loopsel.js';
+import { bridgeHtml, bindBridge } from './bridge.js';
 
 /** A square dot with a black border (drawn white: the material's colour fills it). */
 function squareDot() {
@@ -238,6 +239,7 @@ export class VertexSelect {
         </div>
         <button class="btn small" data-p="cap" title="${this.count ? 'Close the holes that touch the selection' : 'Close every hole of the mesh (not the border of an open sheet such as a plane)'} with a flat face each">Cap holes</button>
       </div>
+      ${bridgeHtml(this)}
       <div class="paint-row paint-sliders vsel-flat">
         <button class="btn small" data-p="automark" title="Lasso roughly around a bump, then keep only what sticks out of the surface around it (and what lies under it)"${this.count ? '' : ' disabled'}>Auto-mark</button>
         <button class="btn small" data-p="flatten" title="Rebuild the selection as the surface around it — removes bumps and blobs"${this.count ? '' : ' disabled'}>Flatten</button>
@@ -282,6 +284,7 @@ export class VertexSelect {
     on('bevel', () => bevel(this.app));
     on('subdiv', () => this.app.subdivide([this.mesh], false));
     on('cap', () => capHoles(this));
+    bindBridge(this, this.box);
     on('loop', () => { if (!growToLoops(this)) this.app.toast('Select an edge (two points side by side) to take its loop', '', 1800); });
     on('subsmooth', () => this.app.subdivide([this.mesh], true));
     on('flatten', () => { flatten(this); this.app.toolDone(); }); // then Select: a click away closes the box
