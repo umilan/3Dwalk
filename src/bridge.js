@@ -251,9 +251,8 @@ export function bridge(vs, src = null) {
 export function bridgeHtml(vs) {
   const s = settings, live = vs._bridge && vs.mesh?.geometry.index === vs._bridge.after.index;
   const pct = (v) => `${Math.round(v * 100)}%`;
-  return `<div class="paint-row vsel-bridge">
-      <button class="btn small${live ? ' active' : ''}" data-p="bridge" title="A tube between two selected faces (or patches of faces), or between the rims of two holes — select points or edges on both rims; then its settings show here">Bridge</button>
-    </div>
+  if (!live) return ''; // Bridge itself is in the Selection menu; its settings show once it is made
+  return `<div class="paint-row vsel-bridge"><label title="The last Bridge: change these to remake it">Bridge</label></div>
     ${live ? `<div class="paint-row paint-sliders vsel-bridge">
       <label title="Rings of faces along the tube">Segments <input type="range" data-br="bridgeSegs" min="1" max="64" step="1" value="${s.bridgeSegs}"><output>${s.bridgeSegs}</output></label>
       <label title="Turn one end by whole points (when the tube comes out twisted)">Twist <input type="range" data-br="bridgeTwist" min="-32" max="32" step="1" value="${s.bridgeTwist}"><output>${s.bridgeTwist}</output></label>
@@ -263,10 +262,10 @@ export function bridgeHtml(vs) {
     </div>` : ''}`;
 }
 
-/** Wire the Bridge row: the button makes a bridge (one ⌘Z); a setting changed right after re-makes it. */
-export function bindBridge(vs, box) {
+/** Make a bridge from the selection (the Selection menu's Bridge): one ⌘Z; its settings then show in the panel. */
+export function makeBridge(vs) {
   const app = vs.app;
-  const make = () => {
+  {
     const r = bridge(vs);
     if (!r) return;
     const geom = vs.mesh.geometry, rec = { ...r, geom };
@@ -282,7 +281,11 @@ export function bindBridge(vs, box) {
     app.toast(`Bridge · ${settings.bridgeSegs} segments — change the settings to adjust it · ⌘Z undoes`, '', 2200);
     app.renderSelection?.();
     vs.render(); // its settings show
-  };
+  }
+}
+
+/** Wire the Bridge settings: a setting changed right after re-makes the last bridge. */
+export function bindBridge(vs, box) {
   const remake = () => { // the last bridge again, with the new settings (the same ⌘Z)
     const rec = vs._bridge;
     if (!rec || vs.mesh?.geometry !== rec.geom || rec.geom.index !== rec.after.index) return;
@@ -292,8 +295,6 @@ export function bindBridge(vs, box) {
     rec.after = r.after; rec.verts = r.verts;
     vs.selectVerts(r.verts);
   };
-  const b = box.querySelector('[data-p="bridge"]');
-  if (b) b.onclick = make;
   for (const inp of box.querySelectorAll('[data-br]')) {
     const k = inp.dataset.br;
     const read = () => {

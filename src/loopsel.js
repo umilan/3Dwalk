@@ -148,8 +148,8 @@ const selKey = (vs) => { const k = []; if (vs.sel) for (let i = 0; i < vs.sel.le
 export function loopButton(vs) {
   const d = vs.data();
   if (!d || !vs.sel) return 0;
-  let cyc = vs._loopCycle;
-  if (cyc && cyc.geom === d.geom && cyc.key === selKey(vs)) cyc.k = (cyc.k + 1) % cyc.n; // clicked again: the next direction
+  let cyc = loopLive(vs);
+  if (cyc) cyc.k = (cyc.k + 1) % cyc.n; // clicked again: the next direction
   else {
     const el = vs.elements(d), t = topo(el, d.gp);
     const seeds = [];
@@ -158,8 +158,16 @@ export function loopButton(vs) {
     if (hasEdge || !seeds.length) { vs._loopCycle = null; return growToLoops(vs); }
     const opts = seeds.map((p) => pointOptions(el, t, d.gp, p)).filter((o) => o.length);
     if (!opts.length) return 0;
-    cyc = vs._loopCycle = { geom: d.geom, seeds, opts, n: opts[0].length, k: 0 };
+    const st = vs.app.undoStack || [];
+    cyc = vs._loopCycle = { geom: d.geom, seeds, opts, n: opts[0].length, k: 0, prevRec: vs._rec, below: st[st.length - 1], entry: null };
   }
+  return pick(vs, cyc);
+}
+
+/** Take direction cyc.k (replacing the loop taken before from the same points: still one ⌘Z). */
+function pick(vs, cyc) {
+  const st = vs.app.undoStack || [];
+  if (cyc.entry && st[st.length - 1] === cyc.entry) { st.pop(); vs._rec = cyc.prevRec; }
   // direction k: the first point's k-th loop; every other point its loop most parallel to it
   const ref = cyc.opts[0][cyc.k].dir, all = new Set(cyc.seeds);
   for (const o of cyc.opts) {
@@ -167,7 +175,44 @@ export function loopButton(vs) {
     for (const x of o) { const dd = Math.abs(x.dir[0] * ref[0] + x.dir[1] * ref[1] + x.dir[2] * ref[2]); if (dd > bd) { bd = dd; best = x; } }
     for (const g of best.pts) all.add(g);
   }
+  const n = st.length;
   vs.clickElement({ kind: 'edge', groups: [...all] }, 'set');
+  cyc.entry = st.length > n ? st[st.length - 1] : cyc.entry;
   cyc.key = selKey(vs);
+  vs.render();
   return all.size;
+}
+
+/** The loop through points just taken, while nothing else happened since: its directions can be switched. */
+export function loopLive(vs) {
+  const cyc = vs._loopCycle, d = vs.data(), st = vs.app.undoStack || [];
+  if (!cyc || !d || cyc.geom !== d.geom || cyc.key !== selKey(vs)) return null;
+  return st[st.length - 1] === (cyc.entry || cyc.below) ? cyc : null;
+}
+
+/** Each direction's name: the axis it mostly runs along in the scene (as shown: X, Y depth, Z up). */
+function dirNames(vs, cyc) {
+  const m = vs.mesh, e = m.matrixWorld.elements, seen = new Map();
+  return cyc.opts[0].map((o) => {
+    const [x, y, z] = o.dir, w = [e[0] * x + e[4] * y + e[8] * z, e[1] * x + e[5] * y + e[9] * z, e[2] * x + e[6] * y + e[10] * z];
+    const a = [Math.abs(w[0]), Math.abs(w[2]), Math.abs(w[1])], k = a.indexOf(Math.max(...a)), name = ['X', 'Y', 'Z'][k];
+    const c = (seen.get(name) || 0) + 1; seen.set(name, c);
+    return { name, n: c, cls: `ax-${name.toLowerCase()}` };
+  }).map((v, i, all) => ({ ...v, label: all.filter((u) => u.name === v.name).length > 1 ? `${v.name}${v.n}` : v.name }));
+}
+
+/** The Loop section of the panel (while the loop can still be switched): its directions. */
+export function loopHtml(vs) {
+  const cyc = loopLive(vs);
+  if (!cyc || cyc.n < 2) return '';
+  const names = dirNames(vs, cyc);
+  const body = cyc.n <= 4
+    ? `<div class="segmented paint-mode sym-axes" role="radiogroup" aria-label="Loop direction">${names.map((v, i) => `<button role="radio" aria-checked="${i === cyc.k}" class="${i === cyc.k ? 'active' : ''} ${v.cls}" data-loopdir="${i}" title="The loop that runs mostly along ${v.name}">${v.label}</button>`).join('')}</div>`
+    : `<div class="btn-group"><button class="btn small" data-loopdir="${(cyc.k + cyc.n - 1) % cyc.n}" title="The previous direction">‹</button><span class="loop-dir-n">${cyc.k + 1} / ${cyc.n} · ${names[cyc.k].name}</span><button class="btn small" data-loopdir="${(cyc.k + 1) % cyc.n}" title="The next direction">›</button></div>`;
+  return `<div class="paint-row sym-row loop-row"><label title="Which way the loop through the selected points runs (Loop again: the next one)">Loop</label>${body}</div>`;
+}
+
+/** Wire the Loop section. */
+export function bindLoop(vs) {
+  for (const b of vs.box.querySelectorAll('[data-loopdir]')) b.onclick = () => { const cyc = loopLive(vs); if (cyc) { cyc.k = +b.dataset.loopdir; pick(vs, cyc); } };
 }

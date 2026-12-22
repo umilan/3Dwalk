@@ -23,8 +23,8 @@ import { symHtml, bindSym, withTwins } from './meshsym.js';
 import { formatLen } from './scale.js';
 import { fillHoles, holeOutline } from './holes.js';
 import { capHoles } from './caps.js';
-import { loopButton } from './loopsel.js';
-import { bridgeHtml, bindBridge } from './bridge.js';
+import { loopButton, loopHtml, bindLoop } from './loopsel.js';
+import { bridgeHtml, bindBridge, makeBridge } from './bridge.js';
 import { areaSelect, visTest } from './areasel.js';
 import { applyElems, invertElems, faceMask, edgeTest, elemSnapshot, elemRestore, elemSame, elemDeleteTest } from './elemsel.js';
 
@@ -211,6 +211,7 @@ export class VertexSelect {
       <div class="paint-row">
         <span class="vsel-count">${this.countLabel()}</span>
       </div>
+      ${loopHtml(this)}
       ${gl ? `<div class="paint-row vsel-grow">
         <span class="vsel-grow-l" title="The last ${gl.sign > 0 ? 'Grow' : 'Shrink'} (Selection button, ⌘+ / ⌘−): change these to redo it">${gl.sign > 0 ? 'Grow' : 'Shrink'}</span>
         <div class="segmented paint-mode" role="radiogroup" aria-label="Grow by">
@@ -232,19 +233,9 @@ export class VertexSelect {
         <button class="btn small" data-p="inset" title="Make the selected faces smaller inside their border, with a ring of new faces around them — moving the pointer towards their middle insets deeper, a click ends (I)"${this.count ? '' : ' disabled'}>${icon('inset')}<span>Inset</span></button>
         <button class="btn small" data-p="bevel" title="Cut the selected edges off into slanted faces — moving the pointer away makes them wider, a click ends (⌘B)"${this.count > 1 ? '' : ' disabled'}>${icon('bevel')}<span>Bevel</span></button>
       </div>
-      <div class="paint-row vsel-sub">
-        <div class="btn-group" role="group" aria-label="Subdivide the mesh">
-          <button class="btn small" data-p="subdiv" title="Split every face of the mesh into quads (a quad into 4) — the shape stays as it is">Subdivide</button>
-          <button class="btn small" data-p="subsmooth" title="Split every face into quads and round the mesh (Catmull-Clark) — a cube becomes a rounded box">Smooth</button>
-        </div>
-        <button class="btn small" data-p="cap" title="${this.count ? 'Close the holes that touch the selection' : 'Close every hole of the mesh (not the border of an open sheet such as a plane)'} with a flat face each">Cap holes</button>
-      </div>
       ${bridgeHtml(this)}
-      <div class="paint-row paint-sliders vsel-flat">
-        <button class="btn small" data-p="automark" title="Lasso roughly around a bump, then keep only what sticks out of the surface around it (and what lies under it)"${this.count ? '' : ' disabled'}>Auto-mark</button>
-        <button class="btn small" data-p="flatten" title="Rebuild the selection as the surface around it — removes bumps and blobs"${this.count ? '' : ' disabled'}>Flatten</button>
-      </div>
-      ${flattenLive(this) ? `<div class="paint-row paint-sliders vsel-flat vsel-flat-set">
+      ${flattenLive(this) ? `<div class="paint-row vsel-flat"><label title="The last Flatten: change these to flatten it again">Flatten</label></div>
+      <div class="paint-row paint-sliders vsel-flat vsel-flat-set">
         <label title="How many rings of points outside the selection ease into the flat patch — drag: it flattens again">Blend <input type="range" data-ls="vselBlend" min="0" max="6" step="1" value="${s.vselBlend}"><output>${s.vselBlend}</output></label>
         <label class="simp-merge" title="Merge the crowded points of the flattened patch to the spacing around it"><input type="checkbox" data-c="vselThin"${s.vselThin ? ' checked' : ''}> Thin</label>
         <label class="simp-merge" title="Repaint the patch with the texture of the ground beside it"><input type="checkbox" data-c="vselTex"${s.vselTex ? ' checked' : ''}> Texture</label>
@@ -277,12 +268,8 @@ export class VertexSelect {
     on('extrude', () => extrude(this.app));
     on('inset', () => extrude(this.app, 'inset'));
     on('bevel', () => bevel(this.app));
-    on('subdiv', () => this.app.subdivide([this.mesh], false));
-    on('cap', () => capHoles(this));
+    bindLoop(this);
     bindBridge(this, this.box);
-    on('subsmooth', () => this.app.subdivide([this.mesh], true));
-    on('flatten', () => { flatten(this); this.app.toolDone(); this.render(); }); // then Select: a click away closes the box; its settings show
-    on('automark', () => autoMark(this));
     on('undo', () => this.app.undoDelete());
     on('fillholes', () => { this.fillHoles(); this.app.toolDone(); });
     on('leaveholes', () => this.setHoles(null));
@@ -738,6 +725,13 @@ export class VertexSelect {
       { id: 'loop', label: 'Loop', ic: 'selEdge', off: !has, title: 'The selected edges grow into their whole loops; with points selected, the loop through each point — again: the next direction' },
       { id: 'grow', label: 'Grow', ic: 'grow', key: '⌘+', off: !has, title: 'Take in more around the selection (Rings / Distance in the panel)' },
       { id: 'shrink', label: 'Shrink', ic: 'minus', key: '⌘−', off: !has, title: 'Give some back' },
+      { id: 'automark', label: 'Auto-mark', ic: 'oselLasso', off: !has, title: 'Lasso roughly around a bump, then keep only what sticks out of the surface around it (and what lies under it)' },
+      { sep: true },
+      { id: 'bridge', label: 'Bridge', ic: 'link', off: !has, title: 'A tube between two selected faces (or patches of faces), or between the rims of two holes — its settings then show in the panel' },
+      { id: 'flatten', label: 'Flatten', ic: 'primPlane', off: !has, title: 'Rebuild the selection as the surface around it — removes bumps and blobs; its settings then show in the panel' },
+      { id: 'cap', label: 'Cap holes', ic: 'square', title: has ? 'Close the holes that touch the selection with a flat face each' : 'Close every hole of the mesh (not the border of an open sheet such as a plane)' },
+      { id: 'subdiv', label: 'Subdivide', ic: 'selFace', title: 'Split every face of the mesh into quads (a quad into 4) — the shape stays as it is' },
+      { id: 'subsmooth', label: 'Subdivide smooth', ic: 'primSphere', title: 'Split every face into quads and round the mesh (Catmull-Clark) — a cube becomes a rounded box' },
     ];
   }
 
@@ -747,6 +741,11 @@ export class VertexSelect {
     else if (id === 'invert') this.invert();
     else if (id === 'loop') { if (!loopButton(this)) this.app.toast('Select points or edges to take their loops', '', 1800); }
     else if (id === 'grow' || id === 'shrink') growOnce(this.app, id === 'grow' ? 1 : -1);
+    else if (id === 'automark') autoMark(this);
+    else if (id === 'bridge') makeBridge(this);
+    else if (id === 'flatten') { flatten(this); this.app.toolDone(); this.render(); } // its settings show
+    else if (id === 'cap') capHoles(this);
+    else if (id === 'subdiv' || id === 'subsmooth') this.app.subdivide([this.mesh], id === 'subsmooth');
   }
 
   clickElement(h, op) {
