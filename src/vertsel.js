@@ -208,10 +208,6 @@ export class VertexSelect {
       </div>
       <div class="paint-row">
         <span class="vsel-count">${this.countLabel()}</span>
-        <button class="btn small" data-p="all" title="Select all points (⌘A)">All</button>
-        <button class="btn small" data-p="invert" title="Select the others">Invert</button>
-        <button class="btn small" data-p="none" title="Clear the selection (Esc)"${this.count ? '' : ' disabled'}>None</button>
-        <button class="btn small" data-p="loop" title="Loop: the selected edges grow into their whole edge loops; with points selected, the loop through each point — click again for the next direction (or double-click an edge; a face: its face loop)"${this.count ? '' : ' disabled'}>Loop</button>
       </div>
       <div class="paint-row vsel-grow">
         <span class="vsel-grow-l" title="Take in more of what is around the selection, or give some back (⌘+ / ⌘−)">Grow</span>
@@ -219,9 +215,7 @@ export class VertexSelect {
           <button role="radio" aria-checked="${s.growMode !== 'dist'}" class="${s.growMode !== 'dist' ? 'active' : ''}" data-gm="rings" title="Rows of neighbours along the edges">Rings</button>
           <button role="radio" aria-checked="${s.growMode === 'dist'}" class="${s.growMode === 'dist' ? 'active' : ''}" data-gm="dist" title="How far along the surface">Distance</button>
         </div>
-        <input class="num vsel-grow-amt" type="text" data-gamt value="${s.growMode === 'dist' ? formatLen(s.growDist) : s.growRings}" title="${s.growMode === 'dist' ? 'A length (12cm, 0.5m)' : 'Rings: 1–20'} · Enter grows, Shift+Enter shrinks"${this.count ? '' : ' disabled'}>
-        <button class="btn small icon-only" data-p="shrink" title="Shrink the selection (⌘−)" aria-label="Shrink"${this.count ? '' : ' disabled'}>${icon('minus')}</button>
-        <button class="btn small icon-only" data-p="grow" title="Grow the selection (⌘+)" aria-label="Grow"${this.count ? '' : ' disabled'}>${icon('plus')}</button>
+        <input class="num vsel-grow-amt" type="text" data-gamt value="${s.growMode === 'dist' ? formatLen(s.growDist) : s.growRings}" title="${s.growMode === 'dist' ? 'A length (12cm, 0.5m)' : 'Rings: 1–20'} — how much Grow / Shrink (the Selection button, ⌘+ / ⌘−) take · Enter grows, Shift+Enter shrinks"${this.count ? '' : ' disabled'}>
       </div>
       ${symHtml()}
       <div class="paint-row paint-sliders">
@@ -263,14 +257,9 @@ export class VertexSelect {
     for (const b of this.box.querySelectorAll('[data-t]')) b.onclick = () => this.setThrough(b.dataset.t === '1');
     for (const c of this.box.querySelectorAll('[data-c]')) c.onchange = (e) => setSetting(c.dataset.c, e.target.checked);
     const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
-    on('all', () => this.selectAll());
-    on('invert', () => this.invert());
-    on('none', () => this.clear());
     on('weld', () => this.weld());
     on('delete', () => this.deletePoints());
     bindSym(this);
-    on('grow', () => growOnce(this.app, 1));
-    on('shrink', () => growOnce(this.app, -1));
     for (const b of this.box.querySelectorAll('[data-gm]')) b.onclick = () => { setSetting('growMode', b.dataset.gm); this.render(); };
     const ga = this.box.querySelector('[data-gamt]');
     if (ga) {
@@ -287,7 +276,6 @@ export class VertexSelect {
     on('subdiv', () => this.app.subdivide([this.mesh], false));
     on('cap', () => capHoles(this));
     bindBridge(this, this.box);
-    on('loop', () => { if (!loopButton(this)) this.app.toast('Select points or edges to take their loops', '', 1800); });
     on('subsmooth', () => this.app.subdivide([this.mesh], true));
     on('flatten', () => { flatten(this); this.app.toolDone(); }); // then Select: a click away closes the box
     on('automark', () => autoMark(this));
@@ -742,6 +730,28 @@ export class VertexSelect {
 
   /** A click on a point, edge or face: take its points alone (set), add them (Shift) or take them away (Alt). */
   clickPoint(g, op) { this.clickElement({ kind: 'point', groups: [g] }, op); }
+  /** The bottom bar's Selection menu (scan-box): what changes the selection. */
+  selActions() {
+    const has = this.count > 0;
+    return [
+      { id: 'all', label: 'All', ic: 'scanBox', key: '⌘A', title: 'Select all points' },
+      { id: 'none', label: 'None', ic: 'close', key: 'Esc', off: !has, title: 'Clear the selection' },
+      { id: 'invert', label: 'Invert', ic: 'reset', title: 'Select the others' },
+      { sep: true },
+      { id: 'loop', label: 'Loop', ic: 'selEdge', off: !has, title: 'The selected edges grow into their whole loops; with points selected, the loop through each point — again: the next direction' },
+      { id: 'grow', label: 'Grow', ic: 'grow', key: '⌘+', off: !has, title: 'Take in more around the selection (Rings / Distance in the panel)' },
+      { id: 'shrink', label: 'Shrink', ic: 'minus', key: '⌘−', off: !has, title: 'Give some back' },
+    ];
+  }
+
+  selAction(id) {
+    if (id === 'all') this.selectAll();
+    else if (id === 'none') this.clear();
+    else if (id === 'invert') this.invert();
+    else if (id === 'loop') { if (!loopButton(this)) this.app.toast('Select points or edges to take their loops', '', 1800); }
+    else if (id === 'grow' || id === 'shrink') growOnce(this.app, id === 'grow' ? 1 : -1);
+  }
+
   clickElement(h, op) {
     const d = this.data();
     if (!d || !h) return;

@@ -282,6 +282,7 @@ class App {
       const s = document.createElement('div'); s.className = 'sep me-only'; tb.appendChild(s);
       for (const [id, ic, title] of [
         ['mePick', 'pick', 'Select (V) — click points, edges or faces; rest the pointer here for Marquee (M), Lasso (L), Polyline lasso (⇧L), Brush (P)'],
+        ['meSelOps', 'scanBox', 'Selection — All, None, Invert, Loop, Grow, Shrink'],
       ]) mk(tb, id, ic, title).classList.add('me-only');
       const s1 = document.createElement('div'); s1.className = 'sep me-only'; tb.appendChild(s1);
       for (const [id, ic, title] of [ // the Modeling tools, each its own button
@@ -380,6 +381,7 @@ class App {
       case 'panelR': this.setRight(!this.rightOpen); break;
       case 'more': this.showMoreMenu($('#more-menu').hidden); break;
       case 'add': this.showToolMenu('add', $('#add-menu').hidden || !$('#add-menu').contains(document.activeElement), true); break; // opened by hover: a click keeps it and takes the keyboard
+      case 'meSelOps': this.showToolMenu('meSelOps', $('#me-selops-menu').hidden || !$('#me-selops-menu').contains(document.activeElement), true); break;
       case 'mePick': if (isTouch && (!this.tool || this.tool === 'vsel')) this.showToolMenu('mePick', $('#me-sel-menu').hidden); else this.setTool(null); break;
       case 'opExtrude': case 'opInset': case 'opBevel': case 'opDraw': case 'opSculpt': this.meshOpTool(id.slice(2).toLowerCase()); break;
       case 'pick': if (isTouch && !this.meshEdit && (!this.tool || this.tool === 'osel')) this.showToolMenu('pick', $('#osel-menu').hidden); else this.setTool(null); break; // touch (no hover): a tap on the active Select opens its menu
@@ -506,6 +508,11 @@ class App {
           ...OSEL_MODES.map(([m, label, t]) => ({ id: m, label, ic: OSEL_ICON[m], key: { marquee: 'M', lasso: 'L', poly: '⇧L', brush: 'P' }[m], on: this.tool === 'vsel' && settings.vselMode === m, title: t.replace(/objects/g, 'points') }))],
         pick: (m) => { if (m === 'select') this.setTool(null); else this.vselMode(m); },
       },
+      meSelOps: { // mesh edit: what changes the selection (vsel.selActions)
+        el: $('#me-selops-menu'), title: 'Selection',
+        items: () => this.vsel.selActions(),
+        pick: (id) => this.vsel.selAction(id),
+      },
     };
     for (const [id, tm] of Object.entries(this.toolMenus)) {
       const btn = this.toolBtn(id);
@@ -532,8 +539,8 @@ class App {
     btnEl?.setAttribute('aria-expanded', String(open));
     if (!open) return;
     const items = tm.items();
-    menu.innerHTML = `<div class="menu-head">${tm.title}</div>` + items.map((it) => it.sep ? `<div class="menu-sep"></div>` : `<button role="menuitem" data-item="${it.id}" ${it.title ? `title="${it.title}"` : ''}><span class="mi-ico">${icon(it.ic)}</span><span class="mi-label">${it.label}</span>${it.on ? `<span class="mi-check">${icon('check')}</span>` : ''}${it.key ? `<kbd>${it.key}</kbd>` : ''}</button>`).join('');
-    const btns = [...menu.querySelectorAll('[data-item]')];
+    menu.innerHTML = `<div class="menu-head">${tm.title}</div>` + items.map((it) => it.sep ? `<div class="menu-sep"></div>` : `<button role="menuitem" data-item="${it.id}"${it.off ? ' disabled' : ''} ${it.title ? `title="${it.title}"` : ''}><span class="mi-ico">${icon(it.ic)}</span><span class="mi-label">${it.label}</span>${it.on ? `<span class="mi-check">${icon('check')}</span>` : ''}${it.key ? `<kbd>${it.key}</kbd>` : ''}</button>`).join('');
+    const btns = [...menu.querySelectorAll('[data-item]:not([disabled])')];
     btns.forEach((b) => { b.onclick = () => { this.showToolMenu(id, false); tm.pick(b.dataset.item); }; });
     menu.onkeydown = (e) => {
       const i = btns.indexOf(document.activeElement);
@@ -547,7 +554,7 @@ class App {
     menu.style.left = `${Math.max(8, Math.min(st.width - w - 8, r.left + r.width / 2 - st.left - w / 2))}px`;
     if (isTouch) { menu.style.top = `${r.bottom - st.top + 8}px`; menu.style.bottom = ''; }
     else { menu.style.bottom = `${st.bottom - r.top + 8}px`; menu.style.top = ''; }
-    if (focus) btns[0].focus({ preventScroll: true });
+    if (focus) btns[0]?.focus({ preventScroll: true });
   }
 
   /** The bottom bar's own button (not the mesh-edit bar's twin with the same id). */
