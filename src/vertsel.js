@@ -764,7 +764,6 @@ export class VertexSelect {
       { id: 'shrink', label: 'Shrink', ic: 'minus', key: '⌘−', off: !has, title: 'Give some back' },
       { id: 'automark', label: 'Auto-mark', ic: 'oselLasso', off: !has, title: 'Lasso roughly around a bump, then keep only what sticks out of the surface around it (and what lies under it)' },
       { sep: true },
-      { id: 'weld', label: 'Weld', ic: 'weld', off: !has, title: 'Merge the selected points that are close together — its Distance slider then shows in the panel' },
       { id: 'bridge', label: 'Bridge', ic: 'link', off: !has, title: 'A tube between two selected faces (or patches of faces), or between the rims of two holes — its settings then show in the panel' },
       { id: 'flatten', label: 'Flatten', ic: 'primPlane', off: !has, title: 'Rebuild the selection as the surface around it — removes bumps and blobs; its settings then show in the panel' },
       { id: 'cap', label: 'Cap holes', ic: 'square', title: has ? 'Close the holes that touch the selection with a flat face each' : 'Close every hole of the mesh (not the border of an open sheet such as a plane)' },
@@ -780,7 +779,6 @@ export class VertexSelect {
     else if (id === 'loop') { if (!loopButton(this)) this.app.toast('Select points or edges to take their loops', '', 1800); }
     else if (id === 'grow' || id === 'shrink') growOnce(this.app, id === 'grow' ? 1 : -1);
     else if (id === 'automark') autoMark(this);
-    else if (id === 'weld') this.weld();
     else if (id === 'bridge') makeBridge(this);
     else if (id === 'flatten') { flatten(this); this.app.toolDone(); this.render(); } // its settings show
     else if (id === 'cap') capHoles(this);

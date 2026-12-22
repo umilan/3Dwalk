@@ -282,7 +282,7 @@ class App {
       const s = document.createElement('div'); s.className = 'sep me-only'; tb.appendChild(s);
       for (const [id, ic, title] of [
         ['mePick', 'pick', 'Select (V) — click points, edges or faces; rest the pointer here for Marquee (M), Lasso (L), Polyline lasso (⇧L), Brush (P)'],
-        ['meSelOps', 'scanBox', 'Selection — All, None, Invert, Loop, Grow, Shrink, Auto-mark · Weld, Bridge, Flatten, Cap holes, Subdivide'],
+        ['meSelOps', 'scanBox', 'Selection — All, None, Invert, Loop, Grow, Shrink, Auto-mark · Bridge, Flatten, Cap holes, Subdivide'],
       ]) mk(tb, id, ic, title).classList.add('me-only');
       const s1 = document.createElement('div'); s1.className = 'sep me-only'; tb.appendChild(s1);
       for (const [id, ic, title] of [ // the Modeling tools, each its own button
