@@ -1376,3 +1376,8 @@ body.space-pan #sculpt-ring-mirror { visibility: hidden; }
 .vsel-grow input.num:disabled { opacity: 0.5; }
 .vsel-grow .btn.icon-only { width: 32px; padding: 0; justify-content: center; display: inline-flex; align-items: center; }
 .vsel-grow .btn.icon-only svg { width: 16px; height: 16px; }
+
+/* Bar tooltips (bartip.js): name + key, at once on hover */
+.bar-tip { position: fixed; left: 0; top: 0; z-index: 60; display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; background: #111318; color: #e8ecf1; font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+.bar-tip[hidden] { display: none; }
+.bar-tip kbd { font: 600 11px/1 var(--mono, ui-monospace, monospace); color: var(--text-dim, #8a8f98); background: none; border: 0; padding: 0; }

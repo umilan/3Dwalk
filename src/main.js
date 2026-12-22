@@ -78,6 +78,7 @@ import { showSavePanel } from './savepanel.js';
 import { subdivideGeometry } from './subdivide.js';
 import { ObjectSymmetry } from './objsym.js';
 import { ToolDock } from './tooldock.js';
+import { initBarTips } from './bartip.js';
 import { geomState, setGeomState } from './geomstate.js';
 import { buildDemoHouse } from './demo.js';
 import { icon } from './icons.js';
@@ -179,6 +180,7 @@ class App {
     this.primPanel = new PrimPanel(this);
     this.objSym = new ObjectSymmetry(this); // Actions → Symmetry: mirror copies / flips
     this.toolDock = new ToolDock(this); // tool settings boxes in the right panel
+    initBarTips(); // the bars' short tooltips, at once
     this.aligner = new Aligner(this);
     this.session = new Session(this);
     // remember whether the last click was in a panel / tool bar (then A = fit view) or in the 3D view
@@ -238,7 +240,7 @@ class App {
       ['pick', 'pick', 'Select (V) — click objects, drag to orbit, Space/right-drag to pan · rest the pointer here for Lasso (L), Polyline lasso (⇧L), Marquee (M), Brush (P)'],
       ['add', 'primCube', 'Add — 3D shapes (cube, sphere, cylinder…) and a 2D plane, 1 m, placed where you look'],
       ['measure', 'measure', 'Measure (Shift+M) — distance; rest the pointer here for the menu'],
-      ['tools', 'hammer', 'Tools — Paint (B), Simplify (Shift+B); rest the pointer here for the menu'],
+      ['paint', 'brush', 'Paint (B) — spray colour onto the texture (clone too)'],
     ];
     const mk = (parent, id, ic, title) => {
       const b = document.createElement('button');
@@ -362,10 +364,6 @@ class App {
       case 'panelR': this.setRight(!this.rightOpen); break;
       case 'more': this.showMoreMenu($('#more-menu').hidden); break;
       case 'add': this.showToolMenu('add', $('#add-menu').hidden || !$('#add-menu').contains(document.activeElement), true); break; // opened by hover: a click keeps it and takes the keyboard
-      case 'tools': // Paint / Simplify: a click opens the menu (on a touch screen too); while one is on, a click goes back to Select
-        if (this.brushTool && !this.meshEdit) this.setTool(null);
-        else this.showToolMenu('tools', $('#tools-menu').hidden || !$('#tools-menu').contains(document.activeElement), true);
-        break;
       case 'mePick': if (isTouch && (!this.tool || this.tool === 'vsel')) this.showToolMenu('mePick', $('#me-sel-menu').hidden); else this.setTool(null); break;
       case 'opExtrude': case 'opInset': case 'opBevel': case 'opDraw': case 'opSculpt': this.meshOpTool(id.slice(2).toLowerCase()); break;
       case 'pick': if (isTouch && !this.meshEdit && (!this.tool || this.tool === 'osel')) this.showToolMenu('pick', $('#osel-menu').hidden); else this.setTool(null); break; // touch (no hover): a tap on the active Select opens its menu
@@ -492,12 +490,6 @@ class App {
           ...OSEL_MODES.map(([m, label, t]) => ({ id: m, label, ic: OSEL_ICON[m], key: { marquee: 'M', lasso: 'L', poly: '⇧L', brush: 'P' }[m], on: this.tool === 'vsel' && settings.vselMode === m, title: t.replace(/objects/g, 'points') }))],
         pick: (m) => { if (m === 'select') this.setTool(null); else this.vselMode(m); },
       },
-      tools: {
-        el: $('#tools-menu'), title: 'Tools',
-        items: () => [{ id: 'paint', label: 'Paint', ic: 'brush', key: 'B', on: this.tool === 'paint', title: 'Spray colour onto the texture (clone too)' },
-          { id: 'simplify', label: 'Simplify', ic: 'simplify', key: '⇧B', on: this.tool === 'simplify', title: 'Brush over dense mesh to thin it out' }],
-        pick: (t) => this.setTool(t),
-      },
     };
     for (const [id, tm] of Object.entries(this.toolMenus)) {
       const btn = this.toolBtn(id);
@@ -560,7 +552,6 @@ class App {
       b.classList.toggle('sub-tool', ic !== b.dataset.defIc);
     };
     set('pick', this.tool === 'osel' ? OSEL_ICON[this.osel?.mode || settings.oselMode] || 'pick' : 'pick');
-    set('tools', this.tool === 'paint' ? 'brush' : this.tool === 'simplify' ? 'simplify' : 'hammer');
     set('add', this._addedIc || 'primCube');
     set('measure', this.tool === 'annotate' ? 'note' : 'measure');
     set('mePick', this.tool === 'vsel' ? OSEL_ICON[settings.vselMode] || 'pick' : 'pick');
@@ -1242,7 +1233,6 @@ class App {
       let on = false;
       if (id === 'pick' || id === 'measure' || id === 'paint' || id === 'simplify' || id === 'vsel' || id === 'osel') on = id === toolId;
       if (id === 'pick' && toolId === 'osel' && b.classList.contains('norm-only')) on = true; // Select hosts the area selections
-      if (id === 'tools') on = toolId === 'paint' || toolId === 'simplify'; // Tools hosts the brushes
       if (id === 'walkPaint') on = this.tool === 'paint';
       if (id === 'edit' || id === 'walk' || id === 'fly') on = id === modeId;
       if (id === 'walkPick') on = !this.tool && !this.walkNoTool;
@@ -3762,6 +3752,7 @@ class App {
     this.cancelDraw?.();
     if (this.meshEdit && t === 'paint') { this.toast('Paint works outside mesh edit — finish editing first (Esc)', '', 1800); return; }
     if (this.meshEdit && t && t !== 'simplify' && t !== 'vsel' && t !== 'meshop') { this.toast('Finish editing the mesh first (Esc)', '', 1500); return; }
+    if (t === 'simplify' && !this.meshEdit) { this.toast('Simplify is a mesh edit tool: double-click a mesh (or Enter) to edit it', '', 1800); return; }
     if (t === 'vsel' && !this.meshEdit) { this.toast('Select points works in mesh edit — double-click a mesh (or select it and press Enter)', '', 2500); return; }
     this.tool = t;
     this.input.toolActive = !!t;
