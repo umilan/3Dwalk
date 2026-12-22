@@ -1157,7 +1157,7 @@ function pivotOf(objs, q, out = new THREE.Vector3(), mode = settings.gizmoPivot 
     o.updateWorldMatrix(true, true);
     o.traverse((m) => {
       const g = m.geometry;
-      if (!g?.attributes?.position || m.userData.measurePart || m.userData.lookPart) return;
+      if (!g?.attributes?.position || m.userData.measurePart || m.userData.lookPart || (m.userData.symPlane && m !== o)) return; // (a Symmetry's mirror is a marker, not part of its box)
       if (!g.boundingBox) g.computeBoundingBox();
       const b = g.boundingBox;
       if (b.isEmpty()) return;
@@ -1237,7 +1237,7 @@ function sizeOf(objs, q) {
     o.updateWorldMatrix(true, true);
     o.traverse((m) => {
       const g = m.geometry;
-      if (!g?.attributes?.position || m.userData.measurePart || m.userData.lookPart) return;
+      if (!g?.attributes?.position || m.userData.measurePart || m.userData.lookPart || (m.userData.symPlane && m !== o)) return; // (a Symmetry's mirror is a marker, not part of its box)
       if (!g.boundingBox) g.computeBoundingBox();
       const b = g.boundingBox;
       if (b.isEmpty()) return;

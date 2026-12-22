@@ -955,7 +955,17 @@ export class TreePanel {
   /** Bounding box of the whole selection. */
   selectionBox(list = this.selection) {
     const box = new THREE.Box3(), tmp = new THREE.Box3();
-    for (const o of list) { tmp.setFromObject(o); if (!tmp.isEmpty()) box.union(tmp); }
+    for (const o of list) {
+      o.updateWorldMatrix(true, true);
+      o.traverse((m) => { // like setFromObject, without a Symmetry's mirror (a marker) unless it is what is selected
+        if (!m.geometry?.attributes?.position || (m.userData.symPlane && m !== o)) return;
+        if (m.isInstancedMesh) { m.computeBoundingBox(); tmp.copy(m.boundingBox).applyMatrix4(m.matrixWorld); } else {
+          if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+          tmp.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+        }
+        if (!tmp.isEmpty()) box.union(tmp);
+      });
+    }
     return box;
   }
 

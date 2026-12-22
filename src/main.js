@@ -1708,7 +1708,7 @@ class App {
     const c = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
     let tris = 0, pts = 0, meshes = 0;
     for (const s of sel) s.traverse((x) => {
-      if (x.userData.measurePart || x.userData.lookPart) return;
+      if (x.userData.measurePart || x.userData.lookPart || (x.userData.symPlane && x !== s)) return;
       if (x.isMesh) { meshes++; const g = x.geometry; tris += (g.index ? g.index.count : g.attributes.position?.count || 0) / 3; }
       if (x.isPoints) pts += x.geometry.attributes.position.count;
     });
@@ -2634,6 +2634,7 @@ class App {
     if (hidden || !root.visible) return box;
     root.traverseVisible((o) => {
       if (!(o.isMesh || o.isPoints) || !o.geometry?.attributes?.position) return;
+      if (o.userData.symPlane && o !== root) return; // a Symmetry's mirror: a marker, not part of the box
       if (o.isInstancedMesh) { o.computeBoundingBox(); tmp.copy(o.boundingBox); } else {
         if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
         tmp.copy(o.geometry.boundingBox);
