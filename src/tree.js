@@ -184,7 +184,7 @@ export class TreePanel {
       clearTimeout(this._deselectTimer);
       if (!this.selection.includes(obj)) this.select(obj);
       // a mesh (a last layer): edit it · group: open / close it · other single object: fit it in view
-      if (obj.isMesh && !this.childrenOf(obj).length) { app.enterMeshEdit(obj); return; }
+      if (this.editable(obj)) { app.enterMeshEdit(obj); return; }
       if (!this.query && this.childrenOf(obj).length) {
         if (this.expanded.has(obj)) this.expanded.delete(obj); else this.expanded.add(obj);
         this.render();
@@ -948,6 +948,9 @@ export class TreePanel {
   }
 
   /** Enter: select the first child of the selection (and open it). Returns false if there is none. */
+  /** A mesh that can be edited: a last layer (dimension lines and notes on it don't count — they are not inside). */
+  editable(o) { return !!o?.isMesh && !this.childrenOf(o).some((c) => !c.userData.measure); }
+
   selectChild() {
     const o = this.selected;
     const kids = o ? this.childrenOf(o) : [];

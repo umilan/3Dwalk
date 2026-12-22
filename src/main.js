@@ -82,6 +82,7 @@ import { initBarTips } from './bartip.js';
 import { LayerMenu } from './layermenu.js';
 import { ProjectorEdit } from './projgizmo.js';
 import { initNumberDrag } from './numdrag.js';
+import { MarkDrag } from './markdrag.js';
 import { initSelectSwitches } from './selswitch.js';
 import { geomState, setGeomState } from './geomstate.js';
 import { buildDemoHouse } from './demo.js';
@@ -186,6 +187,7 @@ class App {
     this.toolDock = new ToolDock(this); // tool settings boxes in the right panel
     initBarTips(); // the bars' short tooltips, at once
     this.layerMenu = new LayerMenu(this); // Layers → ⋯ per row: rename, duplicate, reset, info, delete
+    this.markDrag = new MarkDrag(this); // drag note pins and dimension-line ends, snapping to points
     this.projEdit = new ProjectorEdit(this); // Texture projection: the projector as a yellow wireframe, placed with the gizmo
     initSelectSwitches(); // small dropdowns (2–4 choices) shown as switches
     initNumberDrag(); // number fields: drag to change
@@ -1732,7 +1734,7 @@ class App {
       <div class="divider"></div><div class="section-title">Actions</div>
       <div class="btn-row">
         <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>
-        ${!multi && o.isMesh && !this.tree.childrenOf(o).length && this.meshEdit !== o ? '<button class="btn small" data-s="editMesh" title="Edit this mesh: paint and simplify it, with its wireframe shown and the rest greyed (Enter, or double-click it)">Edit mesh <kbd>↵</kbd></button>' : ''}
+        ${!multi && this.tree.editable(o) && this.meshEdit !== o ? '<button class="btn small" data-s="editMesh" title="Edit this mesh: paint and simplify it, with its wireframe shown and the rest greyed (Enter, or double-click it)">Edit mesh <kbd>↵</kbd></button>' : ''}
         <div class="btn-group" role="group" aria-label="Visibility">
           <button class="btn small" data-s="isolate" title="Show only the selection (Shift+A)">Isolate</button>
           <button class="btn small" data-s="showall" title="Show every layer">Show all</button>
@@ -3814,7 +3816,7 @@ class App {
         case 'selectChild': {
           const o = this.tree.selected;
           if (!o) break;
-          if (o.isMesh && this.tree.selection.length === 1 && !this.tree.childrenOf(o).length) { if (this.meshEdit !== o) this.enterMeshEdit(o); break; } // Enter on a mesh: edit it
+          if (this.tree.selection.length === 1 && this.tree.editable(o)) { if (this.meshEdit !== o) this.enterMeshEdit(o); break; } // Enter on a mesh: edit it
           if (!this.tree.selectChild()) this.toast('No layers inside', '', 1000);
           break;
         }
@@ -3842,7 +3844,7 @@ class App {
         case 'vselTool': { // Shift+V: select points of the edited mesh (a selected mesh goes into mesh edit first)
           if (this.meshEdit) { this.setTool(this.tool === 'vsel' ? null : 'vsel'); break; }
           const o = this.tree.selected;
-          if (o?.isMesh && this.tree.selection.length === 1 && !this.tree.childrenOf(o).length) { this.enterMeshEdit(o); this.setTool('vsel'); }
+          if (this.tree.selection.length === 1 && this.tree.editable(o)) { this.enterMeshEdit(o); this.setTool('vsel'); }
           else this.toast('Select points: double-click a mesh to edit it first', '', 2000);
           break;
         }
@@ -4004,7 +4006,7 @@ class App {
           const dbl = now - (this._pickAt || 0) < 400 && Math.hypot(info.x - this._pickX, info.y - this._pickY) < 8;
           this._pickAt = dbl ? 0 : now; this._pickX = info.x; this._pickY = info.y;
           // double-click on the mesh that is already selected (the deepest level): edit it
-          if (dbl && !info.shift && hit.object.isMesh && this.tree.selected === hit.object && this.tree.selection.length === 1 && !this.tree.childrenOf(hit.object).length) { this.enterMeshEdit(hit.object); return; }
+          if (dbl && !info.shift && this.tree.selected === hit.object && this.tree.selection.length === 1 && this.tree.editable(hit.object)) { this.enterMeshEdit(hit.object); return; }
           const target = info.meta ? hit.object : this.tree.pickTarget(hit.object, dbl);
           if (info.shift) this.tree.toggle(target, true); else this.tree.select(target, true);
         }

@@ -1416,3 +1416,10 @@ body.walking #map-ctrls [data-id="pegman"].on:hover, #map-ctrls [data-id="pegman
 /* Number fields as invisible sliders (numdrag.js) */
 input[type="number"]:not(:focus):not(:disabled), input.num:not(:focus):not(:disabled) { cursor: ew-resize; }
 body.num-dragging, body.num-dragging * { cursor: ew-resize !important; user-select: none; }
+
+/* Moving notes and dimension lines (markdrag.js): end handles and the snap ring */
+.measure-end { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #ffcc33; border: 2px solid #1b1f26; cursor: grab; z-index: 6; touch-action: none; }
+.measure-end:hover { transform: scale(1.25); }
+.note-pin { cursor: grab; touch-action: none; }
+body.mark-dragging, body.mark-dragging * { cursor: grabbing !important; user-select: none; }
+.snap-ring { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2px solid var(--accent); box-shadow: 0 0 0 2px rgba(255,255,255,.8); pointer-events: none; z-index: 7; }

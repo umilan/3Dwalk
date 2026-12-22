@@ -353,7 +353,7 @@ export class MeasureTool {
       if (!visible) { lab.hidden = true; continue; }
       const [a, b] = this.endsOf(item);
       // behind a wall: hidden (line and label) unless one of its ends or its middle can be seen; selected ones stay
-      const mode = settings.behindMeasure || 'hide';
+      const mode = this.app.meshEdit && settings.behindMeasure !== 'show' ? 'faint' : settings.behindMeasure || 'hide'; // mesh edit: always seen (to move them onto points)
       const back = mode !== 'show' && !sel.includes(item) && this.behind([a, b, a.clone().add(b).multiplyScalar(0.5)]);
       const hide = back && mode === 'hide', faint = back && mode === 'faint';
       for (const c of item.children) if (c.userData.measurePart) {

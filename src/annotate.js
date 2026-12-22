@@ -222,7 +222,7 @@ export class AnnotateTool {
       if (!inScene || !visible) { n.pin.hidden = true; continue; }
       n.anchor.updateWorldMatrix(true, false);
       const w = v.copy(n.local).applyMatrix4(n.anchor.matrixWorld);
-      const mode = settings.behindMeasure || 'hide';
+      const mode = this.app.meshEdit && settings.behindMeasure !== 'show' ? 'faint' : settings.behindMeasure || 'hide'; // mesh edit: always seen
       const open = this.board?.note === n;
       const back = mode !== 'show' && !open && this.app.measure?.behind([w.clone()]);
       const s = w.clone().project(cam);
