@@ -1,9 +1,12 @@
 // Mesh edit → Grow / Shrink (an action on the selection, in the panel's Tools; ⌘+ / ⌘−): take in more of the
 // points / edges / faces around the selection, or give some back. Two ways to count "around": Rings — steps
 // along the mesh's edges — and Distance — how far along the surface (the edges) from the selection.
-// Every grow is one ⌘Z (the selection's own history).
+// Every grow is one ⌘Z (the selection's own history). Randomize (0–1) dissolves the new border: each point a grow
+// takes in is left out at random, more often the further out it lies; a shrink leaves some of what it gives back,
+// more of it near the old border. With Symmetry on, twins share their chance, so the result stays mirrored.
 import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
+import { meshSymPlane, twins } from './meshsym.js';
 
 /** Welded point → its neighbours along edges (cached on the mesh data). */
 function adjacency(vs, d) {
@@ -43,10 +46,11 @@ function spread(d, A, W, dist, max) {
 }
 
 /** The base selection grown by amount: rings (whole steps) or a distance (scene metres); negative shrinks. */
-export function grown(vs, d, base, mode, amount) {
+export function grown(vs, d, base, mode, amount, random = 0) {
   const A = adjacency(vs, d), used = d.used;
   let sel = base.slice();
   if (!amount) return sel;
+  const depth = random > 0 ? new Float32Array(d.ng) : null; // how far into the change each changed point is (0–1)
   if (mode === 'rings') {
     const n = Math.round(Math.abs(amount)), grow = amount > 0;
     for (let s = 0; s < n; s++) {
@@ -59,6 +63,7 @@ export function grown(vs, d, base, mode, amount) {
           if (!grow && !sel[nb] && used[nb]) { next[g] = 0; break; }
         }
       }
+      if (depth) for (let g = 0; g < d.ng; g++) if (next[g] !== sel[g]) depth[g] = (s + 0.5) / n;
       sel = next;
     }
   } else {
@@ -66,11 +71,22 @@ export function grown(vs, d, base, mode, amount) {
     if (amount > 0) {
       for (let g = 0; g < d.ng; g++) if (sel[g]) dist[g] = 0;
       spread(d, A, W, dist, r);
-      for (let g = 0; g < d.ng; g++) if (used[g] && dist[g] <= r) sel[g] = 1;
+      for (let g = 0; g < d.ng; g++) if (used[g] && dist[g] <= r) { if (depth && !sel[g]) depth[g] = dist[g] / r; sel[g] = 1; }
     } else { // shrink: drop the selected points within r of an unselected one
       for (let g = 0; g < d.ng; g++) if (used[g] && !sel[g]) dist[g] = 0;
       spread(d, A, W, dist, r);
-      for (let g = 0; g < d.ng; g++) if (sel[g] && dist[g] <= r) sel[g] = 0;
+      for (let g = 0; g < d.ng; g++) if (sel[g] && dist[g] <= r) { if (depth) depth[g] = dist[g] / r; sel[g] = 0; }
+    }
+  }
+  if (depth) { // dissolve the changed band: a grown point stays with 1 − random·depth, a shrunk one with random·(1 − depth)
+    const sp = meshSymPlane(vs), tw = sp ? twins(d, sp) : null, roll = new Float32Array(d.ng);
+    for (let g = 0; g < d.ng; g++) roll[g] = Math.random();
+    if (tw) for (let g = 0; g < d.ng; g++) if (tw[g] >= 0) roll[g] = roll[Math.min(g, tw[g])];
+    for (let g = 0; g < d.ng; g++) {
+      if (sel[g] === base[g] || !used[g]) continue;
+      const t = Math.min(1, Math.max(0.02, depth[g]));
+      if (sel[g] && roll[g] < random * t) sel[g] = 0; // grown: left out
+      else if (!sel[g] && roll[g] < random * (1 - t)) sel[g] = 1; // shrunk: kept
     }
   }
   if (vs.selType === 'edge' || vs.selType === 'face') sel = vs.whole(d, sel); // only whole edges / faces
@@ -85,7 +101,7 @@ export function growOnce(app, sign) {
   if (!d || !vs.count) { app.toast('Select something to grow first', '', 1400); return; }
   const mode = settings.growMode || 'rings', amt = sign * (mode === 'rings' ? settings.growRings : settings.growDist);
   const before = vs.count;
-  vs.sel = grown(vs, d, vs.sel, mode, amt);
+  vs.sel = grown(vs, d, vs.sel, mode, amt, +settings.growRandom || 0);
   vs.lastWeld = null; vs.recount(); vs.recordSel(); vs.render();
   if (vs.count === before) app.toast(sign > 0 ? 'Nothing more around it' : 'Nothing left to give back', '', 1100);
 }

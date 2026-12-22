@@ -217,6 +217,7 @@ export class VertexSelect {
         </div>
         <input class="num vsel-grow-amt" type="text" data-gamt value="${s.growMode === 'dist' ? formatLen(s.growDist) : s.growRings}" title="${s.growMode === 'dist' ? 'A length (12cm, 0.5m)' : 'Rings: 1–20'} — how much Grow / Shrink (the Selection button, ⌘+ / ⌘−) take · Enter grows, Shift+Enter shrinks"${this.count ? '' : ' disabled'}>
       </div>
+      <div class="paint-row paint-sliders vsel-grow-rnd"><label title="Randomize: Grow / Shrink break the new border up at random — more the further out (0%: a clean edge)">Randomize <input type="range" data-k="growRandom" min="0" max="1" step="0.01" value="${s.growRandom || 0}"><output>${Math.round((s.growRandom || 0) * 100)}%</output></label></div>
       ${symHtml()}
       <div class="paint-row paint-sliders">
         <label title="How far apart points may be and still merge — at the right end everything becomes one point">Weld <input type="range" data-k="vselWeld" min="0" max="1" step="0.01" value="${s.vselWeld}"${this.count > 1 || this.lastWeld ? '' : ' disabled'}><output class="vsel-weld-out">${w.label}</output></label>
@@ -289,6 +290,7 @@ export class VertexSelect {
         setSetting(k, +r.value);
         if (k === 'vselSize') { r.nextElementSibling.textContent = r.value; this.updateRing(); return; }
         if (k === 'vselBlend') { r.nextElementSibling.textContent = r.value; return; }
+        if (k === 'growRandom') { r.nextElementSibling.textContent = `${Math.round(r.value * 100)}%`; return; }
         this.box.querySelector('.vsel-weld-out').textContent = this.weldInfo().label;
         this.reweld();
       };
