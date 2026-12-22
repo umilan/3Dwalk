@@ -55,7 +55,7 @@ export class LayerMenu {
       { id: 'reset', label: k === 'model' ? 'Reset units & scale' : 'Reset position, rotation & scale', ic: 'reset', off: !this.canReset(o) },
       { id: 'info', label: 'Info', ic: 'help', key: '' },
       { sep: true },
-      { id: 'delete', label: k === 'model' ? 'Remove model' : 'Delete', ic: 'trash', key: k === 'model' ? '' : '⌫', danger: true, off: k === 'folder' && app.tree.childrenOf(o).length > 0 },
+      { id: 'delete', label: 'Delete', ic: 'trash', key: '⌫', danger: true },
     ];
     const m = document.createElement('div');
     m.className = 'menu layer-menu';
@@ -90,7 +90,7 @@ export class LayerMenu {
     const app = this.app, e = o.userData.entry;
     if (id === 'rename') app.tree.rename(o);
     else if (id === 'duplicate') { app.tree.setSelection([o], o); app.duplicateSelected(); }
-    else if (id === 'delete') { if (e) app.removeModel(e); else { app.tree.setSelection([o], o); app.deleteSelected(); } }
+    else if (id === 'delete') { app.tree.setSelection([o], o); app.deleteSelected(); } // (a model or a group of models too: one ⌘Z)
     else if (id === 'info') this.info(o, btn);
     else if (id === 'reset') {
       if (e) {

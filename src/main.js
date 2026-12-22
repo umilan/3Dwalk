@@ -2980,10 +2980,13 @@ class App {
   deleteSelected() {
     const sel = this.tree.selection;
     if (!sel.length) return;
-    if (sel.length && sel.every((o) => o.userData.folder)) { // groups of models: empty ones go; others are ungrouped first
-      const empty = sel.filter((o) => !this.tree.childrenOf(o).length);
-      if (!empty.length) { this.toast('A group of models: ungroup it (⇧⌘G), or remove its models in the Model section', '', 2200); return; }
-      this.restructure(null, 'delete group', ({ remove }) => { for (const g of empty) remove(g); }, { select: () => [] });
+    // whole models and groups of models (top-level rows): they leave the scene, one ⌘Z brings them back
+    const tops = sel.filter((o) => o.userData.folder || (o.userData.entry && this.models.entries.includes(o.userData.entry)));
+    if (tops.length) {
+      const folders = tops.filter((o) => o.userData.folder && !tops.some((p) => p !== o && p.getObjectById(o.id)));
+      const entries = [];
+      for (const t of tops) t.traverse((x) => { const e = x.userData.entry; if (e && x === e.wrapper && this.models.entries.includes(e) && !entries.includes(e)) entries.push(e); });
+      this.removeModels(entries, folders);
       return;
     }
     const notes = sel.filter((o) => o.userData.note);
@@ -3159,12 +3162,46 @@ class App {
     if (this.rightTab === 'settings') this.renderSettings();
   }
 
+  /**
+   * Delete on models / groups of models: they leave the scene (one ⌘Z brings them all back, where they were). When
+   * nothing is left the project stays open, empty (no start screen), so ⌘Z can bring it back.
+   */
+  removeModels(entries, folders = []) {
+    if (!entries.length && !folders.length) return;
+    if (this.meshEdit && entries.some((e) => this.models.entryOf(this.meshEdit) === e)) this.exitMeshEdit();
+    const inIt = (o) => entries.includes(this.models.entryOf(o)) || folders.some((f) => f === o || f.getObjectById(o.id));
+    const prevSel = [...this.tree.selection];
+    const fh = folders.map((f) => ({ f, par: f.parent, i: f.parent ? f.parent.children.indexOf(f) : -1 }));
+    let idx = [];
+    const after = () => { this.updateHud(); this.updateSceneExtents?.(); this.scheduleColliderRebuild(); this.session.saveState(); this.renderFileBar(); this.tree.render(); this.renderDesign(); };
+    const out = () => {
+      this.tree.setSelection(this.tree.selection.filter((o) => !inIt(o)), null);
+      idx = entries.map((e) => this.models.detach(e)); // (each leaves its place in a group of models: e.home)
+      for (const { f } of fh) f.parent?.remove(f);
+      if (!this.models.entries.length) this.blankProject = true; // an empty project, not the start screen
+      after();
+    };
+    const back = () => {
+      for (const { f, par, i } of [...fh].reverse()) if (par) { par.add(f); par.children.splice(par.children.indexOf(f), 1); par.children.splice(Math.min(i, par.children.length), 0, f); }
+      for (let k = entries.length - 1; k >= 0; k--) if (idx[k] >= 0) this.models.reattach(entries[k], idx[k]);
+      after();
+      this.tree.setSelection(prevSel.filter((o) => this.models.entryOf(o) || o.userData.folder), prevSel[0] || null);
+    };
+    out();
+    const what = entries.length === 1 && !folders.length ? entries[0].name : `${entries.length} model${entries.length === 1 ? '' : 's'}${folders.length ? ` and ${folders.length} group${folders.length === 1 ? '' : 's'}` : ''}`;
+    this.toast(`Deleted ${what} — ⌘Z brings it back`, '', 2000);
+    const undo = () => { back(); this.toast(`Undone: delete ${what}`, '', 1000); return () => { out(); this.toast(`Redone: delete ${what}`, '', 1000); return undo; }; };
+    // their memory is freed once this step falls off the end of the history
+    this.pushUndo({ undo, drop: () => { for (const e of entries) if (!this.models.entries.includes(e)) { this.models.entries.push(e); this.models.remove(e); } } });
+  }
+
   /** Model section → Remove: the model leaves the scene; ⌘Z brings it back as it was. */
   removeModel(e) {
     const inIt = (o) => this.models.entryOf(o) === e;
     if (this.tree.selection.some(inIt)) this.tree.setSelection(this.tree.selection.filter((o) => !inIt(o)), null);
     const index = this.models.detach(e);
     if (index < 0) return;
+    if (!this.models.entries.length) this.blankProject = true; // an empty project, not the start screen
     this.updateHud();
     this.toast(`Removed ${e.name} — ⌘Z brings it back`, '', 2000);
     const out = () => { this.models.detach(e); this.updateHud(); this.toast(`Redone: Remove ${e.name}`, '', 1000); };
