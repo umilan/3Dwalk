@@ -24,6 +24,7 @@ import { fillHoles, holeOutline } from './holes.js';
 import { capHoles } from './caps.js';
 import { growToLoops } from './loopsel.js';
 import { bridgeHtml, bindBridge } from './bridge.js';
+import { areaSelect, visTest } from './areasel.js';
 
 /** A square dot with a black border (drawn white: the material's colour fills it). */
 function squareDot() {
@@ -196,7 +197,7 @@ export class VertexSelect {
     this.box.innerHTML = `
       <div class="paint-row">
         <div class="segmented paint-mode" role="group" aria-label="Selection shape">
-          <button class="vsel-pick ${!this.app.tool ? 'active' : ''}" data-m="select" title="Select (V) — click points, edges or faces; drag to orbit" aria-label="Select">${icon('pick')}</button>${seg('lasso', 'Lasso', 'Draw around the points (L)')}${seg('poly', 'Polyline', 'Click corners around the points; click the first one, double-click or Enter to finish (Shift+L)')}${seg('marquee', 'Marquee', 'Drag a rectangle (M)')}${seg('brush', 'Brush', 'Paint over the points (P)')}
+          <button class="vsel-pick ${!this.app.tool ? 'active' : ''}" data-m="select" title="Select (V) — click points, edges or faces; drag to orbit" aria-label="Select">${icon('pick')}</button>${seg('lasso', 'Lasso', 'Draw around the points (L)')}${seg('poly', 'Polyline', 'Click corners around the points; click the first one, double-click or Enter to finish (Shift+L)')}${seg('marquee', 'Marquee', 'Drag a rectangle (M): left to right takes what is wholly inside, right to left (dashed) whatever it touches')}${seg('brush', 'Brush', 'Paint (P): takes every point, edge or face the brush touches')}
         </div>
         <div class="segmented paint-mode vsel-reach" role="group" aria-label="Which points">
           <button class="${s.vselThrough ? '' : 'active'}" data-t="0" title="Only points you can see (X toggles)">Visible</button>
@@ -375,7 +376,7 @@ export class VertexSelect {
     const t = this.app.isTouch;
     if (!this.active) return t ? 'Pick Lasso, Polyline, Marquee or Brush to select more' : 'L lasso · ⇧L polyline · M marquee · P brush to select more · Esc clears';
     const m = settings.vselMode;
-    const how = m === 'marquee' ? 'Drag a rectangle over points' : m === 'lasso' ? 'Draw around points' : m === 'poly' ? 'Click corners around points — click the first corner, double-click or Enter to finish; Backspace takes the last one back' : 'Paint over points';
+    const how = m === 'marquee' ? 'Drag a rectangle — left to right: wholly inside · right to left: touching' : m === 'lasso' ? 'Draw around — faces and edges whose middle is inside' : m === 'poly' ? 'Click corners around points — click the first corner, double-click or Enter to finish; Backspace takes the last one back' : 'Paint over points';
     if (t) return `${how} (start on the mesh; drag elsewhere to turn)`;
     return `${how} · Shift adds, Alt removes · click a point · ⌘/Ctrl+drag orbits · Space/right-drag pans`;
   }
@@ -457,26 +458,10 @@ export class VertexSelect {
 
   /** A test "can the eye see point g" (always true with Through). */
   visibility(d) {
-    if (settings.vselThrough) return () => true;
-    const geom = d.geom;
-    if (!geom.userData.paintBvh) geom.userData.paintBvh = new MeshBVH(geom, { maxLeafSize: 16 });
-    const bvh = geom.userData.paintBvh, cam = this.app.viewer.camera;
-    const inv = this.mesh.matrixWorld.clone().invert();
-    const eye = cam.position.clone().applyMatrix4(inv);
-    const fwd = new THREE.Vector3(0, 0, -1).transformDirection(cam.matrixWorld).transformDirection(inv).normalize();
-    if (!geom.boundingSphere) geom.computeBoundingSphere();
-    const far = geom.boundingSphere.radius * 4 + eye.distanceTo(geom.boundingSphere.center);
-    const ortho = !!cam.isOrthographicCamera, ray = new THREE.Ray(), p = new THREE.Vector3();
-    const eps = d.edge * 0.25;
-    return (g) => {
-      p.fromArray(d.gp, 3 * g);
-      if (ortho) { ray.direction.copy(fwd); ray.origin.copy(p).addScaledVector(fwd, -far); }
-      else { ray.origin.copy(eye); ray.direction.subVectors(p, eye); }
-      const dist = ortho ? far : ray.direction.length();
-      if (!ortho) ray.direction.multiplyScalar(1 / dist);
-      const h = bvh.raycastFirst(ray, THREE.DoubleSide, 0, dist - eps - dist * 1e-5);
-      return !h;
-    };
+    const t = visTest(this, d);
+    if (!t) return () => true;
+    const gp = d.gp;
+    return (g) => t(gp[3 * g], gp[3 * g + 1], gp[3 * g + 2]);
   }
 
   // ---------------------------------------------------------------- polyline lasso: click corners, close to select
@@ -504,12 +489,9 @@ export class VertexSelect {
     polyTip(false);
     this.lasso.toggleAttribute('hidden', true); this.lasso.classList.remove('snap');
     if (!g || g.pts.length < 3) return;
-    const poly = g.pts;
-    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
-    for (const [x, y] of poly) { bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); }
     this.syncMesh();
     if (!this.sel || this.sel.length !== g.d.ng) { this.sel = new Uint8Array(g.d.ng); this.count = 0; }
-    this.apply(this.inRegion(g, (x, y) => x >= bx0 && x <= bx1 && y >= by0 && y <= by1 && inPoly(poly, x, y)), g.op);
+    this.apply(areaSelect(this, g, { kind: 'poly', pts: g.pts }, 'center'), g.op, false, this.selType || 'point', true); // faces / edges: their middle inside
     this.render();
     this.recordSel();
     this.app.toolDone();
@@ -567,6 +549,7 @@ export class VertexSelect {
         r.style.left = `${Math.min(x, g.x0)}px`; r.style.top = `${Math.min(y, g.y0)}px`;
         r.style.width = `${Math.abs(x - g.x0)}px`; r.style.height = `${Math.abs(y - g.y0)}px`;
         r.classList.toggle('sub', g.op === 'sub');
+        r.classList.toggle('cross', x < g.x0); // right to left: whatever it touches (dashed); left to right: what is wholly inside
       } else if (mode === 'lasso') {
         const l = g.pts[g.pts.length - 1];
         if (Math.hypot(x - l[0], y - l[1]) > 3) g.pts.push([x, y]);
@@ -594,12 +577,10 @@ export class VertexSelect {
         if (!g.moved && mode !== 'brush') { const h = this.elementAt(g.x0, g.y0); this.apply(new Set(h ? h.groups : []), g.op, false, h?.kind); }
         else if (mode === 'marquee') {
           const x0 = Math.min(g.x0, e.clientX), x1 = Math.max(g.x0, e.clientX), y0 = Math.min(g.y0, e.clientY), y1 = Math.max(g.y0, e.clientY);
-          this.apply(this.inRegion(g, (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1), g.op);
+          const how = e.clientX < g.x0 ? 'cross' : 'window'; // dragged right to left: touched; left to right: wholly inside
+          this.apply(areaSelect(this, g, { kind: 'rect', x0, y0, x1, y1 }, how), g.op, false, this.selType || 'point', true);
         } else if (mode === 'lasso' && g.pts.length > 2) {
-          const poly = g.pts;
-          let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
-          for (const [x, y] of poly) { bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); }
-          this.apply(this.inRegion(g, (x, y) => x >= bx0 && x <= bx1 && y >= by0 && y <= by1 && inPoly(poly, x, y)), g.op);
+          this.apply(areaSelect(this, g, { kind: 'poly', pts: g.pts }, 'center'), g.op, false, this.selType || 'point', true); // faces / edges: their middle inside
         } else if (mode === 'brush') this.finishBrush();
       } else if (g.before) { this.sel = g.before; this.recount(); } // cancelled brush: back as it was
       this.drag = null;
@@ -778,17 +759,6 @@ export class VertexSelect {
     this.rect.hidden = true; this.lasso.toggleAttribute('hidden', true);
   }
 
-  /** Visible points whose screen position passes test(x, y). */
-  inRegion(g, test) {
-    const { sx, sy } = g.scr, out = new Set();
-    for (let i = 0; i < sx.length; i++) {
-      const x = sx[i];
-      if (x !== x || !test(x, sy[i])) continue;
-      if (g.vis(i)) out.add(i);
-    }
-    return out;
-  }
-
   /** The visible point nearest to a click (within 12 px). */
   nearest(g, x, y) {
     const { sx, sy } = g.scr, cand = [];
@@ -803,22 +773,23 @@ export class VertexSelect {
 
   brushAt(x, y) {
     const g = this.drag, r = settings.vselSize;
-    const set = this.inRegion(g, (px, py) => (px - x) ** 2 + (py - y) ** 2 <= r * r);
+    const set = areaSelect(this, g, { kind: 'circle', x, y, r }, 'cross'); // every point / edge / face it enters
     this.apply(set, g.op === 'sub' ? 'sub' : 'add', true);
   }
 
   finishBrush() {
     this.lastWeld = null;
-    if (this.selType === 'edge' || this.selType === 'face') { const d = this.data(); if (d) { this.sel = this.whole(d, this.sel); this.recount(); } }
+    // Edges / Faces: what was painted is whole already; after taking some away (Alt) the parts left go too
+    if ((this.selType === 'edge' || this.selType === 'face') && this.drag?.op === 'sub') { const d = this.data(); if (d) { this.sel = this.whole(d, this.sel); this.recount(); } }
     else if (this.count) this.lockType('point');
   }
 
   /** Change the selection: set (replace), add or sub. */
-  apply(set, op, quiet = false, kind = 'point') {
+  apply(set, op, quiet = false, kind = 'point', exact = false) {
     const sel = this.sel;
     set = withTwins(this, this.data(), set); // Symmetry: the mirror twins too
-    // Edges / Faces: an area takes only the whole edges / faces inside it (the brush: when it lifts)
-    if (op !== 'sub' && !quiet && (this.selType === 'edge' || this.selType === 'face')) {
+    // Edges / Faces: an area takes only the whole edges / faces inside it (exact: the set is whole ones already)
+    if (op !== 'sub' && !quiet && !exact && (this.selType === 'edge' || this.selType === 'face')) {
       const d = this.data(), m = d && new Uint8Array(d.ng);
       if (m) { for (const i of set) m[i] = 1; const w = this.whole(d, m); set = new Set(); for (let i = 0; i < w.length; i++) if (w[i]) set.add(i); }
     }
@@ -1351,14 +1322,6 @@ export class VertexSelect {
 
 }
 
-function inPoly(poly, x, y) {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i], [xj, yj] = poly[j];
-    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
 
 /** Distance from (px, py) to the segment (ax, ay)–(bx, by), in pixels. */
 function segDist(px, py, ax, ay, bx, by) {

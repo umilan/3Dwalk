@@ -981,7 +981,8 @@ body.walking:is(.sheets, .land) #paint-box :is(.paint-row.paint-sliders, .paint-
 
 /* ---------- Select points (src/vertsel.js) ---------- */
 #vsel-ring { border: 2px solid #ffcc33; }
-#vsel-rect { position: fixed; z-index: 30; pointer-events: none; border: 1px dashed #ffcc33; background: rgba(255, 204, 51, 0.08); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+#vsel-rect { position: fixed; z-index: 30; pointer-events: none; border: 1px solid #ffcc33; background: rgba(255, 204, 51, 0.08); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+#vsel-rect.cross { border-style: dashed; background: rgba(255, 204, 51, 0.05); } /* right to left: takes whatever it touches */
 #vsel-lasso { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 30; pointer-events: none; overflow: visible; }
 #vsel-lasso polygon { fill: rgba(255, 204, 51, 0.1); stroke: none; }
 #vsel-lasso polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; }
