@@ -354,7 +354,7 @@ export class Gizmo {
     } else if (h.kind === 'plane') d.n = this.axis(h.axis);
     else if (h.kind === 'free') d.n = tc.clone();
     if (d.n) d.X0 = this.onPlane(e, d.n);
-    if (h.kind === 'free' && !this.pts) d.pf = placeFaces(this.objs); // face placing (faceplace.js): a face of its box laid on the surface
+    if (h.kind === 'free' && !this.pts) d.pf = placeFaces(this.objs, P0); // face placing (faceplace.js): a face of its box laid on the surface
     d.ps = this.screen(P0);
     if (h.kind === 'rotate') {
       d.K = this.axis(h.axis);
