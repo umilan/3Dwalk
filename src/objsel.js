@@ -58,8 +58,8 @@ export class ObjectSelect {
     const seg = (on, attr, val, label, title) => `<button class="${on ? 'active' : ''}" ${attr}="${val}" title="${title}">${label}</button>`;
     const n = this.app.tree.selection.length;
     this.box.innerHTML = `
+      <div class="row sel-mod"><label for="os-through" title="Every object with a part in the area, also hidden ones — off: only the objects you can see there">Through walls <kbd>X</kbd></label><input id="os-through" type="checkbox" data-through${s.oselThrough ? ' checked' : ''}></div>
       <div class="paint-row">
-        <label class="simp-merge sel-through" title="Every object with a part in the area, also hidden ones — off: only the objects you can see there (X toggles)"><input type="checkbox" data-through${s.oselThrough ? ' checked' : ''}> Through walls</label>
         <div class="segmented paint-mode" role="group" aria-label="Level">
           ${seg(!s.oselDeep, 'data-d', '0', 'Groups', 'The level a click picks (the group, like Figma)')}${seg(!!s.oselDeep, 'data-d', '1', 'Objects', 'The objects themselves (the deepest layers), like ⌘+click')}
         </div>

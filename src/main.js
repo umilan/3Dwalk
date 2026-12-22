@@ -289,6 +289,7 @@ class App {
         ['opExtrude', 'extrude', 'Extrude (E) — drag the blue arrow (or a selected face) out along the normal'],
         ['opInset', 'inset', 'Inset (I) — drag the dot on a face\'s side into the face'],
         ['opBevel', 'bevel', 'Bevel (B) — drag the dot on an edge off it'],
+        ['opWeld', 'weld', 'Weld — merge the selected points that are close together; its Distance slider in the panel then adjusts it'],
         ['opDraw', 'pen', 'Draw (D) — Free: click points on a plane facing you; On mesh: drag across faces to cut them'],
         ['opSculpt', 'sculpt', 'Sculpt (S) — brush over the surface to shape it: Draw, Smooth, Flatten, Grab'],
       ]) mk(tb, id, ic, title).classList.add('me-only');
@@ -383,6 +384,7 @@ class App {
       case 'add': this.showToolMenu('add', $('#add-menu').hidden || !$('#add-menu').contains(document.activeElement), true); break; // opened by hover: a click keeps it and takes the keyboard
       case 'meSelOps': this.showToolMenu('meSelOps', $('#me-selops-menu').hidden || !$('#me-selops-menu').contains(document.activeElement), true); break;
       case 'mePick': if (isTouch && (!this.tool || this.tool === 'vsel')) this.showToolMenu('mePick', $('#me-sel-menu').hidden); else this.setTool(null); break;
+      case 'opWeld': this.vsel.weld(); break; // done to the selection at once; the panel's Weld section adjusts it
       case 'opExtrude': case 'opInset': case 'opBevel': case 'opDraw': case 'opSculpt': this.meshOpTool(id.slice(2).toLowerCase()); break;
       case 'pick': if (isTouch && !this.meshEdit && (!this.tool || this.tool === 'osel')) this.showToolMenu('pick', $('#osel-menu').hidden); else this.setTool(null); break; // touch (no hover): a tap on the active Select opens its menu
       case 'edit': this.setMode('orbit'); break; // the 3D view (keeps the tool)
@@ -1803,7 +1805,7 @@ class App {
     this.boolTool.bind(el);
     el.querySelector('[data-s="subsmooth"]')?.addEventListener('click', () => this.subdivide(sel, true));
     if (this.meshEdit) { // a note / dimension line picked while editing a mesh: the mesh's tools stay here, not floating
-      el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Editing ${esc(this.meshEdit.name || 'mesh')} · Select tool</div><div id="me-points-slot"></div><div id="me-adjust-slot" class="sec-slot" hidden></div><div id="me-actions-slot" class="sec-slot"></div>`);
+      el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Editing ${esc(this.meshEdit.name || 'mesh')} · Select tool</div><div id="me-points-slot"></div><div id="me-adjust-slot" class="sec-slot" hidden></div>`);
       this.vsel.dock(); this.vsel.syncBox();
     }
   }
@@ -1819,17 +1821,9 @@ class App {
       ${this.gizmo.panelHtml()}
       <div class="divider"></div><div class="section-title">Select tool</div>
       <div id="me-points-slot"></div>
-      <div id="me-adjust-slot" class="sec-slot" hidden></div>
-      <div id="me-actions-slot" class="sec-slot"></div>
-      <div class="divider"></div>
-      <div class="btn-row">
-        <button class="btn small" data-s="fit" title="Fit the mesh in view (A)">Fit (A)</button>
-        <button class="btn small primary" data-s="exitEdit" title="Finish editing the mesh (Esc)">Finish editing <kbd>Esc</kbd></button>
-      </div>`;
+      <div id="me-adjust-slot" class="sec-slot" hidden></div>`; // (Fit: A; finish editing: Esc or × in the bar)
     this.gizmo.bindPanel(el);
     this.updateEditInfo();
-    el.querySelector('[data-s="fit"]').onclick = () => this.fitView(o);
-    el.querySelector('[data-s="exitEdit"]').onclick = () => this.exitMeshEdit();
     this.vsel.dock();
     this.vsel.syncBox();
   }

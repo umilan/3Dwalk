@@ -212,7 +212,7 @@ export class VertexSelect {
     const lp = loopHtml(this);
     if (lp) return { id: 'loop', title: 'Selection – Loop', body: lp };
     if (this.lastWeld && (this.lastWeld.entry ? top === this.lastWeld.entry : true)) {
-      return { id: 'weld', title: 'Actions – Weld', body: `<div class="paint-row paint-sliders"><label title="How far apart points may be and still merge — at the right end everything becomes one point">Distance <input type="range" data-k="vselWeld" min="0" max="1" step="0.01" value="${s.vselWeld}"><output class="vsel-weld-out">${this.weldInfo().label}</output></label></div>` };
+      return { id: 'weld', title: 'Weld', body: `<div class="paint-row paint-sliders"><label title="How far apart points may be and still merge — at the right end everything becomes one point">Distance <input type="range" data-k="vselWeld" min="0" max="1" step="0.01" value="${s.vselWeld}"><output class="vsel-weld-out">${this.weldInfo().label}</output></label></div>` };
     }
     if (flattenLive(this)) return { id: 'flatten', title: 'Selection – Flatten', body: `<div class="paint-row paint-sliders vsel-flat vsel-flat-set">
         <label title="How many rings of points outside the selection ease into the flat patch — drag: it flattens again">Blend <input type="range" data-ls="vselBlend" min="0" max="6" step="1" value="${s.vselBlend}"><output>${s.vselBlend}</output></label>
@@ -234,7 +234,7 @@ export class VertexSelect {
 
   /** Docked in the panel: the adjust and actions parts go to their own sections (around Transform). */
   placeSections() {
-    const pairs = [['.vs-adjust', 'me-adjust-slot'], ['.vs-actions', 'me-actions-slot']];
+    const pairs = [['.vs-adjust', 'me-adjust-slot']];
     for (const [cls, id] of pairs) {
       const slot = document.getElementById(id), part = this.box.querySelector(cls);
       if (!slot) continue;
@@ -248,37 +248,27 @@ export class VertexSelect {
   render() {
     if (this.app.tool === 'meshop' && this.app.meshEdit) { this.renderOp(); return; }
     const s = settings, mode = s.vselMode;
-    const seg = (id, label, title) => `<button class="${this.active && mode === id ? 'active' : ''}" data-m="${id}" title="${title}">${label}</button>`;
-    const w = this.weldInfo();
+    const SIC = { lasso: 'oselLasso', poly: 'oselPoly', marquee: 'osel', brush: 'oselBrush' }; // as in the bar's Select menu
+    const seg = (id, label, title) => `<button class="vsel-pick ${this.active && mode === id ? 'active' : ''}" data-m="${id}" title="${label} — ${title}" aria-label="${label}">${icon(SIC[id])}</button>`;
     const adj = this.adjustPart(); // the selection action (or Weld) just done, whose settings still adjust it
     this.box.innerHTML = `
       <div class="paint-row">
-        <div class="segmented paint-mode" role="group" aria-label="Selection shape">
+        <div class="segmented paint-mode vsel-shapes" role="group" aria-label="Selection shape">
           <button class="vsel-pick ${!this.app.tool ? 'active' : ''}" data-m="select" title="Select (V) — click points, edges or faces; drag to orbit" aria-label="Select">${icon('pick')}</button>${seg('lasso', 'Lasso', 'Draw around the points (L)')}${seg('poly', 'Polyline', 'Click corners around the points; click the first one, double-click or Enter to finish (Shift+L)')}${seg('marquee', 'Marquee', 'Drag a rectangle (M): left to right takes what is wholly inside, right to left (dashed) whatever it touches')}${seg('brush', 'Brush', 'Paint (P): takes every point, edge or face the brush touches')}
         </div>
-        <label class="simp-merge sel-through" title="Also take points behind walls and the surface — off: only the points you can see (X toggles)"><input type="checkbox" data-through${s.vselThrough ? ' checked' : ''}> Through walls</label>
         ${mode === 'brush' && this.active && this.app.tool === 'vsel' ? `<span class="paint-sliders vsel-size"><label title="Brush size on screen ([ and ])">Size <input type="range" data-k="vselSize" min="4" max="200" step="1" value="${s.vselSize}"><output>${s.vselSize}</output></label></span>` : ''}
       </div>
-      ${this.docked ? '' : `<div class="paint-row"><span class="vsel-count">${this.countLabel()}</span></div>`}
-      <div class="vs-sec vs-adjust">${adj ? `<div class="divider"></div><div class="section-title">${adj.title}</div>
-      ${adj.body}
-      <div class="paint-row vs-apply"><button class="btn primary" data-p="applyadj" title="Keep it as it is and close these settings (Esc)">Apply <kbd>Esc</kbd></button></div>` : ''}</div>
-      <div class="vs-sec vs-actions"><div class="divider"></div><div class="section-title">Actions</div>
+      <div class="row sel-mod"><label for="vs-through" title="Also take points behind walls and the surface — off: only the points you can see">Through walls <kbd>X</kbd></label><input id="vs-through" type="checkbox" data-through${s.vselThrough ? ' checked' : ''}></div>
       ${symHtml(undefined, this)}
-      <div class="paint-row">
-        <button class="btn small" data-p="weld" title="Merge the selected points that are this close (move them to their middle) — then its slider adjusts it"${this.count > 1 ? '' : ' disabled'}>Weld</button>
-        <button class="btn small danger" data-p="delete" title="Remove the selected points and their triangles (Delete)"${this.count ? '' : ' disabled'}>${icon('trash')}<span>Delete</span></button>
-      </div>
-      <div class="paint-row vsel-model">
-        <button class="btn small" data-p="extrude" title="Pull the selected faces (or edges) out, with walls along their sides — the pointer sets the distance, a click ends (E). Each goes along its own normal"${this.count ? '' : ' disabled'}>${icon('extrude')}<span>Extrude</span></button>
-        <button class="btn small" data-p="inset" title="Make the selected faces smaller inside their border, with a ring of new faces around them — moving the pointer towards their middle insets deeper, a click ends (I)"${this.count ? '' : ' disabled'}>${icon('inset')}<span>Inset</span></button>
-        <button class="btn small" data-p="bevel" title="Cut the selected edges off into slanted faces — moving the pointer away makes them wider, a click ends (⌘B)"${this.count > 1 ? '' : ' disabled'}>${icon('bevel')}<span>Bevel</span></button>
-      </div>
+      ${this.docked ? '' : `<div class="paint-row"><span class="vsel-count">${this.countLabel()}</span></div>`}
+      <div class="vs-sec vs-adjust">${adj || this.holesLive ? `<div class="divider"></div><div class="section-title">${adj ? adj.title : 'Selection – Flatten'}</div>
       ${this.holesLive ? `<div class="paint-row vsel-holes">
         <span class="vsel-holes-q">${icon('warn')}<span>Flatten left <b>${this.holes.loops.length}</b> hole${this.holes.loops.length > 1 ? 's' : ''} (outlined in red) — fill them?</span></span>
         <button class="btn small primary" data-p="fillholes" title="Close them with triangles as dense as the mesh around, textured like the ground beside them">Fill holes</button>
         <button class="btn small" data-p="leaveholes" title="Keep the holes">Leave</button>
-      </div>` : ''}</div>
+      </div>` : ''}` : ''}${adj ? `
+      ${adj.body}
+      <div class="paint-row vs-apply"><button class="btn primary" data-p="applyadj" title="Keep it as it is and close these settings (Esc)">Apply <kbd>Esc</kbd></button></div>` : ''}</div>
       ${this.docked ? '' : `<div class="paint-row">
         <span class="paint-tip">${this.tip()}</span>
         <button class="btn small" data-p="undo" title="Undo (⌘Z)">Undo</button>

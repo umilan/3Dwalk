@@ -1456,3 +1456,8 @@ body.mark-dragging, body.mark-dragging * { cursor: grabbing !important; user-sel
 #tool-slot-anchor > #tool-slot:not([hidden])::before { content: ''; display: block; height: 1px; background: var(--border-color); margin: 16px -16px; }
 /* Through walls: a checkbox on its own line (Select tools, objects and points) */
 .sel-through { flex: 1 1 100%; }
+/* selection modifiers (Through walls, Symmetry): a label with its checkbox on the right, as in Settings */
+:is(#vsel-box, .tool-box) .row.sel-mod { margin: 4px 0 0; min-height: 28px; }
+:is(#vsel-box, .tool-box) .row.sel-mod > label { font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.vsel-shapes { flex: 1 1 100%; display: flex; }
+.vsel-shapes > button { flex: 1 1 0; }

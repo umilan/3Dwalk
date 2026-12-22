@@ -9,7 +9,6 @@
 import { settings, setSetting } from './settings.js';
 import { SYM_AXES, symPlane, symCentre } from './symmetry.js';
 import { formatLen } from './scale.js';
-import { icon } from './icons.js';
 
 const maps = new WeakMap(); // the points' data (vertsel.data) → { key, twin }
 
@@ -78,9 +77,11 @@ export function mirrorMove(vs, d, groups, gp0, q) {
 /** The Symmetry rows (points box and Sculpt's settings). */
 export function symHtml(title = 'Mirror selections, moves and sculpting across a plane: pick the axis it stands square to (the mesh\'s own axis closest to it)', vs = null) {
   const s = settings;
-  if (!s.sculptSym) return `<div class="paint-row sym-row"><button class="btn small" data-symon title="${title} — turn it on, then pick the axis">${icon('symmetry')}<span>Symmetry</span></button></div>`; // off: just the action
-  return `<div class="paint-row sym-row"><label title="${title}">Symmetry</label>
-    <div class="segmented paint-mode sym-axes" role="radiogroup" aria-label="Symmetry axis">${[['', 'Off', 'No symmetry'], ...SYM_AXES.map(([a, l]) => [a, l, `Mirror across the plane square to ${l}${a === 'z' ? ' (up)' : a === 'y' ? ' (depth)' : ''}`])].map(([a, l, t]) => `<button role="radio" aria-checked="${(s.sculptSym || '') === a}" class="${(s.sculptSym || '') === a ? 'active' : ''}${a ? ` ax-${a}` : ''}" data-sym="${a}" title="${t}">${l}</button>`).join('')}</div></div>
+  // a selection modifier, like Through walls: a checkbox; on, its axis and where the plane stands
+  const chk = `<div class="row sel-mod"><label for="vs-sym" title="${title}">Symmetry</label><input id="vs-sym" type="checkbox" data-symchk${s.sculptSym ? ' checked' : ''}></div>`;
+  if (!s.sculptSym) return chk;
+  return `${chk}<div class="paint-row sym-row">
+    <div class="segmented paint-mode sym-axes" role="radiogroup" aria-label="Symmetry axis">${[...SYM_AXES.map(([a, l]) => [a, l, `Mirror across the plane square to ${l}${a === 'z' ? ' (up)' : a === 'y' ? ' (depth)' : ''}`])].map(([a, l, t]) => `<button role="radio" aria-checked="${(s.sculptSym || '') === a}" class="${(s.sculptSym || '') === a ? 'active' : ''}${a ? ` ax-${a}` : ''}" data-sym="${a}" title="${t}">${l}</button>`).join('')}</div></div>
     ${s.sculptSym ? `<div class="paint-row paint-sliders sym-off"><label title="Where the plane stands: its distance from the world's 0,0,0 along ${s.sculptSym.toUpperCase()} — drag: the plane follows">Offset <input type="range" data-symoff min="${offRange(vs).min}" max="${offRange(vs).max}" step="${offRange(vs).step}" value="${s.sculptSymOffset || 0}"><output>${formatLen(s.sculptSymOffset || 0)}</output></label></div>
       <div class="paint-row sym-off">
       <button class="btn small" data-p="symcentre" title="Put the plane through the middle of the mesh">Centre</button>
@@ -107,8 +108,8 @@ export function bindSym(vs) {
   const box = vs.box, s = settings;
   const changed = () => { vs.mirrorSelection?.(); vs.render(); };
   for (const b of box.querySelectorAll('[data-sym]')) b.onclick = () => { if (s.sculptSym) setSetting('symLast', s.sculptSym); setSetting('sculptSym', b.dataset.sym); changed(); };
-  const symOn = box.querySelector('[data-symon]');
-  if (symOn) symOn.onclick = () => { setSetting('sculptSym', s.symLast || 'x'); changed(); };
+  const chk = box.querySelector('[data-symchk]');
+  if (chk) chk.onchange = () => { if (chk.checked) setSetting('sculptSym', s.symLast || 'x'); else { if (s.sculptSym) setSetting('symLast', s.sculptSym); setSetting('sculptSym', ''); } changed(); };
   const so = box.querySelector('[data-symoff]');
   if (so) { // the plane follows the drag; let go: the selection is mirrored across it
     so.oninput = () => { const v = +(+so.value).toFixed(5); setSetting('sculptSymOffset', v); so.nextElementSibling.textContent = formatLen(v); };
