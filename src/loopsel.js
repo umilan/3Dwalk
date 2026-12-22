@@ -7,17 +7,25 @@
 // a pole: one run across it per pair of opposite edges — a whole meridian; a corner: one run along each edge), the same way for every point (the most parallel one).
 
 /** Points next to each point, and the faces at each point (by welded point; faces from vs.elements). */
-function topo(el) {
+function topo(el, gp = null) {
   const nb = new Map(), fAt = new Map();
   const add = (m, k, v) => { let s = m.get(k); if (!s) m.set(k, (s = new Set())); s.add(v); };
   for (let i = 0; i < el.edges.length; i += 2) { add(nb, el.edges[i], el.edges[i + 1]); add(nb, el.edges[i + 1], el.edges[i]); }
   el.faces.forEach((c, fi) => { for (const g of c) add(fAt, g, fi); });
-  return { nb, fAt, faces: el.faces };
+  return { nb, fAt, faces: el.faces, gp }; // gp: the points' places (a pole is crossed straight)
 }
 
-/** The edge after prev→cur going straight on (cur has four edges), or -1. */
+/** The edge after prev→cur going straight on (cur has four edges; a pole — an even number of six or more, like a
+ *  sphere's top — is crossed to the edge most opposite prev), or -1. */
 function straightOn(t, prev, cur) {
   const n = t.nb.get(cur);
+  if (n && t.gp && n.size >= 6 && n.size % 2 === 0) {
+    const g = t.gp, v = (q) => { const x = [g[3 * q] - g[3 * cur], g[3 * q + 1] - g[3 * cur + 1], g[3 * q + 2] - g[3 * cur + 2]]; const l = Math.hypot(...x) || 1; return x.map((c) => c / l); };
+    const vp = v(prev);
+    let best = -1, bd = -0.5; // (must point back across: more than 120° from prev)
+    for (const r of n) { if (r === prev) continue; const vr = v(r), dd = -(vr[0] * vp[0] + vr[1] * vp[1] + vr[2] * vp[2]); if (dd > bd) { bd = dd; best = r; } }
+    return best;
+  }
   if (!n || n.size !== 4) return -1;
   const side = new Set([prev]);
   for (const fi of t.fAt.get(cur) || []) {
@@ -75,7 +83,7 @@ export function faceLoop(el, fi, u, v, t = topo(el)) {
 export function growToLoops(vs) {
   const d = vs.data();
   if (!d || !vs.sel) return 0;
-  const el = vs.elements(d), t = topo(el), all = new Set();
+  const el = vs.elements(d), t = topo(el, d.gp), all = new Set();
   for (let i = 0; i < el.edges.length; i += 2) {
     const a = el.edges[i], b = el.edges[i + 1];
     if (vs.sel[a] && vs.sel[b] && !(all.has(a) && all.has(b))) for (const g of edgeLoop(el, a, b, t)) all.add(g);
@@ -89,7 +97,7 @@ export function growToLoops(vs) {
 export function loopAt(vs, h, x, y, op) {
   const d = vs.data();
   if (!d || !h || h.kind === 'point') return false;
-  const el = vs.elements(d), t = topo(el);
+  const el = vs.elements(d), t = topo(el, d.gp);
   let pts;
   if (h.kind === 'edge') pts = edgeLoop(el, h.groups[0], h.groups[1], t);
   else {
@@ -143,7 +151,7 @@ export function loopButton(vs) {
   let cyc = vs._loopCycle;
   if (cyc && cyc.geom === d.geom && cyc.key === selKey(vs)) cyc.k = (cyc.k + 1) % cyc.n; // clicked again: the next direction
   else {
-    const el = vs.elements(d), t = topo(el);
+    const el = vs.elements(d), t = topo(el, d.gp);
     const seeds = [];
     for (let i = 0; i < vs.sel.length; i++) if (vs.sel[i]) seeds.push(i);
     const hasEdge = (() => { for (let i = 0; i < el.edges.length; i += 2) if (vs.sel[el.edges[i]] && vs.sel[el.edges[i + 1]]) return true; return false; })();
