@@ -83,6 +83,8 @@ import { LayerMenu } from './layermenu.js';
 import { ProjectorEdit } from './projgizmo.js';
 import { initNumberDrag } from './numdrag.js';
 import { MarkDrag } from './markdrag.js';
+import { BooleanTool } from './boolean.js';
+import { loopAt } from './loopsel.js';
 import { initSelectSwitches } from './selswitch.js';
 import { geomState, setGeomState } from './geomstate.js';
 import { buildDemoHouse } from './demo.js';
@@ -187,6 +189,7 @@ class App {
     this.toolDock = new ToolDock(this); // tool settings boxes in the right panel
     initBarTips(); // the bars' short tooltips, at once
     this.layerMenu = new LayerMenu(this); // Layers → ⋯ per row: rename, duplicate, reset, info, delete
+    this.boolTool = new BooleanTool(this); // Actions → Boolean (union / subtract / intersect) and Cut (plane, box, sphere, cylinder)
     this.markDrag = new MarkDrag(this); // drag note pins and dimension-line ends, snapping to points
     this.projEdit = new ProjectorEdit(this); // Texture projection: the projector as a yellow wireframe, placed with the gizmo
     initSelectSwitches(); // small dropdowns (2–4 choices) shown as switches
@@ -1745,13 +1748,15 @@ class App {
         ${dis(meshes && !this.meshEdit, `<button class="btn small" data-s="flipNormals" title="Turn the faces of the selection (and everything inside it) inside out: what showed its back now shows its front — e.g. see into a box whose material is one-sided. ⌘S saves it into the file">Flip normals</button>`)}
         ${dis(meshes && !this.meshEdit, `<div class="btn-group" role="group" aria-label="Subdivide"><button class="btn small" data-s="subdiv" title="Split every face of the selected meshes into quads (a quad into 4, a triangle into 3) — the shape stays as it is. Again: finer">Subdivide</button><button class="btn small" data-s="subsmooth" title="Split every face into quads and round the shape (Catmull-Clark) — a cube becomes a rounded box. Again: smoother">Smooth</button></div>`)}
         ${dis(!this.meshEdit && this.dupParts(sel).length, `<button class="btn small${this.objSym.open ? ' active' : ''}" data-s="symmetry" aria-pressed="${this.objSym.open}" title="Mirror the selection across a plane (X, Y, Z) or through a point: a mirrored copy — live, it follows the original — or flipped in place">${icon('symmetry')}Symmetry…</button>`)}
+        ${dis(!this.meshEdit && this.boolTool.parts(sel).length >= 2, `<button class="btn small${this.boolTool.open === 'bool' ? ' active' : ''}" data-s="boolean" aria-pressed="${this.boolTool.open === 'bool'}" title="Combine the selected objects into one mesh: Union, Subtract (the others out of the primary selection) or Intersect">Boolean…</button>`, 'Select two or more objects or groups')}
+        ${dis(!this.meshEdit && this.boolTool.parts(sel).length > 0, `<button class="btn small${this.boolTool.open === 'cut' ? ' active' : ''}" data-s="cut" aria-pressed="${this.boolTool.open === 'cut'}" title="Cut or crop the selection with a plane, box, sphere or cylinder that you place with the gizmo">Cut…</button>`, 'Select objects with a shape to cut')}
         ${dis(meshes, `<button class="btn small" data-s="replaceTex" title="Choose an image: it becomes the texture of the selection (and everything inside it). ⌘S saves it into the file">Replace texture…</button>`)}
         ${dis(this.dupParts(sel).length && !this.meshEdit, `<button class="btn small" data-s="duplicate" title="Duplicate ${multi ? 'the selection' : 'this layer'} (⌘D): the copy goes right after the original, on the same level of Layers, with its own shape and the same (linked) materials">Duplicate <kbd>⌘D</kbd></button>`)}
         ${dis(!this.meshEdit && (this.movableLayers(sel).length || this.topItems(sel).length), `<button class="btn small" data-s="group" title="Put ${multi ? 'the selection' : 'this layer'} into a new group (⌘G)">${icon('group')}Group <kbd>⌘G</kbd></button>`)}
         ${dis(!this.meshEdit && sel.some((x) => this.canUngroup(x)), `<button class="btn small" data-s="ungroup" title="Take the layers out of the group and remove it (⌘⇧G)">${icon('ungroup')}Ungroup <kbd>⇧⌘G</kbd></button>`)}
         ${dis(sel.some((x) => !x.userData.measure), (() => { const locked = sel.every((x) => x.userData.locked); return `<button class="btn small${locked ? ' active' : ''}" data-s="lock" aria-pressed="${locked}" title="${locked ? 'Unlock: selectable in the view again' : 'Lock: not selectable in the view (Layers still selects it); a duplicate is locked too'} (⇧⌘L)">${icon(locked ? 'lock' : 'unlock')}${locked ? 'Unlock' : 'Lock'}</button>`; })())}
         ${dis(sel.some((x) => x.userData.measure) || sel.some((x) => !x.userData.entry && !x.userData.measure), `<button class="btn small danger" data-s="delete" title="Delete ${multi ? 'the selection' : 'this layer'} (Delete) — ⌘Z brings it back">Delete</button>`)}
-      </div>${this.objSym.linkHtml(sel)}${this.objSym.sectionHtml(sel)}`;
+      </div>${this.objSym.linkHtml(sel)}${this.objSym.sectionHtml(sel)}${this.boolTool.sectionHtml(sel)}`;
     el.querySelector('[data-s="delete"]')?.addEventListener('click', () => this.deleteSelected());
     el.querySelector('[data-s="duplicate"]')?.addEventListener('click', () => this.duplicateSelected());
     el.querySelector('[data-s="lock"]')?.addEventListener('click', () => this.toggleLockSelected());
@@ -1777,6 +1782,9 @@ class App {
     el.querySelector('[data-s="subdiv"]')?.addEventListener('click', () => this.subdivide(sel, false));
     el.querySelector('[data-s="symmetry"]')?.addEventListener('click', () => { this.objSym.open = !this.objSym.open; this.renderSelection(); if (this.objSym.open) setTimeout(() => $('.osym-row')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0); });
     this.objSym.bind(el, sel);
+    el.querySelector('[data-s="boolean"]')?.addEventListener('click', () => this.boolTool.toggle('bool'));
+    el.querySelector('[data-s="cut"]')?.addEventListener('click', () => this.boolTool.toggle('cut'));
+    this.boolTool.bind(el);
     el.querySelector('[data-s="subsmooth"]')?.addEventListener('click', () => this.subdivide(sel, true));
   }
 
@@ -3960,6 +3968,14 @@ class App {
       cv.addEventListener('pointermove', (e) => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) cancel(); });
       for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, cancel);
     }
+    // mesh edit: a double-click on an edge / a face takes its loop — read from the browser's dblclick, because the
+    // second press often lands on the gizmo, which now sits right on the element just clicked
+    this.viewer.renderer.domElement.addEventListener('dblclick', (e) => {
+      const c = this._elClick;
+      if (!this.meshEdit || !c || e.altKey || performance.now() - c.t > 700 || Math.hypot(e.clientX - c.x, e.clientY - c.y) > 10) return;
+      this._elClick = null;
+      loopAt(this.vsel, c.h, c.x, c.y, e.shiftKey ? 'add' : 'set');
+    });
     inp.addEventListener('click', (e) => {
       const info = e.detail;
       if (this.spacePan) return; // Space held: the click belongs to panning, not selecting
@@ -3971,7 +3987,12 @@ class App {
         // closes the point box: the points are let go and holes left unanswered are left as they are
         if ((!this.tool || this.tool === 'meshop') && !info.center) { // Select (and the Modeling tools): a click near a point takes it (Shift adds, Alt takes away)
           const h = this.vsel.elementAt(info.x, info.y); // a point, else an edge, else a face
-          if (h) { this.vsel.clickElement(h, info.alt ? 'sub' : info.shift ? 'add' : 'set'); return; }
+          if (h) {
+            // a double-click on an edge / a face: its whole loop (Shift adds)
+            this._elClick = h.kind === 'point' ? null : { h, t: performance.now(), x: info.x, y: info.y }; // a second click here: its loop (above)
+            this.vsel.clickElement(h, info.alt ? 'sub' : info.shift ? 'add' : 'set');
+            return;
+          }
         }
         if ((!this.tool || this.tool === 'meshop') && !info.center && !info.shift && !info.alt) { // a double-click beside the mesh: finish editing
           const now = performance.now();

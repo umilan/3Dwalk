@@ -82,6 +82,10 @@ export const DEFAULTS = {
   osymThrough: 'middle', // Symmetry: the plane through 'origin', the selection's 'middle' or its 'side'
   osymOffset: 0,         // Symmetry: the plane moved along its axis (m)
   osymLive: true,        // Symmetry: a mirror copy follows its original
+  boolOp: 'subtract',    // Actions → Boolean: 'union', 'subtract' or 'intersect'
+  boolKeep: false,       // Boolean: keep the other objects (the tools) instead of removing them
+  cutShape: 'plane',     // Actions → Cut: the cutter — 'plane', 'box', 'sphere' or 'cyl'
+  cutMode: 'cut',        // Cut: 'cut' removes what is inside the cutter (above the plane), 'keep' keeps only that (crop)
   sculptPressure: true,  // a pen's pressure scales the impact
   drawMode: 'free',      // Draw (mesh edit): 'free' (a polyline on a plane facing the camera) or 'mesh' (cut the faces)
   extrudeOneWay: false,  // Extrude: all one way (the mean normal) instead of each face along its own normal (W)

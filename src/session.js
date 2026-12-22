@@ -7,6 +7,7 @@ import { settings } from './settings.js';
 import { serializeLooks } from './looks.js';
 import { movedPaths } from './gizmo.js';
 import { linkMirror, unlinkMirror } from './objsym.js';
+import { replayBool, replayCut } from './boolean.js';
 
 const DB_NAME = '3dwalk';
 const STORE = 'kv';
@@ -112,6 +113,8 @@ export function applyDeletedPaths(entry, paths = []) {
       entry.deleted.push(p);
       continue;
     }
+    if (p?.bool != null) { if (replayBool(p, at)) entry.deleted.push(p); continue; } // Actions → Boolean: worked out again
+    if (p?.cut != null) { if (replayCut(p, at)) entry.deleted.push(p); continue; } // Actions → Cut
     if (p?.pp != null) { // Selection → Parametric shape: the shape rebuilt from its parameters
       const o = at(p.pp);
       const g = o?.isMesh && o.userData.prim && buildPrimitive(o.userData.prim, p.p);

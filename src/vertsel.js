@@ -21,6 +21,8 @@ import { symHtml, bindSym, withTwins } from './meshsym.js';
 import { parseLength } from './gizmo.js';
 import { formatLen } from './scale.js';
 import { fillHoles, holeOutline } from './holes.js';
+import { capHoles } from './caps.js';
+import { growToLoops } from './loopsel.js';
 
 /** A square dot with a black border (drawn white: the material's colour fills it). */
 function squareDot() {
@@ -206,6 +208,7 @@ export class VertexSelect {
         <button class="btn small" data-p="all" title="Select all points (⌘A)">All</button>
         <button class="btn small" data-p="invert" title="Select the others">Invert</button>
         <button class="btn small" data-p="none" title="Clear the selection (Esc)"${this.count ? '' : ' disabled'}>None</button>
+        <button class="btn small" data-p="loop" title="Grow the selected edges into their whole edge loops (or double-click an edge; a face: its face loop)"${this.count > 1 ? '' : ' disabled'}>Loop</button>
       </div>
       <div class="paint-row vsel-grow">
         <span class="vsel-grow-l" title="Take in more of what is around the selection, or give some back (⌘+ / ⌘−)">Grow</span>
@@ -233,6 +236,7 @@ export class VertexSelect {
           <button class="btn small" data-p="subdiv" title="Split every face of the mesh into quads (a quad into 4) — the shape stays as it is">Subdivide</button>
           <button class="btn small" data-p="subsmooth" title="Split every face into quads and round the mesh (Catmull-Clark) — a cube becomes a rounded box">Smooth</button>
         </div>
+        <button class="btn small" data-p="cap" title="${this.count ? 'Close the holes that touch the selection' : 'Close every hole of the mesh (not the border of an open sheet such as a plane)'} with a flat face each">Cap holes</button>
       </div>
       <div class="paint-row paint-sliders vsel-flat">
         <button class="btn small" data-p="automark" title="Lasso roughly around a bump, then keep only what sticks out of the surface around it (and what lies under it)"${this.count ? '' : ' disabled'}>Auto-mark</button>
@@ -277,6 +281,8 @@ export class VertexSelect {
     on('inset', () => extrude(this.app, 'inset'));
     on('bevel', () => bevel(this.app));
     on('subdiv', () => this.app.subdivide([this.mesh], false));
+    on('cap', () => capHoles(this));
+    on('loop', () => { if (!growToLoops(this)) this.app.toast('Select an edge (two points side by side) to take its loop', '', 1800); });
     on('subsmooth', () => this.app.subdivide([this.mesh], true));
     on('flatten', () => { flatten(this); this.app.toolDone(); }); // then Select: a click away closes the box
     on('automark', () => autoMark(this));
