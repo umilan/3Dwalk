@@ -6,6 +6,7 @@
 // texture seam. Vertices outside the brush are never touched, so the edit blends into the rest of the mesh.
 // Merge layers (option): a surface hidden right behind the one under the brush (within Depth, any object) is
 // removed first, so doubled scan layers or two sheets lying on each other become one surface.
+// In mesh edit with Symmetry on, every dab is repeated at the mirrored spot (the same plane Sculpt uses).
 import { bindBrushKeys } from './brushkeys.js';
 import { markEdited } from './meshsave.js';
 import * as THREE from 'three';
@@ -13,6 +14,7 @@ import { formatLen } from './scale.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { settings, setSetting } from './settings.js';
 import { icon } from './icons.js';
+import { symPlane, mirrorPoint } from './symmetry.js';
 
 const state = new WeakMap();      // geometry → persistent work state (see prepare)
 const simplified = new WeakSet(); // geometries with unused vertices (the exporter compacts them)
@@ -386,10 +388,18 @@ export class Simplifier {
     s.lastDab = performance.now();
     if (settings.simpMerge) this.mergeDab(s, h);
     if (h.mesh !== s.mesh) return;
-    const w = s.w, P = w.P, F = w.F, R = h.rLocal, T = s.target, tol2 = s.tol * s.tol;
+    this.dabAt(s, h.local, h.rLocal);
+    // mesh edit with Symmetry on: the same at the mirrored spot, so the thinning stays mirrored
+    const sp = this.app.meshEdit === h.mesh && settings.sculptSym ? symPlane(h.mesh, settings.sculptSym, settings.sculptSymOffset || 0) : null;
+    if (sp) this.dabAt(s, mirrorPoint(h.local.clone(), sp), h.rLocal);
+  }
+
+  /** Collapse the short edges within R of c (mesh space). */
+  dabAt(s, c, R) {
+    const w = s.w, P = w.P, T = s.target, tol2 = s.tol * s.tol;
     const gid = w.gid;
     const inR = new Set();
-    w.grid.query(P, h.local, R, (v) => { if (this.vf(s, v).length) inR.add(gid[v]); });
+    w.grid.query(P, c, R, (v) => { if (this.vf(s, v).length) inR.add(gid[v]); });
     if (inR.size < 2) return;
     let done = 0;
     for (let pass = 0; pass < 4 && done < MAX_PER_DAB; pass++) {

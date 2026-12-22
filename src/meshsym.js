@@ -3,7 +3,7 @@
 // - moving, turning or scaling the selected points with the gizmo (or the Transform fields) mirrors: the points on
 //   the plane's + side follow the gizmo and their twins on the − side go the mirrored way; points on the plane
 //   stay on it;
-// - Sculpt mirrors every dab; Extrude, Inset, Bevel, Weld, Delete, Flatten and Grow work on the mirrored selection,
+// - Sculpt and the Simplify brush mirror every dab; Extrude, Inset, Bevel, Weld, Delete, Flatten and Grow work on the mirrored selection,
 //   so their result is mirrored too.
 // The plane shows in the view (symmetry.js) all through mesh edit while Symmetry is on.
 import { settings, setSetting } from './settings.js';
