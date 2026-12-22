@@ -4457,7 +4457,7 @@ class App {
   update(dt) {
     if (this.painter?.active && this.painter.cloning) this.painter.updateSource(); // the clone source follows the view
     if (this.meshEdit) this.syncMeshEdit();
-    if (this.vsel?.points.visible || this.vsel?.holeLines.visible) this.vsel.update();
+    if (this.vsel?.points.visible || this.vsel?.holeLines.visible || this.vsel?.selFaces.visible || this.vsel?.selEdges.visible) this.vsel.update(); // the lit selection follows the mesh
     // walking: hold Space (or the Jump button) → fly while it is held, rising (let go: walk again, falling to the ground)
     if (!this.mode.orbit && this.models.entries.length) {
       const held = this.input.keys.has('Space') || this.input.touchHeld.jump;

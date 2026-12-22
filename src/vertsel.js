@@ -1021,7 +1021,7 @@ export class VertexSelect {
     this.selFaces.visible = on && (t === 'face' || !t);
     if (!on) return;
     this.showEdgesFaces(d);
-    if (!pts.visible) return;
+    if (!pts.visible) { this.update(); return; } // edges / faces only: still placed on the mesh
     const arr = new Float32Array(this.count * 3);
     let k = 0;
     for (let g = 0; g < this.sel.length; g++) if (this.sel[g]) { arr[k++] = d.gp[3 * g]; arr[k++] = d.gp[3 * g + 1]; arr[k++] = d.gp[3 * g + 2]; }
@@ -1061,7 +1061,7 @@ export class VertexSelect {
   }
 
   update() {
-    if ((this.points.visible || this.holeLines.visible) && this.mesh) {
+    if ((this.points.visible || this.holeLines.visible || this.selFaces.visible || this.selEdges.visible) && this.mesh) { // faces / edges mode: no dots, but the lit faces still follow the mesh
       this.mesh.updateWorldMatrix(true, false);
       for (const o of [this.points, this.holeLines, this.selFaces, this.selEdges, this.selEdgesBg]) o.matrixWorld.copy(this.mesh.matrixWorld);
     }
