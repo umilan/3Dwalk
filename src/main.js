@@ -982,7 +982,7 @@ class App {
         const body = document.createElement('div');
         body.className = 'section-body';
         let n = head.nextSibling;
-        while (n && !(n.nodeType === 1 && (n.classList.contains('section-title') || n.classList.contains('divider')))) {
+        while (n && !(n.nodeType === 1 && (n.classList.contains('section-title') || n.classList.contains('divider') || n.classList.contains('sec-slot')))) { // (a slot holds its own section)
           const next = n.nextSibling; body.appendChild(n); n = next;
         }
         head.after(body);
@@ -1801,7 +1801,7 @@ class App {
     this.boolTool.bind(el);
     el.querySelector('[data-s="subsmooth"]')?.addEventListener('click', () => this.subdivide(sel, true));
     if (this.meshEdit) { // a note / dimension line picked while editing a mesh: the mesh's tools stay here, not floating
-      el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Editing ${esc(this.meshEdit.name || 'mesh')} · Tools</div><div id="me-points-slot"></div>`);
+      el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Editing ${esc(this.meshEdit.name || 'mesh')} · Select tool</div><div id="me-points-slot"></div><div id="me-adjust-slot" class="sec-slot" hidden></div><div id="me-actions-slot" class="sec-slot"></div>`);
       this.vsel.dock(); this.vsel.syncBox();
     }
   }
@@ -1814,9 +1814,11 @@ class App {
     el.innerHTML = `<div class="section-title">Editing mesh</div>
       <div class="row"><label>Mesh</label><span class="val sel-name-val" title="${esc(o.name || o.type)}">${esc(o.name || o.type)}</span></div>
       <div id="me-geo"></div>
-      <div class="divider"></div><div class="section-title">Tools</div>
+      <div class="divider"></div><div class="section-title">Select tool</div>
       <div id="me-points-slot"></div>
+      <div id="me-adjust-slot" class="sec-slot" hidden></div>
       ${this.gizmo.panelHtml()}
+      <div id="me-actions-slot" class="sec-slot"></div>
       <div class="divider"></div>
       <div class="btn-row">
         <button class="btn small" data-s="fit" title="Fit the mesh in view (A)">Fit (A)</button>
@@ -3956,6 +3958,7 @@ class App {
           if (!$('#more-menu').hidden) this.showMoreMenu(false);
           else if (this.pegman.armed) this.pegman.setArmed(false);
           else if (this.matPick) this.setMatPick(false);
+          else if (this.meshEdit && this.vsel.applyAdjust()) { /* Apply: the adjusted action's settings close */ }
           else if (this.meshEdit && this.vsel.count) this.vsel.clear();
           else if (this.meshEdit) this.exitMeshEdit();
           else if (this.tool) this.setTool(null);

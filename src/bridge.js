@@ -249,11 +249,11 @@ export function bridge(vs, src = null) {
 
 /** The Bridge row and its settings (mesh edit panel). */
 export function bridgeHtml(vs) {
-  const s = settings, live = vs._bridge && vs.mesh?.geometry.index === vs._bridge.after.index;
+  const st = vs.app.undoStack || [];
+  const s = settings, live = vs._bridge && vs.mesh?.geometry.index === vs._bridge.after.index && st[st.length - 1] === vs._bridge.entry;
   const pct = (v) => `${Math.round(v * 100)}%`;
   if (!live) return ''; // Bridge itself is in the Selection menu; its settings show once it is made
-  return `<div class="paint-row vsel-bridge"><label title="The last Bridge: change these to remake it">Bridge</label></div>
-    ${live ? `<div class="paint-row paint-sliders vsel-bridge">
+  return `${live ? `<div class="paint-row paint-sliders vsel-bridge">
       <label title="Rings of faces along the tube">Segments <input type="range" data-br="bridgeSegs" min="1" max="64" step="1" value="${s.bridgeSegs}"><output>${s.bridgeSegs}</output></label>
       <label title="Turn one end by whole points (when the tube comes out twisted)">Twist <input type="range" data-br="bridgeTwist" min="-32" max="32" step="1" value="${s.bridgeTwist}"><output>${s.bridgeTwist}</output></label>
       <label title="0: a straight tube · 100%: leaves each side square to its surface (faces on the same side make a handle)">Arc <input type="range" data-br="bridgeArc" min="0" max="1" step="0.01" value="${s.bridgeArc}"><output>${pct(s.bridgeArc)}</output></label>
@@ -277,7 +277,8 @@ export function makeBridge(vs) {
       app.toast('Bridge undone', '', 1000);
       return () => { setGeomState(rec.geom, rec.after); vs.changed(rec.geom); app.toast('Bridge redone', '', 1000); return undo; };
     };
-    app.pushUndo({ undo });
+    rec.entry = { undo };
+    app.pushUndo(rec.entry);
     app.toast(`Bridge · ${settings.bridgeSegs} segments — change the settings to adjust it · ⌘Z undoes`, '', 2200);
     app.renderSelection?.();
     vs.render(); // its settings show

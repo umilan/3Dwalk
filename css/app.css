@@ -1005,9 +1005,9 @@ body.walking:is(.sheets, .land) #paint-box :is(.paint-row.paint-sliders, .paint-
 .vsel-holes { padding: 8px; border-radius: 8px; background: rgba(255, 77, 77, 0.12); }
 .vsel-holes-q { flex: 1; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; }
 .vsel-holes-q svg { flex: none; width: 16px; height: 16px; color: #ff6b6b; }
-#vsel-box .btn.danger { display: inline-flex; align-items: center; gap: 4px; }
-#vsel-box .btn svg { width: 16px; height: 16px; }
-#vsel-box .btn:disabled { opacity: 0.4; cursor: default; }
+:is(#vsel-box, .sec-slot) .btn.danger { display: inline-flex; align-items: center; gap: 4px; }
+:is(#vsel-box, .sec-slot) .btn svg { width: 16px; height: 16px; }
+:is(#vsel-box, .sec-slot) .btn:disabled { opacity: 0.4; cursor: default; }
 .vsel-weld-out { min-width: 64px !important; }
 
 /* Selection → Transform: Global / Local, the gizmo switch, and X / Y / Z fields (drag the letter to change) */
@@ -1235,17 +1235,17 @@ svg.lc { stroke-width: var(--icon-stroke, 2); }
   padding: 0 0 8px; background: none; border: 0; border-radius: 0; box-shadow: none;
 }
 #right-panel #vsel-box.docked[hidden] { display: none; }
-#vsel-box.docked .paint-row { gap: 8px; }
-#vsel-box.docked .segmented { flex: 1 1 100%; display: flex; }
-#vsel-box.docked .segmented button { flex: 1 1 0; min-width: 0; padding-inline: 4px; }
-#vsel-box.docked .paint-sliders label:not(.simp-merge) { flex: 1 1 100%; }
-#vsel-box.docked .simp-merge { flex: 0 0 auto; }
-#vsel-box.docked .vsel-model .btn, #vsel-box.docked .vsel-flat > .btn { flex: 1 1 0; justify-content: center; display: inline-flex; align-items: center; gap: 4px; }
-#vsel-box.docked .vsel-count { flex: 1 1 100%; }
+:is(#vsel-box.docked, .sec-slot) .paint-row { gap: 8px; }
+:is(#vsel-box.docked, .sec-slot) .segmented { flex: 1 1 100%; display: flex; }
+:is(#vsel-box.docked, .sec-slot) .segmented button { flex: 1 1 0; min-width: 0; padding-inline: 4px; }
+:is(#vsel-box.docked, .sec-slot) .paint-sliders label:not(.simp-merge) { flex: 1 1 100%; }
+:is(#vsel-box.docked, .sec-slot) .simp-merge { flex: 0 0 auto; }
+:is(#vsel-box.docked, .sec-slot) .vsel-model .btn, :is(#vsel-box.docked, .sec-slot) .vsel-flat > .btn { flex: 1 1 0; justify-content: center; display: inline-flex; align-items: center; gap: 4px; }
+:is(#vsel-box.docked, .sec-slot) .vsel-count { flex: 1 1 100%; }
 #vsel-box .segmented .vsel-pick { display: inline-flex; align-items: center; justify-content: center; }
 #vsel-box .segmented .vsel-pick svg { width: 16px; height: 16px; }
-#vsel-box.docked .segmented .vsel-pick { flex: 0 0 36px; }
-#vsel-box.docked .paint-mode:not(.vsel-reach) button:not(.vsel-pick) { font-size: 12px; padding-inline: 2px; }
+:is(#vsel-box.docked, .sec-slot) .segmented .vsel-pick { flex: 0 0 36px; }
+:is(#vsel-box.docked, .sec-slot) .paint-mode:not(.vsel-reach) button:not(.vsel-pick) { font-size: 12px; padding-inline: 2px; }
 /* a Modeling tool's own settings (mesh edit → Tools) */
 .vsel-op-head { justify-content: space-between; }
 .vsel-op-name { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
@@ -1256,7 +1256,7 @@ svg.lc { stroke-width: var(--icon-stroke, 2); }
 .vsel-amt label { font-size: 12px; color: var(--text-dim); min-width: 56px; }
 .vsel-amt input.num { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: var(--border); border-radius: 6px; background: var(--surface-hover); color: var(--text); font: inherit; font-size: 12px; }
 .vsel-amt input.num:focus { outline: none; border-color: var(--accent); }
-#vsel-box.docked .vsel-op-head + .vsel-op-hint { margin-top: -4px; }
+:is(#vsel-box.docked, .sec-slot) .vsel-op-head + .vsel-op-hint { margin-top: -4px; }
 .file-actions .icon-btn.sm { width: 28px; }
 .side-head.file-bar { padding-right: 4px; }
 
@@ -1375,8 +1375,8 @@ body.space-pan #sculpt-ring-mirror { visibility: hidden; }
 #tool-slot .docked .paint-tip { flex: 1 1 100%; order: -1; font-size: 12px; color: var(--text-dim); }
 #tool-slot .docked .paint-tip ~ .btn { flex: 1 1 0; justify-content: center; }
 /* Mesh edit → Tools: Grow / Shrink on the selection (⌘+ / ⌘−) */
-#vsel-box.docked .vsel-grow .vsel-grow-l { flex: 0 0 48px; font-size: 12px; color: var(--text-dim); }
-#vsel-box.docked .vsel-grow .segmented { flex: 1 1 calc(100% - 56px); }
+:is(#vsel-box.docked, .sec-slot) .vsel-grow .vsel-grow-l { flex: 0 0 48px; font-size: 12px; color: var(--text-dim); }
+:is(#vsel-box.docked, .sec-slot) .vsel-grow .segmented { flex: 1 1 calc(100% - 56px); }
 .vsel-grow input.num { flex: 1 1 0; min-width: 0; height: 28px; padding: 0 8px; border: var(--border); border-radius: 6px; background: var(--surface-hover); color: var(--text); font: inherit; font-size: 12px; }
 .vsel-grow input.num:focus { outline: none; border-color: var(--accent); }
 .vsel-grow input.num:disabled { opacity: 0.5; }
@@ -1446,3 +1446,8 @@ body.mark-dragging, body.mark-dragging * { cursor: grabbing !important; user-sel
 .loop-row .btn-group { display: flex; align-items: center; gap: 4px; flex: 1; justify-content: flex-end; }
 .loop-row .loop-dir-n { flex: 1; text-align: center; font-size: 12px; color: var(--text); font-variant-numeric: tabular-nums; padding: 0 8px; }
 .loop-row .sym-axes { flex: 1; }
+/* Mesh edit: the Apply (Esc) that closes the adjusted action's section */
+.vs-apply .btn { flex: 1; justify-content: center; }
+.vs-apply kbd { margin-left: 6px; background: rgba(255,255,255,.22); color: inherit; border-color: transparent; }
+/* the adjust / actions sections of mesh edit (slots in the panel, around Transform) */
+.sec-slot .section-body { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding-bottom: 8px; }
