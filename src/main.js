@@ -72,6 +72,7 @@ import { Aligner } from './align.js';
 import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks, setLookEntries, copyLook, copySource, effectiveAdj } from './looks.js';
 import { PROJECTIONS } from './texproj.js';
 import { Pegman } from './pegman.js';
+import { Projects, ago } from './projects.js';
 import { Session, applyHiddenPaths, applyLockedPaths, applyDeletedPaths, newSourceId } from './session.js';
 import { MeshSave } from './meshsave.js';
 import { planSave, chooseFile, saveEntry, saveFormat, planScene, saveScene } from './exporter.js';
@@ -198,6 +199,7 @@ class App {
     initNumberDrag(); // number fields: drag to change
     this.aligner = new Aligner(this);
     this.session = new Session(this);
+    this.projects = new Projects(this); // every drop / open / New file: a new project, the open one put aside
     this.meshSave = new MeshSave(this); // mesh edits kept with the session
     // remember whether the last click was in a panel / tool bar (then A = fit view) or in the 3D view
 
@@ -417,8 +419,10 @@ class App {
     const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
     const has = this.models.entries.length > 0;
     const items = [
-      ['new', 'New file', '', has],
+      ['new', 'New project', '', has],
       ['open', 'Open files…', '', true],
+      ['import', 'Import into this scene…', '', has],
+      ...(() => { const ps = this.projects.list(); return ps.length ? [null, ['hdr', 'Recent projects', '', false], ...ps.slice(0, 8).map((p) => [`proj:${p.id}`, p.name, ago(p.updated), true])] : []; })(),
       null,
       ['save', 'Save as…', `${mod}S`, has],
       ['autosave', 'Autosave (reopen on start)', '', true, !!settings.restoreLast],
@@ -433,12 +437,14 @@ class App {
       : `<button role="${it[4] != null ? 'menuitemcheckbox' : 'menuitem'}" data-m="${it[0]}" ${it[4] != null ? `aria-checked="${it[4]}"` : ''}${it[3] ? '' : ' disabled'}>
         <span class="mi-check">${it[4] ? icon('check') : ''}</span><span class="mi-label">${it[1]}</span>${it[2] ? `<kbd>${it[2]}</kbd>` : ''}</button>`)).join('');
     const act = {
-      new: () => this.newFile(), open: () => $('#file-input').click(), save: () => this.saveModels($('#app-menu-btn')),
+      new: () => this.newFile(), open: () => { this._importing = false; $('#file-input').click(); },
+      import: () => { this._importing = true; $('#file-input').click(); }, save: () => this.saveModels($('#app-menu-btn')),
       autosave: () => this.setAutosave(!settings.restoreLast),
       settings: () => this.toggleRightTab('settings'), help: () => this.toggleRightTab('help'),
       left: () => this.setLeft(!this.leftOpen), right: () => this.setRight(!this.rightOpen),
     };
-    for (const b of menu.querySelectorAll('[data-m]')) b.onclick = () => { this.showAppMenu(false); act[b.dataset.m](); };
+    for (const b of menu.querySelectorAll('[data-m]')) b.onclick = () => { this.showAppMenu(false); const m = b.dataset.m; if (m.startsWith('proj:')) this.projects.open(m.slice(5)); else act[m]?.(); };
+    menu.querySelector('[data-m="hdr"]')?.classList.add('menu-hdr');
     const r = btn.getBoundingClientRect();
     Object.assign(menu.style, { position: 'fixed', left: `${r.left}px`, top: `${r.bottom + 6}px`, bottom: 'auto', right: 'auto' });
   }
@@ -832,7 +838,8 @@ class App {
     $('#file-input').addEventListener('change', (e) => {
       const files = filesFromInput(e.target.files);
       e.target.value = '';
-      if (files.length) this.openFiles(files);
+      const add = this._importing; this._importing = false;
+      if (files.length) this.openFiles(files, add);
     });
     $('#welcome-open').onclick = () => $('#file-input').click();
     $('#welcome-demo').onclick = () => this.loadDemo();
@@ -858,8 +865,8 @@ class App {
       else {
         const url = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain');
         if (url && /^https?:/i.test(url)) {
-          const mode = await this.askOpen(1, basename(url.trim()));
-          if (mode) this.loadUrls([url.trim()], { replace: mode === 'replace', keep: mode === 'add' });
+          await this.newProject();
+          this.loadUrls([url.trim()], { replace: true });
         }
       }
     });
@@ -1283,6 +1290,12 @@ class App {
 
   /** Start screen: Restore previous session — the last model(s) as you left them (disabled when there is none). */
   async updateReopen() {
+    const wp = $('#welcome-projects'), ps = this.projects?.list() || [];
+    if (wp) {
+      wp.hidden = !ps.length;
+      wp.innerHTML = ps.length ? `<div class="wp-title">Recent projects</div>${ps.slice(0, 6).map((p) => `<button class="wp-item" data-proj="${p.id}" title="Open ${esc(p.name)} as you left it"><span class="wp-name">${esc(p.name)}</span><span class="wp-when">${ago(p.updated)}</span></button>`).join('')}` : '';
+      for (const x of wp.querySelectorAll('[data-proj]')) x.onclick = () => this.projects.open(x.dataset.proj);
+    }
     const b = $('#welcome-reopen');
     const r = await this.session?.reopenable();
     // always shown; without a saved session it is disabled and says why
@@ -1446,7 +1459,6 @@ class App {
     rows.push('<p class="muted">Joystick: above 1× a smaller push reaches full speed; below 1× the top speed is lower.</p>');
     rows.push(check('gyro', 'Gyroscope look'));
     rows.push('<div class="divider"></div><div class="section-title">Loading</div>');
-    rows.push(select('loadMode', 'Opening files with a model open', [['ask', 'Ask'], ['add', 'Add to scene'], ['replace', 'Replace']]));
     rows.push(check('restoreLast', 'Autosave: reopen the last files, edits & view on start'));
     rows.push(select('maxPoints', 'Max points per cloud', [[1e6, '1 M'], [3e6, '3 M'], [5e6, '5 M'], [1e7, '10 M'], [2e7, '20 M'], [5e7, '50 M']]));
     rows.push('<div class="divider"></div><div class="section-title">Advanced</div>');
@@ -2412,19 +2424,29 @@ class App {
    * textures, .bin and .mtl files go with every loose model). With a model open: Add to scene or Replace (asked,
    * or as set in Settings → Loading).
    */
-  async openFiles(files) {
+  /** A new project: the open one is put aside (Recent projects) and the scene emptied. */
+  async newProject() {
+    const had = this.models.entries.length;
+    const kept = await this.projects.startNew();
+    if (had) this.toast(kept ? 'New project — the previous one is in ☰ → Recent projects' : 'New project (turn on Autosave to keep the previous one)', '', 2600);
+    this.tree.render(); this.renderDesign(); this.updateHud(); this.renderFileBar();
+  }
+
+  /** Files dropped or opened: a new project with them (add: Import into this scene — added to the open one). */
+  async openFiles(files, add = false) {
     if (this.busy) return;
     const groups = groupFiles(files);
-    // images alone: plates added to the scene (no Add / Replace question)
+    // images alone: plates added to the scene
     const onlyImages = files.every((f) => IMAGE_EXTS.includes(f.path.split('.').pop().toLowerCase()));
-    const mode = onlyImages ? (this.models.entries.length ? 'add' : 'replace') : await this.askOpen(groups.length, groups.length === 1 ? groups[0].name : '');
-    if (!mode) return;
+    if (onlyImages || !this.models.entries.length) add = add || onlyImages;
+    if (!add) await this.newProject();
+    const mode = add && this.models.entries.length ? 'add' : 'replace';
     for (let i = 0; i < groups.length; i++) {
       this._loadCancelled = false;
       await this.loadFiles(groups[i].files, { replace: mode === 'replace' && i === 0, keep: mode === 'add' || i > 0 });
       if (this._loadCancelled) break;
     }
-    if (groups.length > 1) this.toast(`${groups.length} files opened as ${groups.length} models`, '', 2500);
+    if (groups.length > 1) this.toast(`${groups.length} files opened`, '', 2000);
   }
 
   /** 'add', 'replace' or null (cancelled): asks only when a model is open and Settings say Ask. */
@@ -3145,7 +3167,15 @@ class App {
   }
 
   /** Menu → New file: everything open leaves the scene (one ⌘Z brings it all back); the next shape or file starts at 0, 0, 0. */
-  newFile() {
+  async newFile() {
+    if (!this.models.entries.length) { this.toast('Already a new project', '', 1000); return; }
+    await this.newProject();
+    this.blankProject = true; // an empty project to work in: no welcome card over it
+    this.tree.render(); this.renderDesign(); this.updateHud(); this.renderFileBar();
+  }
+
+  /** (Before projects: New file emptied the scene with a ⌘Z back.) */
+  newFileUndoable() {
     const list = [...this.models.entries];
     if (!list.length) { this.toast('Already a new file', '', 1000); return; }
     if (this.meshEdit) this.exitMeshEdit();

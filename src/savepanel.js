@@ -13,7 +13,7 @@ export function showSavePanel(app, anchor = null) {
   closeSavePanel();
   const model = (app.tree.selected && app.models.entryOf(app.tree.selected)) || es[0];
   const many = es.length > 1;
-  let scope = many ? (settings.saveScope === 'model' ? 'model' : 'scene') : 'model';
+  const scope = many ? 'scene' : 'model'; // a project is one scene: it is saved whole
   const srcExt = () => planSave(model).ext;
   let ext = SAVE_FORMATS.some((f) => f[0] === settings.saveFormat) ? settings.saveFormat : scope === 'model' ? srcExt() : 'glb';
   const el = document.createElement('div');
@@ -23,14 +23,10 @@ export function showSavePanel(app, anchor = null) {
   el.setAttribute('aria-label', 'Save as');
   const draw = () => {
     el.innerHTML = `<div class="sp-title">Save as</div>
-      ${many ? `<div class="segmented sp-scope" role="radiogroup" aria-label="What to save">
-        <button role="radio" data-scope="scene" aria-checked="${scope === 'scene'}" class="${scope === 'scene' ? 'active' : ''}" title="Every visible model where it stands, in one file (metres)">Whole scene (${es.length})</button>
-        <button role="radio" data-scope="model" aria-checked="${scope === 'model'}" class="${scope === 'model' ? 'active' : ''}" title="Only this model, in its own units and axes">${esc(model.name)}</button></div>` : ''}
       <div class="sp-formats" role="radiogroup" aria-label="Format">${SAVE_FORMATS.map(([x, l, t]) => `<button role="radio" data-ext="${x}" aria-checked="${x === ext}" class="${x === ext ? 'on' : ''}">
           <span class="sp-dot"></span><span class="sp-name">${l}</span><span class="sp-desc">${t}</span></button>`).join('')}</div>
       <div class="sp-foot"><span class="muted">Settings and the autosave stay in this browser</span>
         <button class="btn small" data-sp="cancel">Cancel</button><button class="btn small primary" data-sp="save">Save…</button></div>`;
-    for (const b of el.querySelectorAll('[data-scope]')) b.onclick = () => { scope = b.dataset.scope; setSetting('saveScope', scope); draw(); };
     for (const b of el.querySelectorAll('[data-ext]')) {
       b.onclick = () => { ext = b.dataset.ext; draw(); };
       b.ondblclick = () => save();

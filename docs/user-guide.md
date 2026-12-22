@@ -37,12 +37,7 @@ The in-app **Help** tab (press **H**) has the same information in short form, an
 - Point clouds: PLY, PCD, XYZ / TXT / CSV / PTS, LAS, LAZ. Large clouds are thinned (limit in Settings). Gaussian-splat PLY files show as coloured points.
 - An OBJ needs its `.mtl` and textures dropped with it (or zipped together).
 
-**Adding to an open scene.** With a model already open, a box asks:
-- **Add to scene** (Enter): keeps the open model and places the new ones beside it.
-- **Replace**: closes the open model.
-- **Cancel** (Esc): opens nothing.
-
-Tick *Don't ask again*, or set it in **Settings → Loading** (Ask / Add to scene / Replace).
+**Projects.** A project is one scene: what you opened, added and changed, with its view. Dropping files, **Open files…** and **New project** (☰) each start a new project; the one that was open is put aside in the browser (with the Autosave on) and listed under **Recent projects** — in the ☰ menu and on the start screen — and opens again as you left it. To add files to the open scene instead, use ☰ → **Import into this scene…** (dropped images alone are always added). Several files at once each become a group (layer) of the scene, and **Save as…** always saves the whole scene in one file.
 
 **Loading progress.** A card shows each step with a **Cancel** button. Cancelling keeps the model you had. USD files are parsed in a background worker, so Cancel is instant for them.
 

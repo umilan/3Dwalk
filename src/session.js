@@ -13,6 +13,13 @@ const DB_NAME = '3dwalk';
 const STORE = 'kv';
 const STATE_KEY = '3dwalk.state.v1';
 const RECENT_KEY = '3dwalk.recent.v1'; // the last models after you closed them, for "Reopen" on the start screen
+export const PROJECTS_KEY = '3dwalk.projects.v1'; // projects put aside (projects.js): [{ id, name, updated, sources, state }]
+export const STATE_KEY_NAME = STATE_KEY;
+
+/** The projects put aside (newest first). */
+export function archivedProjects() {
+  try { return JSON.parse(localStorage.getItem(PROJECTS_KEY) || '[]'); } catch { return []; }
+}
 
 let dbPromise = null;
 function db() {
@@ -46,11 +53,9 @@ export const idbKeys = () => tx('readonly', (s) => s.getAllKeys());
 /** The stored mesh shapes (meshsave.js) the open session or Reopen still refers to. */
 export function referencedGeoKeys() {
   const keys = new Set();
-  for (const k of [STATE_KEY, RECENT_KEY]) {
-    let st = {};
-    try { st = JSON.parse(localStorage.getItem(k) || '{}'); } catch { /* ignore */ }
-    for (const e of st.entries || []) for (const g of e.geos || []) keys.add(g.key);
-  }
+  const states = [STATE_KEY, RECENT_KEY].map((k) => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch { return {}; } });
+  for (const p of archivedProjects()) states.push(p.state || {});
+  for (const st of states) for (const e of st.entries || []) for (const g of e.geos || []) keys.add(g.key);
   return keys;
 }
 
@@ -259,7 +264,7 @@ export class Session {
       await idbPut('sources', list);
       this.app.updateReopen?.();
       // drop stored files that are no longer loaded (or reopenable)
-      const keep = new Set([...list, ...recent].map((s) => `src:${s.id}`));
+      const keep = new Set([...list, ...recent, ...archivedProjects().flatMap((p) => p.sources || [])].map((s) => `src:${s.id}`));
       for (const k of await idbKeys()) if (String(k).startsWith('src:') && !keep.has(k)) await idbDel(k);
     } catch (err) {
       console.warn('FreeDee: could not save session', err);

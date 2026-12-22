@@ -1461,3 +1461,11 @@ body.mark-dragging, body.mark-dragging * { cursor: grabbing !important; user-sel
 :is(#vsel-box, .tool-box) .row.sel-mod > label { font-size: 12px; display: flex; align-items: center; gap: 6px; }
 .vsel-shapes { flex: 1 1 100%; display: flex; }
 .vsel-shapes > button { flex: 1 1 0; }
+/* Recent projects (start screen) */
+.welcome-projects { margin: 16px auto 16px; max-width: 360px; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+.welcome-projects .wp-title { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 4px; }
+.welcome-projects .wp-item { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 6px; background: none; border: 0; color: var(--text); cursor: pointer; font: inherit; font-size: 13px; }
+.welcome-projects .wp-item:hover { background: var(--hover-bg, rgba(255,255,255,.06)); }
+.welcome-projects .wp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.welcome-projects .wp-when { color: var(--text-dim); font-size: 12px; white-space: nowrap; }
+#app-menu .menu-hdr { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: 1; color: var(--text-dim); cursor: default; }
