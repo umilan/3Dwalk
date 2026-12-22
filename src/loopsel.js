@@ -154,12 +154,23 @@ export function loopButton(vs) {
     const el = vs.elements(d), t = topo(el, d.gp);
     const seeds = [];
     for (let i = 0; i < vs.sel.length; i++) if (vs.sel[i]) seeds.push(i);
-    const hasEdge = (() => { for (let i = 0; i < el.edges.length; i += 2) if (vs.sel[el.edges[i]] && vs.sel[el.edges[i + 1]]) return true; return false; })();
-    if (hasEdge || !seeds.length) { vs._loopCycle = null; return growToLoops(vs); }
+    // a selected edge (faces and edges are selected as their points): the loop starts along it
+    let edir = null;
+    for (let i = 0; i < el.edges.length && !edir; i += 2) {
+      const a = el.edges[i], b = el.edges[i + 1];
+      if (vs.sel[a] && vs.sel[b]) edir = [0, 1, 2].map((k) => d.gp[3 * b + k] - d.gp[3 * a + k]);
+    }
+    if (!seeds.length) { vs._loopCycle = null; return growToLoops(vs); }
     const opts = seeds.map((p) => pointOptions(el, t, d.gp, p)).filter((o) => o.length);
-    if (!opts.length) return 0;
+    if (!opts.length) { vs._loopCycle = null; return growToLoops(vs); }
+    let k = 0;
+    if (edir) { // the direction most parallel to that edge
+      const L = Math.hypot(...edir) || 1;
+      let bd = -1;
+      opts[0].forEach((o, i) => { const dd = Math.abs(o.dir[0] * edir[0] + o.dir[1] * edir[1] + o.dir[2] * edir[2]) / L; if (dd > bd) { bd = dd; k = i; } });
+    }
     const st = vs.app.undoStack || [];
-    cyc = vs._loopCycle = { geom: d.geom, seeds, opts, n: opts[0].length, k: 0, prevRec: vs._rec, below: st[st.length - 1], entry: null };
+    cyc = vs._loopCycle = { geom: d.geom, seeds, opts, n: opts[0].length, k, prevRec: vs._rec, below: st[st.length - 1], entry: null };
   }
   return pick(vs, cyc);
 }
