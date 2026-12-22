@@ -9,6 +9,7 @@ import { settings, setSetting } from './settings.js';
 
 /** Icon + tooltip for an object's kind (file, group/folder, mesh, points…), Figma-layers style. */
 function typeIcon(o, hasKids) {
+  if (o.userData.note) return ['note', 'Annotation'];
   if (o.userData.measure) return ['measure', 'Measurement'];
   if (o.userData.entry) return ['tFile', 'Model file'];
   if (o.userData.folder) return ['tFolder', 'Group of models'];
@@ -25,7 +26,7 @@ function typeIcon(o, hasKids) {
 }
 
 // extra text after the name, only where it adds information
-const typeLabel = (o, app) => o.userData.measure ? formatLen(app.measure.lengthOf(o)).replace(/\s*[a-zµ]+$/i, '') /* number only; the unit is on the label in the view */ : o.isInstancedMesh ? `×${o.count}`
+const typeLabel = (o, app) => o.userData.note ? esc(o.userData.note.text.length > 24 ? `${o.userData.note.text.slice(0, 24)}…` : o.userData.note.text) : o.userData.measure ? formatLen(app.measure.lengthOf(o)).replace(/\s*[a-zµ]+$/i, '') /* number only; the unit is on the label in the view */ : o.isInstancedMesh ? `×${o.count}`
   : o.isPoints ? `${o.geometry.attributes.position.count.toLocaleString()} pts` : '';
 
 
@@ -923,6 +924,7 @@ export class TreePanel {
       for (const o of list) for (let p = o.parent; p; p = p.parent) { this.expanded.add(p); if (p.userData.entry) break; }
     }
     this.render();
+    this.app.annotate?.selectionChanged(list); // a selected note: its pin lights, its board opens
     if (this.selected) this.app.onSelect?.();
     this.app.renderDesign?.();
     if (this.selected && reveal) this.list.querySelector('.tnode.selected')?.scrollIntoView({ block: 'center' });
@@ -1065,7 +1067,7 @@ const KINDS = {
   skinned: { label: 'Skinned meshes', plural: 'skinned meshes', icon: 'tSkinned' },
   points: { label: 'Point clouds', plural: 'point clouds', icon: 'tPoints' },
   line: { label: 'Lines', plural: 'lines', icon: 'tLine' },
-  measure: { label: 'Measurements', plural: 'measurements', icon: 'measure' },
+  measure: { label: 'Measurements & notes', plural: 'measurements or notes', icon: 'measure' },
   camera: { label: 'Cameras', plural: 'cameras', icon: 'tCamera' },
   light: { label: 'Lights', plural: 'lights', icon: 'tLight' },
   bone: { label: 'Bones', plural: 'bones', icon: 'tBone' },

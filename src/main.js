@@ -1694,8 +1694,8 @@ class App {
       if (x.isMesh) { meshes++; const g = x.geometry; tris += (g.index ? g.index.count : g.attributes.position?.count || 0) / 3; }
       if (x.isPoints) pts += x.geometry.attributes.position.count;
     });
-    const meas = sel.filter((x) => x.userData.measure);
-    const allMeas = meas.length === sel.length;
+    const meas = sel.filter((x) => x.userData.measure && !x.userData.note);
+    const allMeas = sel.every((x) => x.userData.measure); // dimension lines and notes: no size, materials…
     // a single turned layer: its size along its own axes (the box outlined in the view)
     let ob = !multi && !allMeas ? orientedBox(o) : null;
     if (!ob?.rotated) ob = null;
@@ -1707,8 +1707,8 @@ class App {
     const nMat = matKeys.size;
     el.innerHTML = `<div class="section-title">Selection <span class="sec-count" title="${sel.length} object${sel.length === 1 ? '' : 's'} selected">(${sel.length})</span></div>
       ${multi ? `<div class="row"><label>Layers</label><span class="val sel-name-val" title="${esc(sel.map((x) => x.name || x.type).join(', '))}">${sel.length} selected</span></div>`
-        : `<div class="row"><label>${o.userData.entry ? 'File' : o.userData.folder ? 'Models' : o.userData.measure ? 'Measurement' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>`}
-      ${allMeas ? `<div class="row"><label>Length</label><span class="val">${meas.map((m) => formatLen(this.measure.lengthOf(m))).join(' · ')}</span></div>` : `${ob ? `<div class="row"><label title="${ob.baked ? 'The shape is turned (found from its faces)' : 'The layer is rotated'}: width × depth × height along its own axes, as outlined in the view">Local size</label><span class="val">${formatLen(ob.size.x)} × ${formatLen(ob.size.z)} × ${formatLen(ob.size.y)}</span></div>
+        : `<div class="row"><label>${o.userData.entry ? 'File' : o.userData.folder ? 'Models' : o.userData.note ? 'Annotation' : o.userData.measure ? 'Measurement' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>`}
+      ${allMeas ? (meas.length ? `<div class="row"><label>Length</label><span class="val">${meas.map((m) => formatLen(this.measure.lengthOf(m))).join(' · ')}</span></div>` : '') + (!multi && o.userData.note ? `<div class="row"><label>Text</label><span class="val sel-name-val" title="${esc(o.userData.note.text)}">${esc(o.userData.note.text.slice(0, 60))}${o.userData.note.text.length > 60 ? '…' : ''}</span></div>` : '') : `${ob ? `<div class="row"><label title="${ob.baked ? 'The shape is turned (found from its faces)' : 'The layer is rotated'}: width × depth × height along its own axes, as outlined in the view">Local size</label><span class="val">${formatLen(ob.size.x)} × ${formatLen(ob.size.z)} × ${formatLen(ob.size.y)}</span></div>
       <div class="row sub"><label title="Axis-aligned box in the scene: width × depth × height">World box</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>` : `<div class="row"><label title="Width × depth × height">Size</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>`}
       <div class="row"><label title="Centre of the bounding box (X, Y, Z — Z up)">Centre</label><span class="val">${f(c.x)}, ${f(c.z)}, ${f(c.y)} m</span></div>`}
       ${meshes ? `<div class="row"><label>Meshes</label><span class="val">${meshes.toLocaleString()} · ${Math.round(tris).toLocaleString()} tris</span></div>` : ''}
@@ -1736,7 +1736,7 @@ class App {
         ${!this.meshEdit && (this.movableLayers(sel).length || this.topItems(sel).length) ? `<button class="btn small" data-s="group" title="Put ${multi ? 'the selection' : 'this layer'} into a new group (⌘G)">${icon('group')}Group <kbd>⌘G</kbd></button>` : ''}
         ${!this.meshEdit && sel.some((x) => this.canUngroup(x)) ? `<button class="btn small" data-s="ungroup" title="Take the layers out of the group and remove it (⌘⇧G)">${icon('ungroup')}Ungroup <kbd>⇧⌘G</kbd></button>` : ''}
         ${sel.some((x) => !x.userData.measure) ? (() => { const locked = sel.every((x) => x.userData.locked); return `<button class="btn small${locked ? ' active' : ''}" data-s="lock" aria-pressed="${locked}" title="${locked ? 'Unlock: selectable in the view again' : 'Lock: not selectable in the view (Layers still selects it); a duplicate is locked too'} (⇧⌘L)">${icon(locked ? 'lock' : 'unlock')}${locked ? 'Unlock' : 'Lock'}</button>`; })() : ''}
-        ${meas.length || sel.some((x) => !x.userData.entry && !x.userData.measure) ? `<button class="btn small danger" data-s="delete" title="Delete ${multi ? 'the selection' : 'this layer'} (Delete) — ⌘Z brings it back">Delete</button>` : ''}
+        ${sel.some((x) => x.userData.measure) || sel.some((x) => !x.userData.entry && !x.userData.measure) ? `<button class="btn small danger" data-s="delete" title="Delete ${multi ? 'the selection' : 'this layer'} (Delete) — ⌘Z brings it back">Delete</button>` : ''}
       </div>${this.objSym.linkHtml(sel)}${this.objSym.sectionHtml(sel)}`;
     el.querySelector('[data-s="delete"]')?.addEventListener('click', () => this.deleteSelected());
     el.querySelector('[data-s="duplicate"]')?.addEventListener('click', () => this.duplicateSelected());
@@ -2664,6 +2664,9 @@ class App {
 
   fitView(obj = this.tree.selection.length > 1 ? this.tree.selection : this.tree.selected) {
     let box;
+    const noteBox = (o) => { const p = o.getWorldPosition(new THREE.Vector3()); return new THREE.Box3().setFromCenterAndSize(p, new THREE.Vector3(1, 1, 1)); }; // a note: 1 m around its pin
+    if (obj?.userData?.note) obj = noteBox(obj);
+    else if (Array.isArray(obj) && obj.some((o) => o.userData.note)) obj = obj.reduce((b, o) => b.union(o.userData.note ? noteBox(o) : this.visibleBounds(o)), new THREE.Box3());
     if (obj?.isBox3) box = obj.clone(); // a box in the world (e.g. selected points)
     else if (Array.isArray(obj)) {
       box = new THREE.Box3();
@@ -2978,22 +2981,26 @@ class App {
       this.restructure(null, 'delete group', ({ remove }) => { for (const g of empty) remove(g); }, { select: () => [] });
       return;
     }
-    const meas = sel.filter((o) => o.userData.measure);
+    const notes = sel.filter((o) => o.userData.note);
+    const meas = sel.filter((o) => o.userData.measure && !o.userData.note);
     // model layers: not a whole model (Remove in the Model section), not one inside another selected layer
     const parts = sel.filter((o) => !o.userData.measure && !o.userData.entry && this.models.entryOf(o) && o !== this.models.entryOf(o).inner
       && !sel.some((p) => p !== o && p.getObjectById(o.id)));
-    if (!meas.length && !parts.length) { this.toast('Remove a whole model in the Model section', '', 2000); return; }
+    if (!meas.length && !parts.length && !notes.length) { this.toast('Remove a whole model in the Model section', '', 2000); return; }
     this.tree.setSelection([], null);
-    const mUndo = meas.length ? this.measure.detach(meas) : null;
+    const nUndo = notes.length ? this.annotate.detachItems(notes) : null;
+    const mUndo0 = meas.length ? this.measure.detach(meas) : null;
+    const both0 = (a, b) => () => { const ra = a?.(), rb = b?.(); return () => { const ua = ra?.(), ub = rb?.(); return both0(ua, ub); }; };
+    const mUndo = nUndo || mUndo0 ? both0(nUndo, mUndo0) : null;
     const lUndo = parts.length ? this.layersUndo(this.removeLayers(parts)) : null;
     // one ⌘Z brings back the layers and the dimension lines
     const both = (a, b) => () => { const ra = a?.(), rb = b?.(); return () => { const ua = ra?.(), ub = rb?.(); return both(ua, ub); }; };
     if (mUndo || lUndo) this.pushUndo({ undo: both(mUndo, lUndo) });
     this.tree.render();
     this.renderDesign();
-    const n = meas.length + parts.length;
-    const what = parts.length ? (n > 1 ? `${n} layers` : parts[0].name || 'Layer') : (n > 1 ? `${n} measurements` : 'Measurement');
-    this.toast(`${what} deleted${parts.length ? ' — ⌘Z to undo' : ''}`, '', 1600);
+    const n = meas.length + parts.length + notes.length;
+    const what = parts.length ? (n > 1 ? `${n} layers` : parts[0].name || 'Layer') : !meas.length ? (n > 1 ? `${n} notes` : 'Note') : (n > 1 ? `${n} measurements` : 'Measurement');
+    this.toast(`${what} deleted${parts.length || notes.length ? ' — ⌘Z to undo' : ''}`, '', 1600);
   }
 
   /** The selected layers a duplicate can be made of: not whole models, dimension lines or layers inside another selected one. */

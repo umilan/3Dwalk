@@ -1,6 +1,9 @@
 // Measure → Annotation: click the model to pin a note there. A note shows as a small numbered circle that stays
 // on its spot (it moves, hides and goes with the object it is on); click the circle for its board — a little square
 // with the whole text, editable (up to MAX characters), with Delete. Kept with the session, one ⌘Z each.
+// Each note is also a layer, like a dimension line: an empty object under the object it is pinned to (userData
+// measure + note), listed in Layers as "Note 1" with the start of its text — select it there (its pin lights
+// and its board opens), hide it with the eye, delete it with Delete.
 import * as THREE from 'three';
 import { settings } from './settings.js';
 import { FAINT } from './behind.js';
@@ -40,6 +43,7 @@ export class AnnotateTool {
     anchor.updateMatrixWorld(true);
     const note = this.build(anchor, anchor.worldToLocal(hit.point.clone()), '');
     note.fresh = true; // an empty new note that is closed again simply goes
+    this.app.tree?.revealAdded?.(note.item);
     this.app.toolDone?.();
     this.openBoard(note, true);
   }
@@ -50,16 +54,28 @@ export class AnnotateTool {
     pin.className = 'note-pin';
     pin.style.position = 'absolute';
     this.stage.appendChild(pin);
-    const note = { anchor, local, text, pin };
+    const item = new THREE.Object3D(); // the note as a layer
+    item.name = 'Note';
+    item.userData.measure = true; // listed, hidden, filtered and deleted like a dimension line
+    item.position.copy(local);
+    item.raycast = () => {};
+    anchor.add(item);
+    const note = { anchor, local, text, pin, item };
+    item.userData.note = note;
     pin.addEventListener('pointerdown', (e) => e.stopPropagation()); // not a click into the scene
-    pin.addEventListener('click', (e) => { e.stopPropagation(); if (this.board?.note === note) this.closeBoard(); else this.openBoard(note); });
+    pin.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this.board?.note === note) { this.closeBoard(); return; }
+      if (note.item.parent) this.app.tree?.select(note.item, true); // its layer too (opens the board)
+      if (this.board?.note !== note) this.openBoard(note);
+    });
     this.notes.push(note);
     this.renumber();
     return note;
   }
 
   renumber() {
-    this.notes.forEach((n, i) => { n.pin.textContent = String(i + 1); n.pin.title = n.text ? `${i + 1}. ${n.text.slice(0, 80)}${n.text.length > 80 ? '…' : ''}` : `Note ${i + 1}`; n.pin.setAttribute('aria-label', `Note ${i + 1}`); });
+    this.notes.forEach((n, i) => { n.item.name = `Note ${i + 1}`; n.pin.textContent = String(i + 1); n.pin.title = n.text ? `${i + 1}. ${n.text.slice(0, 80)}${n.text.length > 80 ? '…' : ''}` : `Note ${i + 1}`; n.pin.setAttribute('aria-label', `Note ${i + 1}`); });
   }
 
   /** Take a note out (kept for ⌘Z) — returns the undo that puts it back. */
@@ -69,12 +85,32 @@ export class AnnotateTool {
     if (this.board?.note === note) this.closeBoard(true);
     this.notes.splice(i, 1);
     note.pin.remove();
+    const tree = this.app.tree;
+    if (tree?.selection.includes(note.item)) tree.setSelection(tree.selection.filter((o) => o !== note.item), null);
+    const parent = note.item.parent;
+    parent?.remove(note.item);
     this.renumber();
+    tree?.render();
     this.app.session?.saveState();
-    return () => { this.notes.splice(Math.min(i, this.notes.length), 0, note); this.stage.appendChild(note.pin); this.renumber(); this.app.session?.saveState(); return () => this.detach(note); };
+    return () => { this.notes.splice(Math.min(i, this.notes.length), 0, note); this.stage.appendChild(note.pin); if (parent && !note.item.parent) parent.add(note.item); this.renumber(); this.app.tree?.render(); this.app.session?.saveState(); return () => this.detach(note); };
+  }
+
+  /** Delete key / Actions → Delete on note layers: take them out, one ⌘Z for all (returns it). */
+  detachItems(items) {
+    const undos = items.map((o) => o.userData.note).filter(Boolean).reverse().map((n) => this.detach(n));
+    const all = (us) => () => { const rs = [...us].reverse().map((u) => u()); return all(rs); };
+    return all(undos);
+  }
+
+  /** The layers' selection changed: a single selected note opens its board; pins of selected notes light. */
+  selectionChanged(sel) {
+    for (const n of this.notes) n.pin.classList.toggle('sel', sel.includes(n.item));
+    const one = sel.length === 1 && sel[0].userData.note;
+    if (one && !one.fresh && this.board?.note !== one && this.notes.includes(one)) this.openBoard(one);
   }
 
   openBoard(note, focus = false) {
+    if (this.board?.note === note) { if (focus) this.board.el.querySelector('textarea')?.focus(); return; }
     if (this.board) this.closeBoard();
     const n = this.notes.indexOf(note) + 1;
     const el = document.createElement('div');
@@ -160,7 +196,7 @@ export class AnnotateTool {
       if (n.fresh || !n.text || this.app.models.entryOf(n.anchor) !== entry) continue;
       const path = [];
       for (let o = n.anchor; o && o !== entry.inner; o = o.parent) path.unshift(o.parent?.children.indexOf(o));
-      out.push({ path: path.join('/'), p: n.local.toArray(), text: n.text });
+      out.push({ path: path.join('/'), p: n.local.toArray(), text: n.text, ...(n.item.visible ? {} : { hidden: true }) });
     }
     return out;
   }
@@ -170,7 +206,9 @@ export class AnnotateTool {
       let anchor = entry.inner;
       if (m.path !== '') for (const i of m.path.split('/')) { anchor = anchor?.children[+i]; if (!anchor) break; }
       if (!anchor || !m.text) continue;
-      this.build(anchor, new THREE.Vector3(...m.p), String(m.text).slice(0, NOTE_MAX));
+      const n = this.build(anchor, new THREE.Vector3(...m.p), String(m.text).slice(0, NOTE_MAX));
+      if (m.hidden) n.item.visible = false;
+      this.app.tree?.revealAdded?.(n.item, false);
     }
   }
 
@@ -180,7 +218,7 @@ export class AnnotateTool {
     const v = new THREE.Vector3();
     for (const n of this.notes) {
       let inScene = false, visible = true;
-      for (let p = n.anchor; p; p = p.parent) { if (!p.visible) visible = false; if (p === root) inScene = true; }
+      for (let p = n.item; p; p = p.parent) { if (!p.visible) visible = false; if (p === root) inScene = true; }
       if (!inScene || !visible) { n.pin.hidden = true; continue; }
       n.anchor.updateWorldMatrix(true, false);
       const w = v.copy(n.local).applyMatrix4(n.anchor.matrixWorld);
