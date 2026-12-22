@@ -1429,8 +1429,8 @@ class App {
     rows.push(select('units', 'Units (sizes, positions, dimension lines)', [['mm', 'Millimetres (mm)'], ['cm', 'Centimetres (cm)'], ['m', 'Metres (m)']]));
     rows.push(check('doubleSided', 'Show back faces'));
     rows.push(slider('pointSize', 'Point size', 0.2, 5, 0.1, '×'));
-    rows.push(select('editSurface', 'Mesh edit: surfaces', [['normals', 'Normals (colour by direction, see-through)'], ['clay', 'Clay (solid grey)'], ['xray', 'X-ray (see-through grey)'], ['material', 'Own material']]).replace('<div class="row">', '<div class="row" data-keep-select>'));
-    rows.push(slider('editFacing', 'Mesh edit: facing contrast (faces and lines turned to you show stronger; past 100 % what is turned away fades out — at 200 % it is gone)', 0, 200, 5, '%'));
+    rows.push(select('editSurface', 'Mesh edit: surfaces', [['normals', 'Normals'], ['clay', 'Clay'], ['xray', 'X-ray'], ['material', 'Own material']]).replace('<div class="row">', '<div class="row" data-keep-select>'));
+    rows.push(slider('editFacing', 'Facing contrast', 0, 200, 5, '%').replace('<div class="row"', '<div class="row sub" title="Faces and lines turned to you show stronger; past 100 % what is turned away fades out — at 200 % it is gone"')); // under Mesh edit: surfaces
     rows.push(check('playAnimations', 'Play animations'));
     rows.push(check('showFps', 'Show FPS'));
     rows.push(slider('outlineWidth', 'Outline of the selection / hover', 1, 12, 1, 'px'));
