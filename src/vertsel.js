@@ -61,8 +61,8 @@ export class VertexSelect {
     app.viewer.helpers.add(this.points);
     // the selection's edges (both ends selected) and faces (all three corners) light up too
     this.selFaces = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffcc33, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    this.selEdges = fatLines(0xffd84d, 3); // thick, over a black outline
-    this.selEdgesBg = fatLines(0x000000, 6);
+    this.selEdges = fatLines(0xffd84d, 1.5); // a little thicker than the mesh lines, over a thin black outline
+    this.selEdgesBg = fatLines(0x000000, 3.5);
     for (const o of [this.selFaces, this.selEdges, this.selEdgesBg]) {
       o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; o.raycast = () => {}; o.visible = false; o.frustumCulled = false;
       app.viewer.helpers.add(o);
