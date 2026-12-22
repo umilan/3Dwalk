@@ -1017,7 +1017,7 @@ export class VertexSelect {
     const d = this.mesh && this.sel && this.count ? cache.get(this.mesh.geometry) : null;
     const on = !!(this.shown && d), t = this.selType; // what is lit shows the selection mode: points · edges · faces (+ their sides)
     pts.visible = on && (t !== 'edge' && t !== 'face');
-    this.selEdges.visible = this.selEdgesBg.visible = on && t !== 'point';
+    this.selEdges.visible = this.selEdgesBg.visible = on && (t === 'edge' || !t); // faces mode: the fill alone (thick lines say edges)
     this.selFaces.visible = on && (t === 'face' || !t);
     if (!on) return;
     this.showEdgesFaces(d);
