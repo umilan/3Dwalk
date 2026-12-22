@@ -1423,3 +1423,6 @@ body.num-dragging, body.num-dragging * { cursor: ew-resize !important; user-sele
 .note-pin { cursor: grab; touch-action: none; }
 body.mark-dragging, body.mark-dragging * { cursor: grabbing !important; user-select: none; }
 .snap-ring { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2px solid var(--accent); box-shadow: 0 0 0 2px rgba(255,255,255,.8); pointer-events: none; z-index: 7; }
+
+/* Actions: always listed; disabled ones still say why on hover */
+#design-selection .btn-row .btn:disabled { pointer-events: auto; cursor: not-allowed; }

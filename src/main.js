@@ -1717,6 +1717,8 @@ class App {
     const matKeys = new Set();
     if (!allMeas) for (const x of sel) x.traverse((m) => { if (m.isMesh && !m.userData.lookPart) for (const k of this.materialKeys(m)) matKeys.add(k); });
     const nMat = matKeys.size;
+    // Actions are always listed; one that doesn't apply to this selection is shown disabled (why: its tooltip)
+    const dis = (ok, html, why = 'Not available for this selection') => ok ? html : html.replace(/<button ([^>]*?)title="([^"]*)"/g, (m, a, t) => `<button disabled ${a}title="${why} — ${t}"`).replace(/<button (?![^>]*disabled)/g, '<button disabled ');
     el.innerHTML = `<div class="section-title">Selection <span class="sec-count" title="${sel.length} object${sel.length === 1 ? '' : 's'} selected">(${sel.length})</span></div>
       ${multi ? `<div class="row"><label>Layers</label><span class="val sel-name-val" title="${esc(sel.map((x) => x.name || x.type).join(', '))}">${sel.length} selected</span></div>`
         : `<div class="row"><label>${o.userData.entry ? 'File' : o.userData.folder ? 'Models' : o.userData.note ? 'Annotation' : o.userData.measure ? 'Measurement' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>`}
@@ -1734,21 +1736,21 @@ class App {
       <div class="divider"></div><div class="section-title">Actions</div>
       <div class="btn-row">
         <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>
-        ${!multi && this.tree.editable(o) && this.meshEdit !== o ? '<button class="btn small" data-s="editMesh" title="Edit this mesh: paint and simplify it, with its wireframe shown and the rest greyed (Enter, or double-click it)">Edit mesh <kbd>↵</kbd></button>' : ''}
+        ${this.meshEdit === o && !multi ? '<button class="btn small active" data-s="editMesh" aria-pressed="true" title="Finish editing this mesh (Esc)">Edit mesh <kbd>Esc</kbd></button>' : dis(!multi && this.tree.editable(o) && !this.meshEdit, '<button class="btn small" data-s="editMesh" title="Edit this mesh: its points, edges and faces, with its wireframe shown and the rest greyed (Enter, or double-click it)">Edit mesh <kbd>↵</kbd></button>', multi ? 'Select one mesh to edit it' : this.meshEdit ? 'Finish editing the other mesh first' : 'Only a mesh (a last layer) can be edited')}
         <div class="btn-group" role="group" aria-label="Visibility">
           <button class="btn small" data-s="isolate" title="Show only the selection (Shift+A)">Isolate</button>
           <button class="btn small" data-s="showall" title="Show every layer">Show all</button>
         </div>
-        ${meshes ? `<button class="btn small" data-s="sameMat" title="Select every object that uses the same material as the selection (same material, or same material name)">Select same material</button>` : ''}
-        ${meshes && !this.meshEdit ? `<button class="btn small" data-s="flipNormals" title="Turn the faces of the selection (and everything inside it) inside out: what showed its back now shows its front — e.g. see into a box whose material is one-sided. ⌘S saves it into the file">Flip normals</button>` : ''}
-        ${meshes && !this.meshEdit ? `<div class="btn-group" role="group" aria-label="Subdivide"><button class="btn small" data-s="subdiv" title="Split every face of the selected meshes into quads (a quad into 4, a triangle into 3) — the shape stays as it is. Again: finer">Subdivide</button><button class="btn small" data-s="subsmooth" title="Split every face into quads and round the shape (Catmull-Clark) — a cube becomes a rounded box. Again: smoother">Smooth</button></div>` : ''}
-        ${!this.meshEdit && this.dupParts(sel).length ? `<button class="btn small${this.objSym.open ? ' active' : ''}" data-s="symmetry" aria-pressed="${this.objSym.open}" title="Mirror the selection across a plane (X, Y, Z) or through a point: a mirrored copy — live, it follows the original — or flipped in place">${icon('symmetry')}Symmetry…</button>` : ''}
-        ${meshes ? `<button class="btn small" data-s="replaceTex" title="Choose an image: it becomes the texture of the selection (and everything inside it). ⌘S saves it into the file">Replace texture…</button>` : ''}
-        ${this.dupParts(sel).length && !this.meshEdit ? `<button class="btn small" data-s="duplicate" title="Duplicate ${multi ? 'the selection' : 'this layer'} (⌘D): the copy goes right after the original, on the same level of Layers, with its own shape and the same (linked) materials">Duplicate <kbd>⌘D</kbd></button>` : ''}
-        ${!this.meshEdit && (this.movableLayers(sel).length || this.topItems(sel).length) ? `<button class="btn small" data-s="group" title="Put ${multi ? 'the selection' : 'this layer'} into a new group (⌘G)">${icon('group')}Group <kbd>⌘G</kbd></button>` : ''}
-        ${!this.meshEdit && sel.some((x) => this.canUngroup(x)) ? `<button class="btn small" data-s="ungroup" title="Take the layers out of the group and remove it (⌘⇧G)">${icon('ungroup')}Ungroup <kbd>⇧⌘G</kbd></button>` : ''}
-        ${sel.some((x) => !x.userData.measure) ? (() => { const locked = sel.every((x) => x.userData.locked); return `<button class="btn small${locked ? ' active' : ''}" data-s="lock" aria-pressed="${locked}" title="${locked ? 'Unlock: selectable in the view again' : 'Lock: not selectable in the view (Layers still selects it); a duplicate is locked too'} (⇧⌘L)">${icon(locked ? 'lock' : 'unlock')}${locked ? 'Unlock' : 'Lock'}</button>`; })() : ''}
-        ${sel.some((x) => x.userData.measure) || sel.some((x) => !x.userData.entry && !x.userData.measure) ? `<button class="btn small danger" data-s="delete" title="Delete ${multi ? 'the selection' : 'this layer'} (Delete) — ⌘Z brings it back">Delete</button>` : ''}
+        ${dis(meshes, `<button class="btn small" data-s="sameMat" title="Select every object that uses the same material as the selection (same material, or same material name)">Select same material</button>`)}
+        ${dis(meshes && !this.meshEdit, `<button class="btn small" data-s="flipNormals" title="Turn the faces of the selection (and everything inside it) inside out: what showed its back now shows its front — e.g. see into a box whose material is one-sided. ⌘S saves it into the file">Flip normals</button>`)}
+        ${dis(meshes && !this.meshEdit, `<div class="btn-group" role="group" aria-label="Subdivide"><button class="btn small" data-s="subdiv" title="Split every face of the selected meshes into quads (a quad into 4, a triangle into 3) — the shape stays as it is. Again: finer">Subdivide</button><button class="btn small" data-s="subsmooth" title="Split every face into quads and round the shape (Catmull-Clark) — a cube becomes a rounded box. Again: smoother">Smooth</button></div>`)}
+        ${dis(!this.meshEdit && this.dupParts(sel).length, `<button class="btn small${this.objSym.open ? ' active' : ''}" data-s="symmetry" aria-pressed="${this.objSym.open}" title="Mirror the selection across a plane (X, Y, Z) or through a point: a mirrored copy — live, it follows the original — or flipped in place">${icon('symmetry')}Symmetry…</button>`)}
+        ${dis(meshes, `<button class="btn small" data-s="replaceTex" title="Choose an image: it becomes the texture of the selection (and everything inside it). ⌘S saves it into the file">Replace texture…</button>`)}
+        ${dis(this.dupParts(sel).length && !this.meshEdit, `<button class="btn small" data-s="duplicate" title="Duplicate ${multi ? 'the selection' : 'this layer'} (⌘D): the copy goes right after the original, on the same level of Layers, with its own shape and the same (linked) materials">Duplicate <kbd>⌘D</kbd></button>`)}
+        ${dis(!this.meshEdit && (this.movableLayers(sel).length || this.topItems(sel).length), `<button class="btn small" data-s="group" title="Put ${multi ? 'the selection' : 'this layer'} into a new group (⌘G)">${icon('group')}Group <kbd>⌘G</kbd></button>`)}
+        ${dis(!this.meshEdit && sel.some((x) => this.canUngroup(x)), `<button class="btn small" data-s="ungroup" title="Take the layers out of the group and remove it (⌘⇧G)">${icon('ungroup')}Ungroup <kbd>⇧⌘G</kbd></button>`)}
+        ${dis(sel.some((x) => !x.userData.measure), (() => { const locked = sel.every((x) => x.userData.locked); return `<button class="btn small${locked ? ' active' : ''}" data-s="lock" aria-pressed="${locked}" title="${locked ? 'Unlock: selectable in the view again' : 'Lock: not selectable in the view (Layers still selects it); a duplicate is locked too'} (⇧⌘L)">${icon(locked ? 'lock' : 'unlock')}${locked ? 'Unlock' : 'Lock'}</button>`; })())}
+        ${dis(sel.some((x) => x.userData.measure) || sel.some((x) => !x.userData.entry && !x.userData.measure), `<button class="btn small danger" data-s="delete" title="Delete ${multi ? 'the selection' : 'this layer'} (Delete) — ⌘Z brings it back">Delete</button>`)}
       </div>${this.objSym.linkHtml(sel)}${this.objSym.sectionHtml(sel)}`;
     el.querySelector('[data-s="delete"]')?.addEventListener('click', () => this.deleteSelected());
     el.querySelector('[data-s="duplicate"]')?.addEventListener('click', () => this.duplicateSelected());
@@ -1765,7 +1767,7 @@ class App {
     vis.indeterminate = multi && !sel.every((x) => x.visible) && sel.some((x) => x.visible);
     vis.onchange = (e) => this.tree.setVisible(sel, e.target.checked);
     el.querySelector('[data-s="fit"]').onclick = () => this.fitView(multi ? sel : o);
-    el.querySelector('[data-s="editMesh"]')?.addEventListener('click', () => this.enterMeshEdit(o));
+    el.querySelector('[data-s="editMesh"]')?.addEventListener('click', () => { if (this.meshEdit === o) this.exitMeshEdit(); else this.enterMeshEdit(o); });
     el.querySelector('[data-s="isolate"]').onclick = () => this.tree.isolate(sel);
     el.querySelector('[data-s="showall"]').onclick = () => this.tree.showAll();
     el.querySelector('[data-s="sameMat"]')?.addEventListener('click', () => this.selectSameMaterial(sel));
