@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
 import { findHoles } from './holes.js';
+import { faceMask } from './elemsel.js';
 import { geomState, setGeomState } from './geomstate.js';
 
 const V = (d, g) => new THREE.Vector3(d.gp[3 * g], d.gp[3 * g + 1], d.gp[3 * g + 2]);
@@ -24,8 +25,8 @@ function newell(P) {
 
 /** The rims of the selected faces as loops (in the faces' winding), and those faces — or null. */
 function faceSides(vs, d) {
-  const el = vs.elements(d), sel = vs.sel;
-  const faces = el.faces.filter((c) => c.every((g) => sel[g]));
+  const el = vs.elements(d), fm = faceMask(vs, d);
+  const faces = el.faces.filter((c, i) => fm[i]);
   if (faces.length < 2) return null;
   const cnt = new Map(), dir = new Map();
   const key = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);

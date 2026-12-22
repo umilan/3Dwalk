@@ -1,6 +1,7 @@
 // Mesh edit operations on the selected points / edges / faces: Extrude, and the helpers the gizmo uses to move
 // and scale a selection "along its normals" (Local axes): each point's own direction out of the surface, and the
 // selection's separate pieces (islands), each turned and scaled around its own centre.
+import { faceMask, edgeTest } from './elemsel.js';
 import * as THREE from 'three';
 import { quadInfo, quadOfTriangle, setPolygons } from './primitives.js';
 import { settings, setSetting } from './settings.js';
@@ -103,10 +104,10 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
   if (app.gizmo?.drag || vs._extrude) return;
   const geom = d.geom, mesh = vs.mesh, sel = vs.sel, el = vs.elements(d), gid = d.gid;
   const I = geom.index.array, nI = geom.index.count, qi = quadInfo(geom);
-  const wholeF = el.faces.map((c) => c.every((g) => sel[g]));
+  const wholeF = Array.from(faceMask(vs, d), Boolean), et = edgeTest(vs, d); // the picked faces / edges (elemsel.js)
   const useFaces = vs.selType !== 'edge' && wholeF.some(Boolean); // whole faces pull as faces (also picked as points)
   const E = el.edges, selE = [];
-  for (let i = 0; i < E.length; i += 2) if (sel[E[i]] && sel[E[i + 1]]) selE.push(E[i], E[i + 1]);
+  for (let i = 0; i < E.length; i += 2) if (et(E[i], E[i + 1])) selE.push(E[i], E[i + 1]);
   if (inset && !useFaces) { app.toast('Select whole faces to inset', '', 1600); return; }
   if (!useFaces && !selE.length) { app.toast(vs.selType === 'face' ? 'Select whole faces to extrude' : 'Select an edge or a face to extrude (single points have nothing to pull)', '', 1800); return; }
 
@@ -432,7 +433,8 @@ export function bevel(app, drag = null, opts = {}) {
   const uses = new Map();
   for (const f of faces) for (let k = 0; k < f.g.length; k++) { const key = ek(f.g[k], f.g[(k + 1) % f.g.length]); uses.set(key, (uses.get(key) || 0) + 1); }
   const bev = new Set();
-  for (const [key, n] of uses) { const a = Math.floor(key / 4194304), b = key % 4194304; if (n === 2 && sel[a] && sel[b] && a !== b) bev.add(key); }
+  const bet = edgeTest(vs, d); // the picked edges (or the sides of the picked faces)
+  for (const [key, n] of uses) { const a = Math.floor(key / 4194304), b = key % 4194304; if (n === 2 && bet(a, b) && a !== b) bev.add(key); }
   // points (Points, or no whole edge selected): each selected corner is cut off by a face across its sides
   const onPoints = vs.selType === 'point' || !bev.size;
   if (onPoints) bev.clear();

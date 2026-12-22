@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { settings } from './settings.js';
+import { fkey, ekey } from './elemsel.js';
 
 /** A test "can the eye see this point of the mesh (local x, y, z)" — null with Through walls (everything). */
 export function visTest(vs, d) {
@@ -78,7 +79,8 @@ function shapeOf(s) {
 }
 
 /**
- * The points (welded ids) of what the area takes, by vs.selType: points, whole edges or whole faces.
+ * The points (welded ids) of what the area takes, by vs.selType: points, whole edges or whole faces — with
+ * .edgeKeys / .faceKeys, the edges / faces themselves (elemsel.js).
  * g: the drag ({ d, scr: { sx, sy }, vis(g) }); shape: { kind: 'rect' | 'circle' | 'poly', … }; how: window · cross · center.
  */
 export function areaSelect(vs, g, shape, how) {
@@ -104,18 +106,18 @@ export function areaSelect(vs, g, shape, how) {
   };
   const [bx0, by0, bx1, by1] = S.box, el = vs.elements(d);
   if (type === 'edge') {
-    const E = el.edges;
+    const E = el.edges, keys = (out.edgeKeys = []);
     for (let k = 0; k < E.length; k += 2) {
       const a = E[k], b = E[k + 1], ax = sx[a], ay = sy[a], bx = sx[b], by = sy[b];
       if (ax !== ax || bx !== bx) continue;
       if (Math.max(ax, bx) < bx0 || Math.min(ax, bx) > bx1 || Math.max(ay, by) < by0 || Math.min(ay, by) > by1) continue;
       const ok = how === 'window' ? S.inside(ax, ay) && S.inside(bx, by)
         : how === 'center' ? S.inside((ax + bx) / 2, (ay + by) / 2) : S.hits(ax, ay, bx, by);
-      if (ok && visible(k, [a, b])) { out.add(a); out.add(b); }
+      if (ok && visible(k, [a, b])) { out.add(a); out.add(b); keys.push(ekey(a, b)); }
     }
     return out;
   }
-  const F = el.faces;
+  const F = el.faces, keys = (out.faceKeys = []);
   for (let f = 0; f < F.length; f++) {
     const c = F[f];
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, cx = 0, cy = 0, bad = false;
@@ -134,7 +136,7 @@ export function areaSelect(vs, g, shape, how) {
       for (let k = 0; k < c.length && !ok; k++) { const a = c[k], b = c[(k + 1) % c.length]; ok = S.hits(sx[a], sy[a], sx[b], sy[b]); }
       if (!ok) ok = inPoly(c.map((i) => [sx[i], sy[i]]), S.ref[0], S.ref[1]);
     }
-    if (ok && visible(-1 - f, c)) for (const i of c) out.add(i);
+    if (ok && visible(-1 - f, c)) { for (const i of c) out.add(i); keys.push(fkey(c)); }
   }
   return out;
 }

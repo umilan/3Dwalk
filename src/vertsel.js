@@ -25,6 +25,7 @@ import { capHoles } from './caps.js';
 import { growToLoops } from './loopsel.js';
 import { bridgeHtml, bindBridge } from './bridge.js';
 import { areaSelect, visTest } from './areasel.js';
+import { applyElems, invertElems, faceMask, edgeTest, elemSnapshot, elemRestore, elemSame, elemDeleteTest } from './elemsel.js';
 
 /** A square dot with a black border (drawn white: the material's colour fills it). */
 function squareDot() {
@@ -491,7 +492,7 @@ export class VertexSelect {
     if (!g || g.pts.length < 3) return;
     this.syncMesh();
     if (!this.sel || this.sel.length !== g.d.ng) { this.sel = new Uint8Array(g.d.ng); this.count = 0; }
-    this.apply(areaSelect(this, g, { kind: 'poly', pts: g.pts }, 'center'), g.op, false, this.selType || 'point', true); // faces / edges: their middle inside
+    this.apply(areaSelect(this, g, { kind: 'poly', pts: g.pts }, 'center'), g.op, false, this.selType || 'point'); // faces / edges: their middle inside
     this.render();
     this.recordSel();
     this.app.toolDone();
@@ -578,9 +579,9 @@ export class VertexSelect {
         else if (mode === 'marquee') {
           const x0 = Math.min(g.x0, e.clientX), x1 = Math.max(g.x0, e.clientX), y0 = Math.min(g.y0, e.clientY), y1 = Math.max(g.y0, e.clientY);
           const how = e.clientX < g.x0 ? 'cross' : 'window'; // dragged right to left: touched; left to right: wholly inside
-          this.apply(areaSelect(this, g, { kind: 'rect', x0, y0, x1, y1 }, how), g.op, false, this.selType || 'point', true);
+          this.apply(areaSelect(this, g, { kind: 'rect', x0, y0, x1, y1 }, how), g.op, false, this.selType || 'point');
         } else if (mode === 'lasso' && g.pts.length > 2) {
-          this.apply(areaSelect(this, g, { kind: 'poly', pts: g.pts }, 'center'), g.op, false, this.selType || 'point', true); // faces / edges: their middle inside
+          this.apply(areaSelect(this, g, { kind: 'poly', pts: g.pts }, 'center'), g.op, false, this.selType || 'point'); // faces / edges: their middle inside
         } else if (mode === 'brush') this.finishBrush();
       } else if (g.before) { this.sel = g.before; this.recount(); } // cancelled brush: back as it was
       this.drag = null;
@@ -779,22 +780,18 @@ export class VertexSelect {
 
   finishBrush() {
     this.lastWeld = null;
-    // Edges / Faces: what was painted is whole already; after taking some away (Alt) the parts left go too
-    if ((this.selType === 'edge' || this.selType === 'face') && this.drag?.op === 'sub') { const d = this.data(); if (d) { this.sel = this.whole(d, this.sel); this.recount(); } }
-    else if (this.count) this.lockType('point');
+    if (this.count && this.selType !== 'edge' && this.selType !== 'face') this.lockType('point');
   }
 
   /** Change the selection: set (replace), add or sub. */
-  apply(set, op, quiet = false, kind = 'point', exact = false) {
-    const sel = this.sel;
-    set = withTwins(this, this.data(), set); // Symmetry: the mirror twins too
-    // Edges / Faces: an area takes only the whole edges / faces inside it (exact: the set is whole ones already)
-    if (op !== 'sub' && !quiet && !exact && (this.selType === 'edge' || this.selType === 'face')) {
-      const d = this.data(), m = d && new Uint8Array(d.ng);
-      if (m) { for (const i of set) m[i] = 1; const w = this.whole(d, m); set = new Set(); for (let i = 0; i < w.length; i++) if (w[i]) set.add(i); }
+  apply(set, op, quiet = false, kind = 'point') {
+    const sel = this.sel, d = this.data(), orig = set;
+    set = withTwins(this, d, set); // Symmetry: the mirror twins too
+    if (d && sel?.length === d.ng && (this.selType === 'edge' || this.selType === 'face')) applyElems(this, d, set, op, orig); // the faces / edges themselves (elemsel.js)
+    else {
+      if (op === 'set') sel.fill(0);
+      for (const i of set) sel[i] = op === 'sub' ? 0 : 1;
     }
-    if (op === 'set') sel.fill(0);
-    for (const i of set) sel[i] = op === 'sub' ? 0 : 1;
     if (op !== 'sub' && set.size && !quiet) this.lockType(kind);
     this.recount();
     if (!quiet) this.lastWeld = null;
@@ -875,12 +872,14 @@ export class VertexSelect {
       this.mesh.updateWorldMatrix(true, false);
       const M = this.mesh.matrixWorld, at = (g, o) => o.fromArray(d.gp, 3 * g).applyMatrix4(M);
       for (let g = 0; g < d.ng; g++) if (sel[g]) { points++; box.expandByPoint(at(g, v)); }
-      for (const f of el.faces) {
-        if (!f.every((g) => sel[g])) continue;
+      const fm = faceMask(this, d), et = edgeTest(this, d);
+      for (let fi = 0; fi < el.faces.length; fi++) {
+        const f = el.faces[fi];
+        if (!fm[fi]) continue;
         faces++;
         for (let k = 1; k + 1 < f.length; k++) { at(f[0], a); at(f[k], b); at(f[k + 1], c); area += b.sub(a).cross(c.sub(a)).length() / 2; }
       }
-      for (let i = 0; i < el.edges.length; i += 2) if (sel[el.edges[i]] && sel[el.edges[i + 1]]) edges++;
+      for (let i = 0; i < el.edges.length; i += 2) if (et(el.edges[i], el.edges[i + 1])) edges++;
     }
     return { faces, edges, points, area, size: box.isEmpty() ? null : box.getSize(new THREE.Vector3()),
       total: { faces: el.faces.length, edges: el.edges.length / 2, points: pts } };
@@ -892,10 +891,10 @@ export class VertexSelect {
     if (!n) return `No ${this.selType || 'point'}s selected`;
     const d = (this.selType === 'edge' || this.selType === 'face') && this.data();
     if (d && this.sel?.length === d.ng) {
-      const el = this.elements(d), sel = this.sel;
+      const el = this.elements(d);
       let k = 0;
-      if (this.selType === 'face') { for (const c of el.faces) if (c.every((g) => sel[g])) k++; }
-      else for (let i = 0; i < el.edges.length; i += 2) if (sel[el.edges[i]] && sel[el.edges[i + 1]]) k++;
+      if (this.selType === 'face') { for (const x of faceMask(this, d)) k += x; }
+      else { const et = edgeTest(this, d); for (let i = 0; i < el.edges.length; i += 2) if (et(el.edges[i], el.edges[i + 1])) k++; }
       return `<b>${k.toLocaleString()}</b> ${this.selType}${k === 1 ? '' : 's'} selected <span class="vsel-sub">(${n.toLocaleString()} point${n > 1 ? 's' : ''})</span>`;
     }
     return `<b>${n.toLocaleString()}</b> point${n > 1 ? 's' : ''} selected`;
@@ -963,7 +962,10 @@ export class VertexSelect {
     for (let g = 0; g < d.ng; g++) { const r = find(g); let k = ids.get(r); if (k == null) { k = ids.size; ids.set(r, k); } of[g] = k; }
     return (d.pieces = { n: ids.size, of });
   }
-  invert() { this.syncMesh(); const d = this.data(); if (!d) return; const s = this.sel || new Uint8Array(d.ng); for (let i = 0; i < d.ng; i++) s[i] = d.used[i] && !s[i] ? 1 : 0; this.sel = s; this.lastWeld = null; this.recount(); this.recordSel(); }
+  invert() {
+    this.syncMesh(); const d = this.data(); if (!d) return;
+    if ((this.selType === 'edge' || this.selType === 'face') && this.sel?.length === d.ng) { invertElems(this, d); this.lastWeld = null; this.recount(); this.recordSel(); return; } // the other faces / edges
+    const s = this.sel || new Uint8Array(d.ng); for (let i = 0; i < d.ng; i++) s[i] = d.used[i] && !s[i] ? 1 : 0; this.sel = s; this.lastWeld = null; this.recount(); this.recordSel(); }
   clear() { if (this.sel) this.sel.fill(0); this.lastWeld = null; this.recount(); this.recordSel(); }
 
   /** A change of the point selection is a step of ⌘Z / ⌘⇧Z (on the same mesh, while its points are unchanged). */
@@ -973,17 +975,18 @@ export class VertexSelect {
     const d = this.data(); if (!d) return;
     const idx = [];
     if (this.sel && this.sel.length === d.ng) for (let i = 0; i < d.ng; i++) if (this.sel[i]) idx.push(i);
-    const cur = { g, ng: d.ng, idx: Uint32Array.from(idx) };
+    const cur = { g, ng: d.ng, idx: Uint32Array.from(idx), es: elemSnapshot(this, d) };
     let prev = this._rec;
     this._rec = cur;
     if (this.app._replaying) return;
     if (!prev || prev.g !== g || prev.ng !== d.ng) prev = { g, ng: d.ng, idx: new Uint32Array(0) }; // another mesh or edited points: from none
-    if (prev.idx.length === cur.idx.length && prev.idx.every((v, i) => v === cur.idx[i])) return;
+    if (prev.idx.length === cur.idx.length && prev.idx.every((v, i) => v === cur.idx[i]) && elemSame(prev.es, cur.es)) return;
     const ok = (r) => this.mesh?.geometry === r.g && this.data()?.ng === r.ng;
     const go = (r) => {
       if (!ok(r)) return;
       this.sel = new Uint8Array(r.ng);
       for (const i of r.idx) this.sel[i] = 1;
+      elemRestore(this, r.es); // the faces / edges that were picked
       this.lastWeld = null; this._rec = r;
       this.recount(); this.render();
     };
@@ -1015,19 +1018,10 @@ export class VertexSelect {
   /** The whole faces (a quad as one: no half quads lit along a diagonal) and edges of the selection, lit up.
    *  Faces mode: only the edges of the selected faces. */
   showEdgesFaces(d) {
-    const sel = this.sel, el = this.elements(d), F = [], E = [];
-    const faceOnly = this.selType === 'face', inFace = faceOnly ? new Set() : null;
-    const ek = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
-    for (const c of el.faces) {
-      if (!c.every((g) => sel[g])) continue;
-      for (let k = 1; k + 1 < c.length; k++) F.push(c[0], c[k], c[k + 1]);
-      if (inFace) for (let k = 0; k < c.length; k++) inFace.add(ek(c[k], c[(k + 1) % c.length]));
-    }
+    const el = this.elements(d), F = [], E = [], fm = faceMask(this, d), et = edgeTest(this, d); // elemsel.js
+    el.faces.forEach((c, i) => { if (fm[i]) for (let k = 1; k + 1 < c.length; k++) F.push(c[0], c[k], c[k + 1]); });
     const X = el.edges;
-    for (let i = 0; i < X.length; i += 2) {
-      const a = X[i], b = X[i + 1];
-      if (sel[a] && sel[b] && (!inFace || inFace.has(ek(a, b)))) E.push(a, b);
-    }
+    for (let i = 0; i < X.length; i += 2) if (et(X[i], X[i + 1])) E.push(X[i], X[i + 1]);
     const pos = new THREE.BufferAttribute(d.gp, 3);
     const big = d.ng > 65535;
     for (const o of [this.selEdges, this.selEdgesBg]) setFatSegments(o, d.gp, E);
@@ -1140,9 +1134,18 @@ export class VertexSelect {
     if (!d || !this.count) { this.app.toast('Select points first', '', 1200); return; }
     const geom = d.geom, sel = this.sel, gid = d.gid;
     const verts = this.selectedVerts(d);
+    const ed = elemDeleteTest(this, d); // Faces / Edges: only the selected faces (along the edges), not their neighbours
     const snap = this.snapshot(geom, []);
-    const removed = this.compact(geom, (a, b, c) => !sel[gid[a]] && !sel[gid[b]] && !sel[gid[c]]);
+    const removed = this.compact(geom, ed ? ed.keep : (a, b, c) => !sel[gid[a]] && !sel[gid[b]] && !sel[gid[c]]);
     const n = this.count;
+    if (ed) {
+      this.changed(geom);
+      this.pushUndo(geom, snap, verts, 'Delete faces');
+      this.lastWeld = null; this.sel = null; this.count = 0; this._es = null;
+      this.data(); this.recount();
+      this.app.toast(`Removed ${ed.faces.toLocaleString()} face${ed.faces === 1 ? '' : 's'} · −${removed.toLocaleString()} triangles · ⌘Z undoes`, '', 2000);
+      return;
+    }
     this.changed(geom);
     this.pushUndo(geom, snap, verts, 'Delete points');
     this.lastWeld = null;
