@@ -256,10 +256,7 @@ export class VertexSelect {
         <div class="segmented paint-mode" role="group" aria-label="Selection shape">
           <button class="vsel-pick ${!this.app.tool ? 'active' : ''}" data-m="select" title="Select (V) — click points, edges or faces; drag to orbit" aria-label="Select">${icon('pick')}</button>${seg('lasso', 'Lasso', 'Draw around the points (L)')}${seg('poly', 'Polyline', 'Click corners around the points; click the first one, double-click or Enter to finish (Shift+L)')}${seg('marquee', 'Marquee', 'Drag a rectangle (M): left to right takes what is wholly inside, right to left (dashed) whatever it touches')}${seg('brush', 'Brush', 'Paint (P): takes every point, edge or face the brush touches')}
         </div>
-        <div class="segmented paint-mode vsel-reach" role="group" aria-label="Which points">
-          <button class="${s.vselThrough ? '' : 'active'}" data-t="0" title="Only points you can see (X toggles)">Visible</button>
-          <button class="${s.vselThrough ? 'active' : ''}" data-t="1" title="Also points behind walls and the surface (X toggles)">Through walls</button>
-        </div>
+        <label class="simp-merge sel-through" title="Also take points behind walls and the surface — off: only the points you can see (X toggles)"><input type="checkbox" data-through${s.vselThrough ? ' checked' : ''}> Through walls</label>
         ${mode === 'brush' && this.active && this.app.tool === 'vsel' ? `<span class="paint-sliders vsel-size"><label title="Brush size on screen ([ and ])">Size <input type="range" data-k="vselSize" min="4" max="200" step="1" value="${s.vselSize}"><output>${s.vselSize}</output></label></span>` : ''}
       </div>
       <div class="paint-row">
@@ -290,7 +287,8 @@ export class VertexSelect {
         <button class="btn small" data-p="close" title="Back to looking around the mesh">Done</button>
       </div>`}`;
     for (const b of this.box.querySelectorAll('[data-m]')) b.onclick = () => (b.dataset.m === 'select' ? this.app.setTool(null) : this.app.vselMode(b.dataset.m));
-    for (const b of this.box.querySelectorAll('[data-t]')) b.onclick = () => this.setThrough(b.dataset.t === '1');
+    const thr = this.box.querySelector('[data-through]');
+    if (thr) thr.onchange = () => this.setThrough(thr.checked);
     for (const c of this.box.querySelectorAll('[data-c]')) c.onchange = (e) => { setSetting(c.dataset.c, e.target.checked); if (c.dataset.c === 'vselThin' || c.dataset.c === 'vselTex') reflatten(this); };
     const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
     on('weld', () => this.weld());

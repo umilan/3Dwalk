@@ -1454,3 +1454,5 @@ body.mark-dragging, body.mark-dragging * { cursor: grabbing !important; user-sel
 /* a tool's settings under the selection's Transform: a section like the others (a line above, none below) */
 #tool-slot-anchor > #tool-slot { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
 #tool-slot-anchor > #tool-slot:not([hidden])::before { content: ''; display: block; height: 1px; background: var(--border-color); margin: 16px -16px; }
+/* Through walls: a checkbox on its own line (Select tools, objects and points) */
+.sel-through { flex: 1 1 100%; }

@@ -59,9 +59,7 @@ export class ObjectSelect {
     const n = this.app.tree.selection.length;
     this.box.innerHTML = `
       <div class="paint-row">
-        <div class="segmented paint-mode" role="group" aria-label="Which objects">
-          ${seg(!s.oselThrough, 'data-t', '0', 'Visible', 'Only objects you can see in the area (X toggles)')}${seg(!!s.oselThrough, 'data-t', '1', 'Through walls', 'Every object with a part in the area, also hidden ones (X toggles)')}
-        </div>
+        <label class="simp-merge sel-through" title="Every object with a part in the area, also hidden ones — off: only the objects you can see there (X toggles)"><input type="checkbox" data-through${s.oselThrough ? ' checked' : ''}> Through walls</label>
         <div class="segmented paint-mode" role="group" aria-label="Level">
           ${seg(!s.oselDeep, 'data-d', '0', 'Groups', 'The level a click picks (the group, like Figma)')}${seg(!!s.oselDeep, 'data-d', '1', 'Objects', 'The objects themselves (the deepest layers), like ⌘+click')}
         </div>
@@ -71,7 +69,8 @@ export class ObjectSelect {
         <span class="paint-tip">${n ? `<b>${n.toLocaleString()}</b> selected · ` : ''}${this.tip()}</span>
         <button class="btn small" data-p="done" title="Back to Select (Esc)">Done</button>
       </div>`;
-    for (const b of this.box.querySelectorAll('[data-t]')) b.onclick = () => this.setThrough(b.dataset.t === '1');
+    const thr = this.box.querySelector('[data-through]');
+    if (thr) thr.onchange = () => this.setThrough(thr.checked);
     for (const b of this.box.querySelectorAll('[data-d]')) b.onclick = () => { setSetting('oselDeep', b.dataset.d === '1'); this.render(); };
     this.box.querySelector('[data-p="done"]').onclick = () => this.app.setTool(null);
     const r = this.box.querySelector('input[type=range]');
