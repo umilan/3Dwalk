@@ -1439,3 +1439,5 @@ body.mark-dragging, body.mark-dragging * { cursor: grabbing !important; user-sel
 .vsel-bridge .br-num { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
 .vsel-bridge .br-num input { width: 52px; height: 24px; padding: 0 6px; font-size: 11px; }
 .paint-row.vsel-bridge:not(.paint-sliders) { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; }
+.segmented .osym-kind { display: inline-flex; align-items: center; justify-content: center; gap: 6px; } /* Symmetry: Mirror Point | Plane */
+.segmented .osym-kind svg { width: 14px; height: 14px; }

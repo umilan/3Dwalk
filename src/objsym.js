@@ -10,11 +10,13 @@ import { cloneGeom } from './meshsave.js';
 import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
 import { SYM_AXES } from './symmetry.js';
+import { icon } from './icons.js';
 
 const WORLD = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 0, 1), z: new THREE.Vector3(0, 1, 0) }; // shown axis → scene
 const LINKS = new Set(); // (sessions from v0.305: none now) live copies: copy.userData.symLink = { src, m }
 let INSTANCE = null; // (for mirroredCopiesOf)
-const PLANES = new Set(); // every mirror plane layer made (its Symmetry group: its parent)
+const PLANES = new Set();
+const MIRROR_COL = SYM_AXES.find((x) => x[0] === 'x')?.[2] ?? 0xff4d6a; // the mirror's see-through red // every mirror plane layer made (its Symmetry group: its parent)
 
 /** A live mirror: copy follows src through world matrix m — or through the mirror plane layer, when given (the
  *  session replays this). */
@@ -25,9 +27,9 @@ export function linkMirror(copy, src, m, plane = null) {
 
 /** The "Mirror plane" layer: a see-through square (its normal: local Z) or a ball for a point, in the axis' colour. */
 export function makeMirrorPlane(kind, size, ax = 'x') {
-  const col = SYM_AXES.find((x) => x[0] === ax)?.[2] ?? 0xffffff;
+  const col = MIRROR_COL; // (one colour: the plane turns any way)
   const geo = kind === 'point' ? new THREE.SphereGeometry(size, 16, 12) : new THREE.PlaneGeometry(size, size);
-  const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: kind === 'point' ? 0.6 : 0.18, side: THREE.DoubleSide, depthWrite: false });
+  const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false });
   const m = new THREE.Mesh(geo, mat);
   m.name = kind === 'point' ? 'Mirror point' : 'Mirror plane';
   m.userData.symPlane = { kind, size, ax }; // not walked into, not exported, no looks, no mesh edit
@@ -156,15 +158,15 @@ export class ObjectSymmetry {
     const ax = this.axisOf(pl), point = ax === 'point';
     const seg = (attr, val, on, label, title, cls = '') => `<button role="radio" aria-checked="${on}" class="${on ? 'active' : ''} ${cls}" ${attr}="${val}" title="${title}">${label}</button>`;
     return `<div class="divider"></div><div class="section-title">Symmetry</div>
-      <div class="row osym-row"><label>Mirror</label><div class="segmented sym-axes" role="radiogroup" aria-label="Mirror across">
-        ${SYM_AXES.map(([a, l]) => seg('data-osym-ax', a, ax === a, l, `Turn the plane square to ${l}${a === 'z' ? ' (up)' : a === 'y' ? ' (depth)' : ''} (one ⌘Z)`, `ax-${a}`)).join('')}
-        ${seg('data-osym-ax', 'point', point, '•', 'Through a point: every side turns over (the copy lands upside down and back to front)')}</div></div>
+      <div class="row osym-row"><label>Mirror</label><div class="segmented" role="radiogroup" aria-label="Mirror through">
+        ${seg('data-osym-kind', 'point', point, `${icon('mirrorPoint')}Point`, 'Through a point (1D): every side turns over — the copy lands upside down and back to front (one ⌘Z)', 'osym-kind')}
+        ${seg('data-osym-kind', 'plane', !point, `${icon('mirrorPlane')}Plane`, 'Across a plane (2D): move and turn it with the gizmo any way you like (one ⌘Z)', 'osym-kind')}</div></div>
       <div class="row osym-row"><label>Through</label><div class="segmented" role="group" aria-label="Put the mirror through">
         ${seg('data-osym-th', 'origin', false, 'Origin', 'Put the mirror through the scene\'s origin (0, 0, 0)')}
         ${seg('data-osym-th', 'middle', false, 'Middle', 'Put the mirror through the middle of the original')}
         ${point ? '' : seg('data-osym-th', 'side', false, 'Side', 'Put the mirror at the original\'s side: the copy lands right next to it')}</div></div>
       <div class="btn-row"><button class="btn small" data-osym-flip title="Mirror the original itself across the plane (one ⌘Z)">Flip in place</button></div>
-      <p class="muted">Select ${point ? 'the mirror point' : 'the mirror plane'} and move or turn it with the gizmo — the mirrored copy follows.</p>`;
+      <p class="muted">${point ? 'Move the mirror point with the gizmo (it mirrors through its middle)' : 'Move and turn the mirror plane with the gizmo'} — the mirrored copy follows.</p>`;
   }
 
   /** The live-link line for a selected copy (Selection section). */
@@ -178,7 +180,7 @@ export class ObjectSymmetry {
   bind(el, sel) {
     const pl = this.planeOf(sel);
     if (pl) {
-      for (const b of el.querySelectorAll('[data-osym-ax]')) b.onclick = () => this.setAxis(pl, b.dataset.osymAx);
+      for (const b of el.querySelectorAll('[data-osym-kind]')) b.onclick = () => this.setKind(pl, b.dataset.osymKind);
       for (const b of el.querySelectorAll('[data-osym-th]')) b.onclick = () => this.placeThrough(pl, b.dataset.osymTh);
       el.querySelector('[data-osym-flip]')?.addEventListener('click', () => this.flip(this.originalsOf(pl), planeMirror(pl)));
     }
@@ -217,7 +219,6 @@ export class ObjectSymmetry {
     const snap = () => ({ geo: pl.geometry, sp: { ...pl.userData.symPlane }, name: pl.name, col: pl.material.color.getHex(), p: pl.position.clone(), q: pl.quaternion.clone(), s: pl.scale.clone() });
     const put = (st) => {
       pl.geometry = st.geo; pl.userData.symPlane = { ...st.sp }; pl.name = st.name; pl.material.color.setHex(st.col);
-      pl.material.opacity = st.sp.kind === 'point' ? 0.6 : 0.18;
       pl.position.copy(st.p); pl.quaternion.copy(st.q); pl.scale.copy(st.s); pl.updateMatrixWorld(true);
       if (op) Object.assign(op, { kind: st.sp.kind, size: st.sp.size, ax: st.sp.ax, name: st.name });
       app.session.saveState(); app.tree.render(); app.renderDesign(); app.gizmo?.sync?.();
@@ -232,6 +233,12 @@ export class ObjectSymmetry {
   }
 
   /** Mirror X / Y / Z / •: turn the plane square to an axis (where it is), or make it a point (or a plane again). */
+  /** Mirror Point | Plane: the mirror becomes a point or a plane where it is (a new plane faces X). */
+  setKind(pl, kind) {
+    if (pl.userData.symPlane.kind === kind) return;
+    this.setAxis(pl, kind === 'point' ? 'point' : 'x');
+  }
+
   setAxis(pl, ax) {
     const orig = this.originalsOf(pl), b = this.box(orig), size = b.isEmpty() ? new THREE.Vector3(1, 1, 1) : b.getSize(new THREE.Vector3());
     this.editPlane(pl, 'mirror axis', () => {
@@ -243,7 +250,6 @@ export class ObjectSymmetry {
         pl.userData.symPlane.kind = kind; pl.userData.symPlane.size = sz;
       }
       pl.userData.symPlane.ax = ax;
-      pl.material.color.setHex(SYM_AXES.find((x) => x[0] === ax)?.[2] ?? 0xffffff);
       pl.updateWorldMatrix(true, false);
       const p = new THREE.Vector3().setFromMatrixPosition(pl.matrixWorld);
       const q = kind === 'point' ? new THREE.Quaternion() : new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), WORLD[ax]);

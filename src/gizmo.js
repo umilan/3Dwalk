@@ -816,7 +816,7 @@ export class Gizmo {
     if (t.length > 1 || !local) pos = centre;
     else pos = o.getWorldPosition(new THREE.Vector3()); // its origin in the scene: 0, 0, 0 is the grid's centre
     const e = new THREE.Euler().setFromQuaternion(local ? o.quaternion : o.getWorldQuaternion(new THREE.Quaternion()));
-    return { multi: t.length > 1, centre, pos, size: sizeOf(t, this.frameQuat(t)), rot: new THREE.Vector3(e.x * DEG, e.y * DEG, e.z * DEG), scale: o.scale.clone() };
+    return { multi: t.length > 1, mirror: t.every((x) => x.userData.symPlane), centre, pos, size: sizeOf(t, this.frameQuat(t)), rot: new THREE.Vector3(e.x * DEG, e.y * DEG, e.z * DEG), scale: o.scale.clone() };
   }
 
   panelHtml() {
@@ -851,7 +851,7 @@ export class Gizmo {
         </div>
         <button type="button" class="icon-btn xf-gz${settings.gizmo !== false ? ' active' : ''}" data-gz title="${settings.gizmo !== false ? 'Hide' : 'Show'} the gizmo in the view">${icon('gizmo')}</button>
       </div>
-      ${v.points ? '' : pivotRow}
+      ${v.points || v.mirror ? '' : pivotRow}
       ${row('pos', 'Position', v.pos, sizeUnit(), posTitle)}
       ${v.points ? `<div class="xf-hint xf-hint-pts">${v.points.toLocaleString()} point${v.points > 1 ? 's' : ''}: rotate and scale them with the gizmo</div>` : v.multi ? '<div class="xf-hint">Rotate and scale several layers with the gizmo</div>' : `
       ${row('rot', 'Rotation', v.rot, '°', local ? 'Rotation in its parent (degrees, XYZ order)' : 'Rotation in the scene (degrees, XYZ order)')}
@@ -1057,7 +1057,7 @@ export class Gizmo {
    */
   openPivotPick() {
     this.closePivotPick();
-    if (!this.root.visible || this.pts) return; // mesh edit: always the centre of the points
+    if (!this.root.visible || this.pts || this.targets().every((o) => o.userData.symPlane)) return; // mesh edit: always the centre of the points; a mirror: its middle
     const el = this.pickEl = document.createElement('div');
     el.className = 'pivot-pick';
     const cur = settings.gizmoPivot || 'bottom';
@@ -1149,6 +1149,7 @@ function setWorld(o, w) {
  * scene's, Local: the first layer's), the first layer's origin, or the scene's origin — settings.gizmoPivot.
  */
 function pivotOf(objs, q, out = new THREE.Vector3(), mode = settings.gizmoPivot || 'bottom') {
+  if (objs.length && objs.every((o) => o.userData.symPlane)) mode = 'origin'; // a mirror plane / point: always its middle (where it mirrors)
   if (mode === 'world') return out.set(0, 0, 0);
   if (mode === 'origin') return objs[0].getWorldPosition(out);
   const inv = q.clone().invert(), box = new THREE.Box3(), c = new THREE.Vector3();
