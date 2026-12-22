@@ -248,7 +248,7 @@ export class TreePanel {
       if (ev.button !== 0 || ev.pointerType === 'touch' || this.query || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
       const row = ev.target.closest('.tnode');
       const o = row && this.byId.get(+row.dataset.id);
-      if (!o || ev.target.closest('.tcaret, .teye, .tlock, .tname-edit') || o.userData.measure) return;
+      if (!o || ev.target.closest('.tcaret, .teye, .tlock, .tmore, .tname-edit') || o.userData.measure) return;
       st = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, o, on: false };
     });
     list.addEventListener('pointermove', (ev) => {
@@ -500,7 +500,7 @@ export class TreePanel {
     const t = typeLabel(o, this.app);
     const [ti, tt] = typeIcon(o, kids.length > 0);
     const tico = `<span class="ticon ${ti}" title="${tt}">${icon(ti)}</span>`;
-    return `<div class="${cls.join(' ')}" data-id="${o.id}" data-depth="${depth}" style="padding-left:calc(${depth} * var(--tree-indent, 8px))" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${this.filter ? this.measureCount(o) : kids.length}</span>` : ''}${lock}${eye}</div>`;
+    return `<div class="${cls.join(' ')}" data-id="${o.id}" data-depth="${depth}" style="padding-left:calc(${depth} * var(--tree-indent, 8px))" role="treeitem">${caret}${tico}<span class="tname">${esc(name)}</span>${t ? `<span class="ttype">${t}</span>` : ''}${!leaf && !o.userData.entry ? `<span class="ttype">${this.filter ? this.measureCount(o) : kids.length}</span>` : ''}<span class="tmore" role="button" title="More — rename, duplicate, reset, info, delete" aria-label="More actions">${icon('more')}</span>${lock}${eye}</div>`;
   }
 
   /** Which layers are shown (and what is isolated), for a visibility undo step. */

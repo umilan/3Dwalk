@@ -28,6 +28,15 @@ export function initBarTips() {
   document.addEventListener('pointerover', (e) => {
     if (e.pointerType && e.pointerType !== 'mouse') return;
     const b = e.target.closest?.('button');
+    if (b?.dataset.qtip) { // a switch's button anywhere (selswitch.js): its full name, at once
+      if (b === cur) return;
+      cur = b;
+      tip.textContent = b.dataset.qtip;
+      tip.hidden = false;
+      const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.style.transform = `translate(${Math.round(Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8))}px, ${Math.round(r.top - h - 6)}px)`;
+      return;
+    }
     if (!b || !b.closest(BARS)) { if (cur) hide(); return; }
     if (b.title) { b.dataset.tip = b.title; if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', b.title); b.removeAttribute('title'); }
     if (!b.dataset.tip || b === cur) return;

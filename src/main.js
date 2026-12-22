@@ -79,6 +79,8 @@ import { subdivideGeometry } from './subdivide.js';
 import { ObjectSymmetry } from './objsym.js';
 import { ToolDock } from './tooldock.js';
 import { initBarTips } from './bartip.js';
+import { LayerMenu } from './layermenu.js';
+import { initSelectSwitches } from './selswitch.js';
 import { geomState, setGeomState } from './geomstate.js';
 import { buildDemoHouse } from './demo.js';
 import { icon } from './icons.js';
@@ -181,6 +183,8 @@ class App {
     this.objSym = new ObjectSymmetry(this); // Actions → Symmetry: mirror copies / flips
     this.toolDock = new ToolDock(this); // tool settings boxes in the right panel
     initBarTips(); // the bars' short tooltips, at once
+    this.layerMenu = new LayerMenu(this); // Layers → ⋯ per row: rename, duplicate, reset, info, delete
+    initSelectSwitches(); // small dropdowns (2–4 choices) shown as switches
     this.aligner = new Aligner(this);
     this.session = new Session(this);
     // remember whether the last click was in a panel / tool bar (then A = fit view) or in the 3D view
@@ -1537,6 +1541,7 @@ class App {
         ${this.colorTile('sc-bg', bg, 'Background colour')}</span></div>
       <div class="cp-pop" data-for="sc-bg" hidden></div>
       <div class="row"><label for="sc-grid">Ground grid <kbd>${mod}'</kbd></label><input id="sc-grid" type="checkbox" data-default="${DEFAULTS.grid}" ${settings.grid ? 'checked' : ''}></div>
+      <div class="row"><label for="m-gridAlign" title="Turn the ground grid (and the § views) to the model's walls when they are not along the world axes">Align grid to model</label><input id="m-gridAlign" type="checkbox" ${settings.gridAlignModel ? 'checked' : ''}></div>
       <div class="row"><label for="sc-groundVisible" title="A solid plane at ground level under the model (visual only; walking on it is under Walk → Physics)">Ground plane</label><input id="sc-groundVisible" type="checkbox" data-skey="groundVisible" data-default="${DEFAULTS.groundVisible}" ${settings.groundVisible ? 'checked' : ''}></div>
       ${settings.groundVisible ? `<div class="subgroup" aria-label="Ground plane settings">
       <div class="row sub"><label for="sc-groundColor">Colour</label>
@@ -1553,6 +1558,7 @@ class App {
       onInput: (hex) => setSetting('bgColor', hex === this.viewer.presetBg() ? '' : hex) });
     el.querySelector('#sc-bg-auto')?.addEventListener('click', () => { setSetting('bgColor', ''); this.renderScene(); });
     el.querySelector('#sc-grid').onchange = (e) => setSetting('grid', e.target.checked);
+    el.querySelector('#m-gridAlign').onchange = (ev) => setSetting('gridAlignModel', ev.target.checked);
     el.querySelectorAll('[data-skey]').forEach((c) => { c.onchange = () => setSetting(c.dataset.skey, c.checked); });
     this.bindSliderField(el, 'sc-fov', (v) => setSetting('fov', THREE.MathUtils.clamp(v, 1, 170)));
     if (settings.groundVisible) {
@@ -2337,50 +2343,9 @@ class App {
       el.querySelector('#m-open').onclick = () => $('#file-input').click();
       return;
     }
-    const unitOpts = (e) => {
-      const opts = UNITS.map((u) => `<option value="${u.mpu}" ${Math.abs(u.mpu - e.mpu) < 1e-9 ? 'selected' : ''}>${u.label}</option>`);
-      if (!UNITS.some((u) => Math.abs(u.mpu - e.mpu) < 1e-9)) opts.unshift(`<option value="${e.mpu}" selected>${unitLabel(e.mpu)}</option>`);
-      return opts.join('');
-    };
-    el.innerHTML = `<div class="section-title">${single ? 'Model' : 'Models'}</div>` + this.models.entries.map((e) => {
-      const s = this.models.scaleOf(e);
-      const size = e.rawSize.clone().multiplyScalar(s);
-      const stats = this.modelStats(e);
-      const d = e.detected;
-      return `<div class="model-card" data-id="${e.id}">
-        ${single ? '' : `<h3>${esc(e.name)}</h3>
-        <div class="meta">${stats}</div>`}
-        <div class="detect"><span class="conf ${d.confidence}">${d.confidence}</span> Detected: 1 unit = ${unitLabel(d.mpu)}<br><span style="color:var(--text-dim)">${esc(d.source)}</span></div>
-        <div class="row"><label title="Width × depth × height">Size</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>
-        <div class="row"><label>File units</label><select data-f="unit">${unitOpts(e)}</select></div>
-        <div class="row"><label>Scale</label>
-          <span class="scale-ctrl"><button class="btn small" data-f="half" title="Half size">÷2</button><input type="number" step="any" min="0" value="${+e.userScale.toPrecision(5)}" data-f="scale" data-default="1" aria-label="Extra scale factor"><button class="btn small" data-f="double" title="Double size">×2</button></span></div>
-        <div class="row"><label>Up axis</label><select data-f="up">${UP_AXES.map((a) => `<option ${a === e.upAxis ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
-        <div class="btn-row">
-          <button class="btn small" data-f="goto">Walk here</button>
-          <button class="btn small" data-f="reset">Reset scale</button>
-          ${e.clips?.length ? `<span class="meta">${e.clips.length} animation(s)</span>` : ''}
-          <button class="btn small danger" data-f="remove">Remove</button>
-        </div>
-      </div>`;
-    }).join('');
-    el.querySelectorAll('.model-card').forEach((card) => {
-      const e = this.models.entries.find((x) => x.id === +card.dataset.id);
-      const f = (n) => card.querySelector(`[data-f="${n}"]`);
-      // each change is one ⌘Z
-      const rec = (label, fn) => { const before = this.modelState(e); fn(); this.respawn(); this.recordModelState(e, before, label); };
-      f('unit').onchange = () => rec('File units', () => this.models.setUnit(e, +f('unit').value));
-      f('scale').onchange = () => { const v = +f('scale').value; if (v > 0) rec('Scale', () => this.models.setUserScale(e, v)); };
-      f('scale').addEventListener('keydown', (ev) => ev.stopPropagation());
-      f('half').onclick = () => rec('Half size', () => this.models.setUserScale(e, e.userScale / 2));
-      f('double').onclick = () => rec('Double size', () => this.models.setUserScale(e, e.userScale * 2));
-      f('up').onchange = () => rec('Up axis', () => this.models.setUpAxis(e, f('up').value));
-      f('reset').onclick = () => rec('Reset scale', () => { e.mpu = e.detected.mpu; this.models.setUserScale(e, 1); });
-      f('goto').onclick = () => { this.respawn(e); };
-      f('remove').onclick = () => this.removeModel(e);
-    });
-    el.insertAdjacentHTML('beforeend', `<div class="row"><label for="m-gridAlign" title="Turn the ground grid (and the § views) to the model's walls when they are not along the world axes">Align grid to model</label><input id="m-gridAlign" type="checkbox" data-default="${DEFAULTS.gridAlignModel}" ${settings.gridAlignModel ? 'checked' : ''}></div>`);
-    el.querySelector('#m-gridAlign').onchange = (ev) => setSetting('gridAlignModel', ev.target.checked);
+    // the model cards (units, scale, up axis…) are gone: units are found from the file (Layers → ⋯ → Info shows
+    // them, Reset units & scale puts them back); a model is removed from its row's ⋯ menu
+    el.innerHTML = '';
   }
 
   /** Turn of the whole model about the vertical (radians), from the oriented box of the biggest model; 0 if none. */

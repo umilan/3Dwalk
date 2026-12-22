@@ -29,6 +29,10 @@ const P = {
   extrude: '<path d="M4 20h16"/><path d="M6 20v-6h12v6"/><path d="M12 11V3"/><path d="m8.5 6.5 3.5-3.5 3.5 3.5"/>', // the app's own: a slab pulled up
   inset: '<rect width="18" height="18" x="3" y="3" rx="1"/><rect width="8" height="8" x="8" y="8" rx="0.5"/>', // the app's own: a face with a smaller one inside
   bevel: '<path d="M4 20V10l6-6h10"/><path d="M4 10h6V4"/>', // the app's own: a corner cut off
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  lamp: '<path d="M8 2h8l4 10H4L8 2Z"/><path d="M12 12v6"/><path d="M8 22v-2c0-1.1.9-2 2-2h4a2 2 0 0 1 2 2v2H8Z"/>',
+  square: '<rect width="18" height="18" x="3" y="3" rx="2"/>',
   symmetry: '<path d="m3 7 5 5-5 5V7"/><path d="m21 7-5 5 5 5V7"/><path d="M12 20v2"/><path d="M12 14v2"/><path d="M12 8v2"/><path d="M12 2v2"/>', // flip-horizontal-2: mirror
   grow: '<path d="m15 15 6 6"/><path d="m15 9 6-6"/><path d="M21 16v5h-5"/><path d="M21 8V3h-5"/><path d="M3 16v5h5"/><path d="m3 21 6-6"/><path d="M3 8V3h5"/><path d="M9 9 3 3"/>', // expand: grow the selection
   weld: '<path d="M4 5l6 6"/><path d="M20 5l-6 6"/><path d="M12 14v6"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M4 9V5h4"/><path d="M20 9V5h-4"/>', // the app's own: points drawn into one

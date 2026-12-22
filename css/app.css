@@ -1387,3 +1387,28 @@ body.space-pan #sculpt-ring-mirror { visibility: hidden; }
 /* walk mode on: the figure's button lit blue, like an active tool */
 body.walking #map-ctrls [data-id="pegman"].on, #map-ctrls [data-id="pegman"].on { background: var(--accent); filter: none; }
 body.walking #map-ctrls [data-id="pegman"].on:hover, #map-ctrls [data-id="pegman"].on:hover { background: var(--accent-hover); }
+
+/* Layers → ⋯ per row (layermenu.js) */
+.tmore { width: 24px; height: 24px; display: none; align-items: center; justify-content: center; border-radius: 4px; flex: none; color: var(--text-dim); margin-left: auto; cursor: pointer; }
+.tnode:hover .tmore, .tnode.menu-open .tmore, body.touch .tnode .tmore { display: inline-flex; }
+.tnode:hover .tmore ~ .teye, .tnode.menu-open .tmore ~ .teye, body.touch .tnode .tmore ~ .teye { margin-left: 0; }
+.tnode.menu-open { background: var(--surface-hover); }
+.tmore:hover, .tnode.menu-open .tmore { background: var(--surface-active); color: var(--text); }
+.tmore svg { width: 16px; height: 16px; }
+.layer-menu { min-width: 220px; z-index: 70; }
+.layer-menu button.danger { color: var(--danger, #ff6b6b); }
+.layer-menu kbd { margin-left: auto; }
+.layer-info { position: fixed; z-index: 70; width: 280px; padding: 8px 12px 12px; background: var(--surface-solid); border: var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); font-size: 12px; }
+.layer-info .li-head { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-bottom: 4px; }
+.layer-info .li-head svg { width: 16px; height: 16px; color: var(--text-dim); flex: none; }
+.layer-info .li-head b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.layer-info .li-row { display: flex; gap: 12px; padding: 4px 0; }
+.layer-info .li-row span { flex: 0 0 76px; color: var(--text-dim); }
+.layer-info .li-row b { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+
+/* Small selects shown as switches (selswitch.js) */
+.sel-switch { display: inline-flex; flex: 0 1 auto; min-width: 0; margin: 0; }
+.sel-switch button { min-width: 32px; padding-inline: 8px; white-space: nowrap; }
+.sel-switch.icons button { display: inline-flex; align-items: center; justify-content: center; padding-inline: 0; width: 36px; }
+.sel-switch.icons svg { width: 16px; height: 16px; }
+#design-selection:empty + #design-models:empty + #design-scene > .divider:first-child { display: none; }
