@@ -13,6 +13,8 @@ function typeIcon(o, hasKids) {
   if (o.userData.measure) return ['measure', 'Measurement'];
   if (o.userData.entry) return ['tFile', 'Model file'];
   if (o.userData.folder) return ['tFolder', 'Group of models'];
+  if (o.userData.symPlane) return o.userData.symPlane.kind === 'point' ? ['mirrorPoint', 'Mirror point — move it to move the mirrored copy'] : ['mirrorPlane', 'Mirror plane — move or turn it to move the mirrored copy'];
+  if (o.children.some((c) => c.userData.symPlane)) return ['symmetry', 'Symmetry: an original, its live mirrored copy and the mirror plane'];
   if (o.isSkinnedMesh) return ['tSkinned', 'Skinned mesh'];
   if (o.isInstancedMesh) return ['tInstanced', `Instanced mesh ×${o.count}`];
   if (o.isMesh) return ['tMesh', 'Mesh'];
@@ -949,7 +951,7 @@ export class TreePanel {
 
   /** Enter: select the first child of the selection (and open it). Returns false if there is none. */
   /** A mesh that can be edited: a last layer (dimension lines and notes on it don't count — they are not inside). */
-  editable(o) { return !!o?.isMesh && !this.childrenOf(o).some((c) => !c.userData.measure); }
+  editable(o) { return !!o?.isMesh && !o.userData.symPlane && !this.childrenOf(o).some((c) => !c.userData.measure); }
 
   selectChild() {
     const o = this.selected;

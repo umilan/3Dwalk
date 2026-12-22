@@ -1726,7 +1726,7 @@ class App {
     const dis = (ok, html, why = 'Not available for this selection') => ok ? html : html.replace(/<button ([^>]*?)title="([^"]*)"/g, (m, a, t) => `<button disabled ${a}title="${why} — ${t}"`).replace(/<button (?![^>]*disabled)/g, '<button disabled ');
     el.innerHTML = `<div class="section-title">Selection <span class="sec-count" title="${sel.length} object${sel.length === 1 ? '' : 's'} selected">(${sel.length})</span></div>
       ${multi ? `<div class="row"><label>Layers</label><span class="val sel-name-val" title="${esc(sel.map((x) => x.name || x.type).join(', '))}">${sel.length} selected</span></div>`
-        : `<div class="row"><label>${o.userData.entry ? 'File' : o.userData.folder ? 'Models' : o.userData.note ? 'Annotation' : o.userData.measure ? 'Measurement' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>`}
+        : `<div class="row"><label>${o.userData.entry ? 'File' : o.userData.folder ? 'Models' : o.userData.note ? 'Annotation' : o.userData.measure ? 'Measurement' : o.userData.symPlane ? 'Mirror' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>`}
       ${allMeas ? (meas.length ? `<div class="row"><label>Length</label><span class="val">${meas.map((m) => formatLen(this.measure.lengthOf(m))).join(' · ')}</span></div>` : '') + (!multi && o.userData.note ? `<div class="row"><label>Text</label><span class="val sel-name-val" title="${esc(o.userData.note.text)}">${esc(o.userData.note.text.slice(0, 60))}${o.userData.note.text.length > 60 ? '…' : ''}</span></div>` : '') : `${ob ? `<div class="row"><label title="${ob.baked ? 'The shape is turned (found from its faces)' : 'The layer is rotated'}: width × depth × height along its own axes, as outlined in the view">Local size</label><span class="val">${formatLen(ob.size.x)} × ${formatLen(ob.size.z)} × ${formatLen(ob.size.y)}</span></div>
       <div class="row sub"><label title="Axis-aligned box in the scene: width × depth × height">World box</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>` : `<div class="row"><label title="Width × depth × height">Size</label><span class="val">${formatLen(size.x)} × ${formatLen(size.z)} × ${formatLen(size.y)}</span></div>`}
       <div class="row"><label title="Centre of the bounding box (X, Y, Z — Z up)">Centre</label><span class="val">${f(c.x)}, ${f(c.z)}, ${f(c.y)} m</span></div>`}
@@ -1736,7 +1736,7 @@ class App {
       <div class="row"><label for="sel-vis">Visible</label><input id="sel-vis" type="checkbox" title="⌘+Shift+H" ${sel.every((x) => x.visible) ? 'checked' : ''}></div>
       ${this.gizmo.panelHtml()}
       ${this.primPanel.panelHtml(sel)}
-      ${allMeas ? '' : `<div class="divider"></div><div class="section-title">${nMat === 1 ? 'Material' : 'Materials'} <span class="sec-count" title="${nMat} different material${nMat === 1 ? '' : 's'} in the selection (and inside it)">(${nMat})</span></div>${this.lookRows(sel)}`}
+      ${allMeas || sel.every((x) => x.userData.symPlane) ? (sel.every((x) => x.userData.symPlane) ? '<p class="muted">Move or turn the mirror (gizmo) — the mirrored copy follows it.</p>' : '') : `<div class="divider"></div><div class="section-title">${nMat === 1 ? 'Material' : 'Materials'} <span class="sec-count" title="${nMat} different material${nMat === 1 ? '' : 's'} in the selection (and inside it)">(${nMat})</span></div>${this.lookRows(sel)}`}
       ${allMeas ? '' : this.healer.panelHtml(sel)}
       <div class="divider"></div><div class="section-title">Actions</div>
       <div class="btn-row">
@@ -4164,6 +4164,14 @@ class App {
         return g;
       },
       remove: (o) => { touch(o); if (e) e.deleted.push(this.layerPath(e, o)); o.parent.remove(o); changed++; },
+      add: (o, par, i, op) => { // a new layer (op: how the session makes it again)
+        touchKids(par);
+        before.set(o, { parent: null, index: -1, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), orig: null, visible: true, locked: false });
+        insert(par, o, i);
+        if (e && op) e.deleted.push(op);
+        changed++;
+        return o;
+      },
       touch,
     };
     const sel0 = [...this.tree.selection], prim0 = this.tree.selected;

@@ -6,7 +6,7 @@ import { lookInfo } from './looks.js';
 import { settings, setSetting } from './settings.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const isMesh = (m) => m.isMesh && !m.userData.lookPart && !m.userData.measurePart;
+const isMesh = (m) => m.isMesh && !m.userData.lookPart && !m.userData.measurePart && !m.userData.symPlane;
 const thumbs = new WeakMap(); // texture image → data URL
 
 /** A small picture of a texture (null when it can't be drawn, e.g. compressed). */

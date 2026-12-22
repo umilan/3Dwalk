@@ -6,7 +6,7 @@ import { makePrimitive, buildPrimitive, primParams } from './primitives.js';
 import { settings } from './settings.js';
 import { serializeLooks } from './looks.js';
 import { movedPaths } from './gizmo.js';
-import { linkMirror, unlinkMirror } from './objsym.js';
+import { linkMirror, unlinkMirror, makeMirrorPlane } from './objsym.js';
 import { replayBool, replayCut } from './boolean.js';
 
 const DB_NAME = '3dwalk';
@@ -108,6 +108,16 @@ export function applyDeletedPaths(entry, paths = []) {
       entry.deleted.push(p);
       continue;
     }
+    if (p?.symp != null) { // Symmetry: the mirror plane layer of a live copy (its place comes with the moves)
+      const par = at(p.symp);
+      if (!par) continue;
+      const pl = makeMirrorPlane(p.kind, p.size, p.ax);
+      if (p.name) pl.name = p.name;
+      insert(par, pl, p.i);
+      pl.userData.moved = true;
+      entry.deleted.push(p);
+      continue;
+    }
     if (p?.sym != null) { // Actions → Symmetry: a live mirror copy (or its unlink)
       const o = at(p.sym);
       if (!o) continue;
@@ -119,7 +129,7 @@ export function applyDeletedPaths(entry, paths = []) {
         src.traverse((x) => { if (x.isMesh) a.push(x); });
         o.traverse((x) => { if (x.isMesh) b.push(x); });
         if (a.length === b.length) b.forEach((m, k) => { m.geometry = a[k].geometry; });
-        linkMirror(o, src, new THREE.Matrix4().fromArray(p.m));
+        linkMirror(o, src, new THREE.Matrix4().fromArray(p.m), p.plane != null ? at(p.plane) : null); // follows its mirror plane layer
       }
       entry.deleted.push(p);
       continue;

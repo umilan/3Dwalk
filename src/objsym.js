@@ -5,6 +5,8 @@
 // Mirror copy: a mirrored duplicate (⌘D's copy, in Layers right after the original). Live: the copy keeps
 // following its original — moves, turns, scaling and mesh edits (it shares the shape) — until it is moved on its
 // own (then it lets go) or Unlink. Flip in place: the selection itself is mirrored. One ⌘Z each; kept with the session.
+// A live copy goes into a "Symmetry" group with its original and a "Mirror plane" layer (a ball for a point): select
+// the plane (in Layers or the view) and move / turn it with the gizmo — the copy follows.
 import { cloneGeom } from './meshsave.js';
 import * as THREE from 'three';
 import { settings, setSetting } from './settings.js';
@@ -15,10 +17,36 @@ import { parseLength } from './gizmo.js';
 const WORLD = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 0, 1), z: new THREE.Vector3(0, 1, 0) }; // shown axis → scene
 const LINKS = new Set(); // live copies: copy.userData.symLink = { src, m }
 
-/** A live mirror: copy follows src through world matrix m (the session replays this). */
-export function linkMirror(copy, src, m) {
-  copy.userData.symLink = { src, m: m.clone() };
+/** A live mirror: copy follows src through world matrix m — or through the mirror plane layer, when given (the
+ *  session replays this). */
+export function linkMirror(copy, src, m, plane = null) {
+  copy.userData.symLink = { src, m: m.clone(), plane };
   LINKS.add(copy);
+}
+
+/** The "Mirror plane" layer: a see-through square (its normal: local Z) or a ball for a point, in the axis' colour. */
+export function makeMirrorPlane(kind, size, ax = 'x') {
+  const col = SYM_AXES.find((x) => x[0] === ax)?.[2] ?? 0xffffff;
+  const geo = kind === 'point' ? new THREE.SphereGeometry(size, 16, 12) : new THREE.PlaneGeometry(size, size);
+  const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: kind === 'point' ? 0.6 : 0.18, side: THREE.DoubleSide, depthWrite: false });
+  const m = new THREE.Mesh(geo, mat);
+  m.name = kind === 'point' ? 'Mirror point' : 'Mirror plane';
+  m.userData.symPlane = { kind, size, ax }; // not walked into, not exported, no looks, no mesh edit
+  m.userData.noCollide = true;
+  m.renderOrder = 1;
+  return m;
+}
+
+/** The mirror (world matrix) a plane layer stands for: across its local Z plane, or through its middle (a point). */
+export function planeMirror(plane) {
+  plane.updateWorldMatrix(true, false);
+  const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+  plane.matrixWorld.decompose(p, q, sc);
+  if (plane.userData.symPlane?.kind === 'point') {
+    return new THREE.Matrix4().makeTranslation(p.x, p.y, p.z).multiply(new THREE.Matrix4().makeScale(-1, -1, -1)).multiply(new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z));
+  }
+  const R = new THREE.Matrix4().compose(p, q, new THREE.Vector3(1, 1, 1));
+  return R.clone().multiply(new THREE.Matrix4().makeScale(1, 1, -1)).multiply(R.invert());
 }
 
 /** Stop a live mirror without a session step (the session replays its own). */
@@ -151,10 +179,6 @@ export class ObjectSymmetry {
         src.traverse((x) => { if (x.isMesh) a.push(x); });
         c.traverse((x) => { if (x.isMesh) b.push(x); });
         if (a.length === b.length) b.forEach((m, k) => { m.geometry = a[k].geometry; });
-        linkMirror(c, src, mir.M);
-        const { e, path } = pathOf(app, c), sp = pathOf(app, src).path;
-        const op = { sym: path, src: sp, m: mir.M.toArray().map((v) => +v.toFixed(6)) };
-        e.deleted.push(op); ops.push({ e, op, c });
       }
       const { e, path } = pathOf(app, c);
       e.deleted.push({ ren: path, name: c.name }); ops.push({ e, op: e.deleted[e.deleted.length - 1], c });
@@ -165,11 +189,49 @@ export class ObjectSymmetry {
     const putOps = () => { for (const { e, op, c } of ops) { e.deleted.push(op); if (c.userData.symLink) LINKS.add(c); } };
     const wrap = (u) => () => { takeOps(); const r = u(); return () => { const u2 = r(); putOps(); app.session.saveState(); return wrap(u2); }; };
     entry.undo = wrap(undo0);
+    if (live) this.groupLive(parts, copies, mir, entry);
     app.onTransformed?.(true);
     app.session.saveState();
     app.tree.render();
     app.renderDesign();
     app.toast(`Mirrored copy${copies.length > 1 ? `: ${copies.length} layers` : ` of ${parts[0].name || 'the layer'}`}${live ? ' — live: it follows the original' : ''} · ⌘Z undoes`, '', 2200);
+  }
+
+  /**
+   * Live copy: the originals, their copies and a mirror plane layer into a "Symmetry" group (one ⌘Z together with
+   * the copy); the copies follow the plane from then on.
+   */
+  groupLive(parts, copies, mir, dupEntry) {
+    const app = this.app, e = app.models.entryOf(parts[0]);
+    if (!e || copies.some((c) => app.models.entryOf(c) !== e)) { copies.forEach((c, i) => linkMirror(c, parts[i], mir.M)); return; }
+    const par = parts[0].parent, index = par.children.indexOf(parts[0]);
+    const kind = mir.n ? 'plane' : 'point', ax = this.axis;
+    const size = kind === 'point' ? Math.max(0.03, mir.size.length() * 0.03) : +(Math.max(mir.size.x, mir.size.y, mir.size.z) * 1.4 || 1).toFixed(4);
+    let g = null, plane = null;
+    const done = app.restructure(e, 'symmetry', ({ move, group, add }) => {
+      g = group(par, index, app.uniqueName(par, 'Symmetry'));
+      for (let i = 0; i < parts.length; i++) { move(parts[i], g, g.children.length); move(copies[i], g, g.children.length); }
+      plane = makeMirrorPlane(kind, size, ax);
+      const gp = app.layerPath(e, g);
+      add(plane, g, g.children.length, { symp: gp, i: g.children.length, kind, size, ax, name: plane.name });
+      // where it stands: the mirror's point, its normal along the plane's Z
+      g.updateWorldMatrix(true, false);
+      const q = mir.n ? new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), mir.n) : new THREE.Quaternion();
+      setWorld(plane, new THREE.Matrix4().compose(mir.c, q, new THREE.Vector3(1, 1, 1)));
+      plane.userData.moved = true; // its place is kept with the session
+      const pp = app.layerPath(e, plane);
+      copies.forEach((c, i) => {
+        linkMirror(c, parts[i], mir.M, plane);
+        e.deleted.push({ sym: app.layerPath(e, c), src: app.layerPath(e, parts[i]), m: mir.M.toArray().map((v) => +v.toFixed(6)), plane: pp });
+      });
+    }, { select: () => [plane], expand: () => [g] });
+    if (!done) return;
+    // one ⌘Z with the copy: the grouping's step and the duplicate's together
+    const st = app.undoStack, at = st.lastIndexOf(dupEntry);
+    if (at < 0) return;
+    const u2 = st.pop(), u1 = st.splice(at)[0]; // (selection steps in between go: the grouping's undo selects anyway)
+    const both = (ua, ub) => () => { const ra = ua(); const rb = ub(); return () => { const ub2 = rb(); const ua2 = ra(); return both(ua2, ub2); }; };
+    app.pushUndo({ undo: both(u2.undo, u1.undo) });
   }
 
   /** Flip in place: the selection itself mirrored (a gizmo-like step: one ⌘Z, kept as a move). */
@@ -205,6 +267,11 @@ export class ObjectSymmetry {
       let srcIn = false;
       for (let x = L.src; x; x = x.parent) if (x === this.app.viewer.scene) srcIn = true;
       if (!inScene || !srcIn) continue;
+      if (L.plane) { // the mirror plane layer sets the mirror (moved / turned with the gizmo)
+        let plIn = false;
+        for (let x = L.plane; x; x = x.parent) if (x === this.app.viewer.scene) plIn = true;
+        if (plIn) L.m = planeMirror(L.plane);
+      }
       c.updateWorldMatrix(true, false);
       if (L.last && !near(c.matrixWorld, L.last) && !this.app._replaying) { this.unlink(c); continue; } // moved on its own
       L.src.updateWorldMatrix(true, true);

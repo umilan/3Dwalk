@@ -588,6 +588,7 @@ body.pegman-armed #viewport canvas { cursor: url("data:image/svg+xml,%3Csvg xmln
 .ticon.tFile { color: var(--text); }
 .ticon.tMesh, .ticon.tInstanced, .ticon.tSkinned { color: #8fb8ff; }
 .ticon.tPoints { color: #7ee0b5; }
+.ticon.symmetry, .ticon.mirrorPlane, .ticon.mirrorPoint { color: #ffcc33; } /* Symmetry group and its mirror plane */
 .ticon.tLight { color: #ffcf6b; }
 .ticon.tCamera, .ticon.tBone, .ticon.tEmpty { color: var(--text-dim); }
 .tnode.selected .ticon { color: var(--text); }

@@ -72,7 +72,7 @@ function exportCopy(entry, ext) {
     if (!named.has(k)) { const c = m.clone(); c.name = name; named.set(k, c); }
     return named.get(k);
   };
-  const skip = (o) => !o.visible || o.userData.measure || o.userData.measurePart || o.userData.lookPart;
+  const skip = (o) => !o.visible || o.userData.measure || o.userData.measurePart || o.userData.lookPart || o.userData.symPlane; // (the mirror plane is a helper)
   const copy = (o) => {
     const c = o.clone(false);
     if (o.isMesh || o.isPoints || o.isLine) {

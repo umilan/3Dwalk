@@ -204,7 +204,7 @@ export function projFrame(mesh, owner, pm) {
 /** Re-apply looks under a model (after any change). */
 export function applyLooks(entry) {
   const walk = (o, look, adj, pOwner) => {
-    if (o.userData.lookPart || o.userData.measure) return;
+    if (o.userData.lookPart || o.userData.measure || o.userData.symPlane) return; // (the mirror plane keeps its colour)
     if (o.userData.look) look = o.userData.look.mode === 'original' ? null : o.userData.look;
     if (o.userData.matAdj) { adj = { ...(adj || {}), ...o.userData.matAdj }; if ('proj' in o.userData.matAdj) pOwner = o; }
     if (o.isMesh) {

@@ -296,6 +296,7 @@ export const lenUnit = () => (LEN_UNITS[settings.units] ? settings.units : 'cm')
 /** A length in metres, written in the app's unit (Settings → Units): 2 450 mm, 245 cm or 2.45 m. */
 export function formatLen(m) {
   if (!Number.isFinite(m)) return '–';
+  if (Math.abs(m) < 1e-9) m = 0; // rounding noise (a flat layer's thickness): 0
   const u = lenUnit(), v = m / LEN_UNITS[u], a = Math.abs(v);
   if (a > 0 && a < 0.01) return `${+v.toPrecision(2)} ${u}`; // tiny (tolerances): still readable
   if (u === 'm') return `${v.toFixed(2)} ${u}`;              // 2.45 m (to the centimetre)
