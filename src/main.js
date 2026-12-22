@@ -289,17 +289,17 @@ class App {
       ]) mk(tb, id, ic, title).classList.add('me-only');
       const s1 = document.createElement('div'); s1.className = 'sep me-only'; tb.appendChild(s1);
       for (const [id, ic, title] of [ // the Modeling tools, each its own button
+        ['opDraw', 'pen', 'Draw (D) — Free: click points on a plane facing you; On mesh: drag across faces to cut them'],
         ['opExtrude', 'extrude', 'Extrude (E) — drag the blue arrow (or a selected face) out along the normal'],
         ['opInset', 'inset', 'Inset (I) — drag the dot on a face\'s side into the face'],
         ['opBevel', 'bevel', 'Bevel (B) — drag the dot on an edge off it'],
-        ['meSym', 'symmetry', 'Symmetry — mirror selections, moves and sculpting across a plane (on/off); its axis and offset show in the panel'],
         ['opWeld', 'weld', 'Weld — merge the selected points that are close together; its Distance slider in the panel then adjusts it'],
-        ['opDraw', 'pen', 'Draw (D) — Free: click points on a plane facing you; On mesh: drag across faces to cut them'],
         ['opSculpt', 'sculpt', 'Sculpt (S) — brush over the surface to shape it: Draw, Smooth, Flatten, Grab'],
+        ['simplify', 'simplify', 'Simplify (Shift+B) — brush over dense areas to thin them out'],
       ]) mk(tb, id, ic, title).classList.add('me-only');
       const s3 = document.createElement('div'); s3.className = 'sep me-only'; tb.appendChild(s3);
-      for (const [id, ic, title] of [
-        ['simplify', 'simplify', 'Simplify (Shift+B) — brush over dense areas to thin them out'],
+      for (const [id, ic, title] of [ // a mode for all of mesh edit, not a tool
+        ['meSym', 'symmetry', 'Symmetry — mirror selections, moves and sculpting across a plane (on/off); its axis and offset show in the panel'],
       ]) mk(tb, id, ic, title).classList.add('me-only');
       // what a click takes: points · edges · faces (none lit: any — the first pick decides)
       const s2 = document.createElement('div'); s2.className = 'sep me-only'; tb.appendChild(s2);
