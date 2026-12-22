@@ -640,7 +640,7 @@ class App {
   }
 
 
-  /** Add a primitive (1 m, upright, with the gizmo's pivot — bottom centre: standing on the grid — on the scene's origin);
+  /** Add a primitive (1 m, upright, its origin — the bottom centre: standing on the grid — on the scene's origin, Pivot: Layer origin);
    *  selected; one ⌘Z; kept with the session. */
   async addPrimitive(kind) {
     if (this.meshEdit) this.exitMeshEdit();
@@ -654,10 +654,8 @@ class App {
     // names stay unique among siblings: Cube, Cube 2, …
     const taken = new Set(parent.children.map((c) => c.name));
     if (taken.has(m.name)) { let n = 2; while (taken.has(`${m.name} ${n}`)) n++; m.name = `${m.name} ${n}`; }
-    const p = new THREE.Vector3(); // always the scene's origin, 0, 0, 0
-    // the gizmo's pivot (Pivot: bottom centre — standing on the grid —, centre of the box — around the origin —, …) on it
-    m.position.copy(p); m.updateMatrixWorld(true);
-    if (settings.gizmoPivot !== 'world') p.sub(pivotOf([m], new THREE.Quaternion()).sub(p));
+    const p = new THREE.Vector3(); // the shape's own origin (its bottom centre: standing on the grid) on the scene's 0, 0, 0
+    if (settings.gizmoPivot !== 'origin') setSetting('gizmoPivot', 'origin'); // and the gizmo on that origin (Pivot: Layer origin)
     parent.updateWorldMatrix(true, false);
     const world = new THREE.Matrix4().makeTranslation(p.x, p.y, p.z); // upright, 1 m (the world is in metres)
     const local = parent.matrixWorld.clone().invert().multiply(world);
