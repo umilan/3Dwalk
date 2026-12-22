@@ -5,6 +5,7 @@
 // Every change is one undo step (⌘Z / ⌘⇧Z).
 import { icon } from './icons.js';
 import * as THREE from 'three';
+import { mirrorMove } from './meshsym.js';
 import { settings, setSetting } from './settings.js';
 import { objectForFace } from './physics.js';
 import { formatLen, lenUnit, LEN_UNITS } from './scale.js';
@@ -724,9 +725,11 @@ export class Gizmo {
     const { d, geom, groups, gp0, v } = ps, pos = geom.attributes.position, P = d.P;
     const L = new THREE.Matrix4().multiplyMatrices(ps.Minv, D).multiply(ps.M), q = new THREE.Vector3();
     const out = ps.norm ? this.normPlace(ps, D) : null;
+    const Q = out || new Float32Array(gp0.length);
+    if (!out) groups.forEach((g, k) => { q.set(gp0[3 * k], gp0[3 * k + 1], gp0[3 * k + 2]).applyMatrix4(L).toArray(Q, 3 * k); });
+    mirrorMove(v, d, groups, gp0, Q); // Symmetry: the − side follows its twins, mirrored
     groups.forEach((g, k) => {
-      if (out) q.fromArray(out, 3 * k);
-      else q.set(gp0[3 * k], gp0[3 * k + 1], gp0[3 * k + 2]).applyMatrix4(L);
+      q.fromArray(Q, 3 * k);
       d.gp[3 * g] = q.x; d.gp[3 * g + 1] = q.y; d.gp[3 * g + 2] = q.z;
       for (let j = d.gOff[g]; j < d.gOff[g + 1]; j++) {
         const vi = d.gItems[j];

@@ -637,7 +637,7 @@ class App {
     const index = tg.after ? parent.children.indexOf(tg.after) + 1 : parent.children.length;
     const path = [];
     for (let x = parent; x && x !== e.inner; x = x.parent) path.unshift(x.parent.children.indexOf(x));
-    const op = { prim: kind, at: path.join('/'), i: index, name: m.name, m: local.toArray().map((v) => +v.toFixed(6)) };
+    const op = { prim: kind, v: 2, at: path.join('/'), i: index, name: m.name, m: local.toArray().map((v) => +v.toFixed(6)) };
     const prevSel = [...this.tree.selection];
     const after = () => {
       this.models.prepareObjects(e);

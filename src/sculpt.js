@@ -74,11 +74,11 @@ Ring.prototype.placeMirror = function (d) {
 };
 
 let symView = null;
-/** The symmetry sheet while Sculpt is on with Symmetry (called every frame from bindMeshTools). */
+/** The symmetry sheet all through mesh edit while Symmetry is on (called every frame from bindMeshTools). */
 export function updateSculptSymmetry(app) {
   symView ||= new SymmetryView(app);
   const vs = app.vsel, ax = settings.sculptSym;
-  if (app.meshEdit && app.tool === 'meshop' && settings.meshOp === 'sculpt' && ax && vs?.mesh) symView.showPlane(vs.mesh, ax, settings.sculptSymOffset || 0);
+  if (app.meshEdit && ax && vs?.mesh) symView.showPlane(vs.mesh, ax, settings.sculptSymOffset || 0);
   else symView.hide();
 }
 

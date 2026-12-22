@@ -19,14 +19,14 @@ export const PRIMITIVES = [
 
 /** The parameters of each kind, with their defaults (lengths in metres). */
 export const PRIM_DEFAULTS = {
-  cube: { w: 1, h: 1, d: 1, sx: 1, sy: 1, sz: 1, bevel: 0, bevelSeg: 3, faces: 'quads' },
+  cube: { w: 1, h: 1, d: 1, sx: 3, sy: 3, sz: 3, bevel: 0, bevelSeg: 3, faces: 'quads' },
   sphere: { dia: 1, type: 'uv', seg: 32, rings: 16, sub: 8, detail: 3 },
-  cylinder: { dia: 1, h: 1, sides: 32, hseg: 1, bevel: 0, bevelSeg: 3, faces: 'quads' },
-  cone: { dia: 1, top: 0, h: 1, sides: 32, hseg: 1, faces: 'quads' },
+  cylinder: { dia: 1, h: 1, sides: 32, hseg: 3, bevel: 0, bevelSeg: 3, faces: 'quads' },
+  cone: { dia: 1, top: 0, h: 1, sides: 32, hseg: 3, faces: 'quads' },
   pyramid: { w: 1, h: 1, sides: 4 },
   torus: { dia: 1, tube: 0.25, seg: 64, tubeSeg: 24, faces: 'quads' },
-  capsule: { dia: 0.5, h: 1, sides: 32, capSeg: 8, hseg: 1, faces: 'quads' },
-  plane: { shape: 'rect', orient: 'floor', w: 1, d: 1, sx: 1, sz: 1, dia: 1, sides: 32, rings: 1, faces: 'quads' },
+  capsule: { dia: 0.5, h: 1, sides: 32, capSeg: 8, hseg: 3, faces: 'quads' },
+  plane: { shape: 'rect', orient: 'floor', w: 1, d: 1, sx: 3, sz: 3, dia: 1, sides: 32, rings: 3, faces: 'quads' },
 };
 
 /**
@@ -35,29 +35,35 @@ export const PRIM_DEFAULTS = {
  */
 export const PRIM_FIELDS = {
   cube: [['w', 'Width', 'len', 0.001], ['h', 'Height', 'len', 0.001], ['d', 'Depth', 'len', 0.001],
-    ['sx', 'Segments X', 'int', 1, 64, 'Divisions across the width'], ['sy', 'Segments Y', 'int', 1, 64, 'Divisions up the height'], ['sz', 'Segments Z', 'int', 1, 64, 'Divisions across the depth'],
+    ['sx', 'Segments X', 'int', 2, 64, 'Divisions across the width'], ['sy', 'Segments Y', 'int', 2, 64, 'Divisions up the height'], ['sz', 'Segments Z', 'int', 2, 64, 'Divisions across the depth'],
     ['bevel', 'Bevel', 'len', 0, null, 'Radius of the rounded edges and corners (0 = sharp)'], ['bevelSeg', 'Bevel segments', 'int', 1, 16, 'How smooth the rounded edges are', (p) => p.bevel > 0]],
   sphere: [['dia', 'Diameter', 'len', 0.001], ['type', 'Type', [['uv', 'UV'], ['quad', 'Quad'], ['ico', 'Ico']], null, null, 'UV: rings and segments, like a globe (triangles at the poles) · Quad: a rounded cube, quads only, no poles · Ico: even triangles'],
     ['seg', 'Segments', 'int', 3, 256, 'Divisions around', (p) => p.type === 'uv'], ['rings', 'Rings', 'int', 2, 128, 'Divisions from pole to pole', (p) => p.type === 'uv'],
     ['sub', 'Subdivisions', 'int', 1, 64, 'Divisions of each side of the rounded cube', (p) => p.type === 'quad'], ['detail', 'Detail', 'int', 0, 7, 'Each step splits every triangle into four', (p) => p.type === 'ico']],
-  cylinder: [['dia', 'Diameter', 'len', 0.001], ['h', 'Height', 'len', 0.001], ['sides', 'Sides', 'int', 3, 256, 'Divisions around'], ['hseg', 'Height segments', 'int', 1, 64],
+  cylinder: [['dia', 'Diameter', 'len', 0.001], ['h', 'Height', 'len', 0.001], ['sides', 'Sides', 'int', 3, 256, 'Divisions around'], ['hseg', 'Height segments', 'int', 2, 64],
     ['bevel', 'Bevel', 'len', 0, null, 'Radius of the rounded top and bottom edges (0 = sharp)'], ['bevelSeg', 'Bevel segments', 'int', 1, 16, 'How smooth the rounded edges are', (p) => p.bevel > 0]],
-  cone: [['dia', 'Diameter', 'len', 0.001, null, 'At the base'], ['top', 'Top diameter', 'len', 0, null, '0 = a point; more cuts the cone off flat'], ['h', 'Height', 'len', 0.001], ['sides', 'Sides', 'int', 3, 256, 'Divisions around'], ['hseg', 'Height segments', 'int', 1, 64]],
+  cone: [['dia', 'Diameter', 'len', 0.001, null, 'At the base'], ['top', 'Top diameter', 'len', 0, null, '0 = a point; more cuts the cone off flat'], ['h', 'Height', 'len', 0.001], ['sides', 'Sides', 'int', 3, 256, 'Divisions around'], ['hseg', 'Height segments', 'int', 2, 64]],
   pyramid: [['w', 'Base', 'len', 0.001, null, 'Width of the base: twice the distance from its centre to a side'], ['h', 'Height', 'len', 0.001], ['sides', 'Sides', 'int', 3, 32, 'Sides of the base (4 = a square pyramid)']],
   torus: [['dia', 'Diameter', 'len', 0.001, null, 'Outside diameter'], ['tube', 'Thickness', 'len', 0.001, null, 'Diameter of the tube'], ['seg', 'Segments', 'int', 3, 256, 'Divisions around the ring'], ['tubeSeg', 'Tube segments', 'int', 3, 128, 'Divisions around the tube']],
-  capsule: [['dia', 'Diameter', 'len', 0.001], ['h', 'Height', 'len', 0.001, null, 'Total height, with the rounded ends'], ['sides', 'Sides', 'int', 3, 256, 'Divisions around'], ['capSeg', 'Cap segments', 'int', 1, 64, 'Divisions of each rounded end'], ['hseg', 'Height segments', 'int', 1, 64]],
+  capsule: [['dia', 'Diameter', 'len', 0.001], ['h', 'Height', 'len', 0.001, null, 'Total height, with the rounded ends'], ['sides', 'Sides', 'int', 3, 256, 'Divisions around'], ['capSeg', 'Cap segments', 'int', 1, 64, 'Divisions of each rounded end'], ['hseg', 'Height segments', 'int', 2, 64]],
   plane: [['shape', 'Shape', [['rect', 'Rectangle'], ['disc', 'Disc']]], ['orient', 'Facing', [['floor', 'Floor'], ['wall', 'Wall']]],
-    ['w', 'Width', 'len', 0.001], ['d', 'Depth', 'len', 0.001, null, 'Depth (lying) or height (standing as a wall)'], ['sx', 'Segments X', 'int', 1, 256], ['sz', 'Segments Z', 'int', 1, 256],
-    ['dia', 'Diameter', 'len', 0.001], ['sides', 'Sides', 'int', 3, 256, 'Divisions around'], ['rings', 'Rings', 'int', 1, 64, 'Divisions from the centre out']],
+    ['w', 'Width', 'len', 0.001], ['d', 'Depth', 'len', 0.001, null, 'Depth (lying) or height (standing as a wall)'], ['sx', 'Segments X', 'int', 2, 256], ['sz', 'Segments Z', 'int', 2, 256],
+    ['dia', 'Diameter', 'len', 0.001], ['sides', 'Sides', 'int', 3, 256, 'Divisions around'], ['rings', 'Rings', 'int', 2, 64, 'Divisions from the centre out']],
 };
+// Segment counts start at 3 and never go below 2 (one segment gives nothing to edit). Shapes made before (their
+// parameters have no v) keep what they were made with — 1 then.
+const SEGS = { cube: ['sx', 'sy', 'sz'], cylinder: ['hseg'], cone: ['hseg'], capsule: ['hseg'], plane: ['sx', 'sz', 'rings'] };
+const LEGACY = { cube: { sx: 1, sy: 1, sz: 1 }, cylinder: { hseg: 1 }, cone: { hseg: 1 }, capsule: { hseg: 1 }, plane: { sx: 1, sz: 1, rings: 1 } };
 /** Kinds with the Quads / Triangles switch. */
 export const primHasFaces = (kind) => 'faces' in (PRIM_DEFAULTS[kind] || {});
 
 /** The parameters of a primitive: its own, defaults for anything missing, values kept in range. */
 export function primParams(kind, p = {}) {
-  const out = { ...PRIM_DEFAULTS[kind], ...p };
+  const legacy = !!p && Object.keys(p).length > 0 && !p.v; // made before v0.290: 1 segment was the default
+  const out = { ...PRIM_DEFAULTS[kind], ...(legacy ? LEGACY[kind] : null), ...p };
+  if (legacy) delete out.v; else out.v = 2;
   for (const [k, , t, min, max] of PRIM_FIELDS[kind] || []) {
-    if (t === 'int') out[k] = Math.round(THREE.MathUtils.clamp(+out[k] || 0, min, max));
+    if (t === 'int') out[k] = Math.round(THREE.MathUtils.clamp(+out[k] || 0, legacy && SEGS[kind]?.includes(k) ? 1 : min, max));
     else if (t === 'len') out[k] = Math.max(min ?? 0, +out[k] || 0);
     else if (Array.isArray(t) && !t.some((c) => c[0] === out[k])) out[k] = PRIM_DEFAULTS[kind][k];
   }

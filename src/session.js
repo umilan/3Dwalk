@@ -125,7 +125,7 @@ export function applyDeletedPaths(entry, paths = []) {
     if (p?.prim) { // Add: a primitive, at its place in Layers
       let par = entry.inner;
       if (p.at) for (const i of p.at.split('/')) { par = par?.children[+i]; if (!par) break; }
-      const m = par && makePrimitive(p.prim);
+      const m = par && makePrimitive(p.prim, p.v ? undefined : { v: 0 }); // before v0.290: the old defaults (1 segment)
       if (!m) continue;
       m.name = p.name || m.name;
       new THREE.Matrix4().fromArray(p.m).decompose(m.position, m.quaternion, m.scale);

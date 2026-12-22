@@ -16,7 +16,7 @@ import { SCULPT_MODES, sculptRing } from './sculpt.js';
 import { geometryEdited, fmtLen } from './simplify.js';
 import { flatten, autoMark } from './flatten.js';
 import { extrude, bevel, MESH_OPS, growOnce } from './meshops.js';
-import { SYM_AXES, symCentre } from './symmetry.js';
+import { symHtml, bindSym, withTwins } from './meshsym.js';
 import { parseLength } from './gizmo.js';
 import { formatLen } from './scale.js';
 import { fillHoles, holeOutline } from './holes.js';
@@ -202,6 +202,7 @@ export class VertexSelect {
         <button class="btn small icon-only" data-p="shrink" title="Shrink the selection (⌘−)" aria-label="Shrink"${this.count ? '' : ' disabled'}>${icon('minus')}</button>
         <button class="btn small icon-only" data-p="grow" title="Grow the selection (⌘+)" aria-label="Grow"${this.count ? '' : ' disabled'}>${icon('plus')}</button>
       </div>
+      ${symHtml()}
       <div class="paint-row paint-sliders">
         <label title="How far apart points may be and still merge — at the right end everything becomes one point">Weld <input type="range" data-k="vselWeld" min="0" max="1" step="0.01" value="${s.vselWeld}"${this.count > 1 || this.lastWeld ? '' : ' disabled'}><output class="vsel-weld-out">${w.label}</output></label>
         <button class="btn small" data-p="weld" title="Merge the selected points that are this close (move them to their middle)"${this.count > 1 ? '' : ' disabled'}>Weld</button>
@@ -244,6 +245,7 @@ export class VertexSelect {
     on('none', () => this.clear());
     on('weld', () => this.weld());
     on('delete', () => this.deletePoints());
+    bindSym(this);
     on('grow', () => growOnce(this.app, 1));
     on('shrink', () => growOnce(this.app, -1));
     for (const b of this.box.querySelectorAll('[data-gm]')) b.onclick = () => { setSetting('growMode', b.dataset.gm); this.render(); };
@@ -307,12 +309,7 @@ export class VertexSelect {
         ${sl('sculptSharp', 'Sharpness', 'Soft edge (0 %) … a narrow peak (100 %)', 0, 1, 0.01, s.sculptSharp, `${Math.round(s.sculptSharp * 100)} %`)}
         ${sl('sculptImpact', 'Impact', 'How much each dab moves the surface', 0.01, 1, 0.01, s.sculptImpact, `${Math.round(s.sculptImpact * 100)} %`)}
         <div class="paint-row"><label class="simp-merge" title="Apple Pencil / a pen: pressing harder sculpts more"><input type="checkbox" data-c="sculptPressure"${s.sculptPressure !== false ? ' checked' : ''}> Pen pressure</label></div>
-        <div class="paint-row sym-row"><label title="Mirror every stroke across a plane: pick the axis it stands square to (the mesh's own axis closest to it)">Symmetry</label>
-          <div class="segmented paint-mode sym-axes" role="radiogroup" aria-label="Symmetry axis">${[['', 'Off', 'No symmetry'], ...SYM_AXES.map(([a, l]) => [a, l, `Mirror across the plane square to ${l}${a === 'z' ? ' (up)' : a === 'y' ? ' (depth)' : ''}`])].map(([a, l, t]) => `<button role="radio" aria-checked="${(s.sculptSym || '') === a}" class="${(s.sculptSym || '') === a ? 'active' : ''}${a ? ` ax-${a}` : ''}" data-sym="${a}" title="${t}">${l}</button>`).join('')}</div></div>
-        ${s.sculptSym ? `<div class="paint-row vsel-amt sym-off"><label title="Where the plane stands: its distance from the mesh's origin along ${s.sculptSym.toUpperCase()}">Offset</label>
-          <input class="num" type="text" data-symoff value="${formatLen(s.sculptSymOffset || 0)}" title="Type a length (12cm, -0.5m, a bare number in the app's unit) · ↑ ↓ step">
-          <button class="btn small" data-p="symcentre" title="Put the plane through the middle of the mesh">Centre</button>
-          <button class="btn small" data-p="symzero" title="Back to the mesh's origin (0)">Origin</button></div>` : ''}`;
+        ${symHtml()}`;
     } else if (op === 'bevel') body = amt('bevelWidth', 'Width', 'How far the cut goes along the sides — points: their corner is cut off; edges: a slanted face along them');
     this.box.innerHTML = `
       <div class="paint-row vsel-op-head">
@@ -325,18 +322,7 @@ export class VertexSelect {
     const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
     on('select', () => this.app.setTool(null));
     on('weld', () => this.weld());
-    for (const b of this.box.querySelectorAll('[data-sym]')) b.onclick = () => { setSetting('sculptSym', b.dataset.sym); this.render(); };
-    const so = this.box.querySelector('[data-symoff]');
-    if (so) {
-      const set = (v) => { setSetting('sculptSymOffset', v); so.value = formatLen(v); };
-      so.onchange = () => { const v = parseLength(so.value); if (v == null) so.value = formatLen(s.sculptSymOffset || 0); else set(v); };
-      so.onkeydown = (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); so.onchange(); so.blur(); }
-        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); set(+((s.sculptSymOffset || 0) + (e.key === 'ArrowUp' ? 1 : -1) * 0.01 * (e.shiftKey ? 10 : 1)).toFixed(4)); }
-      };
-    }
-    on('symcentre', () => { if (this.mesh) { setSetting('sculptSymOffset', +symCentre(this.mesh, s.sculptSym).toFixed(4)); this.render(); } });
-    on('symzero', () => { setSetting('sculptSymOffset', 0); this.render(); });
+    bindSym(this);
     for (const b of this.box.querySelectorAll('[data-sc]')) b.onclick = () => { setSetting(b.dataset.sc, b.dataset.v); this.render(); sculptRing(this.app).updateRing(); };
     for (const c of this.box.querySelectorAll('input[data-c]')) c.onchange = () => setSetting(c.dataset.c, c.checked);
     for (const r of this.box.querySelectorAll('input[data-sk]')) r.oninput = () => {
@@ -806,6 +792,7 @@ export class VertexSelect {
   /** Change the selection: set (replace), add or sub. */
   apply(set, op, quiet = false, kind = 'point') {
     const sel = this.sel;
+    set = withTwins(this, this.data(), set); // Symmetry: the mirror twins too
     // Edges / Faces: an area takes only the whole edges / faces inside it (the brush: when it lifts)
     if (op !== 'sub' && !quiet && (this.selType === 'edge' || this.selType === 'face')) {
       const d = this.data(), m = d && new Uint8Array(d.ng);
@@ -816,6 +803,18 @@ export class VertexSelect {
     if (op !== 'sub' && set.size && !quiet) this.lockType(kind);
     this.recount();
     if (!quiet) this.lastWeld = null;
+  }
+
+  /** Symmetry turned on (or its plane moved): the selection takes its mirror twins too (one ⌘Z, as a selection). */
+  mirrorSelection() {
+    if (!this.sel || !this.count) return;
+    const d = this.data(); if (!d) return;
+    const cur = new Set(); for (let i = 0; i < this.sel.length; i++) if (this.sel[i]) cur.add(i);
+    const all = withTwins(this, d, cur);
+    if (all.size === cur.size) return;
+    for (const g of all) this.sel[g] = 1;
+    this.recount();
+    this.recordSel();
   }
 
   /** The first pick decides what clicks take from then on (the bottom bar's switch changes it). */

@@ -76,8 +76,8 @@ export const DEFAULTS = {
   growMode: 'rings',     // Grow (mesh edit): 'rings' (steps along edges) or 'dist' (how far along the surface)
   growRings: 1,          // Grow: rings per Grow / Shrink press (the drag sets it too)
   growDist: 0.1,         // Grow: distance per press (m)
-  sculptSym: '',         // Sculpt symmetry: '' off, or the axis as shown — 'x', 'y' (depth), 'z' (up); mirrors across the plane square to it
-  sculptSymOffset: 0,    // Sculpt symmetry: the plane's distance from the mesh's origin along that axis (m)
+  sculptSym: '',         // Mesh edit symmetry (selection, moving points, Sculpt): '' off, or the axis as shown — 'x', 'y' (depth), 'z' (up); mirrors across the plane square to it
+  sculptSymOffset: 0,    // Mesh edit symmetry: the plane's distance from the mesh's origin along that axis (m)
   osymAxis: 'x',         // Actions → Symmetry: 'x', 'y' (depth), 'z' (up) or 'point'
   osymThrough: 'middle', // Symmetry: the plane through 'origin', the selection's 'middle' or its 'side'
   osymOffset: 0,         // Symmetry: the plane moved along its axis (m)

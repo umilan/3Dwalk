@@ -27,6 +27,7 @@
 | Tool | a way of working in the view, in the bottom bar; it stays on until Esc (principle 8) | `app.tool`, `MESH_OPS` |
 | Action | one step done to the selection, in the right panel; greyed out without a selection | panel buttons |
 | Symmetry plane | the plane (or point) a mirror works across, shown as a sheet in the axis' colour | `symmetry.js` |
+| Mirror twin | the point at the mirrored place across mesh edit's symmetry plane | `meshsym.js` `twins()` |
 | Live mirror | a mirrored copy that follows its original (shares its shape) | `userData.symLink`, `objsym.js` |
 | Note | an annotation: a numbered pin with up to 500 characters of text | `annotate.js` |
 | Gizmo | the move / turn / scale handles on the selection | `gizmo.js` |
