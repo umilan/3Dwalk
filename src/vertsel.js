@@ -18,8 +18,8 @@ import { geometryEdited, fmtLen } from './simplify.js';
 import { flatten, autoMark, flattenLive, reflatten } from './flatten.js';
 import { extrude, bevel, MESH_OPS, growOnce } from './meshops.js';
 import { growLive, regrow } from './grow.js';
+import { sliderRow, lenRange, bindLive, liveRedo } from './liveslider.js';
 import { symHtml, bindSym, withTwins } from './meshsym.js';
-import { parseLength } from './gizmo.js';
 import { formatLen } from './scale.js';
 import { fillHoles, holeOutline } from './holes.js';
 import { capHoles } from './caps.js';
@@ -217,10 +217,11 @@ export class VertexSelect {
           <button role="radio" aria-checked="${s.growMode !== 'dist'}" class="${s.growMode !== 'dist' ? 'active' : ''}" data-gm="rings" title="Rows of neighbours along the edges">Rings</button>
           <button role="radio" aria-checked="${s.growMode === 'dist'}" class="${s.growMode === 'dist' ? 'active' : ''}" data-gm="dist" title="How far along the surface">Distance</button>
         </div>
-        <input class="num vsel-grow-amt" type="text" data-gamt value="${s.growMode === 'dist' ? formatLen(s.growDist) : s.growRings}" title="${s.growMode === 'dist' ? 'A length (12cm, 0.5m)' : 'Rings: 1–20'} — how much it takes"${this.count ? '' : ' disabled'}>
       </div>
-      <div class="paint-row paint-sliders vsel-grow-rnd"><label title="Randomize: break the new border up at random — more the further out (0%: a clean edge)">Randomize <input type="range" data-k="growRandom" min="0" max="1" step="0.01" value="${s.growRandom || 0}"><output>${Math.round((s.growRandom || 0) * 100)}%</output></label></div>` : ''}
-      ${symHtml()}
+      ${s.growMode === 'dist' ? (() => { const r = lenRange(this, 0.5, s.growDist); return sliderRow('growDist', 'Distance', 'How far along the surface — drag: the selection follows', r.min, r.max, r.step, s.growDist, formatLen(s.growDist)); })()
+        : sliderRow('growRings', 'Rings', 'Rows of neighbours — drag: the selection follows', 1, 20, 1, s.growRings, s.growRings)}
+      ${sliderRow('growRandom', 'Randomize', 'Break the new border up at random — more the further out (0%: a clean edge)', 0, 1, 0.01, s.growRandom || 0, `${Math.round((s.growRandom || 0) * 100)}%`)}` : ''}
+      ${symHtml(undefined, this)}
       <div class="paint-row paint-sliders">
         ${wl ? `<label title="The last Weld: how far apart points may be and still merge — at the right end everything becomes one point">Weld <input type="range" data-k="vselWeld" min="0" max="1" step="0.01" value="${s.vselWeld}"><output class="vsel-weld-out">${w.label}</output></label>` : ''}
         <button class="btn small" data-p="weld" title="Merge the selected points that are this close (move them to their middle)"${this.count > 1 ? '' : ' disabled'}>Weld</button>
@@ -244,7 +245,7 @@ export class VertexSelect {
         <button class="btn small" data-p="flatten" title="Rebuild the selection as the surface around it — removes bumps and blobs"${this.count ? '' : ' disabled'}>Flatten</button>
       </div>
       ${flattenLive(this) ? `<div class="paint-row paint-sliders vsel-flat vsel-flat-set">
-        <label title="How many rings of points outside the selection ease into the flat patch">Blend <input type="range" data-k="vselBlend" min="0" max="6" step="1" value="${s.vselBlend}"><output>${s.vselBlend}</output></label>
+        <label title="How many rings of points outside the selection ease into the flat patch — drag: it flattens again">Blend <input type="range" data-ls="vselBlend" min="0" max="6" step="1" value="${s.vselBlend}"><output>${s.vselBlend}</output></label>
         <label class="simp-merge" title="Merge the crowded points of the flattened patch to the spacing around it"><input type="checkbox" data-c="vselThin"${s.vselThin ? ' checked' : ''}> Thin</label>
         <label class="simp-merge" title="Repaint the patch with the texture of the ground beside it"><input type="checkbox" data-c="vselTex"${s.vselTex ? ' checked' : ''}> Texture</label>
       </div>` : ''}
@@ -266,15 +267,13 @@ export class VertexSelect {
     on('delete', () => this.deletePoints());
     bindSym(this);
     for (const b of this.box.querySelectorAll('[data-gm]')) b.onclick = () => { setSetting('growMode', b.dataset.gm); regrow(this.app); this.render(); };
-    const ga = this.box.querySelector('[data-gamt]');
-    if (ga) {
-      const read = () => {
-        if (s.growMode === 'dist') { const v = parseLength(ga.value); if (v == null || !(v > 0)) { ga.value = formatLen(s.growDist); return false; } setSetting('growDist', v); ga.value = formatLen(v); return true; }
-        const n = Math.round(+ga.value); if (!(n >= 1 && n <= 20)) { ga.value = s.growRings; return false; } setSetting('growRings', n); ga.value = n; return true;
-      };
-      ga.onchange = () => { if (read()) regrow(this.app); };
-      ga.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); ga.blur(); } }; // (blur: change → redo)
-    }
+    // live sliders: the canvas follows the drag (the grow / flatten is redone, the panel stays until let go)
+    const live = (key, shown, fn) => { const r = this.box.querySelector(`[data-ls="${key}"]`); if (r) bindLive(r, (v, done) => { setSetting(key, v); r.nextElementSibling.textContent = shown(v); fn(v, done); }); };
+    const regrowLive = (v, done) => regrow(this.app, !done);
+    live('growDist', (v) => formatLen(v), regrowLive);
+    live('growRings', (v) => `${v}`, regrowLive);
+    live('growRandom', (v) => `${Math.round(v * 100)}%`, regrowLive);
+    live('vselBlend', (v) => `${v}`, (v, done) => reflatten(this, !done));
     on('extrude', () => extrude(this.app));
     on('inset', () => extrude(this.app, 'inset'));
     on('bevel', () => bevel(this.app));
@@ -288,15 +287,11 @@ export class VertexSelect {
     on('fillholes', () => { this.fillHoles(); this.app.toolDone(); });
     on('leaveholes', () => this.setHoles(null));
     on('close', () => this.app.setTool(null));
-    for (const r of this.box.querySelectorAll('input[type=range]')) {
-      if (r.dataset.k === 'growRandom') r.onchange = () => regrow(this.app); // let go: redo the grow
-      if (r.dataset.k === 'vselBlend') r.onchange = () => reflatten(this); // let go: flatten again
+    for (const r of this.box.querySelectorAll('input[type=range][data-k]')) {
       r.oninput = () => {
         const k = r.dataset.k;
         setSetting(k, +r.value);
         if (k === 'vselSize') { r.nextElementSibling.textContent = r.value; this.updateRing(); return; }
-        if (k === 'vselBlend') { r.nextElementSibling.textContent = r.value; return; }
-        if (k === 'growRandom') { r.nextElementSibling.textContent = `${Math.round(r.value * 100)}%`; return; }
         this.box.querySelector('.vsel-weld-out').textContent = this.weldInfo().label;
         this.reweld();
       };
@@ -307,11 +302,7 @@ export class VertexSelect {
   renderOp() {
     const s = settings, op = s.meshOp || 'extrude', O = MESH_OPS.find((o) => o[0] === op) || MESH_OPS[0];
     const step = formatLen(0.01);
-    const amt = (key, label, title) => `<div class="paint-row vsel-amt">
-        <label title="${title}">${label}</label>
-        <input class="num" type="text" data-amt="${key}" value="${formatLen(s[key])}" title="${title} — type a length (12cm, 0.5m, a bare number in the app's unit)">
-        <button class="btn small primary" data-p="apply" title="Apply this amount to the selection now"${this.count ? '' : ' disabled'}>Apply</button>
-      </div>`;
+    const amt = (key, label, title) => { const r = lenRange(this, key === 'bevelWidth' ? 0.25 : 0.5, s[key]); return sliderRow(key, label, `${title} — drag with something selected: it is done to the selection and follows the slider (one ⌘Z)`, r.min, r.max, r.step, s[key], formatLen(s[key]), 'vsel-amt'); };
     let body = '';
     if (op === 'extrude') body = `<div class="segmented paint-mode" role="radiogroup" aria-label="Direction">
         <button role="radio" aria-checked="${!s.extrudeOneWay}" class="${s.extrudeOneWay ? '' : 'active'}" data-dir="0" title="Every face goes out along its own normal (W toggles)">Along normals</button>
@@ -331,7 +322,7 @@ export class VertexSelect {
         ${sl('sculptSharp', 'Sharpness', 'Soft edge (0 %) … a narrow peak (100 %)', 0, 1, 0.01, s.sculptSharp, `${Math.round(s.sculptSharp * 100)} %`)}
         ${sl('sculptImpact', 'Impact', 'How much each dab moves the surface', 0.01, 1, 0.01, s.sculptImpact, `${Math.round(s.sculptImpact * 100)} %`)}
         <div class="paint-row"><label class="simp-merge" title="Apple Pencil / a pen: pressing harder sculpts more"><input type="checkbox" data-c="sculptPressure"${s.sculptPressure !== false ? ' checked' : ''}> Pen pressure</label></div>
-        ${symHtml()}`;
+        ${symHtml(undefined, this)}`;
     } else if (op === 'bevel') body = amt('bevelWidth', 'Width', 'How far the cut goes along the sides — points: their corner is cut off; edges: a slanted face along them');
     this.box.innerHTML = `
       <div class="paint-row vsel-op-head">
@@ -355,17 +346,15 @@ export class VertexSelect {
     };
     for (const b of this.box.querySelectorAll('[data-draw]')) b.onclick = () => { this.app.cancelDraw?.(); setSetting('drawMode', b.dataset.draw); this.render(); };
     for (const b of this.box.querySelectorAll('[data-dir]')) b.onclick = () => { setSetting('extrudeOneWay', b.dataset.dir === '1'); this.render(); };
-    const inp = this.box.querySelector('[data-amt]');
-    if (inp) {
-      const read = () => { const v = parseLength(inp.value); if (v == null || v < 0) { inp.value = formatLen(s[inp.dataset.amt]); return null; } setSetting(inp.dataset.amt, v); inp.value = formatLen(v); return v; };
-      inp.onchange = read;
-      inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); const v = read(); if (v != null) apply(v); } };
-      const apply = (v) => {
-        if (!this.count || !(v > 0)) return;
-        if (op === 'bevel') bevel(this.app, null, { value: v }); else extrude(this.app, op, null, { value: v });
-        this.render();
-      };
-      on('apply', () => { const v = read(); if (v != null) apply(v); });
+    const inp = this.box.querySelector('input[data-ls]');
+    if (inp) { // drag: the op is done to the selection at this amount, and redone as the slider moves (one ⌘Z)
+      const key = inp.dataset.ls;
+      bindLive(inp, (v, done) => {
+        inp.nextElementSibling.textContent = formatLen(v);
+        if (this.count || this._live?.key === op) liveRedo(this, op, () => { if (v > 0) { if (op === 'bevel') bevel(this.app, null, { value: v }); else extrude(this.app, op, null, { value: v }); } });
+        setSetting(key, v); // (after: the op writes the amount it used)
+        if (done) this.render();
+      });
     }
   }
 

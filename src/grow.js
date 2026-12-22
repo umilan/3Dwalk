@@ -46,7 +46,10 @@ function spread(d, A, W, dist, max) {
 }
 
 /** The base selection grown by amount: rings (whole steps) or a distance (scene metres); negative shrinks. */
-export function grown(vs, d, base, mode, amount, random = 0) {
+/** A small seeded random (the same seed: the same pattern — a Randomize slider moves smoothly). */
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+export function grown(vs, d, base, mode, amount, random = 0, seed = 1) {
   const A = adjacency(vs, d), used = d.used;
   let sel = base.slice();
   if (!amount) return sel;
@@ -80,7 +83,8 @@ export function grown(vs, d, base, mode, amount, random = 0) {
   }
   if (depth) { // dissolve the changed band: a grown point stays with 1 − random·depth, a shrunk one with random·(1 − depth)
     const sp = meshSymPlane(vs), tw = sp ? twins(d, sp) : null, roll = new Float32Array(d.ng);
-    for (let g = 0; g < d.ng; g++) roll[g] = Math.random();
+    const rnd = rng(seed);
+    for (let g = 0; g < d.ng; g++) roll[g] = rnd();
     if (tw) for (let g = 0; g < d.ng; g++) if (tw[g] >= 0) roll[g] = roll[Math.min(g, tw[g])];
     for (let g = 0; g < d.ng; g++) {
       if (sel[g] === base[g] || !used[g]) continue;
@@ -101,7 +105,7 @@ export function growOnce(app, sign) {
   const d = vs.data();
   if (!d || !vs.count) { app.toast('Select something to grow first', '', 1400); return; }
   const before = vs.count, st = app.undoStack || [];
-  const gl = { sign, base: vs.sel.slice(), prevRec: vs._rec, geom: d.geom, below: st[st.length - 1] };
+  const gl = { sign, base: vs.sel.slice(), prevRec: vs._rec, geom: d.geom, below: st[st.length - 1], seed: (Math.random() * 2 ** 31) | 0 };
   apply(vs, d, gl);
   vs.lastGrow = gl;
   vs.render();
@@ -111,7 +115,7 @@ export function growOnce(app, sign) {
 function apply(vs, d, gl) {
   const mode = settings.growMode || 'rings', amt = gl.sign * (mode === 'rings' ? settings.growRings : settings.growDist);
   const st = vs.app.undoStack || [], n = st.length;
-  vs.sel = grown(vs, d, gl.base, mode, amt, +settings.growRandom || 0);
+  vs.sel = grown(vs, d, gl.base, mode, amt, +settings.growRandom || 0, gl.seed);
   vs.lastWeld = null; vs.recount(); vs.recordSel();
   gl.entry = st.length > n ? st[st.length - 1] : null;
 }
@@ -123,13 +127,15 @@ export function growLive(vs) {
   return st[st.length - 1] === (gl.entry || gl.below) ? gl : null;
 }
 
-/** Redo the last Grow / Shrink with the panel's settings now (the same one ⌘Z). */
-export function regrow(app) {
+/** Redo the last Grow / Shrink with the panel's settings now (the same one ⌘Z). quiet: a slider is being dragged
+ *  (the canvas follows, the panel stays). */
+export function regrow(app, quiet = false) {
   const vs = app.vsel, gl = growLive(vs), d = vs.data();
   if (!gl || !d || gl.base.length !== d.ng) return;
   const st = app.undoStack || [];
   if (gl.entry) st.pop();
   vs._rec = gl.prevRec;
-  apply(vs, d, gl);
-  vs.render();
+  vs._quiet = quiet;
+  try { apply(vs, d, gl); } finally { vs._quiet = false; }
+  if (!quiet) vs.render();
 }

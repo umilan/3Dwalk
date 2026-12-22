@@ -1287,6 +1287,7 @@ class App {
   }
 
   toast(msg, kind = '', ms = 3500) {
+    if (this._muteToast) return; // a live slider redoing an action as it moves
     const t = document.createElement('div');
     t.className = `toast ${kind}`; t.textContent = msg;
     $('#toasts').appendChild(t);
@@ -1504,14 +1505,14 @@ class App {
   }
 
   /**
-   * Slider with a number field next to it. Both carry data-default, so a double-click resets them.
-   * Returns the inner HTML; wire it with bindSliderField().
+   * A slider and its value (shown, not typed — one kind of control for every amount). The slider carries
+   * data-default, so a double-click resets it. Returns the inner HTML; wire it with bindSliderField().
    */
   sliderField(id, { min, max, step, value, def, unit = '', attrs = '' }) {
     const v = +(+value).toFixed(6);
     return `<span class="slider-field">
       <input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-default="${def}" ${attrs}>
-      <input id="${id}-num" class="num" type="number" min="${min}" step="${step}" value="${v}" data-default="${def}" aria-label="${id} value" ${attrs}>
+      <output id="${id}-num" class="sf-val" for="${id}">${v}</output>
       <span class="unit">${unit}</span></span>`;
   }
 
@@ -1520,12 +1521,6 @@ class App {
     const r = root.querySelector(`#${id}`), n = root.querySelector(`#${id}-num`);
     const min = +r.min;
     r.addEventListener('input', () => { n.value = r.value; onValue(+r.value); });
-    n.addEventListener('input', () => {
-      const v = +n.value;
-      if (n.value === '' || !Number.isFinite(v) || v < min) return; // wait until it's a valid number
-      r.value = v; onValue(v);
-    });
-    n.addEventListener('change', () => { if (n.value === '' || +n.value < min) { n.value = r.value; } });
   }
 
   /** A colour tile (button); clicking it opens the inline picker in the row below. */

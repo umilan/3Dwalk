@@ -253,10 +253,10 @@ export function bridgeHtml(vs) {
   const pct = (v) => `${Math.round(v * 100)}%`;
   return `<div class="paint-row vsel-bridge">
       <button class="btn small${live ? ' active' : ''}" data-p="bridge" title="A tube between two selected faces (or patches of faces), or between the rims of two holes — select points or edges on both rims; then its settings show here">Bridge</button>
-      ${live ? `<label class="br-num" title="Rings of faces along the tube">Segments <input type="number" class="num" data-br="bridgeSegs" min="1" max="64" step="1" value="${s.bridgeSegs}"></label>
-      <label class="br-num" title="Turn one end by whole points (when the tube comes out twisted)">Twist <input type="number" class="num" data-br="bridgeTwist" min="-64" max="64" step="1" value="${s.bridgeTwist}"></label>` : ''}
     </div>
     ${live ? `<div class="paint-row paint-sliders vsel-bridge">
+      <label title="Rings of faces along the tube">Segments <input type="range" data-br="bridgeSegs" min="1" max="64" step="1" value="${s.bridgeSegs}"><output>${s.bridgeSegs}</output></label>
+      <label title="Turn one end by whole points (when the tube comes out twisted)">Twist <input type="range" data-br="bridgeTwist" min="-32" max="32" step="1" value="${s.bridgeTwist}"><output>${s.bridgeTwist}</output></label>
       <label title="0: a straight tube · 100%: leaves each side square to its surface (faces on the same side make a handle)">Arc <input type="range" data-br="bridgeArc" min="0" max="1" step="0.01" value="${s.bridgeArc}"><output>${pct(s.bridgeArc)}</output></label>
       <label title="Thinner (left) or fatter (right) in the middle">Bulge <input type="range" data-br="bridgeBulge" min="-1" max="1" step="0.01" value="${s.bridgeBulge}"><output>${pct(s.bridgeBulge)}</output></label>
       <label class="simp-merge" title="Smooth shading along the tube (off: faceted)"><input type="checkbox" data-br="bridgeSmooth"${s.bridgeSmooth !== false ? ' checked' : ''}> Smooth</label>
@@ -302,9 +302,11 @@ export function bindBridge(vs, box) {
       if (k === 'bridgeTwist') val = Math.max(-64, Math.min(64, Math.round(val) || 0));
       setSetting(k, val);
       const out = inp.nextElementSibling;
-      if (out?.tagName === 'OUTPUT') out.textContent = `${Math.round(val * 100)}%`;
-      remake();
+      if (out?.tagName === 'OUTPUT') out.textContent = k === 'bridgeSegs' || k === 'bridgeTwist' ? `${val}` : `${Math.round(val * 100)}%`;
+      if (inp.type !== 'range') { remake(); return; }
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; vs._quiet = true; try { remake(); } finally { vs._quiet = false; } }); // the canvas follows the drag
     };
+    let raf = 0;
     inp.addEventListener(inp.type === 'range' ? 'input' : 'change', read);
     if (inp.type === 'number') inp.addEventListener('input', () => { if (inp.matches(':focus') && !document.body.classList.contains('num-dragging')) return; read(); });
   }

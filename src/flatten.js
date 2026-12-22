@@ -940,11 +940,11 @@ export function flattenLive(vs) {
 }
 
 /** Flatten again with the panel's settings now: the last one undone (its selection back), then made again — one ⌘Z. */
-export function reflatten(vs) {
+export function reflatten(vs, quiet = false) {
   const f = flattenLive(vs);
   if (!f) return;
   vs.app.undoStack.pop();
-  f.entry.undo(true);
-  flatten(vs);
-  vs.render();
+  vs._quiet = quiet; vs.app._muteToast = quiet;
+  try { f.entry.undo(true); flatten(vs); } finally { vs._quiet = false; vs.app._muteToast = false; }
+  if (!quiet) vs.render();
 }

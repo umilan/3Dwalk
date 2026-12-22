@@ -8,7 +8,6 @@
 // The plane shows in the view (symmetry.js) all through mesh edit while Symmetry is on.
 import { settings, setSetting } from './settings.js';
 import { SYM_AXES, symPlane, symCentre } from './symmetry.js';
-import { parseLength } from './gizmo.js';
 import { formatLen } from './scale.js';
 import { icon } from './icons.js';
 
@@ -77,15 +76,30 @@ export function mirrorMove(vs, d, groups, gp0, q) {
 }
 
 /** The Symmetry rows (points box and Sculpt's settings). */
-export function symHtml(title = 'Mirror selections, moves and sculpting across a plane: pick the axis it stands square to (the mesh\'s own axis closest to it)') {
+export function symHtml(title = 'Mirror selections, moves and sculpting across a plane: pick the axis it stands square to (the mesh\'s own axis closest to it)', vs = null) {
   const s = settings;
   if (!s.sculptSym) return `<div class="paint-row sym-row"><button class="btn small" data-symon title="${title} — turn it on, then pick the axis">${icon('symmetry')}<span>Symmetry</span></button></div>`; // off: just the action
   return `<div class="paint-row sym-row"><label title="${title}">Symmetry</label>
     <div class="segmented paint-mode sym-axes" role="radiogroup" aria-label="Symmetry axis">${[['', 'Off', 'No symmetry'], ...SYM_AXES.map(([a, l]) => [a, l, `Mirror across the plane square to ${l}${a === 'z' ? ' (up)' : a === 'y' ? ' (depth)' : ''}`])].map(([a, l, t]) => `<button role="radio" aria-checked="${(s.sculptSym || '') === a}" class="${(s.sculptSym || '') === a ? 'active' : ''}${a ? ` ax-${a}` : ''}" data-sym="${a}" title="${t}">${l}</button>`).join('')}</div></div>
-    ${s.sculptSym ? `<div class="paint-row vsel-amt sym-off"><label title="Where the plane stands: its distance from the world's 0,0,0 along ${s.sculptSym.toUpperCase()}">Offset</label>
-      <input class="num" type="text" data-symoff value="${formatLen(s.sculptSymOffset || 0)}" title="Type a length (12cm, -0.5m, a bare number in the app's unit) · ↑ ↓ step">
+    ${s.sculptSym ? `<div class="paint-row paint-sliders sym-off"><label title="Where the plane stands: its distance from the world's 0,0,0 along ${s.sculptSym.toUpperCase()} — drag: the plane follows">Offset <input type="range" data-symoff min="${offRange(vs).min}" max="${offRange(vs).max}" step="${offRange(vs).step}" value="${s.sculptSymOffset || 0}"><output>${formatLen(s.sculptSymOffset || 0)}</output></label></div>
+      <div class="paint-row sym-off">
       <button class="btn small" data-p="symcentre" title="Put the plane through the middle of the mesh">Centre</button>
       <button class="btn small" data-p="symzero" title="Through the world's 0,0,0">Origin</button></div>` : ''}`;
+}
+
+/** The Offset slider's range: the mesh's extent along the axis in the scene (and 0), a little wider. */
+function offRange(vs) {
+  const ax = settings.sculptSym, m = vs?.mesh, cur = settings.sculptSymOffset || 0;
+  let lo = Math.min(0, cur), hi = Math.max(0, cur);
+  if (m?.geometry) {
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    m.updateWorldMatrix(true, false);
+    const b = m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld), k = { x: 'x', y: 'z', z: 'y' }[ax] || 'x'; // shown axis → scene
+    lo = Math.min(lo, b.min[k]); hi = Math.max(hi, b.max[k]);
+  }
+  const pad = (hi - lo) * 0.1 || 1;
+  lo -= pad; hi += pad;
+  return { min: +lo.toFixed(5), max: +hi.toFixed(5), step: +((hi - lo) / 500).toPrecision(3) };
 }
 
 /** Wire the Symmetry rows in the points box. Turning it on mirrors the current selection too. */
@@ -96,13 +110,9 @@ export function bindSym(vs) {
   const symOn = box.querySelector('[data-symon]');
   if (symOn) symOn.onclick = () => { setSetting('sculptSym', s.symLast || 'x'); changed(); };
   const so = box.querySelector('[data-symoff]');
-  if (so) {
-    const set = (v) => { setSetting('sculptSymOffset', v); so.value = formatLen(v); };
-    so.onchange = () => { const v = parseLength(so.value); if (v == null) so.value = formatLen(s.sculptSymOffset || 0); else set(v); };
-    so.onkeydown = (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); so.onchange(); so.blur(); }
-      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); set(+((s.sculptSymOffset || 0) + (e.key === 'ArrowUp' ? 1 : -1) * 0.01 * (e.shiftKey ? 10 : 1)).toFixed(4)); }
-    };
+  if (so) { // the plane follows the drag; let go: the selection is mirrored across it
+    so.oninput = () => { const v = +(+so.value).toFixed(5); setSetting('sculptSymOffset', v); so.nextElementSibling.textContent = formatLen(v); };
+    so.onchange = () => { so.oninput(); vs.mirrorSelection?.(); };
   }
   const on = (k, fn) => { const b = box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
   on('symcentre', () => { if (vs.mesh) { setSetting('sculptSymOffset', +symCentre(vs.mesh, s.sculptSym).toFixed(4)); changed(); } });

@@ -67,3 +67,12 @@ How FreeDee should feel, and the rules every feature follows. When a request lea
   of Design under the tool's name (`tooldock.js`). Only while the right panel is closed does a settings box float
   over the view. Don't add a new floating box.
 
+
+## 9. One control per amount, and the view follows it
+
+- An amount in a tool's or an action's settings is a **slider with its value shown** next to it (`liveslider.js`,
+  `sliderField` in Settings) — never a slider plus a typed field. Exact typed values are for the Transform and
+  shape fields (§3).
+- Dragging it changes the view as it moves, so you know where to stop: settings that belong to an action already
+  done redo that action (one ⌘Z), and the panel is not rebuilt until you let go.
+- An action's settings appear once the action is used (Grow, Weld, Bridge, Flatten); anything else hides them.
