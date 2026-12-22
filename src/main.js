@@ -1749,7 +1749,7 @@ class App {
         ${dis(meshes, `<button class="btn small" data-s="sameMat" title="Select every object that uses the same material as the selection (same material, or same material name)">Select same material</button>`)}
         ${dis(meshes && !this.meshEdit, `<button class="btn small" data-s="flipNormals" title="Turn the faces of the selection (and everything inside it) inside out: what showed its back now shows its front — e.g. see into a box whose material is one-sided. ⌘S saves it into the file">Flip normals</button>`)}
         ${dis(meshes && !this.meshEdit, `<div class="btn-group" role="group" aria-label="Subdivide"><button class="btn small" data-s="subdiv" title="Split every face of the selected meshes into quads (a quad into 4, a triangle into 3) — the shape stays as it is. Again: finer">Subdivide</button><button class="btn small" data-s="subsmooth" title="Split every face into quads and round the shape (Catmull-Clark) — a cube becomes a rounded box. Again: smoother">Smooth</button></div>`)}
-        ${dis(!this.meshEdit && this.dupParts(sel).length, `<button class="btn small${this.objSym.open ? ' active' : ''}" data-s="symmetry" aria-pressed="${this.objSym.open}" title="Mirror the selection across a plane (X, Y, Z) or through a point: a mirrored copy — live, it follows the original — or flipped in place">${icon('symmetry')}Symmetry…</button>`)}
+        ${dis(!this.meshEdit && this.dupParts(sel).length, `<button class="btn small${this.objSym.planeOf(sel) ? ' active' : ''}" data-s="symmetry" title="A live mirrored copy, in a Symmetry group with a Mirror plane you move or turn (the copy follows)">${icon('symmetry')}Symmetry</button>`)}
         ${dis(!this.meshEdit && this.boolTool.parts(sel).length >= 2, `<button class="btn small${this.boolTool.open === 'bool' ? ' active' : ''}" data-s="boolean" aria-pressed="${this.boolTool.open === 'bool'}" title="Combine the selected objects into one mesh: Union, Subtract (the others out of the primary selection) or Intersect">Boolean…</button>`, 'Select two or more objects or groups')}
         ${dis(!this.meshEdit && this.boolTool.parts(sel).length > 0, `<button class="btn small${this.boolTool.open === 'cut' ? ' active' : ''}" data-s="cut" aria-pressed="${this.boolTool.open === 'cut'}" title="Cut or crop the selection with a plane, box, sphere or cylinder that you place with the gizmo">Cut…</button>`, 'Select objects with a shape to cut')}
         ${dis(meshes, `<button class="btn small" data-s="replaceTex" title="Choose an image: it becomes the texture of the selection (and everything inside it). ⌘S saves it into the file">Replace texture…</button>`)}
@@ -1782,7 +1782,10 @@ class App {
     el.querySelector('[data-s="replaceTex"]')?.addEventListener('click', () => this.replaceTexture(sel));
     el.querySelector('[data-s="flipNormals"]')?.addEventListener('click', () => this.flipNormals(sel));
     el.querySelector('[data-s="subdiv"]')?.addEventListener('click', () => this.subdivide(sel, false));
-    el.querySelector('[data-s="symmetry"]')?.addEventListener('click', () => { this.objSym.open = !this.objSym.open; this.renderSelection(); if (this.objSym.open) setTimeout(() => $('.osym-row')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0); });
+    el.querySelector('[data-s="symmetry"]')?.addEventListener('click', () => { // a live mirrored copy right away; on a Symmetry: to its settings
+      if (!this.objSym.planeOf(sel)) this.objSym.make(sel);
+      setTimeout(() => $('.osym-row')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
+    });
     this.objSym.bind(el, sel);
     el.querySelector('[data-s="boolean"]')?.addEventListener('click', () => this.boolTool.toggle('bool'));
     el.querySelector('[data-s="cut"]')?.addEventListener('click', () => this.boolTool.toggle('cut'));

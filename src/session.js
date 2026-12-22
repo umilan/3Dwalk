@@ -115,6 +115,7 @@ export function applyDeletedPaths(entry, paths = []) {
       if (p.name) pl.name = p.name;
       insert(par, pl, p.i);
       pl.userData.moved = true;
+      pl.userData.symOp = p; // its later shape changes go into this step
       entry.deleted.push(p);
       continue;
     }
