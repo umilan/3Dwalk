@@ -117,9 +117,10 @@ function editNormalsOf(o) {
       .replace('gl_FragColor = vec4( normalize( normal ) * 0.5 + 0.5, diffuseColor.a );', `
 	vec3 nn = normalize( normal );
 	float fr = abs( dot( nn, normalize( vEditView ) ) ); // 1: facing the camera, 0: edge-on
-	float a = diffuseColor.a * mix( 1.0, mix( 0.3, 2.4, fr * fr ), uFacing );
-	vec3 col = ( nn * 0.5 + 0.5 ) * mix( 1.0, 0.8 + 0.3 * fr, uFacing );
-	if ( ! gl_FrontFacing ) { a *= mix( 1.0, 0.45, uFacing ); col *= mix( 1.0, 0.65, uFacing ); }
+	float uf = min( uFacing, 1.0 ), over = clamp( uFacing - 1.0, 0.0, 1.0 ); // past 100 %: back faces fade out
+	float a = diffuseColor.a * mix( 1.0, mix( 0.3, 2.4, fr * fr ), uf );
+	vec3 col = ( nn * 0.5 + 0.5 ) * mix( 1.0, 0.8 + 0.3 * fr, uf );
+	if ( ! gl_FrontFacing ) { a *= mix( 1.0, mix( 0.45, 0.0, over ), uf ); col *= mix( 1.0, 0.65, uf ); if ( a < 0.004 ) discard; }
 	gl_FragColor = vec4( col, clamp( a, 0.0, 0.92 ) );`);
   };
   n.customProgramCacheKey = () => 'editFacing';
@@ -149,8 +150,11 @@ void main() {
     fragmentShader: `uniform vec3 color; uniform float opacity; uniform float uFacing; varying float vF;
 void main() {
   float front = smoothstep( -0.05, 0.2, vF );
-  float k = mix( 0.3, 1.0 + 0.9 * clamp( vF, 0.0, 1.0 ), front ); // behind: faint · facing you: up to almost twice as strong
-  gl_FragColor = vec4( color, clamp( opacity * mix( 1.0, k, uFacing ), 0.0, 1.0 ) );
+  float f = min( uFacing, 1.0 ), over = clamp( uFacing - 1.0, 0.0, 1.0 ); // past 100 %: what is turned away fades out
+  float k = mix( mix( 0.3, 0.0, over ), 1.0 + 0.9 * clamp( vF, 0.0, 1.0 ), front ); // behind: faint (gone at 200 %) · facing you: up to almost twice as strong
+  float a = clamp( opacity * mix( 1.0, k, f ), 0.0, 1.0 );
+  if ( a < 0.004 ) discard;
+  gl_FragColor = vec4( color, a );
 }`,
   });
 }
@@ -1425,8 +1429,8 @@ class App {
     rows.push(select('units', 'Units (sizes, positions, dimension lines)', [['mm', 'Millimetres (mm)'], ['cm', 'Centimetres (cm)'], ['m', 'Metres (m)']]));
     rows.push(check('doubleSided', 'Show back faces'));
     rows.push(slider('pointSize', 'Point size', 0.2, 5, 0.1, '×'));
-    rows.push(select('editSurface', 'Mesh edit: surfaces', [['normals', 'Normals (colour by direction, see-through)'], ['clay', 'Clay (solid grey)'], ['xray', 'X-ray (see-through grey)'], ['material', 'Own material']]));
-    rows.push(slider('editFacing', 'Mesh edit: facing contrast (faces and lines turned to you show stronger)', 0, 100, 5, '%'));
+    rows.push(select('editSurface', 'Mesh edit: surfaces', [['normals', 'Normals (colour by direction, see-through)'], ['clay', 'Clay (solid grey)'], ['xray', 'X-ray (see-through grey)'], ['material', 'Own material']]).replace('<div class="row">', '<div class="row" data-keep-select>'));
+    rows.push(slider('editFacing', 'Mesh edit: facing contrast (faces and lines turned to you show stronger; past 100 % what is turned away fades out — at 200 % it is gone)', 0, 200, 5, '%'));
     rows.push(check('playAnimations', 'Play animations'));
     rows.push(check('showFps', 'Show FPS'));
     rows.push(slider('outlineWidth', 'Outline of the selection / hover', 1, 12, 1, 'px'));
