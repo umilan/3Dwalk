@@ -1044,7 +1044,7 @@ export class TreePanel {
   selectAllSiblings() {
     const o = this.selected;
     let list = o ? [...new Set(this.selection.flatMap((x) => this.siblingsOf(x)))]
-      : this.isoRoots() || this.topLevel();
+      : this.objectsUnder(this.isoRoots() || this.topLevel()); // nothing selected: every object (not the file rows)
     if (list.some((x) => !isLocked(x))) list = list.filter((x) => !isLocked(x)); // like Figma: locked layers stay out
     if (!list.length) return 0;
     this.setSelection(list, o || list[0], true);
@@ -1052,10 +1052,23 @@ export class TreePanel {
     return list.length;
   }
 
+  /** Every visible object (a mesh, points, lines) under these layers — the outermost one where objects hold objects;
+   *  no dimension lines, notes, mirrors or mirrored copies. */
+  objectsUnder(roots) {
+    const out = [];
+    const walk = (x) => {
+      if (!x.visible || x.userData.measure || x.userData.symPlane || x.userData.symPart || x.userData.boolHidden) return;
+      if (x.isMesh || x.isPoints || x.isLine) { out.push(x); return; }
+      for (const c of this.childrenOf(x)) walk(c);
+    };
+    for (const r of roots) walk(r);
+    return out;
+  }
+
   /** Select the other layers on the level of the selection (with nothing selected: every top-level layer); locked ones stay out. */
   invertSelection() {
     const o = this.selected;
-    const level = o ? [...new Set(this.selection.flatMap((x) => this.siblingsOf(x)))] : this.isoRoots() || this.topLevel();
+    const level = o ? [...new Set(this.selection.flatMap((x) => this.siblingsOf(x)))] : this.objectsUnder(this.isoRoots() || this.topLevel()); // (nothing selected: every object)
     const list = level.filter((x) => !this.selection.includes(x) && !isLocked(x));
     if (!list.length) { this.setSelection([], null); return 0; }
     this.setSelection(list, list[0], true);
