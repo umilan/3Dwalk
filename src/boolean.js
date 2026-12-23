@@ -5,7 +5,8 @@
 // Cut: a cutter shows on the canvas while the section is open — a plane (with an arrow to the side it takes), a box,
 // a sphere or a cylinder, red and see-through — placed with the gizmo (move, turn, scale); Apply cuts every
 // selected object: Cut away removes what is inside the cutter (the arrow's side of the plane), Keep (crop) keeps only
-// that. Each Apply is one ⌘Z. Both are kept with the session as steps that are worked out again on reload
+// that, Keep both splits it into the two pieces. While Cut is open the right panel shows only it (an X closes it)
+// and the Select tool is off; Apply cuts, closes Cut and brings Select back. Each Apply is one ⌘Z. Both are kept with the session as steps that are worked out again on reload
 // ({bool} / {cut} in the layer edits), so the result stays a plain mesh that can be edited, cut or combined again.
 import * as THREE from 'three';
 import { Brush, Evaluator, ADDITION, SUBTRACTION, INTERSECTION } from 'three-bvh-csg';
@@ -17,6 +18,7 @@ const OPS = { union: ADDITION, subtract: SUBTRACTION, intersect: INTERSECTION };
 const SIGN = { union: '+', subtract: '−', intersect: '∩' };
 const OP_LABEL = { union: 'Union', subtract: 'Subtract', intersect: 'Intersect' };
 const CUTTER = 0xff5a5a;
+const CLOSE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 
 /** The meshes in o (o itself if a mesh), without dimension lines, notes and look parts. */
 function meshesOf(o) {
@@ -163,12 +165,19 @@ function boolStep(A, Bs, rec) {
   return combine(am, itemsOf(A, par, rec.ra), others, rec.op, name);
 }
 
-/** A cut of T from its record ({ shape, mode, am, ra, m }): the result mesh (or null: nothing left). */
+/** A cut of T from its record ({ shape, mode, am, ra, m }): the result meshes — one, or two for Keep both (split);
+ *  none when nothing is left. */
 function cutStep(T, rec) {
   const items = itemsOf(T, T.parent, rec.ra);
   const mat = items[0]?.material;
   const cutter = { geometry: cutterGeometry(rec.shape), material: Array.isArray(mat) ? mat[0] : mat, rel: new THREE.Matrix4().fromArray(rec.m) };
-  return combine(new THREE.Matrix4().fromArray(rec.am), items, [[cutter]], rec.mode === 'keep' ? 'intersect' : 'subtract', T.name || 'Mesh');
+  const am = new THREE.Matrix4().fromArray(rec.am), name = T.name || 'Mesh';
+  if (rec.mode === 'split') {
+    const a = combine(am, items, [[cutter]], 'subtract', name), b = combine(am, items, [[cutter]], 'intersect', `${name} (cut)`);
+    return [a, b].filter(Boolean);
+  }
+  const m = combine(am, items, [[cutter]], rec.mode === 'keep' ? 'intersect' : 'subtract', name);
+  return m ? [m] : [];
 }
 
 /** Session replay of a Boolean step ({ bool: pathA, …record, b: [{ p, r } | { prim, … }], keep, name }). */
@@ -190,10 +199,10 @@ export function replayBool(p, at) {
 export function replayCut(p, at) {
   const T = at(p.cut);
   if (!T || !T.parent || !p.am) return false;
-  let m = null;
-  try { m = cutStep(T, p); } catch (e) { console.warn('cut replay', e); return false; }
+  let ms = null;
+  try { ms = cutStep(T, p); } catch (e) { console.warn('cut replay', e); return false; }
   const par = T.parent;
-  if (m) insert(par, m, par.children.indexOf(T) + 1);
+  ms.forEach((m, k) => insert(par, m, par.children.indexOf(T) + 1 + k));
   par.remove(T);
   return true;
 }
@@ -241,32 +250,33 @@ export class BooleanTool {
         ${ok ? '' : '<p class="muted">Select two or more objects or groups (⇧-click in Layers or the view).</p>'}`;
     }
     const sh = settings.cutShape || 'plane', md = settings.cutMode || 'cut', ok = parts.length > 0;
-    return `<div class="divider"></div><div class="section-title">Cut</div>
-      <div class="row"><label>Cutter</label><div class="segmented" role="radiogroup" aria-label="Cutter shape">
+    return `<div class="section-title tool-close">Cut <span class="sec-count" title="Objects it cuts">(${parts.length})</span><button type="button" class="icon-btn sm sec-close" data-bool-close title="Close Cut — nothing is cut (Esc)" aria-label="Close Cut">${CLOSE_ICON}</button></div>
+      <div class="cut-seg"><label>Cutter</label><div class="segmented" role="radiogroup" aria-label="Cutter shape">
         ${seg('cutShape', 'plane', sh, 'Plane', 'A plane: what is on its arrow side')}
         ${seg('cutShape', 'box', sh, 'Box', 'A box')}
         ${seg('cutShape', 'sphere', sh, 'Sphere', 'A sphere')}
         ${seg('cutShape', 'cyl', sh, 'Cylinder', 'A cylinder')}</div></div>
-      <div class="row"><label>Mode</label><div class="segmented" role="radiogroup" aria-label="Cut mode">
+      <div class="cut-seg"><label>Mode</label><div class="segmented" role="radiogroup" aria-label="Cut mode">
         ${seg('cutMode', 'cut', md, 'Cut away', sh === 'plane' ? 'Remove what is on the arrow side of the plane' : 'Remove what is inside the cutter')}
-        ${seg('cutMode', 'keep', md, 'Keep (crop)', sh === 'plane' ? 'Keep only what is on the arrow side of the plane' : 'Keep only what is inside the cutter')}</div></div>
-      <p class="muted">Place the red cutter with the gizmo — move, turn, scale.</p>
+        ${seg('cutMode', 'keep', md, 'Keep', sh === 'plane' ? 'Keep only what is on the arrow side of the plane (crop)' : 'Keep only what is inside the cutter (crop)')}
+        ${seg('cutMode', 'split', md, 'Keep both', 'Divide it: both pieces stay, as two objects')}</div></div>
+      <p class="muted">The red cutter is selected: move, turn and scale it with the gizmo.</p>
       <div class="btn-row">
-        <button class="btn small primary" data-cut-do${ok ? '' : ' disabled'} title="Cut the selected objects (one ⌘Z)">Apply</button>
         ${sh === 'plane' ? '<button class="btn small" data-cut-flip title="Turn the plane over: the arrow points to the other side">Flip</button>' : ''}
         <button class="btn small" data-cut-fit title="Put the cutter back around the selection">Fit</button>
-        <button class="btn small" data-bool-close title="Close Cut — nothing is cut (Esc)">Cancel</button>
-      </div>`;
+      </div>
+      <div class="paint-row vs-apply"><button class="btn primary" data-cut-do${ok ? '' : ' disabled'} title="Cut the selected objects (one ⌘Z), close Cut and go back to Select">Apply</button></div>`;
   }
 
   bind(el) {
+    for (const x of el.querySelectorAll('.sec-close[data-bool-close]')) x.addEventListener('click', (e) => e.stopPropagation()); // (not the fold)
     for (const b of el.querySelectorAll('[data-bool-set]')) b.onclick = () => {
       setSetting(b.dataset.boolSet, b.dataset.v);
       if (b.dataset.boolSet === 'cutShape') { this.hideCutter(); this.showCutter(); }
       this.app.renderSelection();
     };
     el.querySelector('[data-bool-keep]')?.addEventListener('change', (e) => setSetting('boolKeep', e.target.checked));
-    el.querySelector('[data-bool-close]')?.addEventListener('click', () => this.close());
+    for (const x of el.querySelectorAll('[data-bool-close]')) x.addEventListener('click', () => this.close());
     el.querySelector('[data-bool-do]')?.addEventListener('click', () => this.runBoolean());
     el.querySelector('[data-cut-do]')?.addEventListener('click', () => this.runCut());
     el.querySelector('[data-cut-flip]')?.addEventListener('click', () => { if (!this.helper) return; this.helper.rotateX(Math.PI); this.helper.updateMatrixWorld(true); this.app.gizmo.sync(); });
@@ -409,21 +419,21 @@ export class BooleanTool {
       T.parent.updateWorldMatrix(true, false); T.updateMatrix();
       const e = app.models.entryOf(T);
       const op = { cut: app.layerPath(e, T), shape, mode, am: arr(T.matrix), ra: itemsOf(T, T.parent).map((x) => arr(x.rel)), m: arr(T.parent.matrixWorld.clone().invert().multiply(W)) };
-      let m;
-      try { m = cutStep(T, op); } catch (err) { console.warn(err); app.toast(`Couldn't cut ${T.name || 'this object'} (a cut needs a closed shape)`, 'warn', 2600); return; }
-      steps.push({ T, m, e, op });
+      let ms;
+      try { ms = cutStep(T, op); } catch (err) { console.warn(err); app.toast(`Couldn't cut ${T.name || 'this object'} (a cut needs a closed shape)`, 'warn', 2600); return; }
+      steps.push({ T, ms, e, op });
     }
     // one ⌘Z for all of them: each result goes right after its object, which goes
-    const prevSel = app.tree.selection.slice(), label = mode === 'keep' ? 'Crop' : 'Cut';
+    const prevSel = app.tree.selection.slice(), label = mode === 'keep' ? 'Crop' : mode === 'split' ? 'Split' : 'Cut';
     const places = steps.map((s) => ({ ...s, par: s.T.parent, i: s.T.parent.children.indexOf(s.T) }));
     const refresh = (sel) => { app.tree.setSelection(sel, sel[0] || null); app.onTransformed(true); };
     const doIt = () => {
-      for (const s of places) { if (s.m) insert(s.par, s.m, s.par.children.indexOf(s.T) + 1); s.par.remove(s.T); s.e.deleted.push(s.op); }
-      refresh(places.map((s) => s.m).filter(Boolean));
+      for (const s of places) { s.ms.forEach((m, k) => insert(s.par, m, s.par.children.indexOf(s.T) + 1 + k)); s.par.remove(s.T); s.e.deleted.push(s.op); }
+      refresh(places.flatMap((s) => s.ms));
     };
     const undoIt = () => {
       for (const s of [...places].reverse()) {
-        if (s.m) s.par.remove(s.m);
+        for (const m of s.ms) s.par.remove(m);
         insert(s.par, s.T, s.i);
         const k = s.e.deleted.lastIndexOf(s.op); if (k >= 0) s.e.deleted.splice(k, 1);
       }

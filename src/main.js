@@ -416,7 +416,8 @@ class App {
       case 'meSym': this.vsel.toggleSym(); break; // on/off: its axis and offset in the panel's Symmetry section
       case 'opWeld': this.vsel.weld(); break; // done to the selection at once; the panel's Weld section adjusts it
       case 'opExtrude': case 'opInset': case 'opBevel': case 'opDraw': case 'opSculpt': this.meshOpTool(id.slice(2).toLowerCase()); break;
-      case 'pick': if (isTouch && !this.meshEdit && (!this.tool || this.tool === 'osel')) this.showToolMenu('pick', $('#osel-menu').hidden); else this.setTool(null); break; // touch (no hover): a tap on the active Select opens its menu
+      case 'pick': if (this.boolTool.open === 'cut') { this.boolTool.close(); break; } // Cut open: Select closes it
+        if (isTouch && !this.meshEdit && (!this.tool || this.tool === 'osel')) this.showToolMenu('pick', $('#osel-menu').hidden); else this.setTool(null); break; // touch (no hover): a tap on the active Select opens its menu
       case 'edit': this.setMode('orbit'); break; // the 3D view (keeps the tool)
       case 'measure': this.setTool('measure'); break;
       // the brushes (paint, simplify) carry over into walk / fly; other tools end
@@ -1029,7 +1030,7 @@ class App {
         btn.innerHTML = icon('chevron');
         head.append(label, btn);
         head.onclick = (e) => {
-          if (e.target.closest('a, input, select, kbd, .sec-more') && !e.target.closest('.sec-toggle')) return;
+          if (e.target.closest('a, input, select, kbd, .sec-more, .sec-close') && !e.target.closest('.sec-toggle')) return;
           const on = !head.classList.contains('folded');
           on ? folded.add(key) : folded.delete(key);
           save(); setFold(head, body, on);
@@ -1295,7 +1296,7 @@ class App {
     for (const b of document.querySelectorAll('#toolbar .icon-btn, #walkbar .icon-btn, #map-ctrls .icon-btn, .side-toggle .icon-btn')) {
       const id = b.dataset.id;
       let on = false;
-      if (id === 'pick' || id === 'measure' || id === 'paint' || id === 'simplify' || id === 'vsel' || id === 'osel') on = id === toolId;
+      if (id === 'pick' || id === 'measure' || id === 'paint' || id === 'simplify' || id === 'vsel' || id === 'osel') on = id === toolId && !(id === 'pick' && this.boolTool?.open === 'cut'); // Cut open: Select is off
       if (id === 'pick' && toolId === 'osel' && b.classList.contains('norm-only')) on = true; // Select hosts the area selections
       if (id === 'walkPaint') on = this.tool === 'paint';
       if (id === 'edit' || id === 'walk' || id === 'fly') on = id === modeId;
@@ -1770,6 +1771,11 @@ class App {
       return;
     }
     const sel = this.tree.selection.length ? this.tree.selection : [o];
+    if (this.boolTool.open === 'cut') { // Cut: the panel holds only it (the cutter is what the gizmo moves)
+      el.innerHTML = this.boolTool.sectionHtml(sel);
+      this.boolTool.bind(el);
+      return;
+    }
     const multi = sel.length > 1;
     const box = this.tree.selectionBox();
     const size = box.isEmpty() ? new THREE.Vector3() : box.getSize(new THREE.Vector3());

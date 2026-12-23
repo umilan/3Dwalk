@@ -1499,3 +1499,11 @@ label.simp-merge:has(> input[type=checkbox]:not(.plain)) { flex: 1 1 100%; displ
 .section-title .sec-more svg { width: 16px; height: 16px; }
 .sel-menu .danger, .sel-menu .danger .mi-ico { color: var(--danger, #ff6b6b); }
 .flip-row { margin-top: 4px; }
+/* a section with its own X in the header (Cut): the X at the right */
+.section-title .sec-label:has(> .sec-close) { display: flex; align-items: center; gap: 4px; }
+.section-title .sec-label > .sec-close { margin-left: auto; }
+/* Cut: its choices take the panel's width, their name above */
+.cut-seg { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 10px; }
+.cut-seg > label { font-size: 12px; color: var(--text-dim); }
+.cut-seg .segmented { display: flex; width: 100%; }
+.cut-seg .segmented button { flex: 1 1 0; white-space: nowrap; padding-left: 4px; padding-right: 4px; }
