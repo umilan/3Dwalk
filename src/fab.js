@@ -45,6 +45,7 @@ export function initFab(app) {
   const state = { shift: 0, meta: 0, alt: 0 }; // 0 off · 1 latched (one action) · 2 locked
   let open = false, lastTap = 0, openBefore = false; // (a double-tap on the button: reset its place)
   let dragging = false; // (the button follows a finger: show() leaves its place alone)
+  let hideT = 0; // (closing into the rail: the ring shrinks first, then the button hides)
 
   // ---- docked in the tablet rail ----
   const slot = document.createElement('button');
@@ -67,11 +68,12 @@ export function initFab(app) {
     if (r) { putSlot(r, dropKey(r, y)); slot.hidden = false; slot.classList.add('drop'); } else { slot.hidden = true; slot.classList.remove('drop'); }
   };
   /** The drag ends: docked in the rail at that place, or floating there. */
-  const dropAt = (x, y) => {
+  const dropAt = (x, y, fromDock = false) => {
     const r = overRail(x, y);
     dragging = false; root.classList.remove('to-dock', 'dragging'); slot.classList.remove('drop');
     if (r) { open = false; setSetting('fabDock', dropKey(r, y)); } else {
       setSetting('fabDock', null);
+      if (fromDock) open = true; // taken out of the rail: the ring opens where it is dropped
       setSetting('fabPos', { x: +(x / window.innerWidth).toFixed(4), y: +(y / window.innerHeight).toFixed(4) });
     }
     show();
@@ -120,7 +122,18 @@ export function initFab(app) {
     const dk = wanted() && docked();
     if (!dragging) { if (dk) { putSlot(rail(), settings.fabDock); slot.hidden = false; } else if (slot.parentNode) slot.remove(); }
     slot.classList.toggle('on', open && dk);
-    root.hidden = !wanted() || (dk && !open && !dragging);
+    // the ring grows open and shrinks closed (CSS transitions): shown from the rail, the button comes first and the
+    // ring opens a frame later; closed into the rail, the ring and button shrink before the button hides
+    const hide = !wanted() || (dk && !open && !dragging);
+    if (!hide) {
+      clearTimeout(hideT); hideT = 0; root.classList.remove('leaving');
+      if (root.hidden) { root.hidden = false; root.classList.remove('open'); void root.offsetWidth; }
+    } else if (!root.hidden && !hideT) {
+      if (wanted() && root.classList.contains('open')) {
+        root.classList.add('leaving');
+        hideT = setTimeout(() => { hideT = 0; root.classList.remove('leaving'); if (!open && !dragging && docked()) root.hidden = true; else show(); }, 200);
+      } else root.hidden = true;
+    }
     root.classList.toggle('open', open);
     for (const k of Object.keys(MODS)) {
       for (const el of root.querySelectorAll(`[data-id="${k}"]`)) { el.classList.toggle('on', state[k] > 0); el.classList.toggle('locked', state[k] === 2); }
@@ -215,7 +228,7 @@ export function initFab(app) {
     const up = (ev) => {
       if (ev.pointerId !== e.pointerId) return;
       window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true);
-      if (moved) dropAt(ev.clientX, ev.clientY);
+      if (moved) dropAt(ev.clientX, ev.clientY, true);
       else if (ev.type === 'pointerup') { open = !open; show(); }
     };
     window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);

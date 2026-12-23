@@ -106,6 +106,17 @@ import { settings, setSetting, onSettingChange, resetSettings, isTouch, DEFAULTS
 
 const $ = (s) => document.querySelector(s);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+/** Show or hide a side panel. Hiding plays its slide-out (CSS .closing: out of the layout, over the view) and then
+ *  sets hidden; not on phones (their sheets swipe) or with reduced motion. Showing again cancels it. */
+function panelHidden(el, hide) {
+  clearTimeout(el._closeT);
+  if (!hide) { el.classList.remove('closing'); el.hidden = false; return; }
+  if (el.hidden || el.classList.contains('closing')) return;
+  const b = document.body.classList;
+  if (b.contains('sheets') || b.contains('land') || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.hidden = true; return; }
+  el.classList.add('closing');
+  el._closeT = setTimeout(() => { el.classList.remove('closing'); el.hidden = true; }, 180);
+}
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /** Mesh edit's facing contrast (Settings → Display, 0–1): faces and wire lines turned to the camera show stronger. */
@@ -1258,7 +1269,7 @@ class App {
   setLeft(open, tab = null, remember = true) {
     if (typeof tab === 'boolean') { remember = tab; tab = null; }
     this.leftOpen = open;
-    $('#left-panel').hidden = !open;
+    panelHidden($('#left-panel'), !open); // (closing: it slides out first)
     if (open) { this.tree.render(); if (this.narrow || this.rail?.on) this.setRight(false, null, false); this.input.exitLock(); } // (tablets: one panel at a time, beside the rail)
     if (remember && !this.narrow) setSetting('leftPanel', open);
     this.updateToolbarState();
@@ -1341,7 +1352,7 @@ class App {
   setRight(open, tab = null, remember = true) {
     this.rightOpen = open;
     if (tab) this.rightTab = tab;
-    $('#right-panel').hidden = !open;
+    panelHidden($('#right-panel'), !open);
     for (const b of document.querySelectorAll('#panel-tabs button')) b.classList.toggle('active', b.dataset.tab === this.rightTab);
     for (const sct of document.querySelectorAll('#right-panel .tab')) sct.classList.toggle('active', sct.id === `tab-${this.rightTab}`);
     if (open) {

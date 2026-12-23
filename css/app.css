@@ -1707,3 +1707,22 @@ body.tablet:not(.sheets):not(.land) .side.right:not([hidden]) { animation-name: 
 body.tablet .side .tab.active, #tab-design.pane-anim, body.tablet #rail-tools:not([hidden]) { animation: pane-in .2s cubic-bezier(.2, .8, .2, 1); }
 @media (prefers-reduced-motion: reduce) { .side, .side .tab, #rail-tools { animation: none !important; } }
 #rail-tools .rail-tools-title { padding: 16px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+/* the keyboard button: pops in when it shows, shrinks away with the ring when it goes back into the rail */
+@keyframes fab-pop { from { transform: scale(.5); opacity: 0; } }
+#fab:not([hidden]) .fab-btn { animation: fab-pop .18s cubic-bezier(.3, 1.4, .6, 1); }
+#fab .fab-btn { transition: transform .18s ease, opacity .16s ease; }
+#fab.leaving .fab-btn { transform: scale(.5); opacity: 0; }
+#fab .fab-x svg, #fab .fab-grip svg { transition: transform .2s ease; }
+#fab.open .fab-x svg { animation: fab-x-in .2s ease; }
+@keyframes fab-x-in { from { transform: rotate(-90deg) scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #fab *, #fab .fab-btn { animation: none !important; transition: none !important; } }
+/* panels slide out when they close (main.js panelHidden): out of the layout at once, over the view, under the panel that opens */
+@keyframes side-out-l { to { transform: translateX(-24px); opacity: 0; } }
+@keyframes side-out-r { to { transform: translateX(24px); opacity: 0; } }
+.side.closing { position: absolute; top: 0; bottom: 0; z-index: 29; pointer-events: none; }
+.side.left.closing { left: 0; }
+.side.right.closing { right: 0; }
+body.tablet .side.closing { left: 72px; right: auto; }
+body:not(.sheets):not(.land) .side.left.closing:not([hidden]) { animation: side-out-l .18s cubic-bezier(.4, 0, 1, 1) forwards; }
+body:not(.sheets):not(.land) .side.right.closing:not([hidden]) { animation: side-out-r .18s cubic-bezier(.4, 0, 1, 1) forwards; }
+body.tablet:not(.sheets):not(.land) .side.right.closing:not([hidden]) { animation-name: side-out-l; }
