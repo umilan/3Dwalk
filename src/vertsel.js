@@ -779,7 +779,7 @@ export class VertexSelect {
     return [
       { id: 'all', label: 'All', ic: 'scanBox', key: '⌘A', title: 'Select all points' },
       { id: 'none', label: 'None', ic: 'close', key: 'Esc', off: !has, title: 'Clear the selection' },
-      { id: 'invert', label: 'Invert', ic: 'reset', title: 'Select the others' },
+      { id: 'invert', label: 'Invert', ic: 'reset', key: '⌘I', title: 'Select the others' },
       { sep: true },
       { id: 'loop', label: 'Loop', ic: 'selEdge', off: !has, title: 'The selected edges grow into their whole loops; with points selected, the loop through each point — again: the next direction' },
       { id: 'grow', label: 'Grow', ic: 'grow', key: '⌘+', off: !has, title: 'Take in more around the selection (Rings / Distance in the panel)' },

@@ -546,7 +546,7 @@ class App {
           { sep: true }, // what changes the selection (like mesh edit's Selection menu)
           { id: 'all', label: 'All', ic: 'scanBox', key: '⌘A', off: !this.models.entries.length, title: 'Select every layer on the level of the selection (nothing selected: the top level)' },
           { id: 'none', label: 'None', ic: 'close', key: 'Esc', off: !this.tree.selection.length, title: 'Clear the selection' },
-          { id: 'invert', label: 'Invert', ic: 'reset', off: !this.models.entries.length, title: 'Select the other layers on the same level instead' }],
+          { id: 'invert', label: 'Invert', ic: 'reset', key: '⌘I', off: !this.models.entries.length, title: 'Select the other layers on the same level instead' }],
         pick: (m) => {
           if (m === 'all' || m === 'none' || m === 'invert') { this.selectCmd(m); return; }
           if (m === 'select') { this.setTool(null); return; }
@@ -563,12 +563,13 @@ class App {
       mePick: { // mesh edit: Select hosts the area selections of points
         el: $('#me-sel-menu'), title: 'Select',
         items: () => [{ id: 'select', label: 'Select', ic: 'pick', key: 'V', on: !this.tool, title: 'Click points, edges or faces; drag to orbit' },
-          ...OSEL_MODES.map(([m, label, t]) => ({ id: m, label, ic: OSEL_ICON[m], key: { marquee: 'M', lasso: 'L', poly: '⇧L', brush: 'P' }[m], on: this.tool === 'vsel' && settings.vselMode === m, title: t.replace(/objects/g, 'points') }))],
-        pick: (m) => { if (m === 'select') this.setTool(null); else this.vselMode(m); },
+          ...OSEL_MODES.map(([m, label, t]) => ({ id: m, label, ic: OSEL_ICON[m], key: { marquee: 'M', lasso: 'L', poly: '⇧L', brush: 'P' }[m], on: this.tool === 'vsel' && settings.vselMode === m, title: t.replace(/objects/g, 'points') })),
+          { sep: true }, ...this.vsel.selActions().filter((a) => ['all', 'none', 'invert'].includes(a.id))], // (All / None / Invert: here, as in object mode)
+        pick: (m) => { if (['all', 'none', 'invert'].includes(m)) this.selectCmd(m); else if (m === 'select') this.setTool(null); else this.vselMode(m); },
       },
       meSelOps: { // mesh edit: what changes the selection (vsel.selActions)
         el: $('#me-selops-menu'), title: 'Selection',
-        items: () => this.vsel.selActions(),
+        items: () => this.vsel.selActions().filter((a) => !['all', 'none', 'invert'].includes(a.id)).filter((a, i, arr) => !(a.sep && (i === 0 || arr[i - 1]?.sep))), // (All / None / Invert are in the Select menu)
         pick: (id) => this.vsel.selAction(id),
       },
     };
@@ -4156,6 +4157,7 @@ class App {
         case 'group': if (this.mode.orbit) this.groupSelected(); break;
         case 'rename': if (this.mode.orbit && !this.meshEdit) this.renameSelected(); break;
         case 'ungroup': if (this.mode.orbit) this.ungroupSelected(); break;
+        case 'invertSel': if (this.mode.orbit) this.selectCmd('invert'); break;
         case 'selectAllLayers':
           if (this.meshEdit) { this.vsel.syncMesh(); this.vsel.selectAll(); break; }
           if (this.mode.orbit) { const n = this.tree.selectAllSiblings(); if (n) { this.setLeft(true, 'layers'); this.toast(`${n} layers selected`, '', 900); } }

@@ -115,6 +115,12 @@ export class Input extends EventTarget {
         if (!e.repeat) this.emit('action', 'selectAllLayers');
         return;
       }
+      // Cmd+I (Ctrl+I): invert the selection (layers; in mesh edit, points)
+      if (e.code === 'KeyI' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isTyping(e)) {
+        e.preventDefault();
+        if (!e.repeat) this.emit('action', 'invertSel');
+        return;
+      }
       if (isTyping(e) || e.ctrlKey && e.code !== 'ControlLeft' || e.metaKey) return;
       const code = e.code;
       // § (the key left of 1 on ISO keyboards): cycle the views front · top · left · right · back · your own; Shift+§ goes back
