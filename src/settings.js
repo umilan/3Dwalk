@@ -44,6 +44,7 @@ export const DEFAULTS = {
   gizmo: true,           // the move / rotate / scale gizmo on the selection (G)
   gizmoPivot: 'bottom',  // where the gizmo sits: center, bottom, top, left, right, front, back, origin, world
   shiftMult: 10,         // Shift: gizmo moves in steps of 1 cm × this; field scrubbing goes this much faster
+  shiftSmart: true,      // Smart Shift: a gizmo move's Shift step follows the zoom (5 mm close up … 1 m a room … 10 m a floor plan)
   // behind walls (show / faint / hide): dimension lines, the selection outline, other markers
   behindMeasure: 'hide', behindOutline: 'faint', behindMarkers: 'show',
   outlineWidth: 4,       // px: the selection / hover outline

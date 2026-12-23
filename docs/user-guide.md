@@ -133,6 +133,7 @@ Select one or more layers in the 3D view and a gizmo appears, by default at the 
 | Arc | rotate | 15° steps | — |
 
 - Snapping steps are 1 cm and 1 % × **Settings → Tools → Shift step** (default ×10, so 10 cm and 0.1×); rotation always snaps to 15° (15, 30, 45, 90 …). Moves snap the pivot onto the grid, so it ends on whole steps such as 3.60 m.
+- **Smart Shift** (Settings → Tools, on by default) makes a move's Shift step follow the zoom instead: the smallest ruler step (1 · 2 · 5 — 5 mm, 1 cm, 2 cm … 50 cm, 1 m, 2 m, 5 m, 10 m …) that is about 25 px on screen where the gizmo is, so close up on a detail it snaps in 5 mm, in a room in 10–50 cm, over a whole floor plan in 5–10 m; the readout shows it (⇧ steps of …), Shift+arrows use it too.
 - With *Pivot* set to a side of the box (default *Bottom centre*), the dot turns the selection so that side lies against the surface: drag a rug along the floor and up onto a wall.
 - While dragging, a readout beside the pointer shows the axis and the change (distance, angle, scale factor). **Esc** cancels the drag.
 - **Click** a handle without dragging to type the amount: a distance (2, 50cm, 5 mm, 2ft), degrees or a factor (1.5, ×2, 150 %). **↑ / ↓** step the value, **Shift+↑ / ↓** by ten steps, Tab moves between fields, Enter applies. **Shift+click** a scale cube (or square) to type one factor for X, Y and Z together.
@@ -277,7 +278,7 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 
 - **Display:** back faces, point size, animations, FPS, outline width and stripes, selection and hover colours, hover fill and pulse, view snapping.
 - **Behind walls** (where a surface is in front), each Show / Faint / Hide: dimension lines (default Hide), selection outline (default Faint), other markers such as point pairs, hole outlines and boxes (default Show).
-- **Tools:** back to Select after each use, gizmo size, Shift step.
+- **Tools:** back to Select after each use, gizmo size, Smart Shift, Shift step.
 - **Panels, Layers, Phones, Loading.**
 - **Settings → Advanced:** Icon line thickness (the app's icons are Lucide's; 2 px is theirs).
 - **Design tab → Scene:** background colour, ground grid, ground plane (colour, opacity, size, double-sided, lit), perspective, lighting presets, fog, ambient occlusion.

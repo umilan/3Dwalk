@@ -120,6 +120,10 @@ function buildHandles() {
   return hs;
 }
 
+/** Smart Shift (moves): the steps it picks from, and how many pixels a step is at least on screen. */
+const SMART_STEPS = [0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
+const SMART_PX = 25;
+
 export class Gizmo {
   constructor(app) {
     this.app = app;
@@ -383,7 +387,7 @@ export class Gizmo {
     if (surf && d.pf) { // face placing: the face of the selection's box that turns least lies on the surface under the pointer
       const T = surf.p;
       if (e.shiftKey) { // Shift: on the grid along the surface (the axis across it keeps the surface's height)
-        const step = 0.01 * (settings.shiftMult || 10);
+        const step = this.dragStep();
         let across = 0, best = -1;
         for (let i = 0; i < 3; i++) { const dd = Math.abs(AX[i].dot(surf.n)); if (dd > best) { best = dd; across = i; } }
         for (let i = 0; i < 3; i++) if (i !== across) T.setComponent(i, Math.round(T.getComponent(i) / step) * step);
@@ -401,7 +405,7 @@ export class Gizmo {
       if (side) R.setFromUnitVectors(side, surf.n.clone().negate());
       const T = surf.p;
       if (e.shiftKey) { // Shift: on the grid along the surface (the axis across it keeps the surface's height)
-        const step = 0.01 * (settings.shiftMult || 10);
+        const step = this.dragStep();
         let across = 0, best = -1;
         for (let i = 0; i < 3; i++) { const dd = Math.abs(AX[i].dot(surf.n)); if (dd > best) { best = dd; across = i; } }
         for (let i = 0; i < 3; i++) if (i !== across) T.setComponent(i, Math.round(T.getComponent(i) / step) * step);
@@ -419,7 +423,7 @@ export class Gizmo {
       const delta = X.sub(d.X0);
       if (h.kind === 'move') { const along = delta.dot(d.A); delta.copy(d.A).multiplyScalar(along); } // only along the axis
       if (e.shiftKey) { // Shift: the pivot lands on the grid — whole steps of 1 cm × the Shift multiplier (Settings) along the gizmo's axes
-        const step = 0.01 * (settings.shiftMult || 10), out = new THREE.Vector3();
+        const step = this.dragStep(), out = new THREE.Vector3();
         for (let i = 0; i < 3; i++) {
           if ((h.kind === 'move' && i !== h.axis) || (h.kind === 'plane' && i === h.axis)) continue; // stay on the axis / in the plane
           const a = this.axis(i), p0 = P.dot(a);
@@ -431,6 +435,7 @@ export class Gizmo {
       this.proxy.position.copy(P).add(delta);
       const axes = h.kind === 'move' ? [h.axis] : h.kind === 'plane' ? [0, 1, 2].filter((i) => i !== h.axis) : [0, 1, 2];
       tip = axes.map((i) => [AXN[i], fmtLen(delta.dot(this.axis(i)))]);
+      if (e.shiftKey) tip.push(['⇧', `steps of ${fmtLen(this.dragStep(), false)}`]); // (Smart: it depends on the zoom)
     } else if (h.kind === 'rotate') {
       const a = Math.atan2(e.clientY - d.ps.y, e.clientX - d.ps.x);
       let da = a - d.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
@@ -465,6 +470,32 @@ export class Gizmo {
     if (d.pts) { this.movePoints(d.pts, D); this.syncInputs(); return; }
     for (const st of d.start) setWorld(st.o, _m2.multiplyMatrices(D, st.w));
     this.app.onTransformed(false);
+  }
+
+  /** The Shift step of a move while dragging: worked out once at the press (so it doesn't change mid-drag). */
+  dragStep() {
+    const d = this.drag;
+    if (!d) return this.shiftStep();
+    if (d.step == null) d.step = this.shiftStep(d.P0);
+    return d.step;
+  }
+
+  /**
+   * The Shift step of a move (m). Plain: 1 cm × the Shift multiplier. Smart Shift (Settings): it follows the zoom —
+   * the smallest of a ruler's steps (1 · 2 · 5, from 0.5 mm to 1 km) that is at least
+   * about 25 px on screen where the gizmo is. Close up on a detail: 5 mm; a room: 50 cm or 1 m; a whole floor
+   * plan: 5–10 m.
+   */
+  shiftStep(at = this.proxy.position) {
+    if (!settings.shiftSmart) return 0.01 * (settings.shiftMult || 10);
+    const cam = this.app.viewer.camera;
+    const d = this.app.viewer.ortho && this.app.viewer.orthoTarget ? cam.position.distanceTo(this.app.viewer.orthoTarget)
+      : Math.max(_v.copy(at).sub(cam.position).dot(cam.getWorldDirection(_v2)), 1e-4);
+    const h = cam.view?.enabled ? cam.view.fullHeight : this.el.clientHeight || 600;
+    const perPx = 2 * d * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / h; // metres a pixel covers there
+    const want = perPx * SMART_PX;
+    for (const s of SMART_STEPS) if (s >= want) return s;
+    return SMART_STEPS[SMART_STEPS.length - 1];
   }
 
   /** The readout by the pointer while dragging: which axis, and by how much (since the press). */
@@ -557,7 +588,7 @@ export class Gizmo {
     const a = this.axis(i), sign = Math.sign(a.dot(dir)) || 1;
     let step = 0.01 * (big ? settings.shiftMult || 10 : 1) * k * sign;
     if (big && !scale) { // Shift: to the next whole step on the grid along that axis
-      const st = 0.01 * (settings.shiftMult || 10), p0 = this.proxy.position.dot(a), dir = k * sign;
+      const st = this.shiftStep(), p0 = this.proxy.position.dot(a), dir = k * sign;
       const t = dir > 0 ? (Math.floor(p0 / st + 1e-6) + 1) * st : (Math.ceil(p0 / st - 1e-6) - 1) * st;
       step = t - p0;
     }

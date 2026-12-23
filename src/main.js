@@ -1481,7 +1481,8 @@ class App {
     rows.push('<div class="divider"></div><div class="section-title">Tools</div>');
     rows.push(check('toolOnce', 'Back to Select after each use (stroke, selection, dimension)'));
     rows.push(slider('gizmoSize', 'Gizmo size (centre to arrow tip)', 50, 240, 5, 'px'));
-    rows.push(slider('shiftMult', 'Shift step (gizmo snaps to 1 cm / 1° / 1 % × this; fields change this much faster)', 1, 100, 1, '×'));
+    rows.push(check('shiftSmart', 'Smart Shift — a move with Shift snaps in steps that follow the zoom: 5 mm close up, 50 cm – 1 m in a room, 5 – 10 m over a floor plan (the step shows by the pointer)'));
+    rows.push(slider('shiftMult', settings.shiftSmart ? 'Shift step (scale with Alt snaps to 1 % × this; fields change this much faster — moves follow the zoom)' : 'Shift step (gizmo snaps to 1 cm / 1° / 1 % × this; fields change this much faster)', 1, 100, 1, '×'));
     rows.push('<div class="divider"></div><div class="section-title">Panels</div>');
     rows.push(check('panelDim', 'Dim panels when not in use'));
     if (settings.panelDim) {
