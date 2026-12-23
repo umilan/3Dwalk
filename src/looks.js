@@ -155,6 +155,7 @@ function setMeshLook(mesh, look) {
   for (const c of [...mesh.children]) if (c.userData.lookPart) mesh.remove(c);
   if (!look) { mesh.material = ud.origMaterial; return; }
   if (look.mode === 'copy') { // the source's own material (one slot per group when the counts match)
+    if (ud.paintMat?.key === JSON.stringify([look.file || 0, look.src])) { mesh.material = ud.paintMat.m; return; } // painted: its own copy of it
     const src = copySource(look);
     const sm = src ? (src.userData.origMaterial ?? src.material) : null;
     if (!sm) { mesh.material = ud.origMaterial; return; }

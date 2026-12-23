@@ -219,6 +219,8 @@ Open it for one mesh: double-click it in Layers, double-click it in the view onc
 - The paint box has the colour, recent colours, **Pick** (or Alt+click), Size, Strength and Softness.
 - A stroke can start off the model too (the sky, the ground): it sprays once the brush gets onto a surface — its edge is enough, not just its centre; orbit with right-drag or ⌘-drag.
 - On a Symmetry, painting the mirrored copy paints its original (they share the texture). A live Boolean's result can't be painted until you Apply it. A mesh you sculpted or edited paints on its new shape.
+- An object showing a material you picked from another object paints its own copy of that material — the other object stays as it is.
+- A mesh whose faces all use the same area of the texture (a cube from Add, and its Cut pieces or Boolean results) gets a texture layout of its own at the first stroke, with its texture copied in — it looks the same, and a stroke shows only where you spray, not on every face.
 - The brush works in 3D, so on scans with scattered texture atlases paint lands only where you brush.
 - Objects without a texture get one. KTX2 textures can't be painted.
 

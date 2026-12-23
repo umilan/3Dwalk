@@ -9,6 +9,8 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { settings, setSetting } from './settings.js';
 import { icon } from './icons.js';
+import { applyLooks, effectiveLook, copySource } from './looks.js';
+import { uvOverlap, unwrapGeometry, bakeInto } from './unwrap.js';
 
 const TILE = 256;
 const MAX_TEX = 8192;
@@ -305,6 +307,8 @@ export class Painter {
     if (mesh?.userData?.boolPart) { if (!this._warnedBool) { this._warnedBool = true; app.toast('A live Boolean\'s result can\'t be painted — Apply it first, or paint its objects', 'warn', 2600); } return null; }
     if (app.meshEdit && mesh !== app.meshEdit) return null; // editing one mesh: only it
     if (!mesh?.isMesh || !mesh.geometry?.attributes?.uv) { if (hit && !this._warnedUV) { this._warnedUV = true; app.toast('This object has no texture coordinates — it can\'t be painted', 'warn', 2500); } return null; }
+    this.prepare(mesh.userData.symPart ? mesh.userData.src : mesh); // overlapping texture coordinates: a layout of its own first
+    if (mesh.userData.symPart && mesh.userData.src?.geometry) mesh.geometry = mesh.userData.src.geometry;
     // exact face + uv: ray against the mesh itself (its own BVH, built once)
     const geom = mesh.geometry;
     paintBvhOf(geom);
@@ -406,7 +410,15 @@ export class Painter {
   ensureCanvas(mesh, matIndex) {
     const app = this.app;
     const em = app._editMat?.mesh === mesh ? app._editMat : null; // mesh edit lends a normals material
-    const base = mesh.userData.origMaterial ?? (em ? em.orig : mesh.material);
+    let base = mesh.userData.origMaterial ?? (em ? em.orig : mesh.material);
+    const look = em ? null : effectiveLook(mesh);
+    if (look?.mode === 'copy') { // a material picked from another object: paint what it shows, as its own copy
+      const pm = this.pickedOwn(mesh, look);
+      if (pm) base = pm;
+    } else if (look && look.mode !== 'original' && !this._warnedLook) {
+      this._warnedLook = true;
+      app.toast('This object shows a style (Material) — the paint goes on its own material and shows when the style is Original', 'warn', 3200);
+    }
     let mat = Array.isArray(base) ? base[matIndex] : base;
     if (!mat || !('map' in mat)) return null;
     if (!mat.map && !mat.userData.paintOwn) {
@@ -454,8 +466,93 @@ export class Painter {
     if (tex) this.swapMap(tex, nt);
     else {
       mat.map = nt; if (mat.color) mat.color.set(0xffffff); mat.needsUpdate = true;
+      const e = app.models.entryOf(mesh);
+      if (e) applyLooks(e); // what it shows (an adjusted copy of its material) gets the new texture too
     }
     return { tex: nt, ctx: nt.userData.paintCtx };
+  }
+
+  /**
+   * Before the first stroke on a mesh whose texture coordinates overlap (a cube from Add: every face uses the whole
+   * texture): a layout of its own where nothing overlaps, with its texture copied into it (unwrap.js) and its own
+   * material — it looks the same, and a stroke shows only where it was made. Not an undo step (nothing visible
+   * changes); saved with the model by ⌘S, like paint.
+   */
+  prepare(mesh) {
+    const app = this.app, geom = mesh?.geometry;
+    if (!mesh?.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh || !geom?.attributes?.uv || geom.userData.paintLayout) return;
+    if (app.meshEdit === mesh) return; // (mesh edit holds on to its shape)
+    if (uvOverlap(geom) < 0.02) return;
+    const em = app._editMat?.mesh === mesh ? app._editMat : null;
+    let base = mesh.userData.origMaterial ?? (em ? em.orig : mesh.material);
+    const look = em ? null : effectiveLook(mesh);
+    if (look?.mode === 'copy') base = this.pickedOwn(mesh, look) || base;
+    const mats = [base].flat();
+    const ok = (t) => t && !t.isCompressedTexture && !t.isDataTexture && t.image?.width > 0;
+    if (mats.some((m) => m?.map && (m.map.channel || 0) !== 0)) return; // (a texture on other coordinates)
+    let S = 1024;
+    for (const m of mats) if (ok(m?.map)) S = Math.max(S, Math.min(4096, 2 ** Math.ceil(Math.log2(Math.max(m.map.image.width, m.map.image.height)))));
+    const r = unwrapGeometry(geom, S);
+    if (!r) return;
+    r.geom.userData.paintLayout = true;
+    const own = mats.map((m) => {
+      if (!m) return m;
+      const c = m.clone();
+      c.userData = { ...m.userData, paintOwn: true };
+      const t = m.map;
+      if (ok(t)) {
+        const cv = bakeInto(r.geom, r.oldUv, t, S), nt = new THREE.CanvasTexture(cv);
+        for (const k of ['anisotropy', 'magFilter', 'minFilter', 'name', 'colorSpace']) nt[k] = t[k];
+        nt.flipY = true; nt.wrapS = nt.wrapT = THREE.ClampToEdgeWrapping;
+        nt.userData.paintCtx = cv.getContext('2d', { willReadFrequently: true });
+        c.map = nt;
+      } else if (t) c.map = null; // (a texture it can't read: its colour stays)
+      return c;
+    });
+    const nb = Array.isArray(base) ? own : own[0];
+    mesh.geometry = r.geom;
+    if (look?.mode === 'copy' && mesh.userData.paintMat) mesh.userData.paintMat.m = nb;
+    else app.setBaseMaterial(mesh, nb);
+    const e = app.models.entryOf(mesh);
+    if (e) applyLooks(e);
+    app.scheduleColliderRebuild?.();
+    if (!this._toldLayout) { this._toldLayout = true; app.toast('Its faces shared one texture — it got a layout of its own, so paint shows only where you spray', '', 3000); }
+  }
+
+  /**
+   * A mesh that shows a material picked from another object (a 'copy' look): its own copy of that material, with
+   * its own copy of the texture, made at the first stroke — so painting it doesn't paint the object it came from.
+   * Kept in userData.paintMat (for that look; picking another material drops it). Not kept after a reload, like paint.
+   */
+  pickedOwn(mesh, look) {
+    const key = JSON.stringify([look.file || 0, look.src]), ud = mesh.userData;
+    if (ud.paintMat?.key === key) return ud.paintMat.m;
+    const src = copySource(look);
+    let sm = src ? (src.userData.origMaterial ?? src.material) : null;
+    if (!sm) return null;
+    if (Array.isArray(sm)) sm = sm.length === (mesh.geometry.groups?.length || 0) ? sm : sm[0]; // as the look shows it
+    const own = (m) => {
+      const c = m.clone();
+      c.userData = { ...m.userData, paintOwn: true };
+      const tex = m.map, img = tex?.image;
+      if (tex && !tex.isCompressedTexture && !tex.isDataTexture && img?.width > 0) {
+        const s = Math.min(1, MAX_TEX / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+        cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+        const g = cv.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0, cv.width, cv.height);
+        const nt = new THREE.CanvasTexture(cv);
+        for (const k of ['flipY', 'wrapS', 'wrapT', 'rotation', 'channel', 'anisotropy', 'magFilter', 'minFilter', 'name', 'colorSpace']) nt[k] = tex[k];
+        nt.repeat.copy(tex.repeat); nt.offset.copy(tex.offset); nt.center.copy(tex.center);
+        nt.userData.paintCtx = g;
+        c.map = nt;
+      }
+      return c;
+    };
+    const m = Array.isArray(sm) ? sm.map(own) : own(sm);
+    ud.paintMat = { key, m };
+    const e = this.app.models.entryOf(mesh);
+    if (e) applyLooks(e); // it shows its own copy now
+    return m;
   }
 
   /** Every material in the models that shows `old` now shows `nt`. */
@@ -488,6 +585,7 @@ export class Painter {
     const sphere = new THREE.Sphere(c, R);
     const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), fn = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
     for (const mesh of this.meshesNear(s, sphere)) {
+      this.prepare(mesh);
       const geom = mesh.geometry, pos = geom.attributes.position, uvA = geom.attributes.uv;
       paintBvhOf(geom);
       const mw = mesh.matrixWorld;

@@ -1978,6 +1978,7 @@ class App {
       o.traverse((x) => {
         if (x.userData.lookPart) return;
         delete x.userData.matAdj;
+        delete x.userData.paintMat; // (a painted copy of the material it showed before)
         if (x.isMesh) { if (srcName) x.userData.matName = srcName; else delete x.userData.matName; }
       });
       if (srcAdj && Object.keys(srcAdj).length) o.userData.matAdj = { ...srcAdj };
