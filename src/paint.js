@@ -160,7 +160,9 @@ export class Painter {
       if (e.pointerType === 'mouse' && e.button !== 0) return; // right / middle: orbit, pan as usual
       const pos = locked ? null : { x: e.clientX, y: e.clientY };
       const hit = this.hitTexel(pos);
-      if (!hit) return; // the sky / no texture: let the view orbit or look
+      // off the model (the sky, the ground): picking a colour or a clone source needs a hit, a stroke doesn't — it
+      // starts there and sprays once the brush gets onto a surface (orbit: right-drag or ⌘-drag)
+      if (!hit && (this.picking || e.altKey || (this.cloning && !this.clone))) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (this.cloning) {
         if (this.picking || e.altKey || !this.clone) {
@@ -170,7 +172,7 @@ export class Painter {
       } else if (this.picking || e.altKey) { this.pickColor(hit); return; }
       if (!locked) { try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ } }
       this.stroke = { id: e.pointerId, pos, tiles: new Map(), last: pos, lastDab: 0, locked, targets: new Map(), meshes: null };
-      this.dab(hit);
+      if (hit) this.dab(hit);
       this.loop();
     }, true);
     window.addEventListener('pointermove', (e) => {
@@ -189,7 +191,7 @@ export class Painter {
       }
       s.pos = to;
     }, true);
-    const end = (e) => { if (this.stroke && e.pointerId === this.stroke.id) { this.endStroke(); app.toolDone(); } };
+    const end = (e) => { if (this.stroke && e.pointerId === this.stroke.id) { const painted = this.stroke.tiles.size > 0; this.endStroke(); if (painted) app.toolDone(); } }; // (a stroke that never reached a surface: the tool stays)
     window.addEventListener('pointerup', end, true);
     window.addEventListener('pointercancel', end, true);
     cv.addEventListener('pointerleave', () => { if (!this.stroke && !app.input.locked) this.ring.hidden = true; });
