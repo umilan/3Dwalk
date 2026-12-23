@@ -267,8 +267,7 @@ export class VertexSelect {
         ${mode === 'brush' && this.active && this.app.tool === 'vsel' ? `<span class="paint-sliders vsel-size"><label title="Brush size on screen ([ and ])">Size <input type="range" data-k="vselSize" min="4" max="200" step="1" value="${s.vselSize}"><output>${s.vselSize}</output></label></span>` : ''}
       </div>
       <div class="row sel-mod"><label for="vs-through" title="Also take points behind walls and the surface — off: only the points you can see">Through walls</label><input id="vs-through" type="checkbox" class="switch" role="switch" data-through${s.vselThrough ? ' checked' : ''}></div>
-      ${this.docked ? '' : symHtml(undefined, this)}
-      <div class="vs-sec vs-sym">${this.docked ? symHtml(undefined, this, false) : ''}</div>
+      <div class="vs-sec vs-sym">${symHtml(undefined, this, false)}</div>
       ${this.docked ? '' : `<div class="paint-row"><span class="vsel-count">${this.countLabel()}</span></div>`}
       <div class="vs-sec vs-adjust">${adj || this.holesLive ? `<div class="divider"></div><div class="section-title">${adj ? adj.title : 'Selection – Flatten'}</div>
       ${this.holesLive ? `<div class="paint-row vsel-holes">
@@ -346,7 +345,7 @@ export class VertexSelect {
         ${sl('sculptSharp', 'Sharpness', 'Soft edge (0 %) … a narrow peak (100 %)', 0, 1, 0.01, s.sculptSharp, `${Math.round(s.sculptSharp * 100)} %`)}
         ${sl('sculptImpact', 'Impact', 'How much each dab moves the surface', 0.01, 1, 0.01, s.sculptImpact, `${Math.round(s.sculptImpact * 100)} %`)}
         <div class="paint-row"><label class="simp-merge" title="Apple Pencil / a pen: pressing harder sculpts more"><input type="checkbox" data-c="sculptPressure"${s.sculptPressure !== false ? ' checked' : ''}> Pen pressure</label></div>
-        ${symHtml(undefined, this)}`;
+`;
     } else if (op === 'bevel') body = amt('bevelWidth', 'Width', 'How far the cut goes along the sides — points: their corner is cut off; edges: a slanted face along them');
     this.box.innerHTML = `
       <div class="paint-row vsel-op-head">
@@ -355,7 +354,8 @@ export class VertexSelect {
       </div>
       <div class="vsel-op-hint">${O[4]}${op === 'draw' ? ' · Shift: sides at 15° steps (Free)' : op !== 'sculpt' ? ` · Shift: steps of ${step}` : ''}</div>
       ${op === 'sculpt' || this.docked ? '' : `<div class="paint-row"><span class="vsel-count">${this.countLabel()}</span></div>`}
-      ${body}`;
+      ${body}
+      <div class="vs-sec vs-sym">${symHtml(undefined, this, false)}</div>`; // Symmetry (the bar's button): its axis and offset while on
     const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
     on('select', () => this.app.setTool(null));
     on('weld', () => this.weld());
@@ -380,7 +380,7 @@ export class VertexSelect {
         if (done) this.render();
       });
     }
-    this.placeSections(); // (no adjust / actions parts here: their sections empty)
+    this.placeSections(); // (no adjust part here: its section empties; Symmetry's shows while it is on)
   }
 
   tip() {
