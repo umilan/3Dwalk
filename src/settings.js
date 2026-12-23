@@ -11,6 +11,8 @@ export const DEFAULTS = {
   crouchEye: 0.5,        // m — eye height while crouching (hold C when walking)
   jumpHeight: 1.5,       // m
   mouseSens: 1.0,
+  fab: true,            // tablets: the floating action button with undo / redo / A / Tab and the modifier keys (fab.js)
+  fabPos: null,          // its place: { x, y } as fractions of the window (null: right side)
   penSens: 0.5,         // tablets: how fast a pencil drag turns the view (× the usual speed; tablet.js)
   touchSens: 1.0,       // one-finger drag look speed (phones)
   joySens: 1.0,         // joystick: deflection × this, capped at full speed

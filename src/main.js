@@ -86,6 +86,7 @@ import { ObjectSymmetry, withMirrors } from './objsym.js';
 import { ToolDock } from './tooldock.js';
 import { PointSnap } from './snappoint.js';
 import { initTablet } from './tablet.js';
+import { initFab } from './fab.js';
 import { MatPreview } from './matpreview.js';
 import { initBarTips } from './bartip.js';
 import { LayerMenu } from './layermenu.js';
@@ -207,6 +208,7 @@ class App {
     this.osel = new ObjectSelect(this);
     initTablet(this); // tablets: two-finger tap undo, the pencil's slower drag and dead time, fingers as Shift / ⌘ (before the gizmo: it sees presses first)
     this.gizmo = new Gizmo(this);
+    initFab(this); // tablets: the floating action button (undo, redo, A, Tab and the modifier keys on a ring)
     this.healer = new Healer(this);
     this.primPanel = new PrimPanel(this);
     this.objSym = new ObjectSymmetry(this); // Actions → Symmetry: mirror copies / flips
@@ -1528,6 +1530,7 @@ class App {
     rows.push('<div class="divider"></div><div class="section-title">Phones</div>');
     rows.push(slider('touchSens', 'Drag look speed', 0.2, 3, 0.1, '×'));
     rows.push(slider('penSens', 'Pencil drag speed', 0.1, 2, 0.05, '×'));
+    rows.push(check('fab', 'Floating action button (tablets)'));
     rows.push(slider('joySens', 'Joystick sensitivity', 0.3, 3, 0.1, '×'));
     rows.push('<p class="muted">Joystick: above 1× a smaller push reaches full speed; below 1× the top speed is lower.</p>');
     rows.push(check('gyro', 'Gyroscope look'));

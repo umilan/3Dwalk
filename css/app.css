@@ -1595,3 +1595,31 @@ label.simp-merge:has(> input[type=checkbox]:not(.plain)) { flex: 1 1 100%; displ
 .adj-inline-ctrl > :is(.tex-tile, .color-tile, button, input[type=checkbox]) { flex: none; }
 /* Tablets keep the desktop layout (main.js initSheets): the walk joystick and buttons show only while walking or flying */
 body.touch:not(.sheets):not(.land):not(.walking) #touch-ui { display: none; }
+/* Tablets: the floating action button and its ring (fab.js) — above everything, dragged anywhere */
+#fab { position: fixed; z-index: 10000; width: 0; height: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+#fab[hidden] { display: none; }
+#fab .fab-btn { position: absolute; left: -28px; top: -28px; width: 56px; height: 56px; border-radius: 50%; border: 1px solid rgba(255,255,255,.12);
+  background: rgba(38,41,48,.92); color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.35); display: grid; place-items: center; padding: 0; cursor: grab;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: transform .12s ease, background .12s ease; touch-action: none; }
+#fab .fab-btn:active, #fab.dragging .fab-btn { transform: scale(1.08); cursor: grabbing; }
+#fab .fab-grip { display: grid; grid-template-columns: repeat(2, 5px); gap: 6px; }
+#fab .fab-grip i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+#fab.open .fab-grip { grid-template-columns: repeat(2, 4px); gap: 5px; }
+#fab .fab-mods { position: absolute; top: -8px; right: -10px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent, #3b82f6);
+  font: 600 13px/22px system-ui, sans-serif; display: none; }
+#fab.has-mods .fab-mods { display: block; }
+#fab .fab-ring, #fab .fab-labels { position: absolute; left: -94px; top: -94px; width: 188px; height: 188px; opacity: 0; transform: scale(.6); pointer-events: none;
+  transition: opacity .16s ease, transform .18s cubic-bezier(.3,1.4,.6,1); }
+#fab.open :is(.fab-ring, .fab-labels) { opacity: 1; transform: none; }
+#fab.open .fab-ring { pointer-events: auto; }
+#fab .fab-seg { fill: rgba(38,41,48,.94); stroke: rgba(255,255,255,.08); stroke-width: 1; transition: fill .1s ease; }
+#fab .fab-seg.pressed { fill: rgba(80,86,98,.98); }
+#fab .fab-seg.on { fill: var(--accent, #3b82f6); }
+#fab .fab-seg.locked { fill: var(--accent, #3b82f6); stroke: #fff; stroke-width: 2; }
+#fab .fab-label { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 1px; color: #e8eaee;
+  font: 500 10px/1.1 system-ui, sans-serif; pointer-events: none; }
+#fab .fab-label b { font: 600 17px/1 system-ui, sans-serif; }
+#fab .fab-label.big b { font-size: 22px; }
+#fab .fab-label svg { width: 18px; height: 18px; }
+#fab .fab-label.on { color: #fff; }
+#fab .fab-label.locked small::after { content: ' 🔒'; font-size: 8px; }
