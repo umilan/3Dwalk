@@ -603,6 +603,7 @@ export class Gizmo {
     // scale: each axis (or group) as a % paired with the new size in the app's unit — edit either, the other follows
     el.innerHTML = `<span class="gt-note">${title}</span>` + (unit === '×' ? fields.map((k, fi) => `<span class="gt-group"><b class="${axCls(k)}">${k}</b>`
       + `<label class="gt-item">${inp(`data-pc="${fi}" value="100"`, '100', `${title} ${k} in %`)}<span class="gt-unit">%</span></label>`
+      + (k.length > 1 ? `<button type="button" class="gt-link on" data-link="${fi}" aria-pressed="true" title="Linked: the sizes keep their proportions — click to type each one on its own" aria-label="Keep proportions">${icon('link')}</button>` : '')
       + k.split('').map((c) => { const i = AXN.indexOf(c), s = size0?.getComponent(i) || 0;
         return `<label class="gt-item gt-len" title="The new ${c} size">${k.length > 1 ? `<span class="gt-sub">${c}</span>` : ''}${inp(`data-len="${fi}" data-i="${i}" value="${s ? fmtSize(s) : ''}"${s ? '' : ' disabled'}`, s ? fmtSize(s) : '—', `${title} ${c} size`)}<span class="gt-unit">${sizeUnit()}</span></label>`; }).join('')
       + '</span>').join('')
@@ -620,9 +621,13 @@ export class Gizmo {
     el.style.transform = `translate(${Math.round(Math.max(8, px))}px, ${Math.round(Math.max(8, py))}px)`;
     const inputs = [...el.querySelectorAll('input')];
     // scale: the factor of each field (exact, from whichever input was typed in last), the other inputs kept in step
-    const facs = fields.map(() => 1);
+    const facs = fields.map(() => 1), free = fields.map(() => false), perAx = [1, 1, 1]; // free: the link is off (each axis on its own)
     const syncScale = (src) => {
       const fi = +(src.dataset.pc ?? src.dataset.len), lens = inputs.filter((x) => x.dataset.len === String(fi));
+      if (free[fi]) { // unlinked: only this axis changes
+        if (src.dataset.len != null) { const L = parseLength(src.value), s = size0?.getComponent(+src.dataset.i); if (L != null && L > 0 && s) perAx[+src.dataset.i] = L / s; }
+        return;
+      }
       let f = null;
       if (src.dataset.pc != null) f = src.value.trim() ? parseFactor(`${src.value.trim().replace(/%$/, '')}%`) : 1;
       else { const L = parseLength(src.value), s = size0?.getComponent(+src.dataset.i); if (L != null && L > 0 && s) f = L / s; }
@@ -636,6 +641,15 @@ export class Gizmo {
       }
     };
     if (unit === '×') for (const i of inputs) i.addEventListener('input', () => syncScale(i));
+    for (const b of el.querySelectorAll('.gt-link')) b.addEventListener('click', () => { // the link: proportional sizes, or each on its own
+      const fi = +b.dataset.link, on = free[fi];
+      free[fi] = !on;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.innerHTML = icon(on ? 'link' : 'unlink');
+      b.title = on ? 'Linked: the sizes keep their proportions — click to type each one on its own' : 'Not linked: type each size on its own — click to keep the proportions';
+      const pcIn = inputs.find((x) => x.dataset.pc === String(fi)), lens = inputs.filter((x) => x.dataset.len === String(fi));
+      if (on) { pcIn.disabled = false; pcIn.value = String(+(facs[fi] * 100).toFixed(2)); syncScale(pcIn); } // linked again: the % sets them all
+      else { pcIn.disabled = true; for (const x of lens) perAx[+x.dataset.i] = facs[fi]; (lens.find((x) => !x.disabled) || pcIn).focus(); }
+    });
     inputs[0].focus();
     inputs[0].select?.();
     el.addEventListener('keydown', (e) => {
@@ -659,7 +673,7 @@ export class Gizmo {
         const bad = inputs.find((i) => (i.dataset.pc != null ? (i.value.trim() && parseFactor(`${i.value.trim().replace(/%$/, '')}%`) == null)
           : !i.disabled && i.value.trim() && !(parseLength(i.value) > 0)));
         if (bad) { bad.classList.add('bad'); return; }
-        vals = facs;
+        vals = free.some(Boolean) && fields.length === 1 && free[0] ? axes.map((i) => perAx[i]) : facs;
       } else {
         vals = inputs.map((i) => (unit === 'm' ? parseLength(i.value) : parseNum(i.value)));
         if (vals.some((v) => v == null)) { inputs[vals.findIndex((v) => v == null)].classList.add('bad'); return; }
@@ -756,8 +770,8 @@ export class Gizmo {
       const K = this.axis(axis), th = vals[0] * Math.PI / 180;
       D = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(new THREE.Matrix4().makeRotationAxis(K, th)).multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
     } else if (kind === 'scale' || kind === 'scale2') {
-      const f = Math.max(vals[0], 0.001), v = new THREE.Vector3(1, 1, 1);
-      for (const i of axes) v.setComponent(i, f);
+      const v = new THREE.Vector3(1, 1, 1); // one factor for all the axes, or one per axis (the form's link off)
+      axes.forEach((i, k) => v.setComponent(i, Math.max(vals.length === axes.length ? vals[k] : vals[0], 0.001)));
       const R = new THREE.Matrix4().makeRotationFromQuaternion(q);
       D = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(R).multiply(new THREE.Matrix4().makeScale(v.x, v.y, v.z))
         .multiply(R.clone().invert()).multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));

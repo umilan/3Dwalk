@@ -1532,3 +1532,8 @@ label.simp-merge:has(> input[type=checkbox]:not(.plain)) { flex: 1 1 100%; displ
 .gizmo-edit .gt-group input[data-pc] { width: 52px; }
 .gizmo-edit .gt-sub { color: #9aa0a8; font-size: 11px; }
 .gizmo-edit .gt-len input:disabled { opacity: 0.5; }
+.gizmo-edit .gt-link { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #9aa0a8; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.gizmo-edit .gt-link:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.gizmo-edit .gt-link.on { color: var(--accent, #4da3ff); }
+.gizmo-edit .gt-link svg { width: 14px; height: 14px; }
+.gizmo-edit input[data-pc]:disabled { opacity: 0.4; }
