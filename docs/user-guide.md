@@ -217,7 +217,8 @@ Open it for one mesh: double-click it in Layers, double-click it in the view onc
 
 **Paint (B):** spray colour onto the model's texture, in the 3D view or while walking (hold the button at the crosshair).
 - The paint box has the colour, recent colours, **Pick** (or Alt+click), Size, Strength and Softness.
-- A stroke can start off the model too (the sky, the ground): it sprays once the brush gets onto a surface; orbit with right-drag or ⌘-drag.
+- A stroke can start off the model too (the sky, the ground): it sprays once the brush gets onto a surface — its edge is enough, not just its centre; orbit with right-drag or ⌘-drag.
+- On a Symmetry, painting the mirrored copy paints its original (they share the texture). A live Boolean's result can't be painted until you Apply it.
 - The brush works in 3D, so on scans with scattered texture atlases paint lands only where you brush.
 - Objects without a texture get one. KTX2 textures can't be painted.
 

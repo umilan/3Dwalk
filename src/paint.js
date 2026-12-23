@@ -159,7 +159,7 @@ export class Painter {
       const locked = e.pointerType === 'mouse' && app.input.locked;
       if (e.pointerType === 'mouse' && e.button !== 0) return; // right / middle: orbit, pan as usual
       const pos = locked ? null : { x: e.clientX, y: e.clientY };
-      const hit = this.hitTexel(pos);
+      const hit = this.picking || e.altKey || (this.cloning && !this.clone) ? this.hitTexel(pos) : this.brushHit(pos); // (a stroke: the brush's edge counts too)
       // off the model (the sky, the ground): picking a colour or a clone source needs a hit, a stroke doesn't — it
       // starts there and sprays once the brush gets onto a surface (orbit: right-drag or ⌘-drag)
       if (!hit && (this.picking || e.altKey || (this.cloning && !this.clone))) return;
@@ -185,7 +185,7 @@ export class Painter {
       const dist = Math.hypot(to.x - from.x, to.y - from.y);
       for (let t = step; t <= dist; t += step) {
         const p = { x: from.x + (to.x - from.x) * (t / dist), y: from.y + (to.y - from.y) * (t / dist) };
-        const h = this.hitTexel(p);
+        const h = this.brushHit(p);
         if (h) this.dab(h);
         s.last = p;
       }
@@ -205,7 +205,7 @@ export class Painter {
       const s = this.stroke;
       if (!s) return;
       const now = performance.now();
-      if (now - s.lastDab > 70) { const h = this.hitTexel(s.locked ? null : s.pos); if (h) this.dab(h); }
+      if (now - s.lastDab > 70) { const h = this.brushHit(s.locked ? null : s.pos); if (h) this.dab(h); }
       if (s.locked) this.updateRing();
       requestAnimationFrame(tick);
     };
@@ -284,7 +284,8 @@ export class Painter {
   hitTexel(pos) {
     const app = this.app;
     const hit = app.pick(pos);
-    const mesh = hit?.object;
+    let mesh = hit?.object, mirror = null;
+    if (mesh?.userData?.boolPart) { if (!this._warnedBool) { this._warnedBool = true; app.toast('A live Boolean\'s result can\'t be painted — Apply it first, or paint its objects', 'warn', 2600); } return null; }
     if (app.meshEdit && mesh !== app.meshEdit) return null; // editing one mesh: only it
     if (!mesh?.isMesh || !mesh.geometry?.attributes?.uv) { if (hit && !this._warnedUV) { this._warnedUV = true; app.toast('This object has no texture coordinates — it can\'t be painted', 'warn', 2500); } return null; }
     // exact face + uv: ray against the mesh itself (its own BVH, built once)
@@ -300,6 +301,12 @@ export class Painter {
     const ray = rc.ray.clone().applyMatrix4(inv);
     const h = geom.userData.paintBvh.raycastFirst(ray, THREE.DoubleSide);
     if (!h || !h.uv) return null;
+    if (mesh.userData.symPart && mesh.userData.src?.isMesh) { // a mirrored copy: paint its original (they share the texture)
+      const src = mesh.userData.src;
+      src.updateWorldMatrix(true, false);
+      mirror = src.matrixWorld.clone().multiply(inv); // copy's world → original's world
+      mesh = src;
+    }
     const matIndex = this.materialIndex(geom, h.faceIndex);
     const target = this.ensureCanvas(mesh, matIndex);
     if (!target) return null;
@@ -314,8 +321,41 @@ export class Painter {
     const px = u * W, py = (tex.flipY ? 1 - v : v) * H;
     // brush radius: screen px → world → texels (local texel density of this face)
     const world = h.point.clone().applyMatrix4(mesh.matrixWorld);
-    const texR = this.brushTexels(mesh, geom, h.faceIndex, tex, W, H, world);
-    return { mesh, tex, ctx, px, py, texR, world, worldR: this._worldR, normal: hit.normal };
+    let normal = hit.normal;
+    if (mirror) { // the brush's size is measured where it is seen (the copy), the paint goes to the original
+      const seen = h.point.clone().applyMatrix4(mirror.clone().invert().multiply(mesh.matrixWorld));
+      this.brushTexels(mesh, geom, h.faceIndex, tex, W, H, seen);
+      if (h.face) normal = h.face.normal.clone().transformDirection(mesh.matrixWorld); // (the original's face: a mirror turns the copy's winding over)
+    }
+    const texR = mirror ? this._worldR : this.brushTexels(mesh, geom, h.faceIndex, tex, W, H, world);
+    return { mesh, tex, ctx, px, py, texR, world, worldR: this._worldR, normal, mirrored: !!mirror };
+  }
+
+  /** Where the brush sprays (null = the crosshair): the surface under its centre or, when that misses, the nearest
+   *  surface under its circle — the dab then sits on the centre's line at that depth, so it reaches in from the edge. */
+  brushHit(pos) {
+    const h = this.hitTexel(pos);
+    if (h || !pos || this.app.input.locked) return h;
+    const r = settings.paintSize || 24, cam = this.app.viewer.camera, el = this.app.viewer.renderer.domElement, rc = el.getBoundingClientRect();
+    let best = null, bd = Infinity;
+    for (const f of [0.35, 0.7, 0.98]) {
+      const n = f < 0.5 ? 6 : 12;
+      for (let k = 0; k < n; k++) {
+        const a = (k / n + (f > 0.5 ? 0.5 / n : 0)) * Math.PI * 2, q = { x: pos.x + Math.cos(a) * r * f, y: pos.y + Math.sin(a) * r * f };
+        const hh = this.hitTexel(q);
+        if (hh) { const d = r * f; if (d < bd) { bd = d; best = hh; } }
+      }
+      if (best) break; // the nearest ring that touches the surface
+    }
+    if (!best) return null;
+    if (best.mirrored) return best; // (its point is the original's: no line to put it on)
+    // on the centre's ray, at the depth of the surface found
+    const ndc = new THREE.Vector2(((pos.x - rc.left) / rc.width) * 2 - 1, -((pos.y - rc.top) / rc.height) * 2 + 1);
+    const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, cam);
+    if (this.app.viewer.ortho) { ray.ray.origin.set(ndc.x, ndc.y, -1).unproject(cam); ray.ray.direction.set(0, 0, -1).transformDirection(cam.matrixWorld); }
+    const c = new THREE.Vector3();
+    ray.ray.closestPointToPoint(best.world, c);
+    return { ...best, world: c };
   }
 
   materialIndex(geom, faceIndex) {
@@ -374,12 +414,12 @@ export class Painter {
       const s = Math.min(1, MAX_TEX / Math.max(img.width, img.height));
       canvas = document.createElement('canvas');
       canvas.width = Math.round(img.width * s); canvas.height = Math.round(img.height * s);
-      canvas.getContext('2d', { willReadFrequently: false }).drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, canvas.width, canvas.height);
     } else {
       // no texture yet: start one in the material's colour (the colour then moves into the texture)
       canvas = document.createElement('canvas');
       canvas.width = canvas.height = 1024;
-      const g = canvas.getContext('2d');
+      const g = canvas.getContext('2d', { willReadFrequently: true });
       g.fillStyle = `#${(mat.color || new THREE.Color(1, 1, 1)).getHexString(THREE.SRGBColorSpace)}`;
       g.fillRect(0, 0, 1024, 1024);
     }
@@ -393,7 +433,7 @@ export class Painter {
       nt.anisotropy = app.viewer.renderer.capabilities.getMaxAnisotropy();
       nt.name = `${mat.name || 'paint'}-paint`;
     }
-    nt.userData.paintCtx = canvas.getContext('2d');
+    nt.userData.paintCtx = canvas.getContext('2d', { willReadFrequently: true }); // (painting reads and writes its pixels: kept on the CPU)
     if (tex) this.swapMap(tex, nt);
     else {
       mat.map = nt; if (mat.color) mat.color.set(0xffffff); mat.needsUpdate = true;
@@ -460,7 +500,7 @@ export class Painter {
     if (!s.meshes) {
       s.meshes = [];
       for (const e of this.app.models.entries) e.inner.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || o.userData.lookPart || o.userData.measure || !o.geometry?.attributes?.uv) return;
+        if (!o.isMesh || o.isInstancedMesh || o.userData.lookPart || o.userData.measure || o.userData.symPlane || o.userData.boolHidden || !o.geometry?.attributes?.uv) return; // (not a mirror plane, nor a live Boolean's hidden objects)
         if (this.app.meshEdit && o !== this.app.meshEdit) return;
         for (let p = o; p; p = p.parent) if (!p.visible) return;
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
@@ -497,8 +537,34 @@ export class Painter {
     const [x0, y0] = tx(ia), [x1, y1] = tx(ib), [x2, y2] = tx(ic);
     const area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
     if (!(Math.abs(area) > 1e-9) || !isFinite(area)) return;
-    const bx0 = Math.floor(Math.min(x0, x1, x2) - 1), bx1 = Math.ceil(Math.max(x0, x1, x2) + 1);
-    const by0 = Math.floor(Math.min(y0, y1, y2) - 1), by1 = Math.ceil(Math.max(y0, y1, y2) + 1);
+    let bx0 = Math.floor(Math.min(x0, x1, x2) - 1), bx1 = Math.ceil(Math.max(x0, x1, x2) + 1);
+    let by0 = Math.floor(Math.min(y0, y1, y2) - 1), by1 = Math.ceil(Math.max(y0, y1, y2) + 1);
+    if (isFinite(R)) { // only the texels the brush can reach: its sphere's centre on the triangle ± its radius in texels
+      const ex = B.x - A.x, ey = B.y - A.y, ez = B.z - A.z, fx = C.x - A.x, fy = C.y - A.y, fz = C.z - A.z;
+      const t1x = x1 - x0, t1y = y1 - y0, t2x = x2 - x0, t2y = y2 - y0, det = t1x * t2y - t2x * t1y;
+      if (Math.abs(det) > 1e-12) {
+        // texel → world (3×2): W = E · T⁻¹; its smallest stretch says how many texels a metre can be at most
+        const i00 = t2y / det, i01 = -t2x / det, i10 = -t1y / det, i11 = t1x / det;
+        const wx0 = ex * i00 + fx * i10, wy0 = ey * i00 + fy * i10, wz0 = ez * i00 + fz * i10;
+        const wx1 = ex * i01 + fx * i11, wy1 = ey * i01 + fy * i11, wz1 = ez * i01 + fz * i11;
+        const g00 = wx0 * wx0 + wy0 * wy0 + wz0 * wz0, g11 = wx1 * wx1 + wy1 * wy1 + wz1 * wz1, g01 = wx0 * wx1 + wy0 * wy1 + wz0 * wz1;
+        const tr = (g00 + g11) / 2, lmin = tr - Math.sqrt(Math.max(0, tr * tr - (g00 * g11 - g01 * g01)));
+        if (lmin > 1e-18) {
+          const rT = R / Math.sqrt(lmin) + 2;
+          // the sphere's centre in the triangle's (unclamped) barycentrics → texels
+          const qx = c.x - A.x, qy = c.y - A.y, qz = c.z - A.z;
+          const d00 = ex * ex + ey * ey + ez * ez, d01 = ex * fx + ey * fy + ez * fz, d11 = fx * fx + fy * fy + fz * fz;
+          const d20 = qx * ex + qy * ey + qz * ez, d21 = qx * fx + qy * fy + qz * fz, den = d00 * d11 - d01 * d01;
+          if (Math.abs(den) > 1e-24) {
+            const v = (d11 * d20 - d01 * d21) / den, w = (d00 * d21 - d01 * d20) / den;
+            const pcx = x0 + v * t1x + w * t2x, pcy = y0 + v * t1y + w * t2y;
+            bx0 = Math.max(bx0, Math.floor(pcx - rT)); bx1 = Math.min(bx1, Math.ceil(pcx + rT));
+            by0 = Math.max(by0, Math.floor(pcy - rT)); by1 = Math.min(by1, Math.ceil(pcy + rT));
+            if (bx1 < bx0 || by1 < by0) return;
+          }
+        }
+      }
+    }
     if ((bx1 - bx0) * (by1 - by0) > 4096 * 4096) return; // a huge triangle in texture space: skip rather than stall
     // edge lengths in texels: barycentric → distance from that edge, for the bleed
     const l0 = Math.hypot(x2 - x1, y2 - y1), l1 = Math.hypot(x0 - x2, y0 - y2), l2 = Math.hypot(x1 - x0, y1 - y0);
