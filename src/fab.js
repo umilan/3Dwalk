@@ -3,7 +3,8 @@
 // ring around it; the ring's grip in the middle still drags the whole thing, a tap on the grip closes it.
 //   Undo · Redo · A (the A key: fit to view; with ⌘ select all, with ⇧ isolate) · Tab · Close
 //   ⇧ Shift · ⌘ Cmd · ⌥ Alt — modifier keys that combine: a tap latches one for the next action (a tap or drag in
-//   the view, a click in a panel, or A / Tab here), a second tap locks it (a quick double-tap), a third turns it off. While latched the
+//   the view, a click in a panel, or A / Tab here), a second tap locks it (a quick double-tap), a third turns it off;
+//   pressed and held, one works like a held key while another finger taps or drags (released with the finger). While latched the
 //   button shows them, pointer events and keys carry them, and input.keys holds them.
 import { settings, setSetting, onSettingChange } from './settings.js';
 import { icon } from './icons.js';
@@ -84,12 +85,17 @@ export function initFab(app) {
   const flags = () => ({ shiftKey: !!state.shift, metaKey: !!state.meta, ctrlKey: !!state.meta, altKey: !!state.alt });
   const keyEvent = (type, key, code) => document.body.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true, cancelable: true, ...flags() }));
   const setMod = (k, v) => {
-    if (!!state[k] !== !!v) keyEvent(v ? 'keydown' : 'keyup', MODS[k].key, MODS[k].code); // (input.keys, ⌘ deep select, snapping… follow)
-    state[k] = v;
+    const was = !!state[k];
+    state[k] = v; // (first: the key event carries the new state — metaKey on ⌘'s keydown)
+    if (was !== !!v) keyEvent(v ? 'keydown' : 'keyup', MODS[k].key, MODS[k].code); // (input.keys, ⌘ deep select, snapping… follow)
     if (v) app.input.keys.add(MODS[k].code); else app.input.keys.delete(MODS[k].code);
   };
   /** The latched (not locked) modifiers end after one action. */
-  const used = () => { let ch = false; for (const k of Object.keys(MODS)) if (state[k] === 1) { setMod(k, 0); ch = true; } if (ch) show(); };
+  const used = () => {
+    if (held) { held.used = true; return; } // a key held down on the ring: it stays until the finger lifts
+    let ch = false; for (const k of Object.keys(MODS)) if (state[k] === 1) { setMod(k, 0); ch = true; } if (ch) show();
+  };
+  let held = null; // a modifier segment pressed and held: { k, id, was, used }
   const press = (key, code) => { keyEvent('keydown', key, code); keyEvent('keyup', key, code); used(); };
   const act = (id) => {
     if (MODS[id]) {
@@ -130,8 +136,23 @@ export function initFab(app) {
   svg.addEventListener('pointerdown', (e) => {
     const seg = e.target.closest?.('.fab-seg');
     e.preventDefault(); e.stopPropagation();
-    if (seg) { seg.classList.add('pressed'); setTimeout(() => seg.classList.remove('pressed'), 140); act(seg.dataset.id); navigator.vibrate?.(6); }
+    if (!seg) return;
+    const id = seg.dataset.id;
+    seg.classList.add('pressed'); setTimeout(() => seg.classList.remove('pressed'), 140); navigator.vibrate?.(6);
+    if (!MODS[id]) { act(id); return; }
+    // a modifier: held down like a key while the finger stays (another finger works the view); a tap cycles it
+    held = { k: id, id: e.pointerId, was: state[id], used: false };
+    if (!state[id]) { setMod(id, 1); show(); }
   });
+  const release = (e) => {
+    if (!held || e.pointerId !== held.id) return;
+    const h = held; held = null;
+    if (h.used) setMod(h.k, h.was === 2 ? 2 : 0); // used while held: back as it was (a locked key stays locked)
+    else setMod(h.k, [1, 2, 0][h.was]); // a tap: off → latched (next action) → locked → off
+    show();
+  };
+  window.addEventListener('pointerup', release, true);
+  window.addEventListener('pointercancel', release, true);
   for (const t of ['click', 'dblclick', 'pointerup']) root.addEventListener(t, (e) => e.stopPropagation());
 
   // ---- the modifiers on everything else ----
@@ -144,7 +165,7 @@ export function initFab(app) {
   };
   for (const t of ['pointerdown', 'pointermove', 'pointerup', 'click', 'dblclick', 'mousedown', 'mouseup']) window.addEventListener(t, patch, true);
   // one action done: a press away from the FAB that ends (after its click has been handled)
-  window.addEventListener('pointerup', (e) => { if (!inFab(e) && e.isPrimary !== false) setTimeout(used, 0); });
+  window.addEventListener('pointerup', (e) => { if (!inFab(e)) setTimeout(used, 0); }, true); // (capture: the gizmo stops its pointerup; the timeout lets the click be handled first)
 
   const mo = new MutationObserver(show);
   mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });

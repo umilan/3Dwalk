@@ -207,8 +207,8 @@ class App {
     this.vsel = new VertexSelect(this);
     this.osel = new ObjectSelect(this);
     initTablet(this); // tablets: two-finger tap undo, the pencil's slower drag and dead time, fingers as Shift / ⌘ (before the gizmo: it sees presses first)
+    initFab(this); // tablets: the floating action button (undo, redo, A, Tab and the modifier keys on a ring) — before the gizmo, so its keys reach the gizmo's presses
     this.gizmo = new Gizmo(this);
-    initFab(this); // tablets: the floating action button (undo, redo, A, Tab and the modifier keys on a ring)
     this.healer = new Healer(this);
     this.primPanel = new PrimPanel(this);
     this.objSym = new ObjectSymmetry(this); // Actions → Symmetry: mirror copies / flips
