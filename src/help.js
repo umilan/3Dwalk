@@ -70,6 +70,8 @@ export function helpHTML() {
         <tr><td>${k('A')}</td><td>Select mode only: fit the selected object (or everything visible) in view and orbit around its centre. Mesh edit: fit the selected points (none: the whole mesh). While walking or flying A moves left.</td></tr>
         <tr><td>material preview</td><td>The selection's material on a sphere, over the project's background colour</td></tr>
         <tr><td>colour picker</td><td>Saturation / brightness area, hue slider, hex field with the eyedropper beside it. Double-click <b>Hex</b> to reset</td></tr>
+        <tr><td>weld by drag</td><td>Mesh edit: drag a point by the gizmo's centre dot onto another point — it snaps there, and letting go welds them (one ⌘Z)</td></tr>
+        <tr><td>view controls</td><td>The chevron on top folds zoom / fit / walk into one button (the compass opens them)</td></tr>
         <tr><td>floating button</td><td>Tablets: drag it anywhere; tap for Undo, Redo, <b>A</b>, <b>Tab</b> and the modifiers <b>⇧ ⌘ ⌥</b> (tap: next action, again: lock, third: off; they combine — ⌘ then A selects all)</td></tr>
         <tr><td>tablet</td><td>Same layout as on a desktop, panel toggles in the bottom corners (phones get the bottom sheets / side bar). Panel dimming (Settings → Panels) is off by default. Two-finger tap: undo · three-finger tap: redo. Pencil: slower view turning (Settings → Phones → Pencil drag speed) and 100 ms before a drag turns the view, so taps land where aimed. While the pencil is down, the first finger on the screen is <b>Shift</b>, the second <b>⌘</b></td></tr>
         <tr><td>trackpad pinch</td><td>While walking or flying: person scale (spread = bigger, pinch = smaller). Reset in Settings.</td></tr>

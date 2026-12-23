@@ -367,7 +367,9 @@ class App {
     // Top-right view controls: zoom in / out, fit to view and the walk figure (drag it onto the model to walk there,
     // click it to walk from where you are). Flying: hold Space while walking.
     const mc = $('#map-ctrls');
+    mk(mc, 'mapFold', 'collapseUp', 'Fold the view controls into one button');
     mk(mc, 'zoomIn', 'plus', 'Zoom in');
+    this.foldMapCtrls(!!settings.mapFolded);
     mk(mc, 'zoomOut', 'minus', 'Zoom out');
     mk(mc, 'fitView', 'fit', 'Fit to view — the selection, or everything (A)');
     mk(mc, 'pegman', 'pegman', 'Walk mode (F) — Click, or drag and drop onto the model, to enable');
@@ -448,6 +450,7 @@ class App {
       case 'walkPaint': this.setTool(this.tool === 'paint' ? null : 'paint'); break;
       case 'simplify': this.setTool('simplify'); break;
       case 'vsel': this.setTool('vsel'); break;
+      case 'mapFold': this.foldMapCtrls(!settings.mapFolded); break;
       case 'zoomIn': this.zoom(1); break;
       case 'zoomOut': this.zoom(-1); break;
       case 'resetView': this.resetView(); break;
@@ -3429,6 +3432,14 @@ class App {
     if (this.undoStack.length > 50) this.undoStack.shift().drop?.();
     this.redoStack = [];
     this.syncUndoButtons();
+  }
+
+  /** Fold the top-right view controls into one button (the compass) or open them again; kept in Settings. */
+  foldMapCtrls(on) {
+    if (settings.mapFolded !== on) setSetting('mapFolded', on);
+    const mc = $('#map-ctrls'), b = mc.querySelector('[data-id="mapFold"]');
+    mc.classList.toggle('folded', on);
+    if (b) { const t = on ? 'Show the view controls (zoom, fit, walk)' : 'Fold the view controls into one button'; b.innerHTML = icon(on ? 'viewCtrls' : 'collapseUp'); b.title = t; b.setAttribute('aria-label', t); b.dataset.shown = on ? 'viewCtrls' : 'collapseUp'; }
   }
 
   /** ⌘Z: undo the last change (a layer delete, a paint or simplify stroke, a point edit…). */

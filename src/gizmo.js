@@ -12,6 +12,7 @@ import { formatLen, lenUnit, LEN_UNITS } from './scale.js';
 import { pointDirs, islands, extrude } from './meshops.js';
 import { withMirrors } from './objsym.js';
 import { placeFaces, placeOnFace } from './faceplace.js';
+import { snapTarget, weldOnto } from './pointweld.js';
 import { applyCustom, followCustom, startPivotEdit, pivotDragMove, endPivotEdit } from './pivotedit.js';
 
 const DEG = 180 / Math.PI;
@@ -436,8 +437,16 @@ export class Gizmo {
     if (this.drag.pivot) { pivotDragMove(this, e); return; }
     const d = this.drag, h = d.h, P = d.P0;
     let D = null, tip = null; // tip: [label, value] pairs for the little readout by the pointer
-    const surf = h.kind === 'free' && !e.altKey ? this.surfaceAt(e) : null;
-    if (surf && d.pf) { // face placing: the face of the selection's box that turns least lies on the surface under the pointer
+    // mesh edit, the centre dot: near another point the pivot snaps onto it, and the drop welds them (pointweld.js)
+    const wt = h.kind === 'free' && d.pts && !e.altKey ? snapTarget(this.app, e, d.pts) : null;
+    d.weldTo = wt ? wt.g : null;
+    const surf = !wt && h.kind === 'free' && !e.altKey ? this.surfaceAt(e) : null;
+    if (wt) {
+      const delta = wt.world.clone().sub(P);
+      D = new THREE.Matrix4().makeTranslation(delta.x, delta.y, delta.z);
+      this.proxy.position.copy(wt.world);
+      tip = [['', d.pts.groups.length === 1 ? 'Weld onto this point' : 'Pivot on this point'], ['Δ', fmtLen(delta.length(), false)]];
+    } else if (surf && d.pf) { // face placing: the face of the selection's box that turns least lies on the surface under the pointer
       const T = surf.p;
       if (e.shiftKey) { // Shift: on the grid along the surface (the axis across it keeps the surface's height)
         const step = this.dragStep();
@@ -848,7 +857,13 @@ export class Gizmo {
     }
     // a click on a handle (no drag): type how much instead — on the centre ball: pick the pivot among balls
     if (!cancel && !d.moved) setTimeout(() => (d.h.kind === 'free' ? this.openPivotPick() : this.openEdit(d.h, d.x0, d.y0, d.cmd)), 0); // ⌘+click on a scale cube / square: one factor for X, Y and Z
-    if (d.pts) { this.finishPoints(d.pts, `${what} points`, cancel || !d.moved); this.sync(); return; }
+    if (d.pts) {
+      const weld = !cancel && d.moved && d.weldTo != null;
+      const gone = weld ? weldOnto(d.pts, d.weldTo) : 0;
+      this.finishPoints(d.pts, weld ? 'Weld points' : `${what} points`, cancel || !d.moved);
+      if (weld && d.pts.groups.length === 1) this.app.toast(`Welded onto the point${gone ? ` · −${gone} triangle${gone > 1 ? 's' : ''}` : ''} · ⌘Z undoes`, '', 1600);
+      this.sync(); return;
+    }
     if (cancel) { for (const st of d.start) put(st.o, st.before); this.app.onTransformed(true); this.sync(); return; }
     for (const st of d.start) st.after = snap(st.o);
     this.commit(d.start, what);

@@ -508,10 +508,10 @@ kbd { display: inline-block; min-width: 16px; padding: 0 4px; border: var(--bord
 }
 
 /* Touch devices: keep the hint clear of the joystick and buttons */
-body.touch .hint { bottom: calc(200px + var(--safe-bottom)); }
+body.touch:is(.sheets, .land) .hint { bottom: calc(200px + var(--safe-bottom)); }
 /* On phones the bottom belongs to the thumbs: tool bar goes to the top */
-body.touch :is(#toolbar, #walkbar) { top: calc(8px + var(--safe-top)); bottom: auto; }
-body.touch #toasts { top: calc(80px + var(--safe-top)); }
+body.touch:is(.sheets, .land) :is(#toolbar, #walkbar) { top: calc(8px + var(--safe-top)); bottom: auto; } /* (tablets: at the bottom, as on a desktop) */
+body.touch:is(.sheets, .land) #toasts { top: calc(80px + var(--safe-top)); }
 
 /* Pegman (drag-to-walk figure) */
 #map-ctrls [data-id="pegman"] svg { width: 28px; height: 28px; }
@@ -524,8 +524,8 @@ body.touch #toasts { top: calc(80px + var(--safe-top)); }
 }
 .pegman-ghost.ok { opacity: 0.95; transform: translate(-50%, -190%) scale(0.75); } /* hangs on the beam above the target */
 .pegman-ghost svg { width: 48px; height: 48px; }
-body.touch :is(#measure-box, #annotate-box, #paint-box, #simplify-box, #vsel-box, #osel-box) { top: calc(72px + var(--safe-top)); }
-body.touch #map-ctrls { top: calc(72px + var(--safe-top)); }
+body.touch:is(.sheets, .land) :is(#measure-box, #annotate-box, #paint-box, #simplify-box, #vsel-box, #osel-box) { top: calc(72px + var(--safe-top)); }
+body.touch:is(.sheets, .land) #map-ctrls { top: calc(72px + var(--safe-top)); }
 /* Phones in landscape: the bottom bar at the top centre leaves the right column free */
 @media (max-height: 480px) and (min-width: 600px) {
   /* the hint goes between the joystick and the buttons, clear of the toasts */
@@ -1623,3 +1623,11 @@ body.touch:not(.sheets):not(.land):not(.walking) #touch-ui { display: none; }
 #fab .fab-label svg { width: 18px; height: 18px; }
 #fab .fab-label.on { color: #fff; }
 #fab .fab-label.locked small::after { content: ' 🔒'; font-size: 8px; }
+
+/* A bar wider than the view wraps onto a second row instead of scrolling buttons out of sight (desktop and tablets) */
+body:not(.sheets):not(.land) #toolbar { flex-wrap: wrap; justify-content: center; overflow: visible; row-gap: 2px;
+  width: max-content; max-width: calc(100% - 144px); } /* (clear of the panel toggles in the bottom corners) */
+/* The view controls (top right) fold into one button: the chevron on top folds them, the compass opens them */
+#map-ctrls [data-id="mapFold"] { height: 28px; }
+#map-ctrls.folded > :not([data-id="mapFold"]) { display: none; }
+#map-ctrls.folded [data-id="mapFold"] { height: 40px; }
