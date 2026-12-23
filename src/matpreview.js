@@ -29,7 +29,7 @@ export class MatPreview {
     s.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     s.environmentIntensity = 0.8;
     pm.dispose();
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0xc9ccd1, roughness: 1 }));
+    const floor = this.floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0xc9ccd1, roughness: 1 }));
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
     const key = new THREE.DirectionalLight(0xffffff, 2.6);
     key.position.set(-3, 4, 2); key.castShadow = true;
@@ -56,10 +56,24 @@ export class MatPreview {
     if (!c || !c.isConnected || !c.offsetWidth) { this.canvas = null; return; }
     const mesh = this.mesh(), m = mesh && shown(mesh);
     if (!m) return;
-    const sig = `${m.uuid}:${m.version}:${m.map?.version}:${m.map?.uuid}:${m.color?.getHex()}:${m.roughness}:${m.metalness}:${m.opacity}:${m.transparent}:${m.emissive?.getHex()}:${c.offsetWidth}`;
+    const sig = `${m.uuid}:${m.version}:${m.map?.version}:${m.map?.uuid}:${m.color?.getHex()}:${m.roughness}:${m.metalness}:${m.opacity}:${m.transparent}:${m.emissive?.getHex()}:${c.offsetWidth}:${this.bg().getHex()}`;
     if (c === this.canvas && sig === this.sig) return;
     this.canvas = c; this.sig = sig;
     this.draw(c, m);
+  }
+
+  /** The project's background colour (Design → Scene; the lighting preset's when on Auto). */
+  bg() {
+    const b = this.app.viewer.scene.background;
+    return b?.isColor ? b : this._grey ||= new THREE.Color(0xb9bdc3);
+  }
+
+  /** Backdrop, fog and floor in the project's background colour (the floor a touch lighter, so the shadow reads). */
+  setBackdrop(col) {
+    const s = this.scene;
+    s.background.copy(col); s.fog.color.copy(col);
+    const hsl = col.getHSL({});
+    this.floor.material.color.copy(col).offsetHSL(0, 0, hsl.l > 0.85 ? -0.03 : 0.05);
   }
 
   /** Render the sphere with material m into canvas c (at the screen's pixel density). */
@@ -70,6 +84,7 @@ export class MatPreview {
     this.r.setSize(w, h, false);
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
     this.ball.material = m;
+    this.setBackdrop(this.bg());
     try { this.r.render(this.scene, this.cam); } catch (err) { console.warn('Material preview failed', err); return; }
     c.getContext('2d').drawImage(this.r.domElement, 0, 0, w, h);
   }
