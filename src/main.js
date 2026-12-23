@@ -542,8 +542,13 @@ class App {
       pick: { // Select hosts the area selections
         el: $('#osel-menu'), title: 'Select',
         items: () => [{ id: 'select', label: 'Select', ic: 'pick', key: 'V', on: !this.tool, title: 'Click objects, drag to orbit' },
-          ...OSEL_MODES.map(([m, label, t]) => ({ id: m, label, ic: OSEL_ICON[m], key: { marquee: 'M', lasso: 'L', poly: '⇧L', brush: 'P' }[m], on: this.tool === 'osel' && settings.oselMode === m, title: t }))],
+          ...OSEL_MODES.map(([m, label, t]) => ({ id: m, label, ic: OSEL_ICON[m], key: { marquee: 'M', lasso: 'L', poly: '⇧L', brush: 'P' }[m], on: this.tool === 'osel' && settings.oselMode === m, title: t })),
+          { sep: true }, // what changes the selection (like mesh edit's Selection menu)
+          { id: 'all', label: 'All', ic: 'scanBox', key: '⌘A', off: !this.models.entries.length, title: 'Select every layer on the level of the selection (nothing selected: the top level)' },
+          { id: 'none', label: 'None', ic: 'close', key: 'Esc', off: !this.tree.selection.length, title: 'Clear the selection' },
+          { id: 'invert', label: 'Invert', ic: 'reset', off: !this.models.entries.length, title: 'Select the other layers on the same level instead' }],
         pick: (m) => {
+          if (m === 'all' || m === 'none' || m === 'invert') { this.selectCmd(m); return; }
           if (m === 'select') { this.setTool(null); return; }
           setSetting('oselMode', m); if (this.meshEdit) this.exitMeshEdit(); if (!this.mode.orbit) this.setMode('orbit');
           if (this.tool !== 'osel') this.setTool('osel'); else this.osel.setMode(m);
@@ -578,6 +583,15 @@ class App {
       tm.el.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !tm.el.contains(document.activeElement)) later(() => this.showToolMenu(id, false), 250); });
     }
     this.syncOselButton();
+  }
+
+  /** Select → All / None / Invert (layers; in mesh edit, its points). */
+  selectCmd(m) {
+    if (this.meshEdit) { this.vsel.syncMesh(); this.vsel.selAction(m); return; }
+    if (m === 'none') { this.tree.setSelection([], null); return; }
+    const n = m === 'all' ? this.tree.selectAllSiblings() : this.tree.invertSelection();
+    if (n) { this.setLeft(true, 'layers'); this.toast(`${n} layer${n === 1 ? '' : 's'} selected`, '', 900); }
+    else if (m === 'invert') this.toast('Nothing else on this level', '', 1200);
   }
 
   /** Open (build) or close a toolbar menu; focus: put the keyboard on its first item (click / tap, not hover). */

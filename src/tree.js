@@ -1052,6 +1052,17 @@ export class TreePanel {
     return list.length;
   }
 
+  /** Select the other layers on the level of the selection (with nothing selected: every top-level layer); locked ones stay out. */
+  invertSelection() {
+    const o = this.selected;
+    const level = o ? [...new Set(this.selection.flatMap((x) => this.siblingsOf(x)))] : this.isoRoots() || this.topLevel();
+    const list = level.filter((x) => !this.selection.includes(x) && !isLocked(x));
+    if (!list.length) { this.setSelection([], null); return 0; }
+    this.setSelection(list, list[0], true);
+    this.anchor = list[0];
+    return list.length;
+  }
+
   refreshHighlight(force = false) {
     const h = this.hovered; this.hovered = 0; this.setHover(h); // re-measure (or hide if now selected)
     const all = this.app.meshEdit ? [] : this.selection; // mesh edit: the mesh shows its points, not a box

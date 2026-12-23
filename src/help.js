@@ -43,6 +43,7 @@ export function helpHTML() {
         <tr><td>${k('Alt')}+${k('7')} · ${k('8')} · ${k('9')}</td><td>Right panel: Design · Settings · Help (the tab already showing: close the panel)</td></tr>
         <tr><td>${k('Alt')}+${k('L')}</td><td>Collapse the selected folder (nothing selected or not open: collapse all layers)</td></tr>
         <tr><td>${k('Alt')}+${k('Shift')}+${k('L')}</td><td>Expand all layers</td></tr>
+        <tr><td>Select menu</td><td>The Select button's menu also has <b>All</b> (⌘A: every layer on the selection's level), <b>None</b> and <b>Invert</b> (the other layers on the same level; in mesh edit: points)</td></tr>
         <tr><td>${k('Shift')}+${k('A')}</td><td>Isolate the selection (again: show everything): on its own at 0, 0, without the scene's turn and scale</td></tr>
         <tr><td>${k('I')}</td><td>Pick material: then click an object, the selection gets its material (Esc cancels)</td></tr>
         <tr><td>${k('Delete')}</td><td>Delete the selection (layers or measurements)</td></tr>
