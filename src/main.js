@@ -70,6 +70,7 @@ import { Healer } from './heal.js';
 import { Outliner } from './outline.js';
 import { BEHIND_MODES } from './behind.js';
 import { MaterialsPanel, thumbOf } from './materials.js';
+import { sliderFieldHtml, initSliderFields } from './sliderfield.js';
 import { Aligner } from './align.js';
 import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks, setLookEntries, copyLook, copySource, effectiveAdj } from './looks.js';
 import { PROJECTIONS } from './texproj.js';
@@ -995,6 +996,7 @@ class App {
     this.initPanelResize();
     this.initPanelFade();
     this.initCollapsibleSections();
+    initSliderFields();
     const indent = () => {
       document.documentElement.style.setProperty('--tree-indent', `${settings.treeIndent ?? 8}px`);
       document.documentElement.style.setProperty('--tree-gap', `${settings.treeGap ?? 8}px`);
@@ -1571,13 +1573,7 @@ class App {
    * A slider and its value (shown, not typed — one kind of control for every amount). The slider carries
    * data-default, so a double-click resets it. Returns the inner HTML; wire it with bindSliderField().
    */
-  sliderField(id, { min, max, step, value, def, unit = '', attrs = '' }) {
-    const v = +(+value).toFixed(6);
-    return `<span class="slider-field">
-      <input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-default="${def}" ${attrs}>
-      <output id="${id}-num" class="sf-val" for="${id}">${v}</output>
-      <span class="unit">${unit}</span></span>`;
-  }
+  sliderField(id, o) { return sliderFieldHtml(id, o); }
 
   /** Keep the slider and its number field in sync and call onValue(number) on changes. */
   bindSliderField(root, id, onValue) {
@@ -2272,7 +2268,7 @@ class App {
     const texture = cat === 'texture', tint = texture || mode === 'matcap';
     const has = { rough: !shader, metal: !shader, glow: !shader || mode === 'toon', double: !shader, flat: shader && mode !== 'toon' }; // toon has no flat shading
     return `<div class="subgroup adjust-sub">
-      <div class="row adj-head"><span class="sub-title">Adjust</span><button type="button" class="btn small" data-adj="reset" ${own ? '' : 'disabled'} title="Back to the file's values for the selection and everything inside it">Reset</button></div>
+      <div class="row adj-head"><span class="sub-title">Adjust</span><button type="button" class="icon-btn xf-reset" data-adj="reset" ${own ? '' : 'disabled'} title="Reset: back to the file's values for the selection and everything inside it" aria-label="Reset adjustments">${icon('reset')}</button></div>
       ${tint ? `<div class="row"><label for="adj-color" title="${shader ? 'Tints the matcap' : 'Tints the texture; with the texture off, the fill colour'}">Colour</label><span class="bg-ctrl">${this.colorTile('adj-color', a.color || baseCol, 'Material colour')}</span></div><div class="cp-pop" data-for="adj-color" hidden></div>` : ''}
       ${texture ? (() => { const cs = mode === 'copy' ? copySource(effectiveLook(sel[0]))?.material : null; const tm = cs ? [cs].flat()[0] : m; return this.textureRowHtml(tm, hasMap || !!tm?.map, a); })() : ''}
       ${slider('opacity', 'Opacity', 'See-through: 100 % solid', { min: 0, max: 100, step: 1, value: pct(a.opacity ?? 1), def: 100, unit: '%' })}
@@ -2300,7 +2296,7 @@ class App {
     return `<div class="subgroup adjust-sub tex-sub">
       <div class="row adj-head"><span class="sub-title">Texture projection</span>${pj !== 'uv' ? `<button type="button" class="btn small${this.projEdit?.active ? ' primary' : ''}" data-proj-edit title="${this.projEdit?.active ? 'Stop placing the projector (Esc)' : 'Show the projector as a yellow wireframe and place it with the gizmo: move, turn, scale (tile size)'}">${this.projEdit?.active ? 'Done' : 'Place'}</button>` : ''}</div>
       <div class="tex-proj" role="radiogroup" aria-label="Texture projection">${PROJECTIONS.map(([id, label, ic, tip]) => `<button type="button" class="icon-btn${pj === id ? ' active' : ''}" role="radio" aria-checked="${pj === id}" data-proj="${id}" title="${label} — ${tip}">${icon(ic)}</button>`).join('')}</div>
-      <div class="row adj-head"><span class="sub-title">Texture transformation</span><button type="button" class="btn small" data-tx-reset ${['repX', 'repY', 'offX', 'offY', 'rot'].some((k) => a[k] != null) ? '' : 'disabled'} title="Tiling 1 × 1, no offset, no rotation">Reset</button></div>
+      <div class="row adj-head"><span class="sub-title">Texture transformation</span><button type="button" class="icon-btn xf-reset" data-tx-reset aria-label="Reset texture transformation" ${['repX', 'repY', 'offX', 'offY', 'rot'].some((k) => a[k] != null) ? '' : 'disabled'} title="Tiling 1 × 1, no offset, no rotation">${icon('reset')}</button></div>
       ${hasMap ? '' : '<div class="muted tex-none">No texture on this material yet — these apply once it has one.</div>'}
       ${row('Tiling', 'How many times the texture repeats across', fld('repX', 'X', a.repX ?? 1, 0.1, 'Tiling X') + fld('repY', 'Y', a.repY ?? 1, 0.1, 'Tiling Y'))}
       ${row('Offset', 'Moves the texture (1 = one whole tile)', fld('offX', 'X', a.offX ?? 0, 0.05, 'Offset X') + fld('offY', 'Y', a.offY ?? 0, 0.05, 'Offset Y'))}
