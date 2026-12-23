@@ -143,7 +143,8 @@ export const DEFAULTS = {
   layersFilter: 'all',   // Layers filter: 'all', or the kinds listed (in their folders): 'measure,camera,light'
   treeGap: 8,
   zoomCtrlsOpen: false,  // top-right view controls: collapsed into one button by default, or the full bar            // px: Layers gap between chevron, icon and name
-  panelDim: true,        // side panels see-through and slowly fading while not in use
+  panelDim: false,       // side panels see-through and slowly fading while not in use (off by default since v0.386)
+  panelDimOff: true,     // (migration flag: v0.386 turned panelDim off once for settings saved before)
   panelIdle: 75,         // % opacity right after leaving a panel
   panelMin: 10,          // % opacity the fade stops at
   panelDelay: 3,         // s before the fade starts
@@ -162,6 +163,7 @@ function load() {
     if (raw.sizeUnit) { raw.units ??= raw.sizeUnit; delete raw.sizeUnit; } // v0.219: one unit for the whole app
     if (!raw.pivotBottom) { if (raw.gizmoPivot === 'center') delete raw.gizmoPivot; raw.pivotBottom = true; }
     if (raw.meshOp === 'grow' || raw.meshOp === 'weld') raw.meshOp = 'extrude'; // v0.289: Grow / Weld are panel actions now
+    if (!raw.panelDimOff) { raw.panelDim = false; raw.panelDimOff = true; } // v0.386: panel dimming off by default (once)
     return { ...DEFAULTS, ...raw };
   } catch {
     return { ...DEFAULTS };
