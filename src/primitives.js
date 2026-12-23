@@ -407,3 +407,31 @@ export function flipQuads(geom) {
   const q = geom?.userData?.quads;
   if (q) for (let i = 0; i < q.length; i += 4) { const t = q[i + 1]; q[i + 1] = q[i + 3]; q[i + 3] = t; }
 }
+
+/** Turn a geometry's faces inside out (winding, quads and normals); userData.flipped says whether it is. */
+export function flipGeometry(g) {
+  g.userData.flipped = !g.userData.flipped; // (shown by Material → Flip normals; kept by clones)
+  flipQuads(g);
+  const idx = g.index;
+  if (idx) {
+    const a = idx.array;
+    for (let i = 0; i + 2 < idx.count; i += 3) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t; }
+    idx.needsUpdate = true;
+  } else { // no index: swap the 2nd and 3rd corner of each triangle in every attribute
+    const swap = (attr) => {
+      if (!attr || attr.isInterleavedBufferAttribute) return;
+      const s = attr.itemSize, a = attr.array;
+      for (let v = 0; v + 2 < attr.count; v += 3) for (let k = 0; k < s; k++) { const p = (v + 1) * s + k, q = (v + 2) * s + k, t = a[p]; a[p] = a[q]; a[q] = t; }
+      attr.needsUpdate = true;
+    };
+    for (const k of Object.keys(g.attributes)) swap(g.attributes[k]);
+    for (const list of Object.values(g.morphAttributes || {})) for (const attr of list) swap(attr);
+  }
+  const neg = (attr) => {
+    if (!attr) return;
+    for (let i = 0; i < attr.count; i++) attr.setXYZ(i, -attr.getX(i), -attr.getY(i), -attr.getZ(i));
+    attr.needsUpdate = true;
+  };
+  neg(g.attributes.normal);
+  for (const attr of g.morphAttributes?.normal || []) neg(attr);
+}

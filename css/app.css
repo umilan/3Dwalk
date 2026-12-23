@@ -1498,7 +1498,7 @@ label.simp-merge:has(> input[type=checkbox]:not(.plain)) { flex: 1 1 100%; displ
 .section-title .sec-more:hover, .section-title .sec-more[aria-expanded="true"] { color: var(--text); background: var(--hover, rgba(255,255,255,.06)); }
 .section-title .sec-more svg { width: 16px; height: 16px; }
 .sel-menu .danger, .sel-menu .danger .mi-ico { color: var(--danger, #ff6b6b); }
-.flip-row { margin-top: 4px; }
+.flip-row { margin-top: 4px; } .flip-row label .muted { font-size: 12px; }
 /* a section with its own X in the header (Cut): the X at the right */
 .section-title .sec-label:has(> .sec-close) { display: flex; align-items: center; gap: 4px; }
 .section-title .sec-label > .sec-close { margin-left: auto; }

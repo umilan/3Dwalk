@@ -53,7 +53,7 @@ import { ModelManager, UP_AXES } from './models.js';
 import { loadLocalFiles, loadURL, filesFromDataTransfer, filesFromInput, MODEL_EXTS, IMAGE_EXTS } from './loaders.js';
 import { UNITS, unitLabel, formatLen, lenUnit } from './scale.js';
 import { TreePanel, isLocked } from './tree.js';
-import { PRIMITIVES, makePrimitive, quadEdges, flipQuads } from './primitives.js';
+import { PRIMITIVES, makePrimitive, quadEdges, flipGeometry } from './primitives.js';
 import { extrude, bevel, bindMeshTools, MESH_OPS, growOnce } from './meshops.js';
 import { drawCancel } from './draw.js';
 import { PrimPanel } from './primpanel.js';
@@ -1769,7 +1769,7 @@ class App {
       el.addEventListener('click', (ev) => {
         const b = ev.target.closest('[data-s="flipNormals"]');
         const o = this.tree?.selected;
-        if (b && !b.disabled && o) this.flipNormals(this.tree.selection.length ? this.tree.selection : [o]);
+        if (b && !b.disabled && o) this.flipNormals(this.tree.selection.length ? this.tree.selection : [o], b.checked); // (the switch: on flips the meshes not yet flipped, off turns the flipped ones back)
       });
     }
     const o = this.tree?.selected;
@@ -1902,8 +1902,11 @@ class App {
   }
 
   /** Material section → Flip normals (under Double-sided): the selected meshes' faces turn inside out. */
-  flipRowHtml() {
-    return `<div class="btn-row flip-row"><button class="btn small" data-s="flipNormals" ${this.meshEdit ? 'disabled ' : ''}title="Turn the faces of the selection (and everything inside it) inside out: what showed its back now shows its front — e.g. see into a box whose material is one-sided. ⌘S saves it into the file">Flip normals</button></div>`;
+  /** Material → Flip normals: a switch, on when every mesh of the selection has its faces turned inside out. */
+  flipRowHtml(sel = this.tree?.selection || []) {
+    let n = 0, on = 0;
+    for (const o of sel) o.traverse((x) => { if (x.isMesh && !x.userData.lookPart && !x.userData.measurePart && x.geometry?.attributes?.position) { n++; if (x.geometry.userData.flipped) on++; } });
+    return `<div class="row flip-row" title="Turn the faces of the selection (and everything inside it) inside out: what showed its back now shows its front — e.g. see into a box whose material is one-sided. ⌘S saves it into the file"><label for="adj-flip">Flip normals${on && on < n ? ' <span class="muted">(some)</span>' : ''}</label><input type="checkbox" id="adj-flip" data-s="flipNormals" ${n && on === n ? 'checked' : ''} ${this.meshEdit || !n ? 'disabled' : ''}></div>`;
   }
 
   /**
@@ -2073,7 +2076,7 @@ class App {
     const col = same && info.color ? (looks[0].color || info.color) : null;
     // one box: the kind, its options, Adjust and the texture's placing (parts split by lines, not boxes of their own)
     return `${this.materialRow(sel)}<div class="mat-box">${top}${sub ? `<div class="subgroup look-sub">${sub}
-      ${col ? `<div class="row"><label>Colour</label></div><div id="sel-look-color" data-value="${col}" data-default="${info.color}"></div>` : ''}</div>` : ''}${same && (cat === 'texture' || cat === 'solid' || cat === 'shader') ? this.adjustRows(sel, cat, cur) : this.flipRowHtml()}</div>`;
+      ${col ? `<div class="row"><label>Colour</label></div><div id="sel-look-color" data-value="${col}" data-default="${info.color}"></div>` : ''}</div>` : ''}${same && (cat === 'texture' || cat === 'solid' || cat === 'shader') ? this.adjustRows(sel, cat, cur) : this.flipRowHtml(sel)}</div>`;
   }
 
   /**
@@ -2277,7 +2280,7 @@ class App {
       ${has.metal ? slider('metal', 'Metalness', '0 plastic / stone, 1 metal', { min: 0, max: 1, step: 0.01, value: a.metal ?? m.metalness ?? 0, def: +(m.metalness ?? 0).toFixed(2) }) : ''}
       ${has.glow ? slider('glow', 'Glow', 'Shines by itself in its colour (not lit by the scene)', { min: 0, max: 2, step: 0.05, value: a.glow ?? 0, def: 0 }) : ''}
       ${has.double ? `<div class="row"><label for="adj-double" title="Draw the back of the faces too (open shells, thin walls). Off: the faces show from their front only — also when Settings → Show back faces is on (that setting is the default for materials you have not set here)">Double-sided</label><input type="checkbox" id="adj-double" ${(a.double ?? m.side === THREE.DoubleSide) ? 'checked' : ''}></div>` : ''}
-      ${this.flipRowHtml()}
+      ${this.flipRowHtml(sel)}
       ${has.flat ? `<div class="row"><label for="adj-flat" title="Each triangle shaded flat: shows the facets">Flat shading</label><input type="checkbox" id="adj-flat" ${a.flat ? 'checked' : ''}></div>` : ''}
     </div>${shader ? '' : this.textureRows(a, hasMap)}`;
   }
@@ -3544,9 +3547,9 @@ class App {
    * side (look into a closed box). A shape shared with objects outside the selection gets its own flipped copy;
    * otherwise it is flipped in place. One ⌘Z; ⌘S writes it into the file.
    */
-  flipNormals(sel) {
+  flipNormals(sel, want) {
     const inSel = new Set();
-    for (const o of sel) o.traverse((x) => { if (x.isMesh && !x.userData.lookPart && !x.userData.measurePart && x.geometry?.attributes?.position) inSel.add(x); });
+    for (const o of sel) o.traverse((x) => { if (x.isMesh && !x.userData.lookPart && !x.userData.measurePart && x.geometry?.attributes?.position && (want == null || !!x.geometry.userData.flipped !== want)) inSel.add(x); });
     if (!inSel.size) { this.toast('No meshes in the selection', 'warn'); return; }
     const users = new Map(); // geometry → every mesh in the open models using it
     for (const e of this.models.entries) e.inner.traverse((x) => { if (x.isMesh && x.geometry) { if (!users.has(x.geometry)) users.set(x.geometry, []); users.get(x.geometry).push(x); } });
@@ -3562,10 +3565,14 @@ class App {
     }
     const apply = (k) => { for (const c of copies) for (const m of c.meshes) m.geometry = c[k]; };
     apply('to');
+    // kept with the session: { flip: path } per mesh, replayed in order with the other layer edits
+    const ops = [...inSel].map((m) => { const e = this.models.entryOf(m); return e ? { e, op: { flip: this.layerPath(e, m) } } : null; }).filter(Boolean);
+    const putOps = (on) => { for (const { e, op } of ops) { if (on) e.deleted.push(op); else { const i = e.deleted.lastIndexOf(op); if (i >= 0) e.deleted.splice(i, 1); } } this.session.saveState(); };
+    putOps(true);
     const done = (msg) => { this.viewer.requestRender?.(); this.renderSelection(); if (msg) this.toast(msg, '', 1000); };
     const n = inSel.size;
     this.toast(`Normals flipped on ${n.toLocaleString()} object${n === 1 ? '' : 's'} — ⌘S saves it into the file`, '', 2200);
-    const undo = () => { for (const g of inPlace) flipGeometry(g); apply('from'); done('Undone: flip normals'); return () => { for (const g of inPlace) flipGeometry(g); apply('to'); done('Redone: flip normals'); return undo; }; };
+    const undo = () => { for (const g of inPlace) flipGeometry(g); apply('from'); putOps(false); done('Undone: flip normals'); return () => { for (const g of inPlace) flipGeometry(g); apply('to'); putOps(true); done('Redone: flip normals'); return undo; }; };
     this.pushUndo({ undo });
     done();
   }
@@ -4894,28 +4901,3 @@ function groupFiles(files) {
 function basename(u) { try { return decodeURIComponent(new URL(u).pathname.split('/').pop()) || u; } catch { return u; } }
 
 /** Turn a shape's faces inside out: reverse each triangle's winding and point the normals the other way. */
-function flipGeometry(g) {
-  flipQuads(g);
-  const idx = g.index;
-  if (idx) {
-    const a = idx.array;
-    for (let i = 0; i + 2 < idx.count; i += 3) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t; }
-    idx.needsUpdate = true;
-  } else { // no index: swap the 2nd and 3rd corner of each triangle in every attribute
-    const swap = (attr) => {
-      if (!attr || attr.isInterleavedBufferAttribute) return;
-      const s = attr.itemSize, a = attr.array;
-      for (let v = 0; v + 2 < attr.count; v += 3) for (let k = 0; k < s; k++) { const p = (v + 1) * s + k, q = (v + 2) * s + k, t = a[p]; a[p] = a[q]; a[q] = t; }
-      attr.needsUpdate = true;
-    };
-    for (const k of Object.keys(g.attributes)) swap(g.attributes[k]);
-    for (const list of Object.values(g.morphAttributes || {})) for (const attr of list) swap(attr);
-  }
-  const neg = (attr) => {
-    if (!attr) return;
-    for (let i = 0; i < attr.count; i++) attr.setXYZ(i, -attr.getX(i), -attr.getY(i), -attr.getZ(i));
-    attr.needsUpdate = true;
-  };
-  neg(g.attributes.normal);
-  for (const attr of g.morphAttributes?.normal || []) neg(attr);
-}
