@@ -1487,3 +1487,7 @@ label.simp-merge:has(> input[type=checkbox]:not(.plain)) { flex: 1 1 100%; displ
 .section-title .sec-close { width: 24px; height: 24px; border-radius: 4px; color: var(--text-dim); margin-right: -4px; }
 .section-title .sec-close:hover { color: var(--text); }
 .section-title .sec-close svg { width: 16px; height: 16px; }
+
+/* Bottom bar: an object action with nothing it can work on (Edit mesh, Symmetry, Cut) */
+#toolbar .icon-btn:disabled { opacity: 0.35; cursor: default; }
+#toolbar .icon-btn:disabled:hover { background: transparent; }

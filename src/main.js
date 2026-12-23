@@ -272,6 +272,10 @@ class App {
       ['add', 'primCube', 'Add — 3D shapes (cube, sphere, cylinder…) and a 2D plane, 1 m, placed where you look'],
       ['measure', 'measure', 'Measure (Shift+M) — distance; rest the pointer here for the menu'],
       ['paint', 'brush', 'Paint (B) — spray colour onto the texture (clone too)'],
+      ['sep'],
+      ['objEdit', 'editMesh', 'Edit mesh (Enter) — its points, edges and faces, with its wireframe shown and the rest greyed'],
+      ['objSym', 'symmetry', 'Symmetry — a live mirrored copy of the selection, in a Symmetry group with a Mirror plane you move or turn (the copy follows)'],
+      ['objCut', 'scissors', 'Cut — cut or crop the selection with a plane, box, sphere or cylinder that you place with the gizmo'],
     ];
     const mk = (parent, id, ic, title) => {
       const b = document.createElement('button');
@@ -400,6 +404,15 @@ class App {
       case 'add': this.showToolMenu('add', $('#add-menu').hidden || !$('#add-menu').contains(document.activeElement), true); break; // opened by hover: a click keeps it and takes the keyboard
       case 'meSelOps': this.showToolMenu('meSelOps', $('#me-selops-menu').hidden || !$('#me-selops-menu').contains(document.activeElement), true); break;
       case 'mePick': if (isTouch && (!this.tool || this.tool === 'vsel')) this.showToolMenu('mePick', $('#me-sel-menu').hidden); else this.setTool(null); break;
+      case 'objEdit': { const o = this.tree.selected; if (o && this.tree.editable(o)) this.enterMeshEdit(o); else this.toast('Select one mesh to edit', '', 1400); break; }
+      case 'objSym': { // a live mirrored copy right away; on a Symmetry: to its settings
+        const o = this.tree.selected, sel = this.tree.selection.length ? this.tree.selection : o ? [o] : [];
+        if (!sel.length || !this.dupParts(sel).length) { this.toast('Select objects to mirror', '', 1400); break; }
+        if (!this.objSym.planeOf(sel)) this.objSym.make(sel);
+        setTimeout(() => $('.osym-row')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
+        break;
+      }
+      case 'objCut': if (this.tree.selected) this.boolTool.toggle('cut'); else this.toast('Select objects to cut', '', 1400); break;
       case 'meSym': this.vsel.toggleSym(); break; // on/off: its axis and offset in the panel's Symmetry section
       case 'opWeld': this.vsel.weld(); break; // done to the selection at once; the panel's Weld section adjusts it
       case 'opExtrude': case 'opInset': case 'opBevel': case 'opDraw': case 'opSculpt': this.meshOpTool(id.slice(2).toLowerCase()); break;
@@ -1291,6 +1304,12 @@ class App {
       if (id === 'pegman') on = !!this.pegman?.armed || !this.mode.orbit; // armed, or walking / flying
       if (id === 'mePick') on = !this.tool || this.tool === 'vsel';
       if (id === 'meSym') on = !!settings.sculptSym;
+      if (id === 'objEdit' || id === 'objSym' || id === 'objCut') { // object actions: on what is selected
+        const o = this.tree?.selected, sel = o ? (this.tree.selection.length ? this.tree.selection : [o]) : [];
+        const can = !!o && !this.meshEdit && (id === 'objEdit' ? sel.length === 1 && this.tree.editable(o) : id === 'objSym' ? this.dupParts(sel).length > 0 : this.boolTool.parts(sel).length > 0);
+        b.disabled = !can;
+        on = can && (id === 'objSym' ? !!this.objSym.planeOf(sel) : id === 'objCut' ? this.boolTool.open === 'cut' : false);
+      }
       if (/^op[A-Z]/.test(id)) on = this.tool === 'meshop' && settings.meshOp === id.slice(2).toLowerCase();
       if (adjOn && (id === 'opWeld' ? adjOn === 'weld' : id === 'meSelOps' && adjOn !== 'weld')) on = true; // its section is open in the panel
       if (id === 'selPoint' || id === 'selEdge' || id === 'selFace') on = this.vsel?.selType === { selPoint: 'point', selEdge: 'edge', selFace: 'face' }[id];
@@ -1711,6 +1730,7 @@ class App {
 
   /** renderSelection, keeping the keyboard where it was: a field that had focus gets it back (with its caret). */
   renderSelection() {
+    queueMicrotask(() => this.updateToolbarState()); // the bar's object actions (Edit mesh, Symmetry, Cut) follow the selection
     const el = $('#design-selection');
     const f = document.activeElement;
     if (!f || f === document.body || !el?.contains(f) || !f.matches('input, select, textarea, button')) return this._renderSelection();
@@ -1783,7 +1803,6 @@ class App {
       <div class="divider"></div><div class="section-title">Actions</div>
       <div class="btn-row">
         <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>
-        ${this.meshEdit === o && !multi ? '<button class="btn small active" data-s="editMesh" aria-pressed="true" title="Finish editing this mesh (Esc)">Edit mesh <kbd>Esc</kbd></button>' : dis(!multi && this.tree.editable(o) && !this.meshEdit, '<button class="btn small" data-s="editMesh" title="Edit this mesh: its points, edges and faces, with its wireframe shown and the rest greyed (Enter, or double-click it)">Edit mesh <kbd>↵</kbd></button>', multi ? 'Select one mesh to edit it' : this.meshEdit ? 'Finish editing the other mesh first' : 'Only a mesh (a last layer) can be edited')}
         <div class="btn-group" role="group" aria-label="Visibility">
           <button class="btn small" data-s="isolate" title="Show only the selection (Shift+A)">Isolate</button>
           <button class="btn small" data-s="showall" title="Show every layer">Show all</button>
@@ -1791,9 +1810,7 @@ class App {
         ${dis(meshes, `<button class="btn small" data-s="sameMat" title="Select every object that uses the same material as the selection (same material, or same material name)">Select same material</button>`)}
         ${dis(meshes && !this.meshEdit, `<button class="btn small" data-s="flipNormals" title="Turn the faces of the selection (and everything inside it) inside out: what showed its back now shows its front — e.g. see into a box whose material is one-sided. ⌘S saves it into the file">Flip normals</button>`)}
         ${dis(meshes && !this.meshEdit, `<div class="btn-group" role="group" aria-label="Subdivide"><button class="btn small" data-s="subdiv" title="Split every face of the selected meshes into quads (a quad into 4, a triangle into 3) — the shape stays as it is. Again: finer">Subdivide</button><button class="btn small" data-s="subsmooth" title="Split every face into quads and round the shape (Catmull-Clark) — a cube becomes a rounded box. Again: smoother">Smooth</button></div>`)}
-        ${dis(!this.meshEdit && this.dupParts(sel).length, `<button class="btn small${this.objSym.planeOf(sel) ? ' active' : ''}" data-s="symmetry" title="A live mirrored copy, in a Symmetry group with a Mirror plane you move or turn (the copy follows)">${icon('symmetry')}Symmetry</button>`)}
         ${dis(!this.meshEdit && this.boolTool.parts(sel).length >= 2, `<button class="btn small${this.boolTool.open === 'bool' ? ' active' : ''}" data-s="boolean" aria-pressed="${this.boolTool.open === 'bool'}" title="Combine the selected objects into one mesh: Union, Subtract (the others out of the primary selection) or Intersect">Boolean…</button>`, 'Select two or more objects or groups')}
-        ${dis(!this.meshEdit && this.boolTool.parts(sel).length > 0, `<button class="btn small${this.boolTool.open === 'cut' ? ' active' : ''}" data-s="cut" aria-pressed="${this.boolTool.open === 'cut'}" title="Cut or crop the selection with a plane, box, sphere or cylinder that you place with the gizmo">Cut…</button>`, 'Select objects with a shape to cut')}
         ${dis(meshes, `<button class="btn small" data-s="replaceTex" title="Choose an image: it becomes the texture of the selection (and everything inside it). ⌘S saves it into the file">Replace texture…</button>`)}
         ${dis(this.dupParts(sel).length && !this.meshEdit, `<button class="btn small" data-s="duplicate" title="Duplicate ${multi ? 'the selection' : 'this layer'} (⌘D): the copy goes right after the original, on the same level of Layers, with its own shape and the same (linked) materials">Duplicate <kbd>⌘D</kbd></button>`)}
         ${dis(!this.meshEdit && (this.movableLayers(sel).length || this.topItems(sel).length), `<button class="btn small" data-s="group" title="Put ${multi ? 'the selection' : 'this layer'} into a new group (⌘G)">${icon('group')}Group <kbd>⌘G</kbd></button>`)}
@@ -1816,7 +1833,6 @@ class App {
     vis.indeterminate = multi && !sel.every((x) => x.visible) && sel.some((x) => x.visible);
     vis.onchange = (e) => this.tree.setVisible(sel, e.target.checked);
     el.querySelector('[data-s="fit"]').onclick = () => this.fitView(multi ? sel : o);
-    el.querySelector('[data-s="editMesh"]')?.addEventListener('click', () => { if (this.meshEdit === o) this.exitMeshEdit(); else this.enterMeshEdit(o); });
     el.querySelector('[data-s="isolate"]').onclick = () => this.tree.isolate(sel);
     el.querySelector('[data-s="showall"]').onclick = () => this.tree.showAll();
     el.querySelector('[data-s="sameMat"]')?.addEventListener('click', () => this.selectSameMaterial(sel));
@@ -1824,13 +1840,8 @@ class App {
     el.querySelector('[data-s="replaceTex"]')?.addEventListener('click', () => this.replaceTexture(sel));
     el.querySelector('[data-s="flipNormals"]')?.addEventListener('click', () => this.flipNormals(sel));
     el.querySelector('[data-s="subdiv"]')?.addEventListener('click', () => this.subdivide(sel, false));
-    el.querySelector('[data-s="symmetry"]')?.addEventListener('click', () => { // a live mirrored copy right away; on a Symmetry: to its settings
-      if (!this.objSym.planeOf(sel)) this.objSym.make(sel);
-      setTimeout(() => $('.osym-row')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
-    });
     this.objSym.bind(el, sel);
     el.querySelector('[data-s="boolean"]')?.addEventListener('click', () => this.boolTool.toggle('bool'));
-    el.querySelector('[data-s="cut"]')?.addEventListener('click', () => this.boolTool.toggle('cut'));
     this.boolTool.bind(el);
     el.querySelector('[data-s="subsmooth"]')?.addEventListener('click', () => this.subdivide(sel, true));
     if (this.meshEdit) { // a note / dimension line picked while editing a mesh: the mesh's tools stay here, not floating
