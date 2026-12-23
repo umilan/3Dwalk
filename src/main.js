@@ -1029,7 +1029,7 @@ class App {
         btn.innerHTML = icon('chevron');
         head.append(label, btn);
         head.onclick = (e) => {
-          if (e.target.closest('a, input, select, kbd') && !e.target.closest('.sec-toggle')) return;
+          if (e.target.closest('a, input, select, kbd, .sec-more') && !e.target.closest('.sec-toggle')) return;
           const on = !head.classList.contains('folded');
           on ? folded.add(key) : folded.delete(key);
           save(); setFold(head, body, on);
@@ -1751,6 +1751,14 @@ class App {
 
   _renderSelection() {
     const el = $('#design-selection');
+    if (el && !el._flipBound) { // Material → Flip normals (its rows re-render on their own, so one listener here)
+      el._flipBound = true;
+      el.addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-s="flipNormals"]');
+        const o = this.tree?.selected;
+        if (b && !b.disabled && o) this.flipNormals(this.tree.selection.length ? this.tree.selection : [o]);
+      });
+    }
     const o = this.tree?.selected;
     this.gizmo?.sync();
     this.vsel?.undock(); // the points box may sit in this section: keep it out of the rebuild
@@ -1785,7 +1793,7 @@ class App {
     const nMat = matKeys.size;
     // Actions are always listed; one that doesn't apply to this selection is shown disabled (why: its tooltip)
     const dis = (ok, html, why = 'Not available for this selection') => ok ? html : html.replace(/<button ([^>]*?)title="([^"]*)"/g, (m, a, t) => `<button disabled ${a}title="${why} — ${t}"`).replace(/<button (?![^>]*disabled)/g, '<button disabled ');
-    el.innerHTML = `<div class="section-title">Selection <span class="sec-count" title="${sel.length} object${sel.length === 1 ? '' : 's'} selected">(${sel.length})</span></div>
+    el.innerHTML = `<div class="section-title">Selection <span class="sec-count" title="${sel.length} object${sel.length === 1 ? '' : 's'} selected">(${sel.length})</span><button type="button" class="icon-btn sm sec-more" data-s="selMore" aria-haspopup="menu" aria-expanded="false" title="More — Hide / Show, Isolate, Show all, Duplicate, Group, Ungroup, Delete">${icon('more')}</button></div>
       ${multi ? `<div class="row"><label>Layers</label><span class="val sel-name-val" title="${esc(sel.map((x) => x.name || x.type).join(', '))}">${sel.length} selected</span></div>`
         : `<div class="row"><label>${o.userData.entry ? 'File' : o.userData.folder ? 'Models' : o.userData.note ? 'Annotation' : o.userData.measure ? 'Measurement' : o.userData.symPlane ? 'Mirror' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>`}
       ${allMeas ? (meas.length ? `<div class="row"><label>Length</label><span class="val">${meas.map((m) => formatLen(this.measure.lengthOf(m))).join(' · ')}</span></div>` : '') + (!multi && o.userData.note ? `<div class="row"><label>Text</label><span class="val sel-name-val" title="${esc(o.userData.note.text)}">${esc(o.userData.note.text.slice(0, 60))}${o.userData.note.text.length > 60 ? '…' : ''}</span></div>` : '') : `${ob ? `<div class="row"><label title="${ob.baked ? 'The shape is turned (found from its faces)' : 'The layer is rotated'}: width × depth × height along its own axes, as outlined in the view">Local size</label><span class="val">${formatLen(ob.size.x)} × ${formatLen(ob.size.z)} × ${formatLen(ob.size.y)}</span></div>
@@ -1794,7 +1802,6 @@ class App {
       ${meshes ? `<div class="row"><label>Meshes</label><span class="val">${meshes.toLocaleString()} · ${Math.round(tris).toLocaleString()} tris</span></div>` : ''}
       ${this.meshEdit === o && !multi ? '<div id="me-geo"></div>' : ''}
       ${pts ? `<div class="row"><label>Points</label><span class="val">${pts.toLocaleString()}</span></div>` : ''}
-      <div class="row"><label for="sel-vis">Visible</label><input id="sel-vis" type="checkbox" title="⌘+Shift+H" ${sel.every((x) => x.visible) ? 'checked' : ''}></div>
       ${this.gizmo.panelHtml()}
       <div id="tool-slot-anchor" class="sec-slot"></div>
       ${this.primPanel.panelHtml(sel)}
@@ -1803,42 +1810,24 @@ class App {
       <div class="divider"></div><div class="section-title">Actions</div>
       <div class="btn-row">
         <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>
-        <div class="btn-group" role="group" aria-label="Visibility">
-          <button class="btn small" data-s="isolate" title="Show only the selection (Shift+A)">Isolate</button>
-          <button class="btn small" data-s="showall" title="Show every layer">Show all</button>
-        </div>
         ${dis(meshes, `<button class="btn small" data-s="sameMat" title="Select every object that uses the same material as the selection (same material, or same material name)">Select same material</button>`)}
-        ${dis(meshes && !this.meshEdit, `<button class="btn small" data-s="flipNormals" title="Turn the faces of the selection (and everything inside it) inside out: what showed its back now shows its front — e.g. see into a box whose material is one-sided. ⌘S saves it into the file">Flip normals</button>`)}
         ${dis(meshes && !this.meshEdit, `<div class="btn-group" role="group" aria-label="Subdivide"><button class="btn small" data-s="subdiv" title="Split every face of the selected meshes into quads (a quad into 4, a triangle into 3) — the shape stays as it is. Again: finer">Subdivide</button><button class="btn small" data-s="subsmooth" title="Split every face into quads and round the shape (Catmull-Clark) — a cube becomes a rounded box. Again: smoother">Smooth</button></div>`)}
         ${dis(!this.meshEdit && this.boolTool.parts(sel).length >= 2, `<button class="btn small${this.boolTool.open === 'bool' ? ' active' : ''}" data-s="boolean" aria-pressed="${this.boolTool.open === 'bool'}" title="Combine the selected objects into one mesh: Union, Subtract (the others out of the primary selection) or Intersect">Boolean…</button>`, 'Select two or more objects or groups')}
         ${dis(meshes, `<button class="btn small" data-s="replaceTex" title="Choose an image: it becomes the texture of the selection (and everything inside it). ⌘S saves it into the file">Replace texture…</button>`)}
-        ${dis(this.dupParts(sel).length && !this.meshEdit, `<button class="btn small" data-s="duplicate" title="Duplicate ${multi ? 'the selection' : 'this layer'} (⌘D): the copy goes right after the original, on the same level of Layers, with its own shape and the same (linked) materials">Duplicate <kbd>⌘D</kbd></button>`)}
-        ${dis(!this.meshEdit && (this.movableLayers(sel).length || this.topItems(sel).length), `<button class="btn small" data-s="group" title="Put ${multi ? 'the selection' : 'this layer'} into a new group (⌘G)">${icon('group')}Group <kbd>⌘G</kbd></button>`)}
-        ${dis(!this.meshEdit && sel.some((x) => this.canUngroup(x)), `<button class="btn small" data-s="ungroup" title="Take the layers out of the group and remove it (⌘⇧G)">${icon('ungroup')}Ungroup <kbd>⇧⌘G</kbd></button>`)}
         ${dis(sel.some((x) => !x.userData.measure), (() => { const locked = sel.every((x) => x.userData.locked); return `<button class="btn small${locked ? ' active' : ''}" data-s="lock" aria-pressed="${locked}" title="${locked ? 'Unlock: selectable in the view again' : 'Lock: not selectable in the view (Layers still selects it); a duplicate is locked too'} (⇧⌘L)">${icon(locked ? 'lock' : 'unlock')}${locked ? 'Unlock' : 'Lock'}</button>`; })())}
-        ${dis(sel.some((x) => x.userData.measure) || sel.some((x) => !x.userData.entry && !x.userData.measure), `<button class="btn small danger" data-s="delete" title="Delete ${multi ? 'the selection' : 'this layer'} (Delete) — ⌘Z brings it back">Delete</button>`)}
       </div>${this.objSym.linkHtml(sel)}${this.objSym.sectionHtml(sel)}${this.boolTool.sectionHtml(sel)}`;
-    el.querySelector('[data-s="delete"]')?.addEventListener('click', () => this.deleteSelected());
-    el.querySelector('[data-s="duplicate"]')?.addEventListener('click', () => this.duplicateSelected());
     el.querySelector('[data-s="lock"]')?.addEventListener('click', () => this.toggleLockSelected());
-    el.querySelector('[data-s="group"]')?.addEventListener('click', () => this.groupSelected());
-    el.querySelector('[data-s="ungroup"]')?.addEventListener('click', () => this.ungroupSelected());
     this.bindLookRows(el, sel);
     this.bindAdjustRows(el, sel);
     this.gizmo.bindPanel(el);
     this.primPanel.bindPanel(el, sel);
     this.healer.bindPanel(el, sel);
     this.updateEditInfo();
-    const vis = el.querySelector('#sel-vis');
-    vis.indeterminate = multi && !sel.every((x) => x.visible) && sel.some((x) => x.visible);
-    vis.onchange = (e) => this.tree.setVisible(sel, e.target.checked);
     el.querySelector('[data-s="fit"]').onclick = () => this.fitView(multi ? sel : o);
-    el.querySelector('[data-s="isolate"]').onclick = () => this.tree.isolate(sel);
-    el.querySelector('[data-s="showall"]').onclick = () => this.tree.showAll();
+    el.querySelector('[data-s="selMore"]').onclick = (ev) => { ev.stopPropagation(); this.showSelMenu(ev.currentTarget, sel); };
     el.querySelector('[data-s="sameMat"]')?.addEventListener('click', () => this.selectSameMaterial(sel));
     this.bindMaterialRow(el, sel);
     el.querySelector('[data-s="replaceTex"]')?.addEventListener('click', () => this.replaceTexture(sel));
-    el.querySelector('[data-s="flipNormals"]')?.addEventListener('click', () => this.flipNormals(sel));
     el.querySelector('[data-s="subdiv"]')?.addEventListener('click', () => this.subdivide(sel, false));
     this.objSym.bind(el, sel);
     el.querySelector('[data-s="boolean"]')?.addEventListener('click', () => this.boolTool.toggle('bool'));
@@ -1848,6 +1837,57 @@ class App {
       el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Editing ${esc(this.meshEdit.name || 'mesh')} · Select tool</div><div id="me-points-slot"></div><div id="me-adjust-slot" class="sec-slot" hidden></div><div id="me-sym-slot" class="sec-slot"></div>`);
       this.vsel.dock(); this.vsel.syncBox();
     }
+  }
+
+  /** The Selection section's ⋯ menu: Hide / Show, Isolate, Show all · Duplicate, Group, Ungroup · Delete. */
+  showSelMenu(anchor, sel) {
+    if (this._selMenu) { this._selMenu.close(); return; }
+    const multi = sel.length > 1, shown = sel.every((x) => x.visible);
+    const k = (t) => (document.body.classList.contains('touch') ? '' : `<kbd>${t}</kbd>`);
+    const item = (id, ic, label, key, ok = true, cls = '') => `<button role="menuitem" data-m="${id}"${ok ? '' : ' disabled'}${cls ? ` class="${cls}"` : ''}><span class="mi-ico">${ic ? icon(ic) : ''}</span><span class="mi-label">${label}</span>${key ? k(key) : ''}</button>`;
+    const m = document.createElement('div');
+    m.className = 'menu filter-menu more-menu sel-menu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Selection');
+    m.innerHTML = item('vis', shown ? 'eyeOff' : 'eye', shown ? 'Hide' : 'Show', '⇧⌘H')
+      + item('isolate', 'filter', 'Isolate', '⇧A') + item('showall', 'eye', 'Show all layers', '')
+      + '<div class="menu-sep"></div>'
+      + item('duplicate', 'plus', 'Duplicate', '⌘D', this.dupParts(sel).length && !this.meshEdit)
+      + item('group', 'group', 'Group', '⌘G', !this.meshEdit && (this.movableLayers(sel).length || this.topItems(sel).length))
+      + item('ungroup', 'ungroup', 'Ungroup', '⇧⌘G', !this.meshEdit && sel.some((x) => this.canUngroup(x)))
+      + '<div class="menu-sep"></div>'
+      + item('delete', 'trash', 'Delete', '⌫', sel.some((x) => x.userData.measure) || sel.some((x) => !x.userData.entry && !x.userData.measure), 'danger');
+    document.body.appendChild(m);
+    const away = (ev) => { if (!ev.target.closest('.sel-menu') && ev.target !== anchor && !anchor.contains(ev.target)) close(); };
+    const key = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } };
+    const close = () => {
+      m.remove(); this._selMenu = null; anchor.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', key, true);
+    };
+    this._selMenu = { close };
+    anchor.setAttribute('aria-expanded', 'true');
+    m.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-m]');
+      if (!b || b.disabled) return;
+      close();
+      const id = b.dataset.m;
+      if (id === 'vis') this.tree.setVisible(sel, !shown);
+      else if (id === 'isolate') this.tree.isolate(sel);
+      else if (id === 'showall') this.tree.showAll();
+      else if (id === 'duplicate') this.duplicateSelected();
+      else if (id === 'group') this.groupSelected();
+      else if (id === 'ungroup') this.ungroupSelected();
+      else if (id === 'delete') this.deleteSelected();
+    });
+    document.addEventListener('pointerdown', away, true);
+    document.addEventListener('keydown', key, true);
+    const r = anchor.getBoundingClientRect();
+    m.style.top = `${r.bottom + 4}px`;
+    m.style.left = `${Math.max(8, r.right - m.offsetWidth)}px`;
+    void multi;
+  }
+
+  /** Material section → Flip normals (under Double-sided): the selected meshes' faces turn inside out. */
+  flipRowHtml() {
+    return `<div class="btn-row flip-row"><button class="btn small" data-s="flipNormals" ${this.meshEdit ? 'disabled ' : ''}title="Turn the faces of the selection (and everything inside it) inside out: what showed its back now shows its front — e.g. see into a box whose material is one-sided. ⌘S saves it into the file">Flip normals</button></div>`;
   }
 
   /**
@@ -2015,7 +2055,7 @@ class App {
     else if (cat === 'more') sub = `<div class="row"><label>Style</label><button type="button" class="btn small look-more-btn" title="Change the style">${esc(info.label)} …</button></div>`;
     const col = same && info.color ? (looks[0].color || info.color) : null;
     return `${this.materialRow(sel)}${top}${sub ? `<div class="subgroup look-sub">${sub}
-      ${col ? `<div class="row"><label>Colour</label></div><div id="sel-look-color" data-value="${col}" data-default="${info.color}"></div>` : ''}</div>` : ''}${same && (cat === 'texture' || cat === 'solid' || cat === 'shader') ? this.adjustRows(sel, cat, cur) : ''}`;
+      ${col ? `<div class="row"><label>Colour</label></div><div id="sel-look-color" data-value="${col}" data-default="${info.color}"></div>` : ''}</div>` : ''}${same && (cat === 'texture' || cat === 'solid' || cat === 'shader') ? this.adjustRows(sel, cat, cur) : this.flipRowHtml()}`;
   }
 
   /**
@@ -2210,6 +2250,7 @@ class App {
       ${has.metal ? slider('metal', 'Metalness', '0 plastic / stone, 1 metal', { min: 0, max: 1, step: 0.01, value: a.metal ?? m.metalness ?? 0, def: +(m.metalness ?? 0).toFixed(2) }) : ''}
       ${has.glow ? slider('glow', 'Glow', 'Shines by itself in its colour (not lit by the scene)', { min: 0, max: 2, step: 0.05, value: a.glow ?? 0, def: 0 }) : ''}
       ${has.double ? `<div class="row"><label for="adj-double" title="Draw the back of the faces too (open shells, thin walls). Off: the faces show from their front only — also when Settings → Show back faces is on (that setting is the default for materials you have not set here)">Double-sided</label><input type="checkbox" id="adj-double" ${(a.double ?? m.side === THREE.DoubleSide) ? 'checked' : ''}></div>` : ''}
+      ${this.flipRowHtml()}
       ${has.flat ? `<div class="row"><label for="adj-flat" title="Each triangle shaded flat: shows the facets">Flat shading</label><input type="checkbox" id="adj-flat" ${a.flat ? 'checked' : ''}></div>` : ''}
     </div>${shader ? '' : this.textureRows(a, hasMap)}`;
   }
@@ -3451,7 +3492,7 @@ class App {
   }
 
   /**
-   * Actions → Flip normals: the faces of the selected meshes (and everything inside them) turn inside out —
+   * Material → Flip normals: the faces of the selected meshes (and everything inside them) turn inside out —
    * the triangle winding reverses and the normals point the other way, so a one-sided material shows the other
    * side (look into a closed box). A shape shared with objects outside the selection gets its own flipped copy;
    * otherwise it is flipped in place. One ⌘Z; ⌘S writes it into the file.

@@ -1491,3 +1491,11 @@ label.simp-merge:has(> input[type=checkbox]:not(.plain)) { flex: 1 1 100%; displ
 /* Bottom bar: an object action with nothing it can work on (Edit mesh, Symmetry, Cut) */
 #toolbar .icon-btn:disabled { opacity: 0.35; cursor: default; }
 #toolbar .icon-btn:disabled:hover { background: transparent; }
+
+/* Selection section: the ⋯ menu button, at the right of its header (before the fold arrow) */
+.section-title .sec-label:has(> .sec-more) { display: flex; align-items: center; gap: 4px; }
+.section-title .sec-more { margin-left: auto; width: 24px; height: 24px; border-radius: 4px; color: var(--text-dim); }
+.section-title .sec-more:hover, .section-title .sec-more[aria-expanded="true"] { color: var(--text); background: var(--hover, rgba(255,255,255,.06)); }
+.section-title .sec-more svg { width: 16px; height: 16px; }
+.sel-menu .danger, .sel-menu .danger .mi-ico { color: var(--danger, #ff6b6b); }
+.flip-row { margin-top: 4px; }
