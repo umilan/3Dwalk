@@ -1526,3 +1526,9 @@ label.simp-merge:has(> input[type=checkbox]:not(.plain)) { flex: 1 1 100%; displ
 .tex-tile:hover { border-color: var(--accent); color: var(--text); }
 .tex-tile.empty { border-style: dashed; }
 .tex-tile svg { width: 14px; height: 14px; }
+/* gizmo scale form: a % paired with the new size (per axis) */
+.gizmo-edit .gt-group { display: inline-flex; align-items: center; gap: 6px; }
+.gizmo-edit .gt-group + .gt-group { padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, 0.12); }
+.gizmo-edit .gt-group input[data-pc] { width: 52px; }
+.gizmo-edit .gt-sub { color: #9aa0a8; font-size: 11px; }
+.gizmo-edit .gt-len input:disabled { opacity: 0.5; }

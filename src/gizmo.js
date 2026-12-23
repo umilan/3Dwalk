@@ -402,6 +402,7 @@ export class Gizmo {
     const d = this.drag = { h, id: e.pointerId, P0, q0, x0: e.clientX, y0: e.clientY, moved: false, dup, shift: e.shiftKey,
       start: this.objs.map((o) => ({ o, w: o.matrixWorld.clone(), before: snap(o) })), pts: this.pts ? this.startPoints() : null };
     const tc = this.toCam();
+    if (h.kind === 'move' || h.kind === 'plane' || h.kind === 'scale' || h.kind === 'scale2') d.size0 = this.sizeAlong(q0); // for the readout
     if (h.kind === 'move') {
       d.A = this.axis(h.axis);
       d.n = tc.clone().addScaledVector(d.A, -tc.dot(d.A));
@@ -488,6 +489,7 @@ export class Gizmo {
       const axes = h.kind === 'move' ? [h.axis] : h.kind === 'plane' ? [0, 1, 2].filter((i) => i !== h.axis) : [0, 1, 2];
       tip = axes.map((i) => [AXN[i], fmtLen(delta.dot(this.axis(i)))]);
       if (e.shiftKey) tip.push(['⇧', `steps of ${fmtLen(this.dragStep(), false)}`]); // (Smart: it depends on the zoom)
+      if (d.size0) tip.push(['Size', sizeText(d.size0)]);
     } else if (h.kind === 'rotate') {
       const a = Math.atan2(e.clientY - d.ps.y, e.clientX - d.ps.x);
       let da = a - d.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
@@ -509,8 +511,10 @@ export class Gizmo {
       else v = new THREE.Vector3(f, f, f).setComponent(h.axis, 1); // the square: the two axes of its plane
       const pc = (f - 1) * 100;
       const which = e.shiftKey ? 'XYZ' : h.kind === 'scale' ? AXN[h.axis] : AXN.filter((_, i) => i !== h.axis).join('');
-      tip = [[which,
-        `×${f.toFixed(f < 10 ? 3 : 1)} (${pc >= 0 ? '+' : '−'}${Math.abs(pc).toFixed(1)} %)`]];
+      // the new size along each scaled axis, then the factor and its %
+      const scaled = [0, 2, 1].filter((i) => which.includes(AXN[i]));
+      tip = d.size0 ? scaled.map((i) => [AXN[i], formatLen(d.size0.getComponent(i) * v.getComponent(i))]) : [];
+      tip.push([d.size0 ? '' : which, `×${f.toFixed(f < 10 ? 3 : 1)} (${pc >= 0 ? '+' : '−'}${Math.abs(pc).toFixed(1)} %)`]);
       const R = new THREE.Matrix4().makeRotationFromQuaternion(d.q0);
       D = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(R).multiply(new THREE.Matrix4().makeScale(v.x, v.y, v.z))
         .multiply(R.clone().invert()).multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
@@ -550,6 +554,12 @@ export class Gizmo {
     return SMART_STEPS[SMART_STEPS.length - 1];
   }
 
+  /** The selection's size along the gizmo's axes (a Vector3 in its frame: x, up, depth), or null. */
+  sizeAlong(q = this.proxy.quaternion) {
+    if (this.pts) { const b = pointsBox(this.pts, q, this.pts.v.sel); return b.isEmpty() ? null : b.getSize(new THREE.Vector3()); }
+    return this.objs.length ? sizeOf(this.objs, q) : null;
+  }
+
   /** The readout by the pointer while dragging: which axis, and by how much (since the press). */
   showTip(e, items) {
     let el = this.tipEl;
@@ -581,9 +591,19 @@ export class Gizmo {
     el.className = 'gizmo-tip gizmo-edit';
     const fields = kind === 'scale2' || all ? [axes.map((i) => AXN[i]).join('')] : axes.map((i) => AXN[i]);
     const title = { move: 'Move', plane: 'Move', free: 'Move', rotate: 'Rotate', scale: 'Scale', scale2: 'Scale' }[kind];
-    el.innerHTML = `<span class="gt-note">${title}</span>` + fields.map((k) => `<label class="gt-item"><b class="gt-ax gt-${k.length === 1 ? k.toLowerCase() : 'all'}">${k}</b>`
-      + `<input data-ax="${k}" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="${unit === '×' ? '1' : '0'}" aria-label="${title} ${k}">`
+    const size0 = unit !== '°' ? this.sizeAlong() : null;
+    const inp = (attrs, ph, label) => `<input ${attrs} inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="${ph}" aria-label="${label}">`;
+    const axCls = (k) => `gt-ax gt-${k.length === 1 ? k.toLowerCase() : 'all'}`;
+    // scale: each axis (or group) as a % paired with the new size in the app's unit — edit either, the other follows
+    el.innerHTML = `<span class="gt-note">${title}</span>` + (unit === '×' ? fields.map((k, fi) => `<span class="gt-group"><b class="${axCls(k)}">${k}</b>`
+      + `<label class="gt-item">${inp(`data-pc="${fi}" value="100"`, '100', `${title} ${k} in %`)}<span class="gt-unit">%</span></label>`
+      + k.split('').map((c) => { const i = AXN.indexOf(c), s = size0?.getComponent(i) || 0;
+        return `<label class="gt-item gt-len" title="The new ${c} size">${k.length > 1 ? `<span class="gt-sub">${c}</span>` : ''}${inp(`data-len="${fi}" data-i="${i}" value="${s ? fmtSize(s) : ''}"${s ? '' : ' disabled'}`, s ? fmtSize(s) : '—', `${title} ${c} size`)}<span class="gt-unit">${sizeUnit()}</span></label>`; }).join('')
+      + '</span>').join('')
+      : fields.map((k) => `<label class="gt-item"><b class="${axCls(k)}">${k}</b>`
+      + inp(`data-ax="${k}"`, '0', `${title} ${k}`)
       + `<span class="gt-unit">${unit === 'm' ? sizeUnit() : unit}</span></label>`).join('')
+      + (size0 ? `<span class="gt-note" title="The selection's size (X × Y × Z)">Size ${sizeText(size0)}</span>` : ''))
       + (this.space === 'local' && !this.app.meshEdit ? '<span class="gt-note">local</span>' : '')
       + '<button type="submit" class="gt-ok" title="Apply (Enter)" aria-label="Apply">↵</button>';
     document.body.appendChild(el);
@@ -593,21 +613,51 @@ export class Gizmo {
     if (py + hh > innerHeight - 8) py = y - 20 - hh;
     el.style.transform = `translate(${Math.round(Math.max(8, px))}px, ${Math.round(Math.max(8, py))}px)`;
     const inputs = [...el.querySelectorAll('input')];
+    // scale: the factor of each field (exact, from whichever input was typed in last), the other inputs kept in step
+    const facs = fields.map(() => 1);
+    const syncScale = (src) => {
+      const fi = +(src.dataset.pc ?? src.dataset.len), lens = inputs.filter((x) => x.dataset.len === String(fi));
+      let f = null;
+      if (src.dataset.pc != null) f = src.value.trim() ? parseFactor(`${src.value.trim().replace(/%$/, '')}%`) : 1;
+      else { const L = parseLength(src.value), s = size0?.getComponent(+src.dataset.i); if (L != null && L > 0 && s) f = L / s; }
+      if (f == null) return;
+      facs[fi] = f;
+      for (const x of inputs) {
+        if (x === src) continue;
+        if (x.dataset.pc === String(fi)) x.value = String(+(f * 100).toFixed(2));
+        else if (lens.includes(x) && size0) x.value = fmtSize(size0.getComponent(+x.dataset.i) * f);
+        x.classList.remove('bad');
+      }
+    };
+    if (unit === '×') for (const i of inputs) i.addEventListener('input', () => syncScale(i));
     inputs[0].focus();
+    inputs[0].select?.();
     el.addEventListener('keydown', (e) => {
       e.stopPropagation(); // typing here is not a shortcut
       if (e.key === 'Escape') { e.preventDefault(); this.closeEdit(); }
       else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.target.tagName === 'INPUT') {
         e.preventDefault(); // ↑ / ↓: one step (1 cm, 1°, 1 %) · Shift: 10
-        e.target.value = unit === '°' && e.shiftKey ? snapDeg(e.target.value, e.key === 'ArrowUp' ? 1 : -1) // Shift: to the next 15°
-          : stepValue(e.target.value, unit, (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1));
-        e.target.classList.remove('bad');
+        const n = (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1), t = e.target;
+        if (t.dataset.pc != null) t.value = stepValue(`${t.value.trim().replace(/%$/, '') || '100'}%`, '×', n).replace(/\s*%$/, ''); // 1 % steps
+        else if (t.dataset.len != null) t.value = stepValue(t.value, 'm', n);
+        else t.value = unit === '°' && e.shiftKey ? snapDeg(t.value, e.key === 'ArrowUp' ? 1 : -1) // Shift: to the next 15°
+          : stepValue(t.value, unit, n);
+        t.classList.remove('bad');
+        if (unit === '×') syncScale(t);
       }
     });
     el.addEventListener('submit', (e) => {
       e.preventDefault();
-      const vals = inputs.map((i) => (unit === 'm' ? parseLength(i.value) : unit === '°' ? parseNum(i.value) : parseFactor(i.value)));
-      if (vals.some((v) => v == null)) { inputs[vals.findIndex((v) => v == null)].classList.add('bad'); return; }
+      let vals;
+      if (unit === '×') { // the factors kept in step; a % that can't be read is marked
+        const bad = inputs.find((i) => (i.dataset.pc != null ? (i.value.trim() && parseFactor(`${i.value.trim().replace(/%$/, '')}%`) == null)
+          : !i.disabled && i.value.trim() && !(parseLength(i.value) > 0)));
+        if (bad) { bad.classList.add('bad'); return; }
+        vals = facs;
+      } else {
+        vals = inputs.map((i) => (unit === 'm' ? parseLength(i.value) : parseNum(i.value)));
+        if (vals.some((v) => v == null)) { inputs[vals.findIndex((v) => v == null)].classList.add('bad'); return; }
+      }
       this.closeEdit();
       this.applyTyped(kind, h.axis, axes, vals, title);
     });
@@ -1295,15 +1345,22 @@ export function pivotOf(objs, q, out = new THREE.Vector3(), mode = settings.gizm
 }
 
 /** The pivot of the selected points (mesh edit), like pivotOf: a point of their box along q, or an origin. */
-function pointsPivot({ mesh, v, d }, q, out = new THREE.Vector3(), mode = 'center', sel = v.sel) { // mesh edit: always the centre
-  if (mode === 'world') return out.set(0, 0, 0);
+/** The selected points' box in the frame turned by q. */
+function pointsBox({ mesh, d }, q, sel) {
   mesh.updateWorldMatrix(true, false);
-  if (mode === 'origin') return mesh.getWorldPosition(out);
   const inv = q.clone().invert(), box = new THREE.Box3(), c = new THREE.Vector3(), M = mesh.matrixWorld;
   for (let g = 0; g < d.ng; g++) {
     if (!sel[g]) continue;
     box.expandByPoint(c.set(d.gp[3 * g], d.gp[3 * g + 1], d.gp[3 * g + 2]).applyMatrix4(M).applyQuaternion(inv));
   }
+  return box;
+}
+
+function pointsPivot({ mesh, v, d }, q, out = new THREE.Vector3(), mode = 'center', sel = v.sel) { // mesh edit: always the centre
+  if (mode === 'world') return out.set(0, 0, 0);
+  mesh.updateWorldMatrix(true, false);
+  if (mode === 'origin') return mesh.getWorldPosition(out);
+  const box = pointsBox({ mesh, d }, q, sel);
   if (box.isEmpty()) return mesh.getWorldPosition(out);
   box.getCenter(out);
   if (mode === 'bottom') out.y = box.min.y;
@@ -1415,6 +1472,11 @@ function visible(o) { for (let p = o; p; p = p.parent) if (!p.visible) return fa
 
 const AXN = ['X', 'Z', 'Y']; // the names shown: up (the scene's y) is Z, depth (its z) is Y — Z up, as in CAD
 const SHOW = ['x', 'z', 'y'], NM = { x: 'X', y: 'Z', z: 'Y' }; // the panel's order: X, Y (depth), Z (up) last
+/** A size for the readout: X × Y × Z (the names shown, Z up), the unit written once. */
+function sizeText(s) {
+  return `${[0, 2, 1].map((i) => fmtSize(s.getComponent(i))).join(' × ')} ${sizeUnit()}`;
+}
+
 /** A length for the readout: signed (+ / −) unless sign is false. */
 function fmtLen(m, sign = true) { const t = formatLen(Math.abs(m)); return sign ? `${m < -5e-7 ? '−' : '+'}${t}` : t; }
 
