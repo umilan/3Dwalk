@@ -13,6 +13,23 @@ import { icon } from './icons.js';
 const TILE = 256;
 const MAX_TEX = 8192;
 
+/**
+ * The mesh's BVH for painting, up to date with its shape: built anew when its points or faces were replaced (an
+ * undo, a remesh), refitted when its points moved in place (sculpt, the gizmo in mesh edit) — so the brush lands on
+ * the surface as it is now. Its bounding sphere is renewed with it.
+ */
+export function paintBvhOf(geom) {
+  const pos = geom.attributes.position, idx = geom.index, u = geom.userData;
+  const st = u.paintBvhState, bvh = u.paintBvh;
+  const same = bvh && st && st.pos === pos && st.idx === idx && st.n === pos.count && st.ni === (idx ? idx.count : 0);
+  if (same && st.v === pos.version && st.iv === (idx ? idx.version : 0)) return bvh;
+  if (same && st.iv === (idx ? idx.version : 0)) bvh.refit(); // only moved
+  else u.paintBvh = new MeshBVH(geom, { maxLeafSize: 16 });
+  u.paintBvhState = { pos, idx, n: pos.count, ni: idx ? idx.count : 0, v: pos.version, iv: idx ? idx.version : 0 };
+  geom.computeBoundingSphere();
+  return u.paintBvh;
+}
+
 export class Painter {
   constructor(app) {
     this.app = app;
@@ -290,7 +307,7 @@ export class Painter {
     if (!mesh?.isMesh || !mesh.geometry?.attributes?.uv) { if (hit && !this._warnedUV) { this._warnedUV = true; app.toast('This object has no texture coordinates — it can\'t be painted', 'warn', 2500); } return null; }
     // exact face + uv: ray against the mesh itself (its own BVH, built once)
     const geom = mesh.geometry;
-    if (!geom.userData.paintBvh) geom.userData.paintBvh = new MeshBVH(geom, { maxLeafSize: 16 });
+    paintBvhOf(geom);
     const cam = app.viewer.camera, el = app.viewer.renderer.domElement, r = el.getBoundingClientRect();
     const ndc = pos ? new THREE.Vector2(((pos.x - r.left) / r.width) * 2 - 1, -((pos.y - r.top) / r.height) * 2 + 1) : new THREE.Vector2(app.viewer.centerNdcX || 0, 0);
     const rc = new THREE.Raycaster();
@@ -472,7 +489,7 @@ export class Painter {
     const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), fn = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
     for (const mesh of this.meshesNear(s, sphere)) {
       const geom = mesh.geometry, pos = geom.attributes.position, uvA = geom.attributes.uv;
-      if (!geom.userData.paintBvh) geom.userData.paintBvh = new MeshBVH(geom, { maxLeafSize: 16 });
+      paintBvhOf(geom);
       const mw = mesh.matrixWorld;
       const inv = mw.clone().invert();
       const minScale = Math.min(...new THREE.Vector3().setFromMatrixScale(mw).toArray().map(Math.abs)) || 1;
@@ -503,7 +520,7 @@ export class Painter {
         if (!o.isMesh || o.isInstancedMesh || o.userData.lookPart || o.userData.measure || o.userData.symPlane || o.userData.boolHidden || !o.geometry?.attributes?.uv) return; // (not a mirror plane, nor a live Boolean's hidden objects)
         if (this.app.meshEdit && o !== this.app.meshEdit) return;
         for (let p = o; p; p = p.parent) if (!p.visible) return;
-        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        paintBvhOf(o.geometry); // (its shape as it is now, and its bounds)
         o.updateWorldMatrix(true, false);
         s.meshes.push({ o, bs: o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld) });
       });
@@ -668,7 +685,7 @@ export class Painter {
     if (!mesh.parent) { this.clone = null; this.render(); return null; }
     const geom = mesh.geometry, pos = geom.attributes.position, uvA = geom.attributes.uv, idx = geom.index;
     if (!uvA) return null;
-    if (!geom.userData.paintBvh) geom.userData.paintBvh = new MeshBVH(geom, { maxLeafSize: 16 });
+    paintBvhOf(geom);
     const bvh = geom.userData.paintBvh;
     mesh.updateWorldMatrix(true, false);
     const inv = mesh.matrixWorld.clone().invert();
