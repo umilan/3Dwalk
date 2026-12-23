@@ -252,7 +252,9 @@ export class Painter {
       };
     };
     this.app.pushUndo({ undo });
-    if (!this._told) { this._told = true; this.app.toast('Painted — ⌘Z undoes a stroke · ⌘S saves the model with its paint (not kept after a reload)', '', 3500); }
+    const sw = this._switched; this._switched = null; // (the stroke switched a Solid / Shader look to Texture: said with it)
+    if (sw) this.app.toast(`${sw} can't show paint — switched to Texture · ⌘Z undoes the stroke, then the switch`, '', 3500);
+    else if (!this._told) { this._told = true; this.app.toast('Painted — ⌘Z undoes a stroke · ⌘S saves the model with its paint (not kept after a reload)', '', 3500); }
     if (this.box && !this.box.hidden) this.render();
   }
 
@@ -293,6 +295,7 @@ export class Painter {
       const every = Math.min(250, Math.max(0, (px / (2048 * 2048)) * 16));
       if (!force && now - (tex.userData.paintUp || 0) < every) continue;
       tex.userData.paintUp = now;
+      tex.userData.painted = true; // (Material: leaving Texture says the paint is hidden)
       tex.needsUpdate = true;
       this.dirty.delete(tex);
     }
@@ -415,10 +418,7 @@ export class Painter {
     if (look?.mode === 'copy') { // a material picked from another object: paint what it shows, as its own copy
       const pm = this.pickedOwn(mesh, look);
       if (pm) base = pm;
-    } else if (look && look.mode !== 'original' && !this._warnedLook) {
-      this._warnedLook = true;
-      app.toast('This object shows a style (Material) — the paint goes on its own material and shows when the style is Original', 'warn', 3200);
-    }
+    } else if (look && look.mode !== 'original') this.showTexture(mesh, look);
     let mat = Array.isArray(base) ? base[matIndex] : base;
     if (!mat || !('map' in mat)) return null;
     if (!mat.map && !mat.userData.paintOwn) {
@@ -553,6 +553,27 @@ export class Painter {
     const e = this.app.models.entryOf(mesh);
     if (e) applyLooks(e); // it shows its own copy now
     return m;
+  }
+
+  /**
+   * The mesh shows a look that can't show paint (Solid, Shader, UV grid…): it goes back to its texture (Material →
+   * Texture · Original) — on the layer that set the look — so the stroke shows. One ⌘Z of its own.
+   */
+  showTexture(mesh, look) {
+    const app = this.app;
+    let holder = null;
+    for (let p = mesh; p; p = p.parent) if (p.userData.look) { holder = p; break; }
+    if (!holder) return;
+    const before = app.matState([holder]);
+    let inherited = false;
+    for (let p = holder.parent; p; p = p.parent) if (p.userData.look) { inherited = p.userData.look.mode !== 'original'; break; }
+    if (inherited) holder.userData.look = { mode: 'original' }; else delete holder.userData.look;
+    const e = app.models.entryOf(holder);
+    if (e) applyLooks(e);
+    app.recordMaterial([holder], before, 'Material: Texture (to paint)');
+    app.session?.saveState();
+    app.renderSelection?.();
+    this._switched = look.mode === 'solid' || look.mode === 'unlit' || look.mode === 'clay' ? 'A solid colour' : 'This style'; // (told when the stroke ends)
   }
 
   /** Every material in the models that shows `old` now shows `nt`. */
