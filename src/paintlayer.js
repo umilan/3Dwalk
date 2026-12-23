@@ -3,6 +3,7 @@
 // Shader — by a see-through copy of the mesh just above its surface (an overlay, not a layer of the model). The
 // model's own texture stays as it was; Save (⌘S) bakes the paint into the written material's texture.
 import * as THREE from 'three';
+import { uvOverlap, unwrapGeometry, bakeInto } from './unwrap.js';
 
 const overlays = new Set(); // every overlay mesh made
 let layers = 0; // how many geometries have a paint layer (nothing to look for while 0)
@@ -11,12 +12,34 @@ let layers = 0; // how many geometries have a paint layer (nothing to look for w
 export const layerOf = (geom) => geom?.userData?.paintLayer || null;
 
 /**
+ * The texture coordinates the paint layer uses: the model's own when every spot of the texture belongs to one place
+ * (no two faces share it, nothing repeats), else a layout of their own in a spare channel (uv1 … uv3) — the model's
+ * own coordinates, and so its texture, stay exactly as they were. Returns the attribute.
+ */
+export function layerUv(geom) {
+  const ud = geom.userData;
+  if (ud.paintUvName && geom.attributes[ud.paintUvName]) return geom.attributes[ud.paintUvName];
+  const uv = geom.attributes.uv;
+  let inUnit = true;
+  for (let i = 0; i < uv.count && inUnit; i++) { const u = uv.getX(i), v = uv.getY(i); if (u < -1e-3 || u > 1.001 || v < -1e-3 || v > 1.001) inUnit = false; }
+  if (inUnit && uvOverlap(geom) < 0.02) { ud.paintUvName = 'uv'; return uv; }
+  const name = ['uv1', 'uv2', 'uv3'].find((n) => !geom.attributes[n]);
+  const r = name && unwrapGeometry(geom, 2048);
+  if (!r) { ud.paintUvName = 'uv'; return uv; }
+  geom.setAttribute(name, r.geom.attributes.uv);
+  ud.paintUvName = name;
+  return geom.attributes[name];
+}
+
+/**
  * The geometry's paint layer, made at the first stroke: a transparent canvas the size of the material's texture
  * (1024–4096 px), or 2048 px when it has none.
  */
 export function ensureLayer(geom, base, renderer) {
   let L = layerOf(geom);
   if (L) return L;
+  layerUv(geom);
+  const uvName = geom.userData.paintUvName || 'uv';
   let S = 2048;
   for (const m of [base].flat()) { const img = m?.map?.image; if (img?.width > 0) S = Math.min(4096, Math.max(1024, 2 ** Math.ceil(Math.log2(Math.max(img.width, img.height))))); }
   const cv = document.createElement('canvas');
@@ -28,12 +51,13 @@ export function ensureLayer(geom, base, renderer) {
   tex.name = 'paint';
   tex.userData.paintCtx = ctx;
   tex.userData.paintLayer = true;
+  tex.channel = uvName === 'uv' ? 0 : +uvName.slice(2); // (its own coordinates: layerUv)
   const mat = new THREE.MeshStandardMaterial({
     map: tex, transparent: true, depthWrite: false, roughness: 0.8, metalness: 0,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.FrontSide,
   });
   mat.name = 'paint layer';
-  L = geom.userData.paintLayer = { tex, ctx, mat };
+  L = geom.userData.paintLayer = { tex, ctx, mat, uvName };
   layers++;
   return L;
 }
@@ -73,6 +97,8 @@ export function initPaintLayers(app) {
       if (!L) continue;
       if (ov.geometry !== m.geometry) ov.geometry = m.geometry;
       if (ov.material !== L.mat) ov.material = L.mat;
+      const side = [m.material].flat()[0]?.side ?? THREE.FrontSide; // (seen from the same side as the object: a room seen from inside)
+      if (L.mat.side !== side) { L.mat.side = side; L.mat.needsUpdate = true; }
     }
   });
   return { scan };
@@ -91,8 +117,23 @@ function painted(L) {
 }
 
 /** One material with the paint baked into its texture (its texture, or its colour, under the layer). */
-function bakeOne(m, L) {
+function bakeOne(m, L, geom) {
   if (!m || !('map' in m)) return m;
+  if (L.uvName !== 'uv' && m.map) { // the paint has coordinates of its own: the texture is laid into that layout first
+    const map = m.map;
+    if (map.isCompressedTexture || map.isDataTexture || !(map.image?.width > 0) || (map.channel || 0) !== 0) return m;
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', geom.attributes.position); lg.setAttribute('uv', geom.attributes[L.uvName]);
+    if (geom.index) lg.setIndex(geom.index);
+    const cv = bakeInto(lg, geom.attributes.uv, map, L.ctx.canvas.width);
+    cv.getContext('2d').drawImage(L.ctx.canvas, 0, 0, cv.width, cv.height);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace; t.flipY = true;
+    t.name = `${m.name || 'material'}-painted`;
+    const c = m.clone();
+    c.map = t;
+    return c;
+  }
   const W = L.ctx.canvas.width, H = L.ctx.canvas.height;
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
@@ -138,8 +179,18 @@ export function bakePaint(geom, material) {
   const L = layerOf(geom);
   if (!L || !painted(L)) return material;
   const done = new Map();
-  const one = (m) => { if (!done.has(m)) done.set(m, bakeOne(m, L)); return done.get(m); };
+  const one = (m) => { if (!done.has(m)) done.set(m, bakeOne(m, L, geom)); return done.get(m); };
   return Array.isArray(material) ? material.map(one) : one(material);
+}
+
+/** For Save: the geometry to write — when the baked paint uses coordinates of its own, those become its texture coordinates. */
+export function paintUvGeometry(src, out) {
+  const L = layerOf(src);
+  if (!L || L.uvName === 'uv' || !painted(L) || !out.attributes[L.uvName]) return out;
+  const g = out.clone();
+  g.setAttribute('uv', g.attributes[L.uvName]);
+  g.deleteAttribute(L.uvName);
+  return g;
 }
 
 /** Has this geometry's paint layer any paint? */

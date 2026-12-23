@@ -11,7 +11,7 @@ import { settings, setSetting } from './settings.js';
 import { icon } from './icons.js';
 import { applyLooks, effectiveLook, copySource, copyKey } from './looks.js';
 import { uvOverlap, unwrapGeometry, bakeInto } from './unwrap.js';
-import { ensureLayer, layerOf } from './paintlayer.js';
+import { ensureLayer, layerOf, layerUv } from './paintlayer.js';
 import { colorPicker } from './colorpicker.js';
 
 const TILE = 256;
@@ -318,7 +318,7 @@ export class Painter {
     if (mesh?.userData?.boolPart) { if (!this._warnedBool) { this._warnedBool = true; app.toast('A live Boolean\'s result can\'t be painted — Apply it first, or paint its objects', 'warn', 2600); } return null; }
     if (app.meshEdit && mesh !== app.meshEdit) return null; // editing one mesh: only it
     if (!mesh?.isMesh || !mesh.geometry?.attributes?.uv) { if (hit && !this._warnedUV) { this._warnedUV = true; app.toast('This object has no texture coordinates — it can\'t be painted', 'warn', 2500); } return null; }
-    this.prepare(mesh.userData.symPart ? mesh.userData.src : mesh); // overlapping texture coordinates: a layout of its own first
+    if (this.cloning || pick) this.prepare(mesh.userData.symPart ? mesh.userData.src : mesh); // Clone / Pick use the model's own texture: overlapping coordinates get a layout of their own first (the paint layer has its own: layerUv)
     if (mesh.userData.symPart && mesh.userData.src?.geometry) mesh.geometry = mesh.userData.src.geometry;
     // exact face + uv: ray against the mesh itself (its own BVH, built once)
     const geom = mesh.geometry;
@@ -340,11 +340,12 @@ export class Painter {
       mesh = src;
     }
     const matIndex = this.materialIndex(geom, h.faceIndex);
+    const layerHit = () => this.uvAt(geom, layerUv(geom), h); // (where the hit is on the paint layer)
     if (pick) { // Pick: the paint where there is some, else the material's colour where it has no texture
       const L = layerOf(geom);
       if (L) {
         const W = L.ctx.canvas.width, Hh = L.ctx.canvas.height, fr = (v) => v - Math.floor(v);
-        const lx = Math.min(W - 1, Math.floor(fr(h.uv.x) * W)), ly = Math.min(Hh - 1, Math.floor((1 - fr(h.uv.y)) * Hh));
+        const lu = layerHit(), lx = Math.min(W - 1, Math.floor(fr(lu.x) * W)), ly = Math.min(Hh - 1, Math.floor((1 - fr(lu.y)) * Hh));
         if (L.ctx.getImageData(lx, ly, 1, 1).data[3] > 127) return { mesh, ctx: L.ctx, px: lx, py: ly, world: h.point.clone().applyMatrix4(mesh.matrixWorld) };
       }
       const base = mesh.userData.origMaterial ?? mesh.material, m = Array.isArray(base) ? base[matIndex] : base;
@@ -354,8 +355,9 @@ export class Painter {
     const target = this.cloning || pick ? this.ensureCanvas(mesh, matIndex) : this.layerFor(mesh);
     if (!target) return null;
     const { tex, ctx } = target;
+    const onLayer = !(this.cloning || pick), uvAttr = onLayer ? layerUv(geom) : geom.attributes.uv;
     // uv → texel (texture transform, wrapping, flipY)
-    const uv = h.uv.clone();
+    const uv = onLayer ? layerHit() : h.uv.clone();
     if (tex.matrixAutoUpdate) tex.updateMatrix();
     uv.applyMatrix3(tex.matrix);
     const wrap = (v, mode) => (mode === THREE.ClampToEdgeWrapping ? Math.min(1, Math.max(0, v)) : mode === THREE.MirroredRepeatWrapping ? (Math.floor(v) % 2 ? 1 - (v - Math.floor(v)) : v - Math.floor(v)) : v - Math.floor(v));
@@ -367,10 +369,10 @@ export class Painter {
     let normal = hit.normal;
     if (mirror) { // the brush's size is measured where it is seen (the copy), the paint goes to the original
       const seen = h.point.clone().applyMatrix4(mirror.clone().invert().multiply(mesh.matrixWorld));
-      this.brushTexels(mesh, geom, h.faceIndex, tex, W, H, seen);
+      this.brushTexels(mesh, geom, h.faceIndex, tex, W, H, seen, uvAttr);
       if (h.face) normal = h.face.normal.clone().transformDirection(mesh.matrixWorld); // (the original's face: a mirror turns the copy's winding over)
     }
-    const texR = mirror ? this._worldR : this.brushTexels(mesh, geom, h.faceIndex, tex, W, H, world);
+    const texR = mirror ? this._worldR : this.brushTexels(mesh, geom, h.faceIndex, tex, W, H, world, uvAttr);
     return { mesh, tex, ctx, px, py, texR, world, worldR: this._worldR, normal, mirrored: !!mirror };
   }
 
@@ -408,8 +410,16 @@ export class Painter {
     return 0;
   }
 
-  brushTexels(mesh, geom, faceIndex, tex, W, H, world) {
-    const idx = geom.index, pos = geom.attributes.position, uvA = geom.attributes.uv;
+  /** The texture coordinates (attribute uvA) at a hit on geom (its point in the mesh's own space). */
+  uvAt(geom, uvA, h) {
+    const idx = geom.index, pos = geom.attributes.position, f = h.faceIndex;
+    const I = [0, 1, 2].map((k) => (idx ? idx.getX(3 * f + k) : 3 * f + k));
+    const P = I.map((i) => new THREE.Vector3().fromBufferAttribute(pos, i)), U = I.map((i) => new THREE.Vector2().fromBufferAttribute(uvA, i));
+    return THREE.Triangle.getInterpolation(h.point, P[0], P[1], P[2], U[0], U[1], U[2], new THREE.Vector2());
+  }
+
+  brushTexels(mesh, geom, faceIndex, tex, W, H, world, uvA = geom.attributes.uv) {
+    const idx = geom.index, pos = geom.attributes.position;
     const ia = idx ? idx.getX(faceIndex * 3) : faceIndex * 3, ib = idx ? idx.getX(faceIndex * 3 + 1) : faceIndex * 3 + 1, ic = idx ? idx.getX(faceIndex * 3 + 2) : faceIndex * 3 + 2;
     const P = (i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
     const U = (i) => new THREE.Vector2().fromBufferAttribute(uvA, i);
@@ -624,9 +634,10 @@ export class Painter {
     const nrm = h.normal ? h.normal.clone().normalize() : null;
     const sphere = new THREE.Sphere(c, R);
     const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), fn = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+    s.dab = (s.dab || 0) + 1; // (each texel takes this dab once)
     for (const mesh of this.meshesNear(s, sphere)) {
-      this.prepare(mesh);
-      const geom = mesh.geometry, pos = geom.attributes.position, uvA = geom.attributes.uv;
+      if (sample) this.prepare(mesh); // (Clone: the model's own texture; colour goes on the paint layer, on its own coordinates)
+      const geom = mesh.geometry, pos = geom.attributes.position, uvA = sample ? geom.attributes.uv : layerUv(geom);
       paintBvhOf(geom);
       const mw = mesh.matrixWorld;
       const inv = mw.clone().invert();
@@ -732,7 +743,7 @@ export class Painter {
     // edge lengths in texels: barycentric → distance from that edge, for the bleed
     const l0 = Math.hypot(x2 - x1, y2 - y1), l1 = Math.hypot(x0 - x2, y0 - y2), l2 = Math.hypot(x1 - x0, y1 - y0);
     const bleed = 1.0;
-    const R2 = R * R;
+    const R2 = R * R, dab = s.dab || 0;
     let tile = null;
     // clone: map a barycentric grid of points (~4 texels apart) to the source. A grid cell whose corners land in one
     // piece of the source texture is interpolated per texel; a cell across a uv seam looks each texel up.
@@ -790,7 +801,8 @@ export class Painter {
           cr = sc[0]; cg = sc[1]; cb = sc[2];
         }
         if (!tile || X < tile.x || Y < tile.y || X >= tile.x + tile.w || Y >= tile.y + tile.h) tile = this.tile(s, t, X, Y);
-        const o = ((Y - tile.y) * tile.w + (X - tile.x)) * 4, D = tile.cur.data;
+        const ti = (Y - tile.y) * tile.w + (X - tile.x), o = ti * 4, D = tile.cur.data;
+        if (dab) { const st = (tile.stamp ||= new Int32Array(tile.w * tile.h)); if (st[ti] === dab) continue; st[ti] = dab; } // (a texel once per dab: where two triangles meet, both reach it)
         if (t.layer) { // the paint layer is see-through: the colour goes over what is there ("over", straight alpha)
           const A0 = D[o + 3] / 255, A = a + A0 * (1 - a), k = A > 0 ? A0 * (1 - a) / A : 0, j = A > 0 ? a / A : 0;
           D[o] = cr * j + D[o] * k; D[o + 1] = cg * j + D[o + 1] * k; D[o + 2] = cb * j + D[o + 2] * k; D[o + 3] = A * 255;

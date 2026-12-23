@@ -11,7 +11,7 @@ import { quadInfo, quadOfTriangle } from './primitives.js';
 import { compactGeometry } from './simplify.js';
 import { mirroredCopiesOf } from './objsym.js';
 import { boolResultOf } from './boollive.js';
-import { bakePaint } from './paintlayer.js';
+import { bakePaint, paintUvGeometry } from './paintlayer.js';
 
 /** Format written for a loaded format (missing = can't write it here: glb instead). */
 const WRITES = { glb: 'glb', gltf: 'gltf', obj: 'obj', stl: 'stl', ply: 'ply', usdz: 'usdz', usda: 'usdz', usdc: 'usdz', usd: 'usdz' };
@@ -89,7 +89,7 @@ function exportCopy(entry, ext) {
     if (o.isMesh || o.isPoints || o.isLine) {
       c.material = materialFor(o);
       if (o.isMesh) c.material = bakePaint(o.geometry, c.material); // the paint layer, into the written texture
-      if (o.isMesh) c.geometry = compactGeometry(o.geometry); // simplified: drop the vertices no triangle uses
+      if (o.isMesh) c.geometry = paintUvGeometry(o.geometry, compactGeometry(o.geometry)); // simplified: drop the vertices no triangle uses (painted on its own coordinates: those)
       if (ext === 'usdz' && o.isMesh) c.material = toStandard(c.material);
       if (o.userData.matName && !Array.isArray(c.material)) c.material = rename(c.material, o.userData.matName); // renamed in the Materials tab
       delete c.userData.matName;
