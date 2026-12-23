@@ -42,22 +42,28 @@ export class PrimPanel {
     return m.isMesh && PRIM_DEFAULTS[m.userData.prim] && !m.userData.lookPart ? m : null;
   }
 
-  /** Lengths are shown in the scene's size: the shape's own size × the scale of the layers above it. */
-  k(m) {
-    const s = m.parent ? m.parent.getWorldScale(new THREE.Vector3()) : new THREE.Vector3(1, 1, 1);
-    return (Math.abs(s.x) + Math.abs(s.y) + Math.abs(s.z)) / 3 || 1;
+  /**
+   * Lengths are shown at their real size: the shape's own size × its scale (and its parents') along the axis that
+   * length runs on — so they match Transform's Size. Diameters and radii: the mean of the axes they span.
+   */
+  k(m, key) {
+    const s = m.getWorldScale(new THREE.Vector3()), x = Math.abs(s.x), y = Math.abs(s.y), z = Math.abs(s.z);
+    const kind = m.userData.prim, wall = kind === 'plane' && m.userData.primParams?.orient === 'wall';
+    const f = key === 'h' ? y : key === 'w' && (kind === 'cube' || kind === 'plane') ? x : key === 'd' && (kind === 'cube' || kind === 'plane') ? (wall ? y : z)
+      : (kind === 'sphere' || key === 'bevel' || key === 'tube') ? (x + y + z) / 3 : (x + z) / 2;
+    return f || 1;
   }
 
   panelHtml(sel) {
     const m = this.target(sel);
     if (!m) return '';
-    const kind = m.userData.prim, p = primParams(kind, m.userData.primParams), u = lenUnit(), k = this.k(m);
+    const kind = m.userData.prim, p = primParams(kind, m.userData.primParams), u = lenUnit();
     const label = PRIMITIVES.find((x) => x[0] === kind)[1];
     const field = (key, ax) => {
       const [, name, t, min, max, title] = fieldOf(kind, key);
       const off = (key === 'bevelSeg' && !(p.bevel > 0));
       const tip = `${name}${title ? ` — ${title}` : ''}${t === 'len' ? ` (${u}; 12cm, 0.5m work too)` : ` (${min}–${max})`}. ↑ / ↓ change it, Shift ×10${off ? ' — set a bevel first' : ''}`;
-      const val = t === 'len' ? trim((p[key] * k) / LEN_UNITS[u], u === 'm' ? 4 : u === 'cm' ? 2 : 1) : p[key];
+      const val = t === 'len' ? trim((p[key] * this.k(m, key)) / LEN_UNITS[u], u === 'm' ? 4 : u === 'cm' ? 2 : 1) : p[key];
       return `<label class="xf-field" title="${tip}"><span class="xf-ax ${/^[XYZ]$/.test(ax) ? `ax-${ax.toLowerCase()}` : 'pp-ax'}" data-pa="${key}" title="Drag to change ${name.toLowerCase()}">${ax}</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-pp="${key}" value="${val}" aria-label="${name}"${off ? ' disabled' : ''}></label>`;
     };
     const rows = ROWS[kind].filter((r) => !r[3] || r[3](p)).map(([name, keys, title]) => {
@@ -70,8 +76,7 @@ export class PrimPanel {
     const faces = primHasFaces(kind) ? seg('faces', 'Faces', [['quads', 'Quads', 'Four-sided faces (the wireframe shows no diagonals; OBJ export keeps them as quads)'], ['tris', 'Triangles', 'Every quad split into two triangles']], 'Quads or triangles') : '';
     const def = primParams(kind), same = Object.keys(def).every((x) => def[x] === p[x]);
     const edited = m.geometry.userData.editVer ? '<div class="xf-hint pp-hint">The mesh was edited: changing the shape here replaces those edits.</div>' : '';
-    return `<div class="divider"></div>
-      <div class="section-title">Parametric shape <span class="sec-count">${label}</span><span class="sec-acts"><button type="button" class="icon-btn mat-act" data-pp-reset ${same ? 'disabled' : ''} aria-label="Reset shape" title="${same ? 'Reset shape — it has its default parameters' : `Reset shape: back to the default ${label.toLowerCase()}: 1 m, its default segments, no bevel`}">${icon('reset')}</button></span></div>
+    return `<div class="pp-head"><span class="pp-title" title="A parametric shape: its size, segments and bevel rebuild it">Shape <span class="sec-count">${label}</span></span><span class="sec-acts"><button type="button" class="icon-btn mat-act" data-pp-reset ${same ? 'disabled' : ''} aria-label="Reset shape" title="${same ? 'Reset shape — it has its default parameters' : `Reset shape: back to the default ${label.toLowerCase()}: 1 m, its default segments, no bevel`}">${icon('reset')}</button></span></div>
       ${type}${rows}${faces}${edited}`;
   }
 
@@ -83,13 +88,13 @@ export class PrimPanel {
     const cur = () => primParams(kind, m.userData.primParams);
     const read = (key, text) => {
       const [, , t] = fieldOf(kind, key);
-      if (t === 'len') { const v = parseLength(text); return v == null ? null : v / this.k(m); }
+      if (t === 'len') { const v = parseLength(text); return v == null ? null : v / this.k(m, key); }
       const n = Math.round(Number(String(text).trim()));
       return Number.isFinite(n) ? n : null;
     };
     const step = (key, dir, big) => {
       const [, , t, min, max] = fieldOf(kind, key), p = cur();
-      if (t === 'len') { const s = (LEN_UNITS[lenUnit()] * (big ? 10 : 1)) / this.k(m); return Math.max(min, +(p[key] + dir * s).toFixed(9)); }
+      if (t === 'len') { const s = (LEN_UNITS[lenUnit()] * (big ? 10 : 1)) / this.k(m, key); return Math.max(min, +(p[key] + dir * s).toFixed(9)); }
       return THREE.MathUtils.clamp(p[key] + dir * (big ? 10 : 1), min, max);
     };
     el.querySelectorAll('[data-pp]').forEach((inp) => {
@@ -124,7 +129,7 @@ export class PrimPanel {
           if (!moved && Math.abs(dx) < 3) return;
           moved = true;
           const n = Math.round(dx / (t === 'len' ? 2 : 6)) * (ev.shiftKey ? 10 : 1);
-          const v = t === 'len' ? Math.max(min, start + (n * LEN_UNITS[lenUnit()]) / this.k(m)) : THREE.MathUtils.clamp(start + n, min, max);
+          const v = t === 'len' ? Math.max(min, start + (n * LEN_UNITS[lenUnit()]) / this.k(m, key)) : THREE.MathUtils.clamp(start + n, min, max);
           if (v !== cur()[key]) this.set(m, { ...cur(), [key]: v }, null, true);
         };
         const up = () => {
@@ -235,10 +240,10 @@ export class PrimPanel {
 
   /** While dragging: the fields show the new values without rebuilding the panel. */
   syncInputs(m) {
-    const kind = m.userData.prim, p = m.userData.primParams, u = lenUnit(), k = this.k(m);
+    const kind = m.userData.prim, p = m.userData.primParams, u = lenUnit();
     document.querySelectorAll('#design-selection [data-pp]').forEach((inp) => {
       const key = inp.dataset.pp, t = fieldOf(kind, key)[2];
-      inp.value = t === 'len' ? trim((p[key] * k) / LEN_UNITS[u], u === 'm' ? 4 : u === 'cm' ? 2 : 1) : p[key];
+      inp.value = t === 'len' ? trim((p[key] * this.k(m, key)) / LEN_UNITS[u], u === 'm' ? 4 : u === 'cm' ? 2 : 1) : p[key];
     });
   }
 }

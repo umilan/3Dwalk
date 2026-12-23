@@ -1822,9 +1822,8 @@ class App {
       ${meshes ? `<div class="row"><label>Meshes</label><span class="val">${meshes.toLocaleString()} · ${Math.round(tris).toLocaleString()} tris</span></div>` : ''}
       ${this.meshEdit === o && !multi ? '<div id="me-geo"></div>' : ''}
       ${pts ? `<div class="row"><label>Points</label><span class="val">${pts.toLocaleString()}</span></div>` : ''}
-      ${this.gizmo.panelHtml()}
+      ${this.gizmo.panelHtml(this.primPanel.panelHtml(sel))}
       <div id="tool-slot-anchor" class="sec-slot"></div>
-      ${this.primPanel.panelHtml(sel)}
       ${allMeas || sel.every((x) => x.userData.symPlane) ? (sel.every((x) => x.userData.symPlane) ? '<p class="muted">Move or turn the mirror (gizmo) — the mirrored copy follows it.</p>' : '') : `<div class="divider"></div><div class="section-title">${nMat === 1 ? 'Material' : 'Materials'} <span class="sec-count" title="${nMat} different material${nMat === 1 ? '' : 's'} in the selection (and inside it)">(${nMat})</span><span class="sec-acts">${this.materialActs(sel)}</span></div>${this.lookRows(sel)}`}
       ${allMeas ? '' : this.healer.panelHtml(sel)}
       <div class="divider"></div><div class="section-title">Actions</div>

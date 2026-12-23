@@ -1586,3 +1586,6 @@ label.simp-merge:has(> input[type=checkbox]:not(.plain)) { flex: 1 1 100%; displ
 .mat-preview:hover { border-color: var(--accent); }
 .mat-preview canvas { display: block; width: 100%; height: 100%; }
 .mat-preview + .mat-field-row .mat-swatch { display: none; } /* (the big tile shows it) */
+/* Transform → Shape: a parametric shape's rows inside Transform (primpanel.js) */
+.pp-head { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 0; padding-top: 8px; border-top: var(--border); min-height: 32px; }
+.pp-title { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
