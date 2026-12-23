@@ -187,6 +187,7 @@ export class Gizmo {
     window.addEventListener('contextmenu', (e) => { if (performance.now() - (this._noMenu || 0) < 3000) { this._noMenu = 0; e.preventDefault(); e.stopPropagation(); } }, { capture: true }); // after a right-drag on the gizmo
     window.addEventListener('pointerup', (e) => this.onUp(e), { capture: true });
     window.addEventListener('pointercancel', (e) => this.onUp(e, true), { capture: true });
+    for (const t of ['keydown', 'keyup']) window.addEventListener(t, (e) => this.modKey(e), { capture: true }); // ⇧ ⌘ ⌥ pressed / let go mid-drag
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.drag) { e.stopPropagation(); e.preventDefault(); this.onUp(e, true); } }, { capture: true });
     // arrow keys: nudge the selection along the gizmo axes nearest to screen right / up (Shift: × the Shift step)
     window.addEventListener('keydown', (e) => {
@@ -358,10 +359,47 @@ export class Gizmo {
     return ray.intersectPlane(pl, new THREE.Vector3());
   }
 
+  /**
+   * A modifier key pressed or let go while dragging (a real key, or the tablet's keyboard button): the drag is worked
+   * out again at the pointer's last place with the keys as they are now — Shift's steps, ⌘'s proportion, Alt's snapping
+   * apply without moving. Alt on a move also makes the copy now (the originals go back where they were and the copies
+   * move on), and letting go of Alt takes the copies back (the originals move again) — like Figma.
+   */
+  modKey(e) {
+    const d = this.drag;
+    if (!d || d.pivot || !['Shift', 'Alt', 'Meta', 'Control'].includes(e.key) || !d.last) return;
+    const k = { shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey };
+    const sig = `${+k.shiftKey}${+k.altKey}${+k.metaKey}${+k.ctrlKey}`;
+    if (sig === d.mods) return; // (a held key repeats)
+    d.mods = sig;
+    if (e.key === 'Alt') e.preventDefault(); // (Windows: not the menu bar)
+    const moveKind = d.h.kind === 'move' || d.h.kind === 'plane' || d.h.kind === 'free';
+    if (moveKind && !d.pts && !this.app.meshEdit) {
+      if (k.altKey && !d.dup) { // copies now: made where the dragged ones started, and they take over the drag
+        const cur = d.start.map((st) => snap(st.o));
+        for (const st of d.start) put(st.o, st.before);
+        const dup = this.app.duplicateSelected({ quiet: true }); // (selects the copies; sync() waits for the drag's end, so objs is set here)
+        if (dup) { this.objs = this.targets(); d.dup = dup; d.start = this.objs.map((o) => ({ o, w: o.matrixWorld.clone(), before: snap(o) })); }
+        else d.start.forEach((st, i) => put(st.o, cur[i])); // (nothing to copy: as it was)
+      } else if (!k.altKey && d.dup) { // no copies after all: the originals move again
+        for (const st of d.start) put(st.o, st.before);
+        const stack = this.app.undoStack || [];
+        if (stack[stack.length - 1] === d.dup) stack.pop();
+        d.dup.take(); d.dup = null;
+        this.objs = this.targets();
+        d.start = this.objs.map((o) => ({ o, w: o.matrixWorld.clone(), before: snap(o) }));
+      }
+    }
+    const l = d.last;
+    this.dragMove({ clientX: l.clientX, clientY: l.clientY, pointerId: l.pointerId, pointerType: l.pointerType, button: l.button, buttons: l.buttons,
+      target: l.target, ...k, preventDefault() {}, stopPropagation() {} });
+  }
+
   onMove(e) {
     if (this.drag) {
       if (e.pointerId !== this.drag.id) return;
       e.stopPropagation(); e.preventDefault();
+      this.drag.last = e; // (a modifier key pressed later re-runs the drag from here: modKey)
       this.dragMove(e);
       return;
     }
@@ -401,7 +439,7 @@ export class Gizmo {
     }
     const P0 = this.proxy.position.clone(), q0 = this.proxy.quaternion.clone();
     const d = this.drag = { h, id: e.pointerId, P0, q0, x0: e.clientX, y0: e.clientY, moved: false, dup, shift: e.shiftKey, cmd: e.metaKey || e.ctrlKey,
-      start: this.objs.map((o) => ({ o, w: o.matrixWorld.clone(), before: snap(o) })), pts: this.pts ? this.startPoints() : null };
+      start: this.objs.map((o) => ({ o, w: o.matrixWorld.clone(), before: snap(o) })), pts: this.pts ? this.startPoints() : null, last: e };
     const tc = this.toCam();
     if (h.kind === 'move' || h.kind === 'plane' || h.kind === 'scale' || h.kind === 'scale2') d.size0 = this.sizeAlong(q0); // for the readout
     if (h.kind === 'move') {
