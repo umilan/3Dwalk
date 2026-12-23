@@ -1038,9 +1038,9 @@ class App {
         const btn = document.createElement('button');
         btn.className = 'icon-btn sm sec-toggle';
         btn.innerHTML = icon('chevron');
-        head.append(label, btn);
+        head.append(btn, label); // the chevron first: the heading's right end is for its own buttons
         head.onclick = (e) => {
-          if (e.target.closest('a, input, select, kbd, .sec-more, .sec-close') && !e.target.closest('.sec-toggle')) return;
+          if (e.target.closest('a, input, select, kbd, .sec-more, .sec-close, .sec-acts') && !e.target.closest('.sec-toggle')) return;
           const on = !head.classList.contains('folded');
           on ? folded.add(key) : folded.delete(key);
           save(); setFold(head, body, on);
@@ -1823,7 +1823,7 @@ class App {
       ${this.gizmo.panelHtml()}
       <div id="tool-slot-anchor" class="sec-slot"></div>
       ${this.primPanel.panelHtml(sel)}
-      ${allMeas || sel.every((x) => x.userData.symPlane) ? (sel.every((x) => x.userData.symPlane) ? '<p class="muted">Move or turn the mirror (gizmo) — the mirrored copy follows it.</p>' : '') : `<div class="divider"></div><div class="section-title">${nMat === 1 ? 'Material' : 'Materials'} <span class="sec-count" title="${nMat} different material${nMat === 1 ? '' : 's'} in the selection (and inside it)">(${nMat})</span></div>${this.lookRows(sel)}`}
+      ${allMeas || sel.every((x) => x.userData.symPlane) ? (sel.every((x) => x.userData.symPlane) ? '<p class="muted">Move or turn the mirror (gizmo) — the mirrored copy follows it.</p>' : '') : `<div class="divider"></div><div class="section-title">${nMat === 1 ? 'Material' : 'Materials'} <span class="sec-count" title="${nMat} different material${nMat === 1 ? '' : 's'} in the selection (and inside it)">(${nMat})</span><span class="sec-acts">${this.materialActs(sel)}</span></div>${this.lookRows(sel)}`}
       ${allMeas ? '' : this.healer.panelHtml(sel)}
       <div class="divider"></div><div class="section-title">Actions</div>
       <div class="btn-row">
@@ -2148,16 +2148,22 @@ class App {
     const bg = (r) => (r.swatch.startsWith('url(') ? `background-image:${r.swatch}` : `background:${r.swatch}`);
     const label = one ? `<span class="mat-swatch" style="${bg(one)}"></span><span class="mat-field-name">${esc(one.name)}</span>`
       : `<span class="mat-swatch mixed"></span><span class="mat-field-name muted">${mine.length ? `Mixed (${mine.length})` : 'No material'}</span>`;
+    return `<div class="mat-field-row">
+      <button type="button" class="mat-field" aria-haspopup="menu" aria-expanded="false" ${rows.length ? '' : 'disabled'} title="The selection's material — click to give it another one from the project">${label}<span class="mat-caret">${icon('caret')}</span></button>
+    </div>`;
+  }
+
+  /** The Material heading's buttons: Link (break it), Reset material, Pick material. */
+  materialActs(sel) {
+    const rows = this.materialsPanel.rowsNow(), keys = this.materialsPanel.selectedKeys(sel);
+    const mine = rows.filter((r) => keys.has(r.key));
     const changed = this.materialChanged(sel), others = mine.length ? this.linkedOthers(sel).length : 0;
     const linkBtn = others
       ? `<button type="button" class="icon-btn mat-act" data-m="unlink" title="Linked: ${mine.length > 1 ? 'these materials are' : 'this material is'} also used by ${others} other object${others === 1 ? '' : 's'} — edits change them too. Click to break the link: the selection gets a material of its own" aria-label="Break the material link">${icon('link')}</button>`
       : `<button type="button" class="icon-btn mat-act" data-m="unlink" disabled title="Not linked: only the selection uses ${mine.length > 1 ? 'these materials' : 'this material'}" aria-label="Material not linked">${icon('unlink')}</button>`;
-    return `<div class="mat-field-row">
-      <button type="button" class="mat-field" aria-haspopup="menu" aria-expanded="false" ${rows.length ? '' : 'disabled'} title="The selection's material — click to give it another one from the project">${label}<span class="mat-caret">${icon('caret')}</span></button>
-      ${linkBtn}
+    return `${linkBtn}
       <button type="button" class="icon-btn mat-act" data-m="reset" ${changed ? '' : 'disabled'} title="${changed ? `Reset material: back to the material from the file (also for everything inside the selection${others ? ' and the linked objects' : ''})` : 'Already the material from the file'}" aria-label="Reset material">${icon('reset')}</button>
-      <button type="button" class="icon-btn mat-act${this.matPick ? ' active' : ''}" data-m="pick" aria-pressed="${!!this.matPick}" title="Pick material (I): click this, then click any object in the view — the selection gets its material (Esc cancels)" aria-label="Pick material">${icon('eyedropper')}</button>
-    </div>`;
+      <button type="button" class="icon-btn mat-act${this.matPick ? ' active' : ''}" data-m="pick" aria-pressed="${!!this.matPick}" title="Pick material (I): click this, then click any object in the view — the selection gets its material (Esc cancels)" aria-label="Pick material">${icon('eyedropper')}</button>`;
   }
 
   bindMaterialRow(el, sel) {
