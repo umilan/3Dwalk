@@ -92,6 +92,18 @@ function frontEdges(boxGeom) {
   return new THREE.LineSegments(g, m);
 }
 
+/** The hover guides (see Gizmo.showGuides): a circle of the arcs' radius and a long line, both around +Y. */
+function buildGuides() {
+  const m = () => new THREE.LineBasicMaterial({ color: 0xffffff, opacity: 0.55, depthTest: false, depthWrite: false, transparent: true, fog: false, toneMapped: false });
+  const pts = [];
+  for (let i = 0; i < 96; i++) { const t = (i / 96) * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(t) * ARC_R, 0, Math.sin(t) * ARC_R)); }
+  const circle = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), m());
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 1, 0)]), m()); // (its length: set every frame)
+  const group = new THREE.Group();
+  for (const o of [circle, line]) { o.visible = false; o.renderOrder = 1000; o.frustumCulled = false; group.add(o); }
+  return { group, circle, line };
+}
+
 /** Build every handle: { kind, axis, vis (Object3D), pick (Object3D), mats, base colours }. */
 function buildHandles() {
   const hs = [];
@@ -159,6 +171,8 @@ export class Gizmo {
     this.root.visible = false;
     this.handles = buildHandles();
     for (const h of this.handles) { this.root.add(h.vis, h.pick); }
+    this.guides = buildGuides();
+    this.root.add(this.guides.group);
     v.helpers.add(this.root);
     v.overlays?.add(this.root);
     v.updaters.push(() => this.update());
@@ -274,6 +288,7 @@ export class Gizmo {
     this.root.position.copy(P);
     this.root.quaternion.copy(this.proxy.quaternion);
     this.root.scale.set(this.sign[0] * k, this.sign[1] * k, this.sign[2] * k);
+    this.guides.line.scale.set(1, (0.9 * d) / k, 1); // the axis guide: past the screen's edges, its ends still in front of the camera
     for (const hd of this.handles) {
       let on = true;
       if (hd.kind === 'move' || hd.kind === 'scale') on = Math.abs(dots[hd.axis]) < 0.97; // pointing at you
@@ -314,8 +329,21 @@ export class Gizmo {
   setHover(h) {
     if (h === this.hover) return;
     this.hover = h;
+    this.showGuides(h);
     for (const hd of this.handles) hd.mats.forEach((m, i) => m.color.setHex(hd === h ? HOT : hd.base[i]));
     document.body.classList.toggle('gizmo-hover', !!h);
+  }
+
+  /** Guides for the hovered / dragged handle: a rotation arc → its whole circle and the axis it turns about; a move
+   *  arrow → the line it moves along. */
+  showGuides(h) {
+    const G = this.guides, rot = h?.kind === 'rotate', mv = h?.kind === 'move';
+    G.circle.visible = rot;
+    G.line.visible = rot || mv;
+    if (!rot && !mv) return;
+    const q = upTo(AX[h.axis]); // the guides are built around +Y
+    G.line.quaternion.copy(q);
+    G.circle.quaternion.copy(q);
   }
 
   screen(p) {
