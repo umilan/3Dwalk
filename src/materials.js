@@ -10,7 +10,7 @@ const isMesh = (m) => m.isMesh && !m.userData.lookPart && !m.userData.measurePar
 const thumbs = new WeakMap(); // texture image → data URL
 
 /** A small picture of a texture (null when it can't be drawn, e.g. compressed). */
-function thumbOf(tex) {
+export function thumbOf(tex) {
   const img = tex?.source?.data ?? tex?.image;
   if (!img || typeof img !== 'object') return null;
   if (thumbs.has(img)) return thumbs.get(img);

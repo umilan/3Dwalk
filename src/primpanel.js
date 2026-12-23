@@ -71,9 +71,8 @@ export class PrimPanel {
     const def = primParams(kind), same = Object.keys(def).every((x) => def[x] === p[x]);
     const edited = m.geometry.userData.editVer ? '<div class="xf-hint pp-hint">The mesh was edited: changing the shape here replaces those edits.</div>' : '';
     return `<div class="divider"></div>
-      <div class="section-title">Parametric shape <span class="sec-count">${label}</span></div>
-      ${type}${rows}${faces}${edited}
-      <div class="xf-row pp-foot"><button type="button" class="btn small" data-pp-reset ${same ? 'disabled' : ''} title="${same ? 'The shape has its default parameters' : `Back to the default ${label.toLowerCase()}: 1 m, its default segments, no bevel`}">${icon('reset')}Reset shape</button></div>`;
+      <div class="section-title">Parametric shape <span class="sec-count">${label}</span><span class="sec-acts"><button type="button" class="icon-btn mat-act" data-pp-reset ${same ? 'disabled' : ''} aria-label="Reset shape" title="${same ? 'Reset shape — it has its default parameters' : `Reset shape: back to the default ${label.toLowerCase()}: 1 m, its default segments, no bevel`}">${icon('reset')}</button></span></div>
+      ${type}${rows}${faces}${edited}`;
   }
 
   bindPanel(el, sel) {

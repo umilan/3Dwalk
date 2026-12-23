@@ -69,7 +69,7 @@ import { Gizmo, applyMovedPaths, origTransform, pivotOf } from './gizmo.js';
 import { Healer } from './heal.js';
 import { Outliner } from './outline.js';
 import { BEHIND_MODES } from './behind.js';
-import { MaterialsPanel } from './materials.js';
+import { MaterialsPanel, thumbOf } from './materials.js';
 import { Aligner } from './align.js';
 import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks, setLookEntries, copyLook, copySource, effectiveAdj } from './looks.js';
 import { PROJECTIONS } from './texproj.js';
@@ -1830,7 +1830,6 @@ class App {
         <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>
         ${dis(meshes, `<button class="btn small" data-s="sameMat" title="Select every object that uses the same material as the selection (same material, or same material name)">Select same material</button>`)}
         ${dis(meshes && !this.meshEdit, `<div class="btn-group" role="group" aria-label="Subdivide"><button class="btn small" data-s="subdiv" title="Split every face of the selected meshes into quads (a quad into 4, a triangle into 3) — the shape stays as it is. Again: finer">Subdivide</button><button class="btn small" data-s="subsmooth" title="Split every face into quads and round the shape (Catmull-Clark) — a cube becomes a rounded box. Again: smoother">Smooth</button></div>`)}
-        ${dis(meshes, `<button class="btn small" data-s="replaceTex" title="Choose an image: it becomes the texture of the selection (and everything inside it). ⌘S saves it into the file">Replace texture…</button>`)}
       </div>${this.objSym.linkHtml(sel)}${this.objSym.sectionHtml(sel)}${this.liveBool.sectionHtml(sel)}${this.boolTool.sectionHtml(sel)}`;
     this.bindLookRows(el, sel);
     this.bindAdjustRows(el, sel);
@@ -2072,8 +2071,9 @@ class App {
     }
     else if (cat === 'more') sub = `<div class="row"><label>Style</label><button type="button" class="btn small look-more-btn" title="Change the style">${esc(info.label)} …</button></div>`;
     const col = same && info.color ? (looks[0].color || info.color) : null;
-    return `${this.materialRow(sel)}${top}${sub ? `<div class="subgroup look-sub">${sub}
-      ${col ? `<div class="row"><label>Colour</label></div><div id="sel-look-color" data-value="${col}" data-default="${info.color}"></div>` : ''}</div>` : ''}${same && (cat === 'texture' || cat === 'solid' || cat === 'shader') ? this.adjustRows(sel, cat, cur) : this.flipRowHtml()}`;
+    // one box: the kind, its options, Adjust and the texture's placing (parts split by lines, not boxes of their own)
+    return `${this.materialRow(sel)}<div class="mat-box">${top}${sub ? `<div class="subgroup look-sub">${sub}
+      ${col ? `<div class="row"><label>Colour</label></div><div id="sel-look-color" data-value="${col}" data-default="${info.color}"></div>` : ''}</div>` : ''}${same && (cat === 'texture' || cat === 'solid' || cat === 'shader') ? this.adjustRows(sel, cat, cur) : this.flipRowHtml()}</div>`;
   }
 
   /**
@@ -2271,7 +2271,7 @@ class App {
     return `<div class="subgroup adjust-sub">
       <div class="row adj-head"><span class="sub-title">Adjust</span><button type="button" class="btn small" data-adj="reset" ${own ? '' : 'disabled'} title="Back to the file's values for the selection and everything inside it">Reset</button></div>
       ${tint ? `<div class="row"><label for="adj-color" title="${shader ? 'Tints the matcap' : 'Tints the texture; with the texture off, the fill colour'}">Colour</label><span class="bg-ctrl">${this.colorTile('adj-color', a.color || baseCol, 'Material colour')}</span></div><div class="cp-pop" data-for="adj-color" hidden></div>` : ''}
-      ${texture && hasMap ? `<div class="row"><label for="adj-tex" title="Off: only the colour shows">Texture</label><input type="checkbox" id="adj-tex" ${a.tex === false ? '' : 'checked'}></div>` : ''}
+      ${texture ? (() => { const cs = mode === 'copy' ? copySource(effectiveLook(sel[0]))?.material : null; const tm = cs ? [cs].flat()[0] : m; return this.textureRowHtml(tm, hasMap || !!tm?.map, a); })() : ''}
       ${slider('opacity', 'Opacity', 'See-through: 100 % solid', { min: 0, max: 100, step: 1, value: pct(a.opacity ?? 1), def: 100, unit: '%' })}
       ${has.rough ? slider('rough', 'Roughness', '0 glossy, 1 matte', { min: 0, max: 1, step: 0.01, value: a.rough ?? m.roughness ?? 0.8, def: +(m.roughness ?? 0.8).toFixed(2) }) : ''}
       ${has.metal ? slider('metal', 'Metalness', '0 plastic / stone, 1 metal', { min: 0, max: 1, step: 0.01, value: a.metal ?? m.metalness ?? 0, def: +(m.metalness ?? 0).toFixed(2) }) : ''}
@@ -2280,6 +2280,13 @@ class App {
       ${this.flipRowHtml()}
       ${has.flat ? `<div class="row"><label for="adj-flat" title="Each triangle shaded flat: shows the facets">Flat shading</label><input type="checkbox" id="adj-flat" ${a.flat ? 'checked' : ''}></div>` : ''}
     </div>${shader ? '' : this.textureRows(a, hasMap)}`;
+  }
+
+  /** Material → the Texture row, like Colour's: a tile with the texture (click: replace it — choose an image) and,
+   *  with one, its on / off switch. */
+  textureRowHtml(m, hasMap, a) {
+    const t = thumbOf(m?.map);
+    return `<div class="row tex-row"><label title="The material's texture (an image laid over the shape)">Texture</label><span class="bg-ctrl">${hasMap ? `<input type="checkbox" id="adj-tex" ${a.tex === false ? '' : 'checked'} aria-label="Texture on" title="Off: only the colour shows">` : ''}<button type="button" class="tex-tile${t ? '' : ' empty'}" data-s="replaceTex" ${t ? `style="background-image:url(${t})"` : ''} title="${hasMap ? 'Replace the texture: choose an image (⌘S saves it into the file)' : 'Add a texture: choose an image'}" aria-label="${hasMap ? 'Replace texture' : 'Add texture'}">${t ? '' : icon('plus')}</button></span></div>`;
   }
 
   /** Material → Texture projection (how the texture is laid onto the shape) and Texture transformation. */

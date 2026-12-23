@@ -1512,3 +1512,17 @@ label.simp-merge:has(> input[type=checkbox]:not(.plain)) { flex: 1 1 100%; displ
 .section-title .sec-label:has(> .sec-acts) { display: flex; align-items: center; gap: 4px; }
 .section-title .sec-acts { margin-left: auto; display: flex; align-items: center; gap: 2px; margin-right: -4px; }
 .section-title .sec-acts .mat-act { width: 24px; height: 24px; border-radius: 4px; }
+/* Material: the kind, its options, Adjust and texture placing in one box — parts split by a line */
+.mat-box { border: var(--border); border-radius: var(--radius); padding: 8px 8px 0; margin-bottom: 8px; }
+.mat-box > .subgroup { border: none; border-radius: 0; padding: 0; margin: 0 0 8px; }
+.mat-box > .subgroup ~ .subgroup, .mat-box > .look-sub + .subgroup { border-top: var(--border); padding-top: 8px; }
+.mat-box > .flip-row { margin-bottom: 8px; }
+/* the material field: taller, with a bigger preview */
+.mat-field { height: 44px; gap: 10px; }
+.mat-field .mat-swatch { width: 24px; height: 24px; border-radius: 6px; }
+/* Material → Texture: a tile like Colour's (the texture's preview; click to replace it), its switch before it */
+.tex-row .bg-ctrl { display: flex; align-items: center; gap: 8px; }
+.tex-tile { width: 40px; height: 32px; padding: 4px; border-radius: var(--radius); border: var(--border); background: var(--surface) center / cover no-repeat; background-origin: content-box; background-clip: content-box; color: var(--text-dim); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; } /* (the colour tile's size) */
+.tex-tile:hover { border-color: var(--accent); color: var(--text); }
+.tex-tile.empty { border-style: dashed; }
+.tex-tile svg { width: 14px; height: 14px; }
