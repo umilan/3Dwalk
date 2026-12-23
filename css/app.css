@@ -1634,3 +1634,10 @@ body:not(.sheets):not(.land) #toolbar { flex-wrap: wrap; justify-content: center
 body.touch:not(.sheets):not(.land) .side-toggle { bottom: calc(8px + var(--safe-bottom)); }
 /* Tablets: the bottom bar and the panel toggles close to the bottom edge */
 body.touch:not(.sheets):not(.land) #toolbar { bottom: calc(8px + var(--safe-bottom)); }
+/* the keyboard button: × in the middle while the ring is open; Points / Edges / Faces turns at each switch */
+#fab .fab-x { display: none; }
+#fab.open .fab-x { display: grid; place-items: center; }
+#fab.open .fab-grip { display: none; }
+#fab .fab-x svg { width: 22px; height: 22px; }
+#fab .fab-turn { display: grid; place-items: center; transition: transform .18s ease; }
+#fab .fab-label.off { opacity: .4; }

@@ -1352,6 +1352,7 @@ class App {
   }
 
   updateToolbarState() {
+    this.fab?.sync?.(); // (the keyboard button's Points / Edges / Faces)
     const walking = !this.mode.orbit && this.models.entries.length > 0;
     $('#toolbar').hidden = walking;
     $('#walkbar').hidden = !walking;

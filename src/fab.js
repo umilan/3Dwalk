@@ -12,6 +12,7 @@ import { icon } from './icons.js';
 const R_OUT = 92, R_IN = 40;            // the ring (px)
 const ROUND = 5, GAP = 4;               // segments: corner rounding (a round-joined stroke of their own colour) and the gap between them (px)
 const DRAG = 6;                         // px before a press on the button / grip becomes a drag
+const ELEMS = { point: { icon: 'selPoint', text: 'Points' }, edge: { icon: 'selEdge', text: 'Edges' }, face: { icon: 'selFace', text: 'Faces' } };
 const MODS = { shift: { key: 'Shift', code: 'ShiftLeft', glyph: '⇧', label: 'Shift' },
   meta: { key: 'Meta', code: 'MetaLeft', glyph: '⌘', label: 'Cmd' },
   alt: { key: 'Alt', code: 'AltLeft', glyph: '⌥', label: 'Alt' } };
@@ -21,7 +22,7 @@ const ITEMS = [
   { id: 'shift', mod: 'shift' },
   { id: 'meta', mod: 'meta' },
   { id: 'alt', mod: 'alt' },
-  { id: 'close', icon: 'close', title: 'Close the menu' },
+  { id: 'elem', icon: 'selPoint', text: 'Points', title: 'Mesh edit: what a tap selects — tap to switch Points → Edges → Faces' },
   { id: 'redo', icon: 'redo', text: 'Redo', title: 'Redo (⇧⌘Z)' },
   { id: 'undo', icon: 'undo', text: 'Undo', title: 'Undo (⌘Z)' },
   { id: 'keyA', text: 'A', sub: 'Fit', big: true, title: 'The A key: fit to view · with ⌘: select all · with ⇧: isolate' },
@@ -36,11 +37,11 @@ export function initFab(app) {
   root.id = 'fab';
   root.innerHTML = `<svg class="fab-ring" viewBox="${-R_OUT - 2} ${-R_OUT - 2} ${2 * R_OUT + 4} ${2 * R_OUT + 4}" aria-hidden="true"></svg>
     <div class="fab-labels"></div>
-    <button type="button" class="fab-btn" aria-label="Actions (drag to move)" title="Actions — drag to move"><span class="fab-grip">${icon('keyboard')}</span><span class="fab-mods"></span></button>`;
+    <button type="button" class="fab-btn" aria-label="Actions (drag to move)" title="Actions — drag to move"><span class="fab-grip">${icon('keyboard')}</span><span class="fab-x">${icon('close')}</span><span class="fab-mods"></span></button>`;
   document.body.appendChild(root);
   const svg = root.querySelector('.fab-ring'), labels = root.querySelector('.fab-labels'), btn = root.querySelector('.fab-btn');
   const state = { shift: 0, meta: 0, alt: 0 }; // 0 off · 1 latched (one action) · 2 locked
-  let open = false;
+  let open = false, lastTap = 0, openBefore = false; // (a double-tap on the button: reset its place)
 
   // ---- the ring ----
   const n = ITEMS.length, step = 2 * Math.PI / n;
@@ -85,8 +86,14 @@ export function initFab(app) {
     }
     root.querySelector('.fab-mods').textContent = Object.keys(MODS).filter((k) => state[k]).map((k) => MODS[k].glyph).join('');
     root.classList.toggle('has-mods', Object.values(state).some(Boolean));
+    // Points / Edges / Faces: the current kind (in mesh edit), its icon spins once at each switch
+    const t = app.meshEdit ? app.vsel?.selType || 'point' : 'point', ET = ELEMS[t];
+    const el = labels.querySelector('[data-id="elem"]'), seg = svg.querySelector('[data-id="elem"]');
+    if (el && el.dataset.t !== t) { el.dataset.t = t; el.innerHTML = `<span class="fab-turn" style="transform: rotate(${elemTurn}deg)">${icon(ET.icon)}</span><small>${ET.text}</small>`; }
+    el?.classList.toggle('off', !app.meshEdit); seg?.classList.toggle('off', !app.meshEdit);
     place();
   };
+  let elemTurn = 0;
 
   // ---- keys ----
   const flags = () => ({ shiftKey: !!state.shift, metaKey: !!state.meta, ctrlKey: !!state.meta, altKey: !!state.alt });
@@ -111,7 +118,17 @@ export function initFab(app) {
     else if (id === 'redo') app.redo();
     else if (id === 'keyA') press('a', 'KeyA');
     else if (id === 'tab') press('Tab', 'Tab');
-    else if (id === 'close') open = false;
+    else if (id === 'elem') {
+      if (!app.meshEdit) app.toast('Points / Edges / Faces: in mesh edit (double-tap a mesh)', '', 1600);
+      else {
+        const cur = app.vsel.selType || 'point', next = { point: 'edge', edge: 'face', face: 'point' }[cur];
+        elemTurn += 360; // a full turn: it ends upright on the new kind
+        app.vsel.setSelType(next);
+        const t = labels.querySelector('[data-id="elem"] .fab-turn');
+        if (t) t.style.transform = `rotate(${elemTurn}deg)`; // (turns, then shows the new kind)
+        setTimeout(show, 180);
+      }
+    }
     show();
   };
 
@@ -136,7 +153,14 @@ export function initFab(app) {
         const cx = parseFloat(root.style.left), cy = parseFloat(root.style.top);
         setSetting('fabPos', { x: +(cx / window.innerWidth).toFixed(4), y: +(cy / window.innerHeight).toFixed(4) });
         show();
-      } else if (ev.type === 'pointerup') { open = !open; show(); }
+      } else if (ev.type === 'pointerup') {
+        const now = performance.now();
+        if (now - lastTap < 350) { // a double-tap: back to its first place (the view's top-left corner), as it was
+          lastTap = 0; open = openBefore; setSetting('fabPos', null); show(); app.toast('Keyboard button back in its corner', '', 1200); return;
+        }
+        lastTap = now; openBefore = open;
+        open = !open; show();
+      }
     };
     btn.addEventListener('pointermove', move); btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up);
   });
@@ -178,6 +202,6 @@ export function initFab(app) {
   mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', show);
   onSettingChange((k) => { if (k === 'fab' || !k) show(); });
-  app.fab = { open: (v = true) => { open = v; show(); }, act, state }; // (tests)
+  app.fab = { open: (v = true) => { open = v; show(); }, act, state, sync: () => show() };
   show();
 }
