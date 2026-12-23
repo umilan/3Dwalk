@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { settings } from './settings.js';
 import { FAINT } from './behind.js';
 import { icon } from './icons.js';
+import { toolSwitchHtml, bindToolSwitch, objName } from './measure.js';
 
 export const NOTE_MAX = 500;
 
@@ -20,6 +21,7 @@ export class AnnotateTool {
     this.notes = []; // { anchor: Object3D, local: Vector3, text, pin: HTMLElement }
     this.stage = document.getElementById('stage');
     this.board = null; // the open board: { note, el, before }
+    this.box = document.getElementById('annotate-box'); // the tool's box (in the right panel: tooldock.js)
     window.addEventListener('pointerdown', (e) => { // a press outside the open board closes it
       if (this.board && !this.board.el.contains(e.target) && !e.target.closest?.('.note-pin')) {
         this.closeBoard();
@@ -35,6 +37,37 @@ export class AnnotateTool {
   setActive(on) {
     this.active = on;
     document.body.classList.toggle('tool-annotate', on);
+    if (this.box) { this.box.hidden = !on; if (on) this.renderBox(); }
+  }
+
+  /** The tool's box: the Measure | Annotation switch, how to add a note, and every note with its text. */
+  renderBox() {
+    if (!this.box || !this.active) return;
+    const tap = this.app.isTouch ? 'Tap' : 'Click';
+    this.box.innerHTML = `${toolSwitchHtml('annotate')}
+      <span class="tb-step">${tap} the model to pin a note${this.app.isTouch ? '' : ' · <kbd>Shift</kbd> snaps to its points'} · ${tap.toLowerCase()} a pin to edit its text</span>
+      <div class="tb-list an-list"></div>
+      <div class="tool-foot"><button class="btn small" data-m="close" title="Notes stay in the scene, under Layers">Done</button></div>`;
+    bindToolSwitch(this.box, this.app);
+    this.box.querySelector('[data-m="close"]').onclick = () => this.app.setTool(null);
+    this._listSig = null;
+    this.renderList();
+  }
+
+  /** The notes in the box: number, the text (its first lines), what it is pinned to; a click opens its board. */
+  renderList() {
+    const el = this.box?.querySelector('.an-list');
+    if (!el || this.box.hidden) return;
+    const open = this.board?.note, sel = this.app.tree?.selection || [];
+    const live = this.notes.filter((n) => n.item.parent);
+    const sig = live.map((n) => `${n.item.id}:${n.text}:${n === open}:${sel.includes(n.item)}:${objName(n.anchor)}`).join('|');
+    if (sig === this._listSig) return;
+    this._listSig = sig;
+    el.innerHTML = live.length ? live.map((n, i) => `<button type="button" class="tb-item an-item${n === open || sel.includes(n.item) ? ' sel' : ''}" data-i="${i}" title="Open note ${this.notes.indexOf(n) + 1}">
+        <span class="nb-num">${this.notes.indexOf(n) + 1}</span>
+        <span class="an-body"><span class="an-text${n.text ? '' : ' muted'}">${n.text ? esc(n.text) : 'Empty — type its text'}</span><span class="tb-item-sub">on ${esc(objName(n.anchor))}</span></span></button>`).join('')
+      : '<p class="muted tb-empty">No notes yet</p>';
+    for (const b of el.querySelectorAll('.tb-item')) b.onclick = () => { const n = live[+b.dataset.i]; this.app.tree?.select(n.item, true); if (this.board?.note !== n) this.openBoard(n, true); };
   }
 
   /** A click on the model with the tool on: a new note there, its board open to type in. */
@@ -234,5 +267,6 @@ export class AnnotateTool {
       n.pin.style.top = `${(-s.y * 0.5 + 0.5) * el.clientHeight}px`;
     }
     this.placeBoard();
+    if (this.active && (this._lt = (this._lt || 0) + 1) % 6 === 0) this.renderList(); // (texts change while typing)
   }
 }

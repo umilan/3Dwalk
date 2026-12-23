@@ -12,6 +12,7 @@ import { icon } from './icons.js';
 import { applyLooks, effectiveLook, copySource, copyKey } from './looks.js';
 import { uvOverlap, unwrapGeometry, bakeInto } from './unwrap.js';
 import { ensureLayer, layerOf } from './paintlayer.js';
+import { colorPicker } from './colorpicker.js';
 
 const TILE = 256;
 const MAX_TEX = 8192;
@@ -74,7 +75,8 @@ export class Painter {
   // ---------------------------------------------------------------- UI
   render() {
     const s = settings;
-    const swatches = this.recent.map((c) => `<button class="paint-swatch" data-c="${c}" style="background:${c}" title="${c}" aria-label="Use ${c}"></button>`).join('');
+    const cur = this.color.toLowerCase(), list = [cur, ...this.recent.filter((c) => c.toLowerCase() !== cur)].slice(0, 8);
+    const swatches = list.map((c) => `<button class="paint-swatch${c.toLowerCase() === cur ? ' on' : ''}" data-c="${c}" style="background:${c}" title="${c}" aria-label="Use ${c}"></button>`).join('');
     const clone = this.cloning;
     this.box.innerHTML = `
       <div class="paint-row">
@@ -89,12 +91,13 @@ export class Painter {
         <div class="paint-swatches">${swatches}</div>
         <button class="btn small paint-pick${this.picking || this.alt ? ' on' : ''}" data-p="pick" title="Pick a colour from the model (or Alt+click)">${icon('eyedropper')}<span>Pick</span></button>`}
       </div>
+      ${clone ? '' : '<div class="paint-cpwrap"><div class="paint-cp-label">Colour</div><div class="paint-cp"></div></div>'}
       <div class="paint-row paint-sliders">
         <label>Size <input type="range" data-k="paintSize" min="2" max="200" step="1" value="${s.paintSize}"><output>${s.paintSize}</output></label>
         <label>Strength <input type="range" data-k="paintStrength" min="0.02" max="1" step="0.01" value="${s.paintStrength}"><output>${Math.round(s.paintStrength * 100)}%</output></label>
         <label>Softness <input type="range" data-k="paintSoft" min="0" max="1" step="0.01" value="${s.paintSoft}"><output>${Math.round(s.paintSoft * 100)}%</output></label>
       </div>
-      <div class="paint-row">
+      <div class="paint-row paint-foot">
         <span class="paint-tip">${this.tip()}</span>
         <button class="btn small" data-p="undo" title="Undo the last stroke (⌘Z)">Undo</button>
         <button class="btn small" data-p="close" title="Paint stays on the model until a reload — ⌘S saves it into the file">Done</button>
@@ -105,6 +108,8 @@ export class Painter {
       col.oninput = () => setSetting('paintColor', col.value);
       col.onchange = () => this.remember(col.value);
     }
+    const cp = this.box.querySelector('.paint-cp'); // (in the right panel: the app's colour picker; floating: the small tile)
+    if (cp) colorPicker(cp, { value: this.color, label: 'Paint colour', onInput: (h) => setSetting('paintColor', h), onChange: (h) => { setSetting('paintColor', h); this.remember(h); this.render(); } });
     for (const b of this.box.querySelectorAll('.paint-swatch')) b.onclick = () => { setSetting('paintColor', b.dataset.c); this.remember(b.dataset.c); this.render(); };
     this.box.querySelector('[data-p="pick"]').onclick = () => { this.picking = !this.picking; this.render(); };
     this.box.querySelector('[data-p="undo"]').onclick = () => this.app.undoDelete();

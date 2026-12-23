@@ -68,7 +68,7 @@ export function helpHTML() {
         <tr><td>Click (walking)</td><td>Select object at crosshair</td></tr>
         <tr><td>${k('A')}</td><td>Select mode only: fit the selected object (or everything visible) in view and orbit around its centre. Mesh edit: fit the selected points (none: the whole mesh). While walking or flying A moves left.</td></tr>
         <tr><td>trackpad pinch</td><td>While walking or flying: person scale (spread = bigger, pinch = smaller). Reset in Settings.</td></tr>
-        <tr><td>${k('Shift')}+${k('M')}</td><td>Measure tool (while walking also ${k('M')}) · hold ${k('Shift')} for the second point to snap to X / Y / Z and 15° steps</td></tr>
+        <tr><td>${k('Shift')}+${k('M')}</td><td>Measure tool (while walking also ${k('M')}) · hold ${k('Shift')} to snap to the model's nearest point (a ring shows it; for the second point with no point near: X / Y / Z and 15° steps) — the same for Annotation. In the right panel the tool shows alone: Measure | Annotation switch, the lines with their lengths and objects, or the notes with their text</td></tr>
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>
       </table>
       <div class="section-title">Phone & tablet</div>

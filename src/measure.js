@@ -20,6 +20,25 @@ function dotTexture() {
 }
 
 const COLOR = 0xffcc33;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/** A shown name for an object a line or note is on (a nameless mesh: its parent's). */
+export function objName(o) {
+  for (let p = o; p; p = p.parent) if (p.name) return p.userData.entry ? p.userData.entry.name : p.name;
+  return o ? o.type : '—';
+}
+
+/** The Measure | Annotation switch at the top of both tools' boxes. */
+export function toolSwitchHtml(cur) {
+  return `<div class="paint-row tb-switch"><div class="segmented paint-mode" role="group" aria-label="Tool">
+    <button class="${cur === 'measure' ? 'active' : ''}" data-tool="measure" title="Measure: two clicks make a dimension line">Measure</button>
+    <button class="${cur === 'annotate' ? 'active' : ''}" data-tool="annotate" title="Annotation: click the model to pin a note">Annotation</button></div></div>`;
+}
+
+/** Its clicks switch the tool. */
+export function bindToolSwitch(box, app) {
+  for (const b of box.querySelectorAll('[data-tool]')) b.onclick = () => { if (app.tool !== b.dataset.tool) app.setTool(b.dataset.tool); };
+}
 const AXIS_COLORS = { x: 0xe06a5f, y: 0x6fbf5f, z: 0x5f8fe0 }; // same as the ground axes (y: green)
 const STEP = THREE.MathUtils.degToRad(15);
 
@@ -76,7 +95,7 @@ export class MeasureTool {
 
   /** Where the second point would go for a hit (snapped while Shift is held). */
   secondPoint(hit) {
-    if (!this.points.length || !hit || !this.snapping) return hit && { ...hit, axis: null };
+    if (!this.points.length || !hit || !this.snapping || hit.snapped) return hit && { ...hit, axis: null }; // (on a model point: that point)
     const s = snapDirection(this.points[0].point, hit.point);
     return { ...hit, point: s.point, axis: s.axis };
   }
@@ -89,6 +108,7 @@ export class MeasureTool {
       const walking = !app.mode.orbit;
       const pos = walking ? (app.input.locked || app.isTouch ? null : undefined) : app._mouse || undefined;
       if (pos !== undefined) hit = app.pick(pos);
+      if (hit && this.snapping) hit = app.pointSnap.apply(hit, pos); // Shift: onto a model point, else the axis snap below
     }
     this.preview = hit ? this.secondPoint(hit) : null;
     const lab = this.previewLabel;
@@ -145,6 +165,7 @@ export class MeasureTool {
     const anchor = a.object;
     anchor.updateMatrixWorld(true);
     const item = this.build(anchor, [a.point, b.point].map((p) => anchor.worldToLocal(p.clone())), `Measure ${++this.count}`);
+    item.userData.ends = [a.object, b.object]; // what each end is on (the panel's list)
     this.app.tree?.revealAdded(item);
     this.app.session?.saveState();
     // one ⌘Z: the line goes (⌘⇧Z: back)
@@ -182,7 +203,10 @@ export class MeasureTool {
       const path = [];
       for (let o = item.parent; o && o !== entry.inner; o = o.parent) path.unshift(o.parent?.children.indexOf(o));
       const pos = item.children.find((c) => c.isLine).geometry.attributes.position;
-      out.push({ path: path.join('/'), name: item.name, visible: item.visible, a: [pos.getX(0), pos.getY(0), pos.getZ(0)], b: [pos.getX(1), pos.getY(1), pos.getZ(1)] });
+      const pb = [];
+      const eb = item.userData.ends?.[1];
+      if (eb && this.app.models.entryOf(eb) === entry) for (let o = eb; o && o !== entry.inner; o = o.parent) pb.unshift(o.parent?.children.indexOf(o));
+      out.push({ path: path.join('/'), ...(eb && this.app.models.entryOf(eb) === entry ? { pathB: pb.join('/') } : {}), name: item.name, visible: item.visible, a: [pos.getX(0), pos.getY(0), pos.getZ(0)], b: [pos.getX(1), pos.getY(1), pos.getZ(1)] });
     }
     return out;
   }
@@ -194,6 +218,9 @@ export class MeasureTool {
       if (m.path !== '') for (const i of m.path.split('/')) { anchor = anchor?.children[+i]; if (!anchor) break; }
       if (!anchor) continue;
       const item = this.build(anchor, [new THREE.Vector3(...m.a), new THREE.Vector3(...m.b)], m.name);
+      let eb = m.pathB == null ? null : entry.inner;
+      if (m.pathB) for (const i of m.pathB.split('/')) { eb = eb?.children[+i]; if (!eb) break; }
+      item.userData.ends = [anchor, eb || null];
       item.visible = m.visible !== false;
       this.app.tree?.revealAdded(item, false);
       const n = +(/\d+$/.exec(m.name) || [0])[0];
@@ -279,18 +306,20 @@ export class MeasureTool {
     const isTouch = this.app.isTouch;
     const how = this.app.input.locked ? 'Click to place a point at the crosshair' : isTouch ? 'Tap' : 'Click';
     const n = this.recent.length;
-    const step = this.points.length ? `${how} to set the second point${isTouch ? '' : ' · hold <kbd>Shift</kbd> to snap to X / Y / Z (15° steps)'}` : n ? `${how} to start another line` : `${how} on the model to set the first point`;
-    if (d == null) {
-      this.box.innerHTML = `<span>${step}</span>
-        ${this.points.length ? '<button class="btn small" data-m="undo">Undo</button>' : ''}
-        <button class="btn small" data-m="close">Done</button>`;
-    } else {
-      this.box.innerHTML = `<span>${n > 1 ? `${n} lines · last` : 'Distance'} <span class="dist">${formatLen(d)}</span></span>
-        <label>Real length <input type="number" step="any" min="0" placeholder="${+(d / LEN_UNITS[lenUnit()]).toFixed(lenUnit() === 'm' ? 3 : 1)}" aria-label="Real length of the last line in ${lenUnit()}"> ${lenUnit()}</label>
-        <button class="btn small primary" data-m="apply" title="Rescale so the last line has the real length">Rescale model</button>
-        <button class="btn small" data-m="undo" title="Remove the last point or line (Backspace)">Undo</button>
-        <button class="btn small" data-m="close" title="Lines stay in the scene, under Layers">Done</button>`;
-    }
+    const step = this.points.length ? `${how} to set the second point${isTouch ? '' : ' · <kbd>Shift</kbd> snaps to a point of the model (or X / Y / Z, 15° steps)'}` : n ? `${how} to start another line` : `${how} on the model to set the first point${isTouch ? '' : ' · <kbd>Shift</kbd> snaps to its points'}`;
+    this.box.innerHTML = `${toolSwitchHtml('measure')}
+      <span class="tb-step">${step}</span>
+      <div class="tb-list ms-list"></div>
+      ${d == null ? '' : `<span class="tb-dist">${n > 1 ? `${n} lines · last` : 'Distance'} <span class="dist">${formatLen(d)}</span></span>
+        <div class="tb-rescale"><label>Real length <input type="number" step="any" min="0" placeholder="${+(d / LEN_UNITS[lenUnit()]).toFixed(lenUnit() === 'm' ? 3 : 1)}" aria-label="Real length of the last line in ${lenUnit()}"> ${lenUnit()}</label>
+        <button class="btn small primary" data-m="apply" title="Rescale so the last line has the real length">Rescale model</button></div>`}
+      <div class="tool-foot">
+        ${this.points.length || d != null ? '<button class="btn small" data-m="undo" title="Remove the last point or line (Backspace)">Undo</button>' : ''}
+        <button class="btn small" data-m="close" title="Lines stay in the scene, under Layers">Done</button>
+      </div>`;
+    bindToolSwitch(this.box, this.app);
+    this._listSig = null;
+    this.renderList();
     this.box.querySelector('[data-m="close"]').onclick = () => this.app.setTool(null);
     const undo = this.box.querySelector('[data-m="undo"]');
     if (undo) undo.onclick = () => this.undo();
@@ -318,6 +347,26 @@ export class MeasureTool {
     }
   }
 
+  /** The panel's list: every dimension line in the scene (newest first) — length and the objects its ends are on; a click selects it. */
+  renderList() {
+    const el = this.box.querySelector('.ms-list');
+    if (!el || this.box.hidden) return;
+    const root = this.app.viewer.scene, sel = this.app.tree?.selection || [];
+    const live = this.items.filter((it) => { for (let p = it; p; p = p.parent) if (p === root) return true; return false; }).reverse();
+    const rows = live.map((it) => {
+      const [ea, eb] = it.userData.ends || [it.parent, null];
+      return { it, len: formatLen(this.lengthOf(it)), a: objName(ea), b: eb ? objName(eb) : '' };
+    });
+    const sig = rows.map((r) => `${r.it.id}:${r.len}:${r.a}:${r.b}:${r.it.name}:${sel.includes(r.it)}`).join('|');
+    if (sig === this._listSig) return;
+    this._listSig = sig;
+    el.innerHTML = rows.length ? rows.map((r, i) => `<button type="button" class="tb-item${sel.includes(r.it) ? ' sel' : ''}" data-i="${i}" title="Select ${esc(r.it.name)}">
+        <span class="tb-item-top"><span class="tb-item-name">${esc(r.it.name)}</span><span class="tb-item-val">${r.len}</span></span>
+        <span class="tb-item-sub">${esc(r.a)}${r.b && r.b !== r.a ? ` → ${esc(r.b)}` : r.b ? ' (both ends)' : ''}</span></button>`).join('')
+      : '<p class="muted tb-empty">No measurements yet</p>';
+    for (const b of el.querySelectorAll('.tb-item')) b.onclick = () => this.app.tree.select(rows[+b.dataset.i].it, true);
+  }
+
   /** Is every one of these world points hidden from the camera by the scene (the walk collider)? */
   behind(points) {
     const col = this.app.collider, bvh = col?.geometry?.boundsTree;
@@ -340,6 +389,7 @@ export class MeasureTool {
   /** Each frame: place the length labels; drop lines whose model was removed. */
   update() {
     this.updatePreview();
+    if (this.active && (this._lt = (this._lt || 0) + 1) % 10 === 0) this.renderList(); // (lengths change in mesh edit, lines are deleted in Layers)
     const cam = this.app.viewer.camera;
     const el = this.app.viewer.renderer.domElement;
     const root = this.app.viewer.scene;

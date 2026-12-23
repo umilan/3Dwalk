@@ -190,7 +190,9 @@ Sliders in Settings, Scene, Walk and Material → Adjust have an editable number
 ## 7. Measuring and real size
 
 **Measure (M):** every two clicks make a dimension line. It works while walking too, at the crosshair.
-- After the first point, a dashed preview follows the pointer with its length. Shift snaps it to the X / Y / Z axes and 15° steps.
+- After the first point, a dashed preview follows the pointer with its length.
+- **Shift snaps to the model's points:** hold it and a ring marks the nearest corner (vertex) of the face under the pointer; the click lands exactly there. This works for both ends of a line and for Annotation notes. For the second point, when no corner is near, Shift snaps the line to the X / Y / Z axes and 15° steps instead.
+- **In the right panel** (Design), Measure and Annotation show only their own section, with a **Measure | Annotation** switch at the top. Measure lists every dimension line (newest first) with its length and the objects its two ends are on; click one to select it. The Rescale field is below the list. Annotation lists every note with its number, its text and the object it's pinned to; click one to open it.
 - Backspace removes the last point or line.
 - Lines stay as layers under the object the first point was on, so they move and hide with it. Select them in Layers or by clicking the length label; Delete removes them.
 - **Rescale:** type the real length of the last line and the model is scaled so it matches.
@@ -219,7 +221,7 @@ Open it for one mesh: double-click it in Layers, double-click it in the view onc
 ## 9. Brushes: Paint, Clone, Simplify
 
 **Paint (B):** spray colour onto the model's texture, in the 3D view or while walking (hold the button at the crosshair).
-- The paint box has the colour, recent colours, **Pick** (or Alt+click), Size, Strength and Softness.
+- The paint box has Spray | Clone, recent colours as circles (the current one ringed), **Pick** (or Alt+click), then in the right panel the colour picker (saturation / brightness area, eyedropper, hue, Hex), then Size, Strength and Softness. While Paint, Measure or Annotation is on, the Design tab shows only that tool.
 - A stroke can start off the model too (the sky, the ground): it sprays once the brush gets onto a surface — its edge is enough, not just its centre; orbit with right-drag or ⌘-drag.
 - On a Symmetry, painting the mirrored copy paints its original (they share the texture). A live Boolean's result can't be painted until you Apply it. A mesh you sculpted or edited paints on its new shape.
 - An object showing a material you picked from another object paints its own copy of that material — the other object stays as it is.

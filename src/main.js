@@ -84,6 +84,7 @@ import { showSavePanel } from './savepanel.js';
 import { subdivideGeometry } from './subdivide.js';
 import { ObjectSymmetry, withMirrors } from './objsym.js';
 import { ToolDock } from './tooldock.js';
+import { PointSnap } from './snappoint.js';
 import { initBarTips } from './bartip.js';
 import { LayerMenu } from './layermenu.js';
 import { ProjectorEdit } from './projgizmo.js';
@@ -196,6 +197,7 @@ class App {
     setLookEntries(() => this.models.entries);
     this.measure = new MeasureTool(this);
     this.annotate = new AnnotateTool(this); // Measure → Annotation: numbered notes pinned to the model
+    this.pointSnap = new PointSnap(this); // Shift: Measure / Annotation snap to the model's points
     this.painter = new Painter(this);
     this.simplifier = new Simplifier(this);
     this.vsel = new VertexSelect(this);
@@ -3968,6 +3970,7 @@ class App {
     this.simplifier.setActive(t === 'simplify');
     this.vsel.setActive(t === 'vsel');
     this.osel?.setActive(t === 'osel');
+    if (['paint', 'measure', 'annotate'].includes(t) && this.rightOpen && this.rightTab !== 'design') this.setRight(true, 'design'); // their settings are in Design
     if (this.meshEdit) this.setEditNormals(t !== 'paint'); // painting shows the real material
     this.updateHud();
     this.updateToolbarState();
@@ -4235,8 +4238,8 @@ class App {
           if (tool === 'measure' || tool === 'annotate') this.toast('Nothing there', '', 1200);
           return;
         }
-        if (tool === 'annotate') this.annotate.add(hit);
-        else if (tool === 'measure') this.measure.add(hit);
+        if (tool === 'annotate') this.annotate.add(info.shift ? this.pointSnap.apply(hit, info) : hit); // Shift: onto the model's nearest point
+        else if (tool === 'measure') this.measure.add(info.shift ? this.pointSnap.apply(hit, info) : hit);
         else {
           this.setLeft(true, 'layers');
           // Like Figma: a click picks the group (folder) level, a double-click goes one level deeper,
@@ -4681,7 +4684,7 @@ class App {
         if (!hit) continue;
         const obj = objectForFace(this.collider, hit.faceIndex);
         if (obj && skipLocked && isLocked(obj)) continue;
-        if (obj) best = { point: hit.point.clone(), object: obj, distance: hit.distance, normal: hit.face?.normal?.clone() };
+        if (obj) best = { point: hit.point.clone(), object: obj, distance: hit.distance, normal: hit.face?.normal?.clone(), face: hit.face }; // (face: its corners in the collider — Shift snaps to them, snappoint.js)
         break;
       }
     }
@@ -4722,6 +4725,7 @@ class App {
     if (settings.showFps) $('#fps').textContent = `${this.viewer.fps} fps`;
     this.measure.update();
     this.annotate.update();
+    this.pointSnap.update();
     // hover outline in the view: under the mouse (3D view) or under the crosshair (walking), 10× a second
     this._hoverT = (this._hoverT || 0) + dt;
     if (this._hoverT > 0.1) { this._hoverT = 0; this.updateViewHover(); }

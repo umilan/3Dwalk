@@ -3,7 +3,9 @@
 // selection's Transform when something is selected (Transform always comes first), else at the top;
 // with the panel closed (or on another tab) it floats over the view as before. Mesh edit's points box docks
 // itself (vertsel.dock) in the panel's Tools section.
-const BOXES = [['simplify-box', 'Simplify'], ['paint-box', 'Paint'], ['osel-box', 'Select']];
+// Paint, Measure and Annotation show alone: the Design tab holds only their box while they are on (ONLY).
+const BOXES = [['simplify-box', 'Simplify'], ['paint-box', 'Paint'], ['measure-box', 'Measure'], ['annotate-box', 'Annotation'], ['osel-box', 'Select']];
+const ONLY = new Set(['paint-box', 'measure-box', 'annotate-box']);
 
 export class ToolDock {
   constructor(app) {
@@ -23,9 +25,11 @@ export class ToolDock {
 
   /** Each frame: the box that is on moves into the panel (or back over the view). */
   update() {
-    const anchor = document.getElementById('tool-slot-anchor'), home = anchor || document.getElementById('tab-design');
-    if (anchor ? this.slot.parentNode !== anchor : this.slot.parentNode !== home) { if (anchor) anchor.appendChild(this.slot); else home.prepend(this.slot); }
-    const a = this.app, panel = a.rightOpen && a.rightTab === 'design';
+    const a = this.app, panel = a.rightOpen && a.rightTab === 'design', tab = document.getElementById('tab-design');
+    const only = panel && BOXES.some(([id]) => ONLY.has(id) && document.getElementById(id) && !document.getElementById(id).hidden);
+    const anchor = only ? null : document.getElementById('tool-slot-anchor'), home = anchor || tab;
+    if (anchor ? this.slot.parentNode !== anchor : this.slot.parentNode !== home || home.firstChild !== this.slot) { if (anchor) anchor.appendChild(this.slot); else home.prepend(this.slot); }
+    tab.classList.toggle('tool-only', only); // (the rest of Design is hidden: CSS)
     let shown = null;
     for (const [id, name] of BOXES) {
       const b = document.getElementById(id);
