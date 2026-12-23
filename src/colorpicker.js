@@ -41,14 +41,13 @@ export function colorPicker(root, { value = '#ffffff', def = null, label = 'Colo
   root.innerHTML = `
     <div class="cp-sv" tabindex="0" role="slider" aria-label="${label}: saturation and brightness"><div class="cp-sv-white"></div><div class="cp-sv-black"></div><div class="cp-thumb"></div></div>
     <div class="cp-row">
-      ${window.EyeDropper ? `<button type="button" class="icon-btn sm cp-drop" title="Pick a colour from the screen">${icon('eyedropper')}</button>` : ''}
-      <div class="cp-swatch" title="${def ? 'Double-click to reset' : ''}"></div>
       <div class="cp-hue" tabindex="0" role="slider" aria-label="${label}: hue" aria-valuemin="0" aria-valuemax="360"><div class="cp-thumb"></div></div>
     </div>
-    <div class="cp-row"><label class="cp-hex-label">Hex</label><input class="cp-hex" type="text" spellcheck="false" maxlength="7" aria-label="${label} hex value"></div>`;
+    <div class="cp-row"><label class="cp-hex-label" title="${def ? 'Double-click to reset' : ''}">Hex</label><input class="cp-hex" type="text" spellcheck="false" maxlength="7" aria-label="${label} hex value">${window.EyeDropper ? `<button type="button" class="icon-btn sm cp-drop" title="Pick a colour from the screen">${icon('eyedropper')}</button>` : ''}</div>`;
+  // (no swatch of its own: the field that opened the picker shows the colour)
   const sv = root.querySelector('.cp-sv'), svThumb = sv.querySelector('.cp-thumb');
   const hue = root.querySelector('.cp-hue'), hueThumb = hue.querySelector('.cp-thumb');
-  const sw = root.querySelector('.cp-swatch'), hex = root.querySelector('.cp-hex');
+  const sw = root.querySelector('.cp-hex-label'), hex = root.querySelector('.cp-hex');
   let [h, s, v] = rgbToHsv(...(hexToRgb(value) || [255, 255, 255]));
   let last = null;
 
@@ -59,7 +58,6 @@ export function colorPicker(root, { value = '#ffffff', def = null, label = 'Colo
     svThumb.style.left = `${s * 100}%`; svThumb.style.top = `${(1 - v) * 100}%`; svThumb.style.background = c;
     hueThumb.style.left = `${(h / 360) * 100}%`; hueThumb.style.background = `hsl(${h} 100% 50%)`;
     hue.setAttribute('aria-valuenow', Math.round(h));
-    sw.style.background = c;
     if (!typing) hex.value = c;
   };
   // throttle live updates to one per frame

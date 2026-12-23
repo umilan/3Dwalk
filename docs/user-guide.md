@@ -158,6 +158,8 @@ The **Material** section shows how the selected layers are drawn. A look set on 
 
 **Kinds**
 - **Solid:** Lit, Flat (unlit) or Clay, with a colour picker.
+
+Colour pickers: a saturation / brightness area, the hue slider, then the hex field with the eyedropper beside it (where the browser has one). Double-click “Hex” to reset.
 - **Texture:** Original (the file's own materials), UV grid or Vertex colours.
 - **Shader:** Matcap, Rim, Toon or X-ray.
 - **…:** Wireframe, Wireframe + fill, Normals, Face orientation (front blue, back red).
