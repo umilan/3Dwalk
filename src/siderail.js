@@ -1,22 +1,26 @@
 // Tablets: a navigation rail on the left edge instead of the two side panels' toggles and tabs. One panel at a time
-// opens beside it, on the left:
-//   Menu (the app menu) · Layers (layers and materials) · Design (the selection) · Tool (the tool that is on: its
-//   settings box, mesh edit's select tool) · Scene (background, lighting, effects) · Settings · Help
-// Tapping the lit item again closes its panel. Tool boxes never float over the view on tablets: they are in Tool
-// (CSS), which opens by itself when a tool or mesh edit starts.
+// opens beside it, on the left (sliding in):
+//   Menu (the app menu; a dot: a newer version is out) · Layers (layers and materials) · Object (the selection and
+//   its transform) · Material (the selection's material) · Tool (the tool that is on: the other tools of its toolbar
+//   menu on top, then its settings box; mesh edit's select tool) · Scene (background, lighting, effects) ·
+//   Settings · Help
+// Tapping the lit item again closes its panel. A pane with nothing to show says why. Tool boxes never float over the
+// view on tablets: they are in Tool (CSS), which opens by itself when a tool or mesh edit starts.
 import { icon } from './icons.js';
 
 const ITEMS = [
   ['menu', 'menu', 'Menu'],
   ['layers', 'tree', 'Layers'],
-  ['design', 'sliders', 'Design'],
+  ['design', 'gizmo', 'Object'],
+  ['material', 'palette', 'Material'],
   ['tool', 'toolbox', 'Tool'],
   ['scene', 'sun', 'Scene'],
   null,
   ['settings', 'settings', 'Settings'],
   ['help', 'help', 'Help'],
 ];
-const PANES = ['design', 'tool', 'scene'];
+const PANES = ['design', 'material', 'tool', 'scene']; // the parts of the Design tab
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class SideRail {
   constructor(app) {
@@ -28,10 +32,18 @@ export class SideRail {
     nav.innerHTML = ITEMS.map((it) => (it ? `<button type="button" data-rail="${it[0]}" aria-label="${it[2]}"><span class="rail-ic">${icon(it[1])}</span><span class="rail-tx">${it[2]}</span><i class="rail-dot"></i></button>` : '<span class="rail-gap"></span>')).join('');
     document.getElementById('app').prepend(nav);
     nav.addEventListener('click', (e) => { const b = e.target.closest('[data-rail]'); if (b) this.pick(b.dataset.rail); });
+    // why a pane is empty
     this.empty = document.createElement('p');
     this.empty.className = 'muted rail-empty';
-    this.empty.textContent = 'No tool is on — pick one in the bottom bar (Select area, Measure, Paint…) or double-tap a mesh to edit it.';
+    this.empty.hidden = true;
     document.getElementById('tab-design').appendChild(this.empty);
+    // Tool: the other tools of the active tool's toolbar menu (Select · Marquee · Lasso… / Distance · Annotation)
+    this.tools = document.createElement('div');
+    this.tools.id = 'rail-tools';
+    this.tools.hidden = true;
+    document.getElementById('tab-design').before(this.tools);
+    this.tools.addEventListener('click', (e) => { const b = e.target.closest('[data-item]'); if (b && this.toolMenu) this.app.toolMenus[this.toolMenu].pick(b.dataset.item); });
+    this.frame = 0;
     app.viewer.onUpdate(() => this.tick());
   }
 
@@ -58,6 +70,9 @@ export class SideRail {
     this.sync();
   }
 
+  /** A newer version is out: a dot on Menu. */
+  newer() { this.el.querySelector('[data-rail="menu"]').classList.add('busy'); }
+
   /** The app menu, next to the rail. */
   menu() {
     const a = this.app, m = document.getElementById('app-menu');
@@ -67,21 +82,64 @@ export class SideRail {
     m.style.position = 'absolute'; m.style.left = '80px'; m.style.top = 'calc(8px + var(--safe-top))'; m.style.right = 'auto';
   }
 
-  /** The lit item and the pane classes follow the panels. */
+  /** The lit item and the pane classes follow the panels; a pane switch fades its content in. */
   sync() {
     const a = this.app, tab = document.getElementById('tab-design');
     const cur = a.leftOpen ? 'layers' : a.rightOpen ? (a.rightTab === 'design' ? this.pane : a.rightTab) : null;
     for (const b of this.el.querySelectorAll('[data-rail]')) b.classList.toggle('on', b.dataset.rail === cur);
     for (const p of PANES) tab.classList.toggle(`pane-${p}`, this.on && this.pane === p);
+    if (this.on && cur !== this.shown) {
+      if (PANES.includes(cur) && PANES.includes(this.shown)) { tab.classList.remove('pane-anim'); void tab.offsetWidth; tab.classList.add('pane-anim'); }
+      this.shown = cur;
+      this.toolSig = null; this.frame = 0;
+    }
   }
 
-  /** Each frame (cheap): the Tool item's dot while a tool is on, and the empty note in Tool. */
+  /** Tool: the toolbar menu of the tool that is on (none in mesh edit: its select box has the same switch). */
+  renderTools(showing) {
+    const a = this.app;
+    let id = null;
+    if (showing && !a.meshEdit && a.mode?.orbit) id = a.tool === 'measure' || a.tool === 'annotate' ? 'measure' : !a.tool || a.tool === 'osel' ? 'pick' : null;
+    const tm = id && a.toolMenus?.[id], items = tm ? tm.items() : [];
+    const sig = `${id}|${items.map((i) => `${i.id}${i.on ? '+' : ''}${i.off ? '-' : ''}`).join(',')}`;
+    if (sig === this.toolSig) return;
+    this.toolSig = sig; this.toolMenu = id;
+    this.tools.hidden = !tm;
+    if (!tm) return;
+    this.tools.innerHTML = `<div class="rail-tools-title">${esc(tm.title)}</div><div class="rail-tools-grid">${items.map((it) => (it.sep ? '<span class="rail-tools-sep"></span>'
+      : `<button type="button" data-item="${it.id}" class="${it.on ? 'on' : ''}"${it.off ? ' disabled' : ''} title="${esc(it.title || it.label)}">${it.ic ? icon(it.ic) : ''}<span>${esc(it.label)}</span></button>`)).join('')}</div>`;
+  }
+
+  /** Why the pane is empty ('' when it is not). */
+  why() {
+    const a = this.app, models = a.models.entries.length, sel = a.tree?.selection?.length || 0;
+    const none = 'Nothing is open yet — open a file (Menu) or add a shape (the cube in the bottom bar).';
+    if (this.pane === 'design') return models && !sel ? 'Nothing is selected — tap an object in the view or in Layers to see its size, place and shape here.' : '';
+    if (this.pane === 'material') {
+      if (!models) return none;
+      if (!sel) return 'Nothing is selected — tap an object to see and change its material.';
+      if (a.meshEdit) return 'Mesh edit is on — the material shows once you finish editing (× in the bottom bar). Paint (in the bottom bar) colours parts of the mesh.';
+      return document.querySelector('#design-selection .mat-head') ? '' : 'The selection has no material — notes, dimension lines and mirrors have none.';
+    }
+    if (this.pane === 'tool') {
+      const slot = document.getElementById('tool-slot');
+      const has = a.meshEdit || !this.tools.hidden || (slot && !slot.hidden && slot.children.length > 1);
+      return has ? '' : !a.mode?.orbit ? 'Walking — the tools work in the 3D view (leave walking with the × in the bar).' : 'No tool is on — pick one in the bottom bar (Select area, Measure, Paint…) or double-tap a mesh to edit it.';
+    }
+    if (this.pane === 'scene') return models ? '' : `${none} The scene settings (background, lighting, effects) belong to it.`;
+    return '';
+  }
+
+  /** Each frame (the panel's parts a few times a second): the Tool dot, the tool row, the empty note. */
   tick() {
     if (!this.on) return;
     const a = this.app, busy = !!(a.tool || a.meshEdit);
     this.el.querySelector('[data-rail="tool"]').classList.toggle('busy', busy);
-    const slot = document.getElementById('tool-slot');
-    const has = busy || (slot && !slot.hidden && slot.children.length > 1);
-    this.empty.hidden = !(this.pane === 'tool' && !has);
+    if (this.frame++ % 8) return;
+    const open = a.rightOpen && a.rightTab === 'design';
+    this.renderTools(open && this.pane === 'tool');
+    const t = open ? this.why() : '';
+    if (this.empty.textContent !== t) this.empty.textContent = t;
+    this.empty.hidden = !t;
   }
 }

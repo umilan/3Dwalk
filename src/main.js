@@ -88,7 +88,7 @@ import { PointSnap } from './snappoint.js';
 import { initTablet } from './tablet.js';
 import { initFab } from './fab.js';
 import { SideRail } from './siderail.js';
-import { reloadApp } from './reload.js';
+import { reloadApp, watchUpdates } from './reload.js';
 import { MatPreview } from './matpreview.js';
 import { initBarTips } from './bartip.js';
 import { LayerMenu } from './layermenu.js';
@@ -210,6 +210,7 @@ class App {
     this.osel = new ObjectSelect(this);
     initTablet(this); // tablets: two-finger tap undo, the pencil's slower drag and dead time, fingers as Shift / ⌘ (before the gizmo: it sees presses first)
     this.rail = new SideRail(this); // tablets: the navigation rail on the left (one panel at a time beside it)
+    watchUpdates((v) => { this.newerVersion = v; $('#app-menu-btn')?.classList.add('has-update'); this.rail.newer(v); }); // a dot on the menu when a newer version is out
     initFab(this); // tablets: the floating action button (undo, redo, A, Tab and the modifier keys on a ring) — before the gizmo, so its keys reach the gizmo's presses
     this.gizmo = new Gizmo(this);
     this.healer = new Healer(this);
@@ -482,7 +483,7 @@ class App {
       null,
       ['settings', 'Settings', `${mod},`, true],
       ['help', 'Help & shortcuts', '?', true],
-      ['reload', 'Reload app (newest version)', `v${VERSION}`, true],
+      ['reload', this.newerVersion ? `Reload app — v${this.newerVersion} is out` : 'Reload app (newest version)', `v${VERSION}`, true],
       null,
       ['left', 'Model panel (layers)', 'T', true, this.leftOpen],
       ['right', 'Properties panel', '⇧P', true, this.rightOpen],
@@ -1886,7 +1887,7 @@ class App {
       ${pts ? `<div class="row"><label>Points</label><span class="val">${pts.toLocaleString()}</span></div>` : ''}
       ${this.gizmo.panelHtml(this.primPanel.panelHtml(sel))}
       <div id="tool-slot-anchor" class="sec-slot"></div>
-      ${allMeas || sel.every((x) => x.userData.symPlane) ? (sel.every((x) => x.userData.symPlane) ? '<p class="muted">Move or turn the mirror (gizmo) — the mirrored copy follows it.</p>' : '') : `<div class="divider"></div><div class="section-title">${nMat === 1 ? 'Material' : 'Materials'} <span class="sec-count" title="${nMat} different material${nMat === 1 ? '' : 's'} in the selection (and inside it)">(${nMat})</span><span class="sec-acts">${this.materialActs(sel)}</span></div>${this.lookRows(sel)}`}
+      ${allMeas || sel.every((x) => x.userData.symPlane) ? (sel.every((x) => x.userData.symPlane) ? '<p class="muted">Move or turn the mirror (gizmo) — the mirrored copy follows it.</p>' : '') : `<div class="divider"></div><div class="section-title mat-head">${nMat === 1 ? 'Material' : 'Materials'} <span class="sec-count" title="${nMat} different material${nMat === 1 ? '' : 's'} in the selection (and inside it)">(${nMat})</span><span class="sec-acts">${this.materialActs(sel)}</span></div>${this.lookRows(sel)}`}
       ${allMeas ? '' : this.healer.panelHtml(sel)}
       <div class="divider"></div><div class="section-title">Actions</div>
       <div class="btn-row">
@@ -1911,7 +1912,7 @@ class App {
     this.boolTool.bind(el);
     el.querySelector('[data-s="subsmooth"]')?.addEventListener('click', () => this.subdivide(sel, true));
     if (this.meshEdit) { // a note / dimension line picked while editing a mesh: the mesh's tools stay here, not floating
-      el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title">Editing ${esc(this.meshEdit.name || 'mesh')} · Select tool</div><div id="me-points-slot"></div><div id="me-adjust-slot" class="sec-slot" hidden></div><div id="me-sym-slot" class="sec-slot"></div>`);
+      el.insertAdjacentHTML('beforeend', `<div class="divider"></div><div class="section-title tool-head">Editing ${esc(this.meshEdit.name || 'mesh')} · Select tool</div><div id="me-points-slot"></div><div id="me-adjust-slot" class="sec-slot" hidden></div><div id="me-sym-slot" class="sec-slot"></div>`);
       this.vsel.dock(); this.vsel.syncBox();
     }
   }
@@ -1981,7 +1982,7 @@ class App {
       <div class="row"><label>Mesh</label><span class="val sel-name-val" title="${esc(o.name || o.type)}">${esc(o.name || o.type)}</span></div>
       <div id="me-geo"></div>
       ${this.gizmo.panelHtml()}
-      <div class="divider"></div><div class="section-title">Select tool</div>
+      <div class="divider"></div><div class="section-title tool-head">Select tool</div>
       <div id="me-points-slot"></div>
       <div id="me-adjust-slot" class="sec-slot" hidden></div>
       <div id="me-sym-slot" class="sec-slot"></div>`; // (Fit: A; finish editing: Esc or × in the bar)
