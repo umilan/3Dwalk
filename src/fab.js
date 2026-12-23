@@ -1,5 +1,7 @@
 // Tablets: a floating action button (FAB) — the keys a tablet has no keyboard for, on a radial menu.
-// The button floats above everything and can be dragged anywhere (its place is kept in Settings). A tap opens a
+// The button floats above everything and can be dragged anywhere (its place is kept in Settings). On tablets it docks
+// in the rail (siderail.js) while closed: dragged onto the rail it takes that place among the items; a tap on it there
+// opens the ring beside the rail, a drag takes it out to float again. A tap opens a
 // ring around it; the ring's grip in the middle still drags the whole thing, a tap on the grip closes it.
 //   Undo · Redo · A (the A key: fit to view; with ⌘ select all, with ⇧ isolate) · Tab · Close
 //   ⇧ Shift · ⌘ Cmd · ⌥ Alt — modifier keys that combine: a tap latches one for the next action (a tap or drag in
@@ -42,6 +44,38 @@ export function initFab(app) {
   const svg = root.querySelector('.fab-ring'), labels = root.querySelector('.fab-labels'), btn = root.querySelector('.fab-btn');
   const state = { shift: 0, meta: 0, alt: 0 }; // 0 off · 1 latched (one action) · 2 locked
   let open = false, lastTap = 0, openBefore = false; // (a double-tap on the button: reset its place)
+  let dragging = false; // (the button follows a finger: show() leaves its place alone)
+
+  // ---- docked in the tablet rail ----
+  const slot = document.createElement('button');
+  slot.type = 'button'; slot.className = 'rail-fab'; slot.setAttribute('aria-label', 'Keys (tap: open · drag: take out of the rail)');
+  slot.innerHTML = `<span class="rail-ic">${icon('keyboard')}</span><span class="rail-tx">Keys</span><i class="rail-mods"></i>`;
+  const rail = () => (document.body.classList.contains('tablet') ? document.getElementById('side-rail') : null);
+  const docked = () => !!rail() && settings.fabDock != null;
+  const keyOf = (el) => (el ? el.dataset.rail || (el.classList.contains('rail-gap') ? 'gap' : '') : '');
+  const items = (r) => [...r.children].filter((c) => c !== slot);
+  /** The slot into the rail, before the item with this key ('' = last). */
+  const putSlot = (r, before) => { const ref = items(r).find((c) => keyOf(c) === before) || null; if (slot.parentNode !== r || slot.nextSibling !== ref) r.insertBefore(slot, ref); };
+  /** Where a drop at height y goes: before the first item whose middle is below it. */
+  const dropKey = (r, y) => keyOf(items(r).find((c) => { const b = c.getBoundingClientRect(); return y < b.top + b.height / 2; }));
+  const overRail = (x, y) => { const r = rail(); if (!r) return null; const b = r.getBoundingClientRect(); return x >= b.left && x <= b.right + 16 && y >= b.top && y <= b.bottom ? r : null; };
+  /** While dragging: follow the finger; over the rail, the slot shows where it would dock. */
+  const dragAt = (x, y) => {
+    place({ x, y });
+    const r = overRail(x, y);
+    root.classList.toggle('to-dock', !!r);
+    if (r) { putSlot(r, dropKey(r, y)); slot.hidden = false; slot.classList.add('drop'); } else { slot.hidden = true; slot.classList.remove('drop'); }
+  };
+  /** The drag ends: docked in the rail at that place, or floating there. */
+  const dropAt = (x, y) => {
+    const r = overRail(x, y);
+    dragging = false; root.classList.remove('to-dock', 'dragging'); slot.classList.remove('drop');
+    if (r) { open = false; setSetting('fabDock', dropKey(r, y)); } else {
+      setSetting('fabDock', null);
+      setSetting('fabPos', { x: +(x / window.innerWidth).toFixed(4), y: +(y / window.innerHeight).toFixed(4) });
+    }
+    show();
+  };
 
   // ---- the ring ----
   const n = ITEMS.length, step = 2 * Math.PI / n;
@@ -68,6 +102,10 @@ export function initFab(app) {
   // ---- place ----
   const pos = () => {
     const w = window.innerWidth, h = window.innerHeight, m = open ? R_OUT + 4 : 32;
+    if (docked() && slot.isConnected && !slot.hidden) { // open from the rail: the ring beside it, level with the slot
+      const rb = rail().getBoundingClientRect(), sb = slot.getBoundingClientRect();
+      return { x: rb.right + R_OUT + 8, y: Math.min(h - R_OUT - 8, Math.max(R_OUT + 8, sb.top + sb.height / 2)) };
+    }
     let p = settings.fabPos;
     if (!p) { // not moved yet: the view's top-left corner, like the corner buttons (it follows the left panel)
       const st = document.getElementById('stage')?.getBoundingClientRect() || { left: 0, top: 0 };
@@ -79,19 +117,22 @@ export function initFab(app) {
   };
   const place = (at = pos()) => { root.style.left = `${at.x}px`; root.style.top = `${at.y}px`; };
   const show = () => {
-    root.hidden = !wanted();
+    const dk = wanted() && docked();
+    if (!dragging) { if (dk) { putSlot(rail(), settings.fabDock); slot.hidden = false; } else if (slot.parentNode) slot.remove(); }
+    slot.classList.toggle('on', open && dk);
+    root.hidden = !wanted() || (dk && !open && !dragging);
     root.classList.toggle('open', open);
     for (const k of Object.keys(MODS)) {
       for (const el of root.querySelectorAll(`[data-id="${k}"]`)) { el.classList.toggle('on', state[k] > 0); el.classList.toggle('locked', state[k] === 2); }
     }
-    root.querySelector('.fab-mods').textContent = Object.keys(MODS).filter((k) => state[k]).map((k) => MODS[k].glyph).join('');
+    slot.querySelector('.rail-mods').textContent = root.querySelector('.fab-mods').textContent = Object.keys(MODS).filter((k) => state[k]).map((k) => MODS[k].glyph).join('');
     root.classList.toggle('has-mods', Object.values(state).some(Boolean));
     // Points / Edges / Faces: the current kind (in mesh edit), its icon spins once at each switch
     const t = app.meshEdit ? app.vsel?.selType || 'point' : 'point', ET = ELEMS[t];
     const el = labels.querySelector('[data-id="elem"]'), seg = svg.querySelector('[data-id="elem"]');
     if (el && el.dataset.t !== t) { el.dataset.t = t; el.innerHTML = `<span class="fab-turn" style="transform: rotate(${elemTurn}deg)">${icon(ET.icon)}</span><small>${ET.text}</small>`; }
     el?.classList.toggle('off', !app.meshEdit); seg?.classList.toggle('off', !app.meshEdit);
-    place();
+    if (!dragging) place();
   };
   let elemTurn = 0;
 
@@ -142,21 +183,18 @@ export function initFab(app) {
       if (ev.pointerId !== e.pointerId) return;
       const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
       if (!moved && Math.hypot(dx, dy) < DRAG) return;
-      moved = true; root.classList.add('dragging');
-      place({ x: start.at.x + dx, y: start.at.y + dy });
+      moved = true; dragging = true; root.classList.add('dragging');
+      dragAt(start.at.x + dx, start.at.y + dy);
     };
     const up = (ev) => {
       if (ev.pointerId !== e.pointerId) return;
       btn.removeEventListener('pointermove', move); btn.removeEventListener('pointerup', up); btn.removeEventListener('pointercancel', up);
       root.classList.remove('dragging');
-      if (moved) {
-        const cx = parseFloat(root.style.left), cy = parseFloat(root.style.top);
-        setSetting('fabPos', { x: +(cx / window.innerWidth).toFixed(4), y: +(cy / window.innerHeight).toFixed(4) });
-        show();
-      } else if (ev.type === 'pointerup') {
+      if (moved) dropAt(parseFloat(root.style.left), parseFloat(root.style.top)); else if (ev.type === 'pointerup') {
         const now = performance.now();
         if (now - lastTap < 350) { // a double-tap: back to its first place (the view's top-left corner), as it was
-          lastTap = 0; open = openBefore; setSetting('fabPos', null); show(); app.toast('Keyboard button back in its corner', '', 1200); return;
+          lastTap = 0; open = openBefore; setSetting('fabPos', null); if (rail()) setSetting('fabDock', 'menu');
+          show(); app.toast(rail() ? 'Keyboard button back in the rail' : 'Keyboard button back in its corner', '', 1200); return;
         }
         lastTap = now; openBefore = open;
         open = !open; show();
@@ -164,6 +202,25 @@ export function initFab(app) {
     };
     btn.addEventListener('pointermove', move); btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up);
   });
+  // the slot in the rail: a tap opens the ring beside it, a drag takes the button out (window listeners: the slot moves)
+  slot.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const sx = e.clientX, sy = e.clientY; let moved = false;
+    const move = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < DRAG) return;
+      if (!moved) { moved = true; open = false; dragging = true; root.classList.remove('open'); root.classList.add('dragging'); root.hidden = false; }
+      dragAt(ev.clientX, ev.clientY);
+    };
+    const up = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true);
+      if (moved) dropAt(ev.clientX, ev.clientY);
+      else if (ev.type === 'pointerup') { open = !open; show(); }
+    };
+    window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
+  });
+  slot.addEventListener('click', (e) => e.stopPropagation());
   svg.addEventListener('pointerdown', (e) => {
     const seg = e.target.closest?.('.fab-seg');
     e.preventDefault(); e.stopPropagation();
@@ -187,7 +244,7 @@ export function initFab(app) {
   for (const t of ['click', 'dblclick', 'pointerup']) root.addEventListener(t, (e) => e.stopPropagation());
 
   // ---- the modifiers on everything else ----
-  const inFab = (e) => e.target instanceof Node && root.contains(e.target);
+  const inFab = (e) => e.target instanceof Node && (root.contains(e.target) || slot.contains(e.target));
   const patch = (e) => {
     if (inFab(e) || !Object.values(state).some(Boolean)) return;
     if (state.shift) Object.defineProperty(e, 'shiftKey', { value: true });

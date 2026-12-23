@@ -1675,3 +1675,8 @@ body.tablet .side-toggle { display: none; }
 /* tool boxes never float over the view on tablets: they are in Tool */
 body.tablet :is(#measure-box, #annotate-box, #paint-box, #simplify-box, #vsel-box, #osel-box):not(.docked) { display: none !important; }
 #tab-design.pane-scene #design-scene > .divider:first-child { display: none; }
+/* the keyboard button docked in the rail (fab.js): its slot, the drop place while dragging over the rail */
+#side-rail .rail-fab .rail-mods { position: absolute; top: 4px; right: 6px; font: 600 11px/1 inherit; font-family: inherit; color: var(--accent); font-style: normal; }
+#side-rail .rail-fab.drop .rail-ic { outline: 2px dashed var(--accent); outline-offset: 2px; }
+#side-rail .rail-fab.drop .rail-tx { opacity: .4; }
+#fab.to-dock { opacity: .5; }
