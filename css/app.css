@@ -1598,13 +1598,10 @@ body.touch:not(.sheets):not(.land):not(.walking) #touch-ui { display: none; }
 /* Tablets: the floating action button and its ring (fab.js) — above everything, dragged anywhere */
 #fab { position: fixed; z-index: 10000; width: 0; height: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
 #fab[hidden] { display: none; }
-#fab .fab-btn { position: absolute; left: -28px; top: -28px; width: 56px; height: 56px; border-radius: 50%; border: 1px solid rgba(255,255,255,.12);
-  background: rgba(38,41,48,.92); color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.35); display: grid; place-items: center; padding: 0; cursor: grab;
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: transform .12s ease, background .12s ease; touch-action: none; }
-#fab .fab-btn:active, #fab.dragging .fab-btn { transform: scale(1.08); cursor: grabbing; }
-#fab .fab-grip { display: grid; grid-template-columns: repeat(2, 5px); gap: 6px; }
-#fab .fab-grip i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-#fab.open .fab-grip { grid-template-columns: repeat(2, 4px); gap: 5px; }
+#fab .fab-btn { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; cursor: grab; touch-action: none;
+  background: var(--surface-solid); border: var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); color: var(--text); transition: transform .12s ease; } /* (like the corner buttons) */
+#fab .fab-btn:active, #fab.dragging .fab-btn { transform: scale(1.06); cursor: grabbing; }
+#fab .fab-grip svg { width: 24px; height: 24px; }
 #fab .fab-mods { position: absolute; top: -8px; right: -10px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent, #3b82f6);
   font: 600 13px/22px system-ui, sans-serif; display: none; }
 #fab.has-mods .fab-mods { display: block; }
@@ -1635,3 +1632,5 @@ body:not(.sheets):not(.land) #toolbar { flex-wrap: wrap; justify-content: center
 .side.blank-resize { cursor: col-resize; }
 /* Tablets: the panel toggles sit low in the corners */
 body.touch:not(.sheets):not(.land) .side-toggle { bottom: calc(8px + var(--safe-bottom)); }
+/* Tablets: the bottom bar and the panel toggles close to the bottom edge */
+body.touch:not(.sheets):not(.land) #toolbar { bottom: calc(8px + var(--safe-bottom)); }

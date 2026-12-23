@@ -36,7 +36,7 @@ export function initFab(app) {
   root.id = 'fab';
   root.innerHTML = `<svg class="fab-ring" viewBox="${-R_OUT - 2} ${-R_OUT - 2} ${2 * R_OUT + 4} ${2 * R_OUT + 4}" aria-hidden="true"></svg>
     <div class="fab-labels"></div>
-    <button type="button" class="fab-btn" aria-label="Actions (drag to move)" title="Actions — drag to move"><span class="fab-grip">${'<i></i>'.repeat(4)}</span><span class="fab-mods"></span></button>`;
+    <button type="button" class="fab-btn" aria-label="Actions (drag to move)" title="Actions — drag to move"><span class="fab-grip">${icon('keyboard')}</span><span class="fab-mods"></span></button>`;
   document.body.appendChild(root);
   const svg = root.querySelector('.fab-ring'), labels = root.querySelector('.fab-labels'), btn = root.querySelector('.fab-btn');
   const state = { shift: 0, meta: 0, alt: 0 }; // 0 off · 1 latched (one action) · 2 locked
@@ -66,7 +66,14 @@ export function initFab(app) {
 
   // ---- place ----
   const pos = () => {
-    const p = settings.fabPos || { x: 0.9, y: 0.7 }, w = window.innerWidth, h = window.innerHeight, m = open ? R_OUT + 4 : 32;
+    const w = window.innerWidth, h = window.innerHeight, m = open ? R_OUT + 4 : 32;
+    let p = settings.fabPos;
+    if (!p) { // not moved yet: the view's top-left corner, like the corner buttons (it follows the left panel)
+      const st = document.getElementById('stage')?.getBoundingClientRect() || { left: 0, top: 0 };
+      const at = { x: st.left + 16 + 24, y: st.top + 16 + 24 };
+      if (open) { at.x = Math.max(at.x, st.left + R_OUT + 8); at.y = Math.max(at.y, st.top + R_OUT + 8); }
+      return at;
+    }
     return { x: Math.min(w - m, Math.max(m, p.x * w)), y: Math.min(h - m, Math.max(m, p.y * h)) };
   };
   const place = (at = pos()) => { root.style.left = `${at.x}px`; root.style.top = `${at.y}px`; };
