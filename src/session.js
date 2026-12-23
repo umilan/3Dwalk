@@ -8,6 +8,7 @@ import { serializeLooks } from './looks.js';
 import { movedPaths } from './gizmo.js';
 import { linkMirror, unlinkMirror, makeMirrorPlane } from './objsym.js';
 import { replayBool, replayCut } from './boolean.js';
+import { registerBoolGroup, replayBoolApply } from './boollive.js';
 
 const DB_NAME = '3dwalk';
 const STORE = 'kv';
@@ -142,6 +143,8 @@ export function applyDeletedPaths(entry, paths = []) {
       continue;
     }
     if (p?.bool != null) { if (replayBool(p, at)) entry.deleted.push(p); continue; } // Actions → Boolean: worked out again
+    if (p?.boolg != null) { const g = at(p.boolg); if (g) { registerBoolGroup(g, p); entry.deleted.push(p); } continue; } // a live Boolean group
+    if (p?.boolApply != null) { if (replayBoolApply(p, at)) entry.deleted.push(p); continue; } // its Apply
     if (p?.cut != null) { if (replayCut(p, at)) entry.deleted.push(p); continue; } // Actions → Cut
     if (p?.pp != null) { // Selection → Parametric shape: the shape rebuilt from its parameters
       const o = at(p.pp);

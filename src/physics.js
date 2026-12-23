@@ -22,7 +22,7 @@ export function buildCollider(root, extraGeoms = [], maxTris = 12_000_000) {
   };
   let truncated = false;
   root.traverseVisible((o) => {
-    if (truncated || !o.isMesh || o.userData.noCollide) return;
+    if (truncated || !o.isMesh || o.userData.noCollide || o.userData.boolHidden) return; // (an object of a live Boolean: its result stands in)
     const g = o.geometry;
     const pos = g?.attributes?.position;
     if (!pos || pos.count < 3) return;

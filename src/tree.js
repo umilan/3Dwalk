@@ -15,6 +15,7 @@ function typeIcon(o, hasKids) {
   if (o.userData.entry) return ['tFile', 'Model file'];
   if (o.userData.folder) return ['tFolder', 'Group of models'];
   if (o.userData.symPlane) return o.userData.symPlane.kind === 'point' ? ['mirrorPoint', 'Mirror point — move it to move the mirrored copy'] : ['mirrorPlane', 'Mirror plane — move or turn it to move the mirrored copy'];
+  if (o.userData.boolLive) return ['boolean', `Boolean (${({ union: 'Union', subtract: 'Subtract', intersect: 'Intersect' })[o.userData.boolLive.op] || 'Subtract'}): shows the result of its objects — select it to change them, Apply to make it a mesh`];
   if (o.children.some((c) => c.userData.symPlane)) return ['symmetry', 'Symmetry: everything in it is shown mirrored across its Mirror plane'];
   if (o.isSkinnedMesh) return ['tSkinned', 'Skinned mesh'];
   if (o.isInstancedMesh) return ['tInstanced', `Instanced mesh ×${o.count}`];

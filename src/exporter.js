@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { quadInfo, quadOfTriangle } from './primitives.js';
 import { compactGeometry } from './simplify.js';
 import { mirroredCopiesOf } from './objsym.js';
+import { boolResultOf } from './boollive.js';
 
 /** Format written for a loaded format (missing = can't write it here: glb instead). */
 const WRITES = { glb: 'glb', gltf: 'gltf', obj: 'obj', stl: 'stl', ply: 'ply', usdz: 'usdz', usda: 'usdz', usdc: 'usdz', usd: 'usdz' };
@@ -91,6 +92,12 @@ function exportCopy(entry, ext) {
       if (o.userData.matName && !Array.isArray(c.material)) c.material = rename(c.material, o.userData.matName); // renamed in the Materials tab
       delete c.userData.matName;
       delete c.userData.origMaterial; delete c.userData.look;
+    }
+    if (ud.boolLive) { // a live Boolean: its result (not its objects)
+      delete c.userData.boolLive;
+      const r = boolResultOf(o);
+      if (r) { const k = new THREE.Mesh(r.geometry, r.material); k.name = o.name || 'Boolean'; const kc = copy(k); if (kc) c.add(kc); }
+      return c;
     }
     for (const k of o.children) if (!skip(k)) { const kc = copy(k); if (kc) c.add(kc); }
     // a Symmetry group: its mirrored copies too (made by the mirror, not layers of the model), after the plane

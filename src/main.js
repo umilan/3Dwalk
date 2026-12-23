@@ -1,5 +1,6 @@
 // FreeDee — app wiring: loading, walking, UI.
 import { duplicateNode } from './duplicate.js';
+import { LiveBoolean } from './boollive.js';
 import { ObjectSelect } from './objsel.js';
 import * as THREE from 'three';
 import { orientedBox } from './obb.js';
@@ -200,7 +201,8 @@ class App {
     this.healer = new Healer(this);
     this.primPanel = new PrimPanel(this);
     this.objSym = new ObjectSymmetry(this); // Actions → Symmetry: mirror copies / flips
-    this.tree.redirect = (o) => this.objSym.redirect(o); // a live mirror copy can't be selected: its original is
+    this.liveBool = new LiveBoolean(this); // the bottom bar's Boolean: a live Boolean group, Apply makes it a mesh
+    this.tree.redirect = (o) => this.liveBool.redirect(this.objSym.redirect(o)); // a live mirror copy can't be selected: its original is (a Boolean's result: its group)
     this.toolDock = new ToolDock(this); // tool settings boxes in the right panel
     initBarTips(); // the bars' short tooltips, at once
     this.layerMenu = new LayerMenu(this); // Layers → ⋯ per row: rename, duplicate, reset, info, delete
@@ -275,6 +277,7 @@ class App {
       ['sep'],
       ['objEdit', 'editMesh', 'Edit mesh (Enter) — its points, edges and faces, with its wireframe shown and the rest greyed'],
       ['objSym', 'symmetry', 'Symmetry — a live mirrored copy of the selection, in a Symmetry group with a Mirror plane you move or turn (the copy follows)'],
+      ['objBool', 'boolean', 'Boolean — combine the selected objects (Union, Subtract, Intersect) in a live Boolean group: move or edit them and the result follows; Apply makes it a mesh'],
       ['objCut', 'scissors', 'Cut — cut or crop the selection with a plane, box, sphere or cylinder that you place with the gizmo'],
     ];
     const mk = (parent, id, ic, title) => {
@@ -410,6 +413,12 @@ class App {
         if (!sel.length || !this.dupParts(sel).length) { this.toast('Select objects to mirror', '', 1400); break; }
         if (!this.objSym.planeOf(sel)) this.objSym.make(sel);
         setTimeout(() => $('.osym-row')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
+        break;
+      }
+      case 'objBool': { // a live Boolean group right away; on one: to its settings
+        const o = this.tree.selected, sel = this.tree.selection.length ? this.tree.selection : o ? [o] : [];
+        if (!this.liveBool.groupOf(sel)) { if (this.boolTool.parts(sel).length < 2) { this.toast('Select two or more objects (⇧-click) to combine', '', 1600); break; } this.liveBool.make(sel); }
+        setTimeout(() => $('[data-lbool-apply]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
         break;
       }
       case 'objCut': if (this.tree.selected) this.boolTool.toggle('cut'); else this.toast('Select objects to cut', '', 1400); break;
@@ -1305,11 +1314,12 @@ class App {
       if (id === 'pegman') on = !!this.pegman?.armed || !this.mode.orbit; // armed, or walking / flying
       if (id === 'mePick') on = !this.tool || this.tool === 'vsel';
       if (id === 'meSym') on = !!settings.sculptSym;
-      if (id === 'objEdit' || id === 'objSym' || id === 'objCut') { // object actions: on what is selected
+      if (id === 'objEdit' || id === 'objSym' || id === 'objCut' || id === 'objBool') { // object actions: on what is selected
         const o = this.tree?.selected, sel = o ? (this.tree.selection.length ? this.tree.selection : [o]) : [];
-        const can = !!o && !this.meshEdit && (id === 'objEdit' ? sel.length === 1 && this.tree.editable(o) : id === 'objSym' ? this.dupParts(sel).length > 0 : this.boolTool.parts(sel).length > 0);
+        const lb = id === 'objBool' && !!o && !!this.liveBool?.groupOf(sel);
+        const can = !!o && !this.meshEdit && (id === 'objEdit' ? sel.length === 1 && this.tree.editable(o) : id === 'objSym' ? this.dupParts(sel).length > 0 : id === 'objBool' ? lb || this.boolTool.parts(sel).length >= 2 : this.boolTool.parts(sel).length > 0);
         b.disabled = !can;
-        on = can && (id === 'objSym' ? !!this.objSym.planeOf(sel) : id === 'objCut' ? this.boolTool.open === 'cut' : false);
+        on = can && (id === 'objSym' ? !!this.objSym.planeOf(sel) : id === 'objCut' ? this.boolTool.open === 'cut' : lb);
       }
       if (/^op[A-Z]/.test(id)) on = this.tool === 'meshop' && settings.meshOp === id.slice(2).toLowerCase();
       if (adjOn && (id === 'opWeld' ? adjOn === 'weld' : id === 'meSelOps' && adjOn !== 'weld')) on = true; // its section is open in the panel
@@ -1818,9 +1828,8 @@ class App {
         <button class="btn small primary" data-s="fit" title="Fit in view and orbit around it (A)">Fit (A)</button>
         ${dis(meshes, `<button class="btn small" data-s="sameMat" title="Select every object that uses the same material as the selection (same material, or same material name)">Select same material</button>`)}
         ${dis(meshes && !this.meshEdit, `<div class="btn-group" role="group" aria-label="Subdivide"><button class="btn small" data-s="subdiv" title="Split every face of the selected meshes into quads (a quad into 4, a triangle into 3) — the shape stays as it is. Again: finer">Subdivide</button><button class="btn small" data-s="subsmooth" title="Split every face into quads and round the shape (Catmull-Clark) — a cube becomes a rounded box. Again: smoother">Smooth</button></div>`)}
-        ${dis(!this.meshEdit && this.boolTool.parts(sel).length >= 2, `<button class="btn small${this.boolTool.open === 'bool' ? ' active' : ''}" data-s="boolean" aria-pressed="${this.boolTool.open === 'bool'}" title="Combine the selected objects into one mesh: Union, Subtract (the others out of the primary selection) or Intersect">Boolean…</button>`, 'Select two or more objects or groups')}
         ${dis(meshes, `<button class="btn small" data-s="replaceTex" title="Choose an image: it becomes the texture of the selection (and everything inside it). ⌘S saves it into the file">Replace texture…</button>`)}
-      </div>${this.objSym.linkHtml(sel)}${this.objSym.sectionHtml(sel)}${this.boolTool.sectionHtml(sel)}`;
+      </div>${this.objSym.linkHtml(sel)}${this.objSym.sectionHtml(sel)}${this.liveBool.sectionHtml(sel)}${this.boolTool.sectionHtml(sel)}`;
     this.bindLookRows(el, sel);
     this.bindAdjustRows(el, sel);
     this.gizmo.bindPanel(el);
@@ -1834,7 +1843,7 @@ class App {
     el.querySelector('[data-s="replaceTex"]')?.addEventListener('click', () => this.replaceTexture(sel));
     el.querySelector('[data-s="subdiv"]')?.addEventListener('click', () => this.subdivide(sel, false));
     this.objSym.bind(el, sel);
-    el.querySelector('[data-s="boolean"]')?.addEventListener('click', () => this.boolTool.toggle('bool'));
+    this.liveBool.bind(el, sel);
     this.boolTool.bind(el);
     el.querySelector('[data-s="subsmooth"]')?.addEventListener('click', () => this.subdivide(sel, true));
     if (this.meshEdit) { // a note / dimension line picked while editing a mesh: the mesh's tools stay here, not floating
@@ -4652,7 +4661,7 @@ class App {
         break;
       }
     }
-    if (best && opts.select) best.object = this.objSym.redirect(best.object); // a mirrored copy: its original
+    if (best && opts.select) best.object = this.liveBool.redirect(this.objSym.redirect(best.object)); // a mirrored copy: its original; a Boolean's result: its group
     if (opts.select) for (const h of this.objSym.pickPlanes(rc)) { if (!best || h.distance < best.distance) best = { point: h.point.clone(), object: h.object, distance: h.distance }; break; } // a shown mirror plane
     // points
     const clouds = [];

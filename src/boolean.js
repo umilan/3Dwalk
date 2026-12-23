@@ -21,7 +21,7 @@ const CUTTER = 0xff5a5a;
 const CLOSE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 
 /** The meshes in o (o itself if a mesh), without dimension lines, notes and look parts. */
-function meshesOf(o) {
+export function meshesOf(o) {
   const out = [];
   const walk = (x) => {
     if (x.userData.measure || x.userData.lookPart) return;
@@ -116,7 +116,7 @@ const evaluator = () => { const ev = new Evaluator(); ev.attributes = ['position
  * its matrix relative to the parent of the result; am is the result's own (local) matrix. All relative, so a
  * session replay gives the same shape wherever the file sits and whenever its moves are put back.
  */
-function combine(am, a, others, op, name) {
+export function combine(am, a, others, op, name) {
   const inv = am.clone().invert(), ev = evaluator();
   let r = brushOf(a, inv);
   for (const list of others) {
@@ -130,7 +130,7 @@ function combine(am, a, others, op, name) {
 }
 
 /** The meshes of o as items relative to par (rels: stored matrices, used when they match). */
-function itemsOf(o, par, rels) {
+export function itemsOf(o, par, rels) {
   par.updateWorldMatrix(true, false); o.updateWorldMatrix(true, true);
   const inv = par.matrixWorld.clone().invert(), ms = meshesOf(o), ok = Array.isArray(rels) && rels.length === ms.length;
   return ms.map((m, i) => ({ geometry: m.geometry, material: m.material, rel: ok ? new THREE.Matrix4().fromArray(rels[i]) : inv.clone().multiply(m.matrixWorld) }));
