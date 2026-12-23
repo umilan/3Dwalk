@@ -1594,3 +1594,5 @@ label.simp-merge:has(> input[type=checkbox]:not(.plain)) { flex: 1 1 100%; displ
 .adj-inline-ctrl { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; justify-content: flex-end; }
 .adj-inline-ctrl .slider-field { flex: 1; }
 .adj-inline-ctrl > :is(.tex-tile, .color-tile, button, input[type=checkbox]) { flex: none; }
+/* Tablets keep the desktop layout (main.js initSheets): the walk joystick and buttons show only while walking or flying */
+body.touch:not(.sheets):not(.land):not(.walking) #touch-ui { display: none; }

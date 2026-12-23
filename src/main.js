@@ -940,8 +940,9 @@ class App {
   initSheets() {
     const body = document.body, stage = $('#stage');
     const check = () => {
-      const on = isTouch && window.innerHeight > window.innerWidth;
-      const land = isTouch && !on; // landscape phones: panels on the right, vertical bar, joystick left + actions right
+      const phone = isTouch && Math.min(screen.width, screen.height) < 600; // tablets (iPad) keep the desktop layout
+      const on = phone && window.innerHeight > window.innerWidth;
+      const land = phone && !on; // landscape phones: panels on the right, vertical bar, joystick left + actions right
       if (on !== body.classList.contains('sheets') || land !== body.classList.contains('land')) {
         body.classList.toggle('sheets', on); body.classList.toggle('land', land); this.updateToolbarState();
       }

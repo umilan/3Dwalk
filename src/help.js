@@ -68,7 +68,7 @@ export function helpHTML() {
         <tr><td>${k('⌘')}+${k('Shift')}+${k('H')}</td><td>Hide / show the selected object</td></tr>
         <tr><td>Click (walking)</td><td>Select object at crosshair</td></tr>
         <tr><td>${k('A')}</td><td>Select mode only: fit the selected object (or everything visible) in view and orbit around its centre. Mesh edit: fit the selected points (none: the whole mesh). While walking or flying A moves left.</td></tr>
-        <tr><td>tablet</td><td>Two-finger tap: undo · three-finger tap: redo. Pencil: slower view turning (Settings → Phones → Pencil drag speed) and 100 ms before a drag turns the view, so taps land where aimed. While the pencil is down, the first finger on the screen is <b>Shift</b>, the second <b>⌘</b></td></tr>
+        <tr><td>tablet</td><td>Same layout as on a desktop (phones get the bottom sheets / side bar). Two-finger tap: undo · three-finger tap: redo. Pencil: slower view turning (Settings → Phones → Pencil drag speed) and 100 ms before a drag turns the view, so taps land where aimed. While the pencil is down, the first finger on the screen is <b>Shift</b>, the second <b>⌘</b></td></tr>
         <tr><td>trackpad pinch</td><td>While walking or flying: person scale (spread = bigger, pinch = smaller). Reset in Settings.</td></tr>
         <tr><td>${k('Shift')}+${k('M')}</td><td>Measure tool (while walking also ${k('M')}) · hold ${k('Shift')} to snap to the model's nearest point (a ring shows it; for the second point with no point near: X / Y / Z and 15° steps) — the same for Annotation. In the right panel the tool shows alone: Measure | Annotation switch, the lines with their lengths and objects, or the notes with their text</td></tr>
         <tr><td>${k('G')}</td><td>Toggle grid</td></tr>

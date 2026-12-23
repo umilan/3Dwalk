@@ -299,6 +299,7 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 
 **Tablets — fingers and pencil:** a **two-finger tap** undoes (⌘Z), a **three-finger tap** redoes. With a pencil (Apple Pencil or another pen), dragging turns the view more slowly (Settings → Phones → *Pencil drag speed*, 0.5× by default), and for the first 100 ms after the tip touches the view doesn't turn at all — so a tap lands where you aimed even if the tip slides a little (a pencil tap may move up to 16 px). While the pencil is down, fingers on the screen act as keys: the **first finger is Shift**, the **second is ⌘** (Ctrl) — e.g. hold a finger to add to the selection, or to snap while measuring; those fingers don't turn or zoom the view.
 
+- **Tablets (iPad)** keep the desktop layout — panels left and right, the bar on top; the walk joystick and buttons show only while walking or flying. The phone layouts below are for screens under 600 px on their short side.
 - **Portrait:** the bar sits at the bottom between the two panel buttons; panels open as bottom sheets (drag the grab bar to resize, pull down to close).
 - **Landscape:** both panels open on the right; the bar stands upright beside them.
 - **Walking:** a move stick, Jump (▲▼ when flying), Shift, Fly, No-clip and Gyro; drag elsewhere to look. In landscape a look stick sits on the right.
