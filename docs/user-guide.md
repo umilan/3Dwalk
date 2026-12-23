@@ -308,7 +308,7 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 - **Portrait:** the bar sits at the bottom between the two panel buttons; panels open as bottom sheets (drag the grab bar to resize, pull down to close).
 - **Landscape:** both panels open on the right; the bar stands upright beside them.
 - **Walking:** a move stick, Jump (▲▼ when flying), Shift, Fly, No-clip and Gyro; drag elsewhere to look. In landscape a look stick sits on the right.
-- Long-press an object to fit it to the view. Double-tap a layer row to open it.
+- Long-press an object to step into its groups (or, on a plain object, to fit it to the view; see the top of this section). Double-tap a layer row to open it.
 - The app can be installed to the home screen.
 
 ## 15. Keyboard shortcuts
