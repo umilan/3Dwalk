@@ -26,7 +26,7 @@ export function helpHTML() {
         <tr><td>${k('R')}</td><td>Back to start point</td></tr>
         <tr><td>${k('Shift')}+${k('1')} / ${k('2')} / ${k('3')}</td><td>3D view (orbit, pan, zoom) / walk (WASD) / fly</td></tr>
         <tr><td>hold ${k('Space')} + drag</td><td>3D view: pan (like Figma), also while a tool is on (Paint, Simplify, Measure); right-drag pans too. Cmd/Ctrl/Shift+drag orbits like a plain drag</td></tr>
-        <tr><td>${k('T')} · ${k('Shift')}+${k('P')}</td><td>Model panel (file, Info, Layers) · properties panel (drag their inner edge to resize; also in the ⋯ menu of the bottom bar)</td></tr>
+        <tr><td>${k('T')} · ${k('Shift')}+${k('P')}</td><td>Model panel (file, Info, Layers) · properties panel (drag their inner edge, or sideways in the empty space below their content, to resize; also in the ⋯ menu of the bottom bar)</td></tr>
         <tr><td>${k('⌘')}+${k('\\')} (Ctrl+${k('\\')})</td><td>Hide / show both panels</td></tr>
         <tr><td>${k('Enter')} · ${k('Shift')}+${k('Enter')}</td><td>Select the first layer inside the selection · select its parent</td></tr>
         <tr><td>${k('Tab')} · ${k('Shift')}+${k('Tab')}</td><td>Select the next · previous layer on the same level</td></tr>

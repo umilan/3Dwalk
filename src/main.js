@@ -1215,6 +1215,34 @@ class App {
       h.addEventListener('pointerup', end);
       h.addEventListener('pointercancel', end);
       h.addEventListener('dblclick', () => setSetting(`${side}Width`, apply(side, defs[side])));
+      // the empty space below the panel's content resizes it too: a sideways drag there works like the border
+      // (a plain click keeps doing what it did — e.g. clearing the selection in Layers)
+      const blank = (e) => {
+        const t = e.target;
+        if (!(t instanceof Element) || !panel.contains(t) || t.closest('button, input, select, textarea, label, a, canvas, [role="slider"], [contenteditable], .tnode, .row, .resize-handle, .sheet-grab, .cp-pop, .menu')) return false;
+        const kids = [...t.children].filter((c) => c.offsetParent !== null || c.getClientRects().length);
+        return kids.every((c) => c.getBoundingClientRect().bottom <= e.clientY); // below everything inside it
+      };
+      panel.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !start) panel.classList.toggle('blank-resize', !e.buttons && blank(e)); });
+      panel.addEventListener('pointerleave', () => panel.classList.remove('blank-resize'));
+      panel.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || start || this.sheets || !blank(e)) return;
+        const x0 = e.clientX, y0 = e.clientY, id = e.pointerId;
+        const mv = (ev) => {
+          if (ev.pointerId !== id) return;
+          if (!start) {
+            if (Math.abs(ev.clientX - x0) < 5 || Math.abs(ev.clientX - x0) < Math.abs(ev.clientY - y0)) return; // not (yet) sideways
+            start = { x: x0, w: panel.getBoundingClientRect().width, id };
+            try { h.setPointerCapture(id); } catch {}
+            h.classList.add('dragging'); document.body.classList.add('resizing');
+            off();
+          }
+        };
+        const off = () => { window.removeEventListener('pointermove', mv, true); window.removeEventListener('pointerup', off, true); window.removeEventListener('pointercancel', off, true); };
+        window.addEventListener('pointermove', mv, true);
+        window.addEventListener('pointerup', off, true);
+        window.addEventListener('pointercancel', off, true);
+      });
     }
   }
 
