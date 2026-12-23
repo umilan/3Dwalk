@@ -14,6 +14,11 @@ export function shortTip(title) {
     key = m[1].split(',')[0].trim().replace(/Shift\+/g, '⇧').replace(/Ctrl\+|Cmd\+/g, '⌘');
     if (/\s/.test(key) && !/^⌘|^⇧/.test(key)) key = ''; // not a key, a remark
   }
+  if (!key) { // the key at the very end instead ("Fit to view — the selection, or everything (A)")
+    const t = title.trim().match(/\(([^()]*)\)$/);
+    const k = t && t[1].split(',')[0].trim().replace(/Shift\+/g, '⇧').replace(/Ctrl\+|Cmd\+/g, '⌘');
+    if (k && k.length <= 6 && !/\s/.test(k.replace(/^[⌘⇧]+/, ''))) key = k;
+  }
   return { name: head, key };
 }
 
