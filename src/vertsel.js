@@ -255,6 +255,7 @@ export class VertexSelect {
   // ---------------------------------------------------------------- UI
   render() {
     if (this.app.tool === 'meshop' && this.app.meshEdit) { this.renderOp(); return; }
+    this.syncHead();
     const s = settings, mode = s.vselMode;
     const SIC = { lasso: 'oselLasso', poly: 'oselPoly', marquee: 'osel', brush: 'oselBrush' }; // as in the bar's Select menu
     const seg = (id, label, title) => `<button class="vsel-pick ${this.active && mode === id ? 'active' : ''}" data-m="${id}" title="${label} — ${title}" aria-label="${label}">${icon(SIC[id])}</button>`;
@@ -350,14 +351,12 @@ export class VertexSelect {
     this.box.innerHTML = `
       <div class="paint-row vsel-op-head">
         <span class="vsel-op-name">${icon(O[2])}<b>${O[1]}</b>${O[3] ? `<kbd>${O[3]}</kbd>` : ''}</span>
-        <button class="btn small" data-p="select" title="Back to Select (V)">${icon('pick')}<span>Select</span></button>
       </div>
       <div class="vsel-op-hint">${O[4]}${op === 'draw' ? ' · Shift: sides at 15° steps (Free)' : op !== 'sculpt' ? ` · Shift: steps of ${step}` : ''}</div>
       ${op === 'sculpt' || this.docked ? '' : `<div class="paint-row"><span class="vsel-count">${this.countLabel()}</span></div>`}
       ${body}
       <div class="vs-sec vs-sym">${symHtml(undefined, this, false)}</div>`; // Symmetry (the bar's button): its axis and offset while on
     const on = (k, fn) => { const b = this.box.querySelector(`[data-p="${k}"]`); if (b) b.onclick = fn; };
-    on('select', () => this.app.setTool(null));
     on('weld', () => this.weld());
     bindSym(this);
     for (const b of this.box.querySelectorAll('[data-sc]')) b.onclick = () => { setSetting(b.dataset.sc, b.dataset.v); this.render(); sculptRing(this.app).updateRing(); };
@@ -381,6 +380,28 @@ export class VertexSelect {
       });
     }
     this.placeSections(); // (no adjust part here: its section empties; Symmetry's shows while it is on)
+    this.syncHead();
+  }
+
+  /** A tool on (Draw, Extrude, Sculpt…): its section's header gets an X that closes it (back to Select) in place
+   *  of the fold chevron. The header is wrapped a moment after render (initCollapsibleSections), so again then. */
+  syncHead() {
+    const run = () => {
+      const head = this.box.closest('.section-body')?.previousElementSibling;
+      if (!head?.classList.contains('section-title')) return;
+      const on = !!(this.app.meshEdit && this.app.tool === 'meshop');
+      head.classList.toggle('tool-close', on);
+      let x = head.querySelector('.sec-close');
+      if (on && !x) {
+        x = document.createElement('button');
+        x.className = 'icon-btn sm sec-close'; x.type = 'button';
+        x.title = 'Close the tool — back to Select (V)'; x.setAttribute('aria-label', 'Close the tool');
+        x.innerHTML = icon('close');
+        x.onclick = (e) => { e.stopPropagation(); this.app.setTool(null); };
+        head.append(x);
+      }
+    };
+    run(); requestAnimationFrame(run);
   }
 
   tip() {
