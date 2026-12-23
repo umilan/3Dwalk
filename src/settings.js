@@ -61,6 +61,7 @@ export const DEFAULTS = {
   iconStroke: 2,         // px (of 24): line thickness of the icons (Lucide's own is 2)
   isoLocal: true,        // isolating shows the layer on its own: at the origin, its own frame (not the scene's turn / scale)
   units: 'cm',           // lengths in the whole app (dimensions, sizes, positions, readouts): 'mm', 'cm' or 'm'
+  tileLock: false,       // Material → Texture transformation → Tiling: X and Y change together, keeping their ratio
   sizeLock: false,       // Transform → Size: one dimension changes the others in proportion
   gizmoSpace: 'world',   // 'world' (Global) or 'local' axes for the gizmo and the Transform fields
   alignStart: 'auto',    // Lidar align: 'auto', 'current' (only refine) or 'search' (try every turn)

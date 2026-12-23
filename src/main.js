@@ -2299,15 +2299,17 @@ class App {
   textureRows(a, hasMap) {
     const pj = a.proj || 'uv';
     const fld = (key, ax, val, step, title) => `<label class="xf-field" title="${title}"><span class="xf-ax pp-ax">${ax}</span><input type="number" step="${step}" data-tx="${key}" value="${+(+val).toFixed(4)}" aria-label="${title}"></label>`;
-    const row = (label, title, fields) => `<div class="xf-row"><span class="xf-label" title="${title}">${label}</span><div class="xf-fields" style="grid-template-columns:repeat(2,minmax(0,1fr))">${fields}</div></div>`;
+    const row = (label, title, fields, extra = '') => `<div class="xf-row"><span class="xf-label" title="${title}">${label}</span><div class="xf-fields" style="grid-template-columns:repeat(2,minmax(0,1fr))">${fields}</div>${extra}</div>`;
+    const lock = !!settings.tileLock, PAD = '<span class="icon-btn xf-reset" aria-hidden="true" style="visibility:hidden"></span>'; // (keeps the fields lined up with Tiling's)
+    const lockBtn = `<button type="button" class="icon-btn xf-reset xf-lock${lock ? ' active' : ''}" data-tile-lock aria-pressed="${lock}" aria-label="Lock tiling ratio" title="${lock ? 'Ratio locked: changing X or Y changes the other in proportion — click to unlock' : 'Lock the ratio: X and Y change together'}">${icon(lock ? 'lock' : 'unlock')}</button>`;
     return `<div class="subgroup adjust-sub tex-sub">
       <div class="row adj-head"><span class="sub-title">Texture projection</span>${pj !== 'uv' ? `<button type="button" class="btn small${this.projEdit?.active ? ' primary' : ''}" data-proj-edit title="${this.projEdit?.active ? 'Stop placing the projector (Esc)' : 'Show the projector as a yellow wireframe and place it with the gizmo: move, turn, scale (tile size)'}">${this.projEdit?.active ? 'Done' : 'Place'}</button>` : ''}</div>
       <div class="tex-proj" role="radiogroup" aria-label="Texture projection">${PROJECTIONS.map(([id, label, ic, tip]) => `<button type="button" class="icon-btn${pj === id ? ' active' : ''}" role="radio" aria-checked="${pj === id}" data-proj="${id}" title="${label} — ${tip}">${icon(ic)}</button>`).join('')}</div>
       <div class="row adj-head"><span class="sub-title">Texture transformation</span><button type="button" class="icon-btn xf-reset" data-tx-reset aria-label="Reset texture transformation" ${['repX', 'repY', 'offX', 'offY', 'rot'].some((k) => a[k] != null) ? '' : 'disabled'} title="Tiling 1 × 1, no offset, no rotation">${icon('reset')}</button></div>
       ${hasMap ? '' : '<div class="muted tex-none">No texture on this material yet — these apply once it has one.</div>'}
-      ${row('Tiling', 'How many times the texture repeats across', fld('repX', 'X', a.repX ?? 1, 0.1, 'Tiling X') + fld('repY', 'Y', a.repY ?? 1, 0.1, 'Tiling Y'))}
-      ${row('Offset', 'Moves the texture (1 = one whole tile)', fld('offX', 'X', a.offX ?? 0, 0.05, 'Offset X') + fld('offY', 'Y', a.offY ?? 0, 0.05, 'Offset Y'))}
-      <div class="xf-row"><span class="xf-label" title="Turns the texture around its middle">Rotation</span><div class="xf-fields" style="grid-template-columns:repeat(2,minmax(0,1fr))"><span></span>${fld('rot', '°', a.rot ?? 0, 1, 'Rotation in degrees')}</div></div>
+      ${row('Tiling', 'How many times the texture repeats across', fld('repX', 'X', a.repX ?? 1, 0.1, 'Tiling X') + fld('repY', 'Y', a.repY ?? 1, 0.1, 'Tiling Y'), lockBtn)}
+      ${row('Offset', 'Moves the texture (1 = one whole tile)', fld('offX', 'X', a.offX ?? 0, 0.05, 'Offset X') + fld('offY', 'Y', a.offY ?? 0, 0.05, 'Offset Y'), PAD)}
+      <div class="xf-row"><span class="xf-label" title="Turns the texture around its middle">Rotation</span><div class="xf-fields" style="grid-template-columns:repeat(2,minmax(0,1fr))"><span></span>${fld('rot', '°', a.rot ?? 0, 1, 'Rotation in degrees')}</div>${PAD}</div>
     </div>`;
   }
 
@@ -2392,12 +2394,19 @@ class App {
         let v = parseFloat(String(inp.value).replace(',', '.'));
         if (!Number.isFinite(v)) { inp.value = DEF[key]; v = DEF[key]; }
         if ((key === 'repX' || key === 'repY') && Math.abs(v) < 1e-3) v = 0.001; // never 0: the texture would vanish into a point
-        setMany({ [key]: Math.abs(v - DEF[key]) < 1e-9 ? null : v }, 'Texture transformation', `tx|${key}|${sel.map((o) => o.uuid).join()}`);
+        const vals = { [key]: Math.abs(v - DEF[key]) < 1e-9 ? null : v };
+        if (settings.tileLock && (key === 'repX' || key === 'repY')) { // ratio locked: the other one in proportion
+          const other = key === 'repX' ? 'repY' : 'repX', ad = sel[0].userData.matAdj || {}, old = ad[key] ?? 1, o2 = (ad[other] ?? 1) * (v / (old || 1));
+          vals[other] = Math.abs(o2 - 1) < 1e-9 ? null : +o2.toFixed(6);
+          const oi = box.querySelector(`[data-tx="${other}"]`); if (oi) oi.value = +o2.toFixed(4);
+        }
+        setMany(vals, 'Texture transformation', `tx|${settings.tileLock && key.startsWith('rep') ? 'rep' : key}|${sel.map((o) => o.uuid).join()}`);
         const rb = box.querySelector('[data-tx-reset]'); if (rb) rb.disabled = false;
       };
       inp.addEventListener('input', apply); // live (arrows / typing)
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); inp.select(); } });
     }
+    box.querySelector('[data-tile-lock]')?.addEventListener('click', () => { setSetting('tileLock', !settings.tileLock); this.renderSelection(); });
     box.querySelector('[data-tx-reset]')?.addEventListener('click', () => { setMany({ repX: null, repY: null, offX: null, offY: null, rot: null }, 'Reset texture transformation'); this.renderSelection(); });
   }
 
