@@ -166,9 +166,9 @@ The **Material** section shows how the selected layers are drawn. A look set on 
 
 | Option | Texture / Solid | Shader looks |
 |---|---|---|
-| Colour | tints the texture; with the texture off it is the fill (Texture only) | Matcap only |
-| Texture on / off | yes, when there is a texture | — |
-| Opacity | yes | yes |
+| Texture (first row) | its tile (click: replace) and its opacity slider — how strongly it shows over the colour (0 %: only the colour) | — |
+| Colour (next row) | tints the texture; with the texture at 0 % it is the fill (Texture only). Its slider is the material's opacity (100 % solid) | Matcap only |
+| Opacity | in the Colour row | its own row (no Colour row) |
 | Roughness, Metalness | yes | — |
 | Glow | yes | Toon only |
 | Double-sided | yes | — |

@@ -226,7 +226,7 @@ export function applyLooks(entry) {
 // Material section → Adjust: colour, texture on / off, opacity, roughness, metalness, glow, double-sided — on top
 // of whatever the layer shows (its own material or a look). Set on a layer, they reach every mesh below it; a
 // deeper layer's own values win, key by key.
-export const ADJ_KEYS = ['color', 'tex', 'opacity', 'rough', 'metal', 'glow', 'double', 'flat', 'repX', 'repY', 'offX', 'offY', 'rot'];
+export const ADJ_KEYS = ['color', 'tex', 'texMix', 'opacity', 'rough', 'metal', 'glow', 'double', 'flat', 'repX', 'repY', 'offX', 'offY', 'rot'];
 // also 'proj' (Texture projection): not a material setting — it gives the meshes new texture coordinates
 
 /** The adjustments that apply to o (merged from the top layer down), or null. */
@@ -271,6 +271,19 @@ function placedMap(t, adj) {
   return c;
 }
 
+/** Texture opacity (Adjust → Texture %): the texture shows this strongly over the colour (0: only the colour). */
+function texStrength(c, k) {
+  const prev = c.onBeforeCompile, prevKey = c.customProgramCacheKey;
+  c.onBeforeCompile = (sh, r) => {
+    prev?.call(c, sh, r);
+    sh.uniforms.uTexMix = { value: k };
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uTexMix;\nvoid main() {')
+      .replace('#include <map_fragment>', '#ifdef USE_MAP\n\tdiffuseColor *= mix( vec4( 1.0 ), texture2D( map, vMapUv ), uTexMix );\n#endif');
+  };
+  c.customProgramCacheKey = () => `${prevKey ? prevKey.call(c) : ''}|texmix${k}`;
+  c.needsUpdate = true;
+}
+
 /** m with the adjustments (one shared copy per material and set of values; the textures follow m's). */
 export function adjusted(m, adj) {
   if (!ADJUSTABLE(m) || !adj || !ADJ_KEYS.some((k) => adj[k] != null)) return m;
@@ -290,6 +303,7 @@ export function adjusted(m, adj) {
     if (adj.double === true) c.side = THREE.DoubleSide;
     else if (adj.double === false) { const o = m.userData.origSide ?? m.side; c.side = o === THREE.DoubleSide ? THREE.FrontSide : o; } // one-sided even with Show back faces
     if (adj.flat && 'flatShading' in c) c.flatShading = true;
+    if (adj.texMix != null && adj.texMix < 1) texStrength(c, adj.texMix);
     per.set(key, c);
   }
   // no own choice: the side follows the source (the file's, or Settings → Show back faces)

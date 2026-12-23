@@ -1589,3 +1589,8 @@ label.simp-merge:has(> input[type=checkbox]:not(.plain)) { flex: 1 1 100%; displ
 /* Transform → Shape: a parametric shape's rows inside Transform (primpanel.js) */
 .pp-head { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 0; padding-top: 8px; border-top: var(--border); min-height: 32px; }
 .pp-title { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
+/* Material → Adjust: Texture and Colour rows each hold their opacity slider beside the tile */
+.row.adj-inline > label { flex: 0 0 auto; min-width: 72px; }
+.adj-inline-ctrl { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; justify-content: flex-end; }
+.adj-inline-ctrl .slider-field { flex: 1; }
+.adj-inline-ctrl > :is(.tex-tile, .color-tile, button, input[type=checkbox]) { flex: none; }

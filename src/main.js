@@ -2291,10 +2291,10 @@ class App {
     const has = { rough: !shader, metal: !shader, glow: !shader || mode === 'toon', double: !shader, flat: shader && mode !== 'toon' }; // toon has no flat shading
     return `<div class="subgroup adjust-sub">
       <div class="row adj-head"><span class="sub-title">Adjust</span><button type="button" class="icon-btn xf-reset" data-adj="reset" ${own ? '' : 'disabled'} title="Reset: back to the file's values for the selection and everything inside it" aria-label="Reset adjustments">${icon('reset')}</button></div>
-      ${tint ? `<div class="row"><label for="adj-color" title="${shader ? 'Tints the matcap' : 'Tints the texture; with the texture off, the fill colour'}">Colour</label><span class="bg-ctrl">${this.colorTile('adj-color', a.color || baseCol, 'Material colour')}</span></div><div class="cp-pop" data-for="adj-color" hidden></div>` : ''}
       ${texture ? (() => { const cs = mode === 'copy' ? copySource(effectiveLook(sel[0]))?.material : null; const tm = cs ? [cs].flat()[0] : m; return this.textureRowHtml(tm, hasMap || !!tm?.map, a); })() : ''}
+      ${tint ? `<div class="row adj-inline" title="${shader ? 'Tints the matcap' : 'The fill colour (it tints the texture) — the slider: its opacity, how solid the material is (100 % solid)'}"><label for="adj-opacity">Colour</label><span class="adj-inline-ctrl">${this.sliderField('adj-opacity', { min: 0, max: 100, step: 1, value: pct(a.opacity ?? 1), def: 100, unit: '%' })}${this.colorTile('adj-color', a.color || baseCol, 'Material colour')}</span></div><div class="cp-pop" data-for="adj-color" hidden></div>`
+        : slider('opacity', 'Opacity', 'See-through: 100 % solid', { min: 0, max: 100, step: 1, value: pct(a.opacity ?? 1), def: 100, unit: '%' })}
       ${this.paintRowHtml(sel)}
-      ${slider('opacity', 'Opacity', 'See-through: 100 % solid', { min: 0, max: 100, step: 1, value: pct(a.opacity ?? 1), def: 100, unit: '%' })}
       ${has.rough ? slider('rough', 'Roughness', '0 glossy, 1 matte', { min: 0, max: 1, step: 0.01, value: a.rough ?? m.roughness ?? 0.8, def: +(m.roughness ?? 0.8).toFixed(2) }) : ''}
       ${has.metal ? slider('metal', 'Metalness', '0 plastic / stone, 1 metal', { min: 0, max: 1, step: 0.01, value: a.metal ?? m.metalness ?? 0, def: +(m.metalness ?? 0).toFixed(2) }) : ''}
       ${has.glow ? slider('glow', 'Glow', 'Shines by itself in its colour (not lit by the scene)', { min: 0, max: 2, step: 0.05, value: a.glow ?? 0, def: 0 }) : ''}
@@ -2308,7 +2308,7 @@ class App {
    *  with one, its on / off switch. */
   textureRowHtml(m, hasMap, a) {
     const t = thumbOf(m?.map);
-    return `<div class="row tex-row"><label title="The material's texture (an image laid over the shape)">Texture</label><span class="bg-ctrl">${hasMap ? `<input type="checkbox" id="adj-tex" ${a.tex === false ? '' : 'checked'} aria-label="Texture on" title="Off: only the colour shows">` : ''}<button type="button" class="tex-tile${t ? '' : ' empty'}" data-s="replaceTex" ${t ? `style="background-image:url(${t})"` : ''} title="${hasMap ? 'Replace the texture: choose an image (⌘S saves it into the file)' : 'Add a texture: choose an image'}" aria-label="${hasMap ? 'Replace texture' : 'Add texture'}">${t ? '' : icon('plus')}</button></span></div>`;
+    return `<div class="row tex-row adj-inline"><label for="adj-texmix" title="The material's texture (an image laid over the shape) — the slider: its opacity, how strongly it shows over the colour">Texture</label><span class="adj-inline-ctrl">${this.sliderField('adj-texmix', { min: 0, max: 100, step: 1, value: a.tex === false ? 0 : Math.round((a.texMix ?? 1) * 100), def: 100, unit: '%', attrs: !hasMap ? 'disabled' : '' })}<button type="button" class="tex-tile${t ? '' : ' empty'}" data-s="replaceTex" ${t ? `style="background-image:url(${t})"` : ''} title="${hasMap ? 'Replace the texture: choose an image (⌘S saves it into the file)' : 'Add a texture: choose an image'}" aria-label="${hasMap ? 'Replace texture' : 'Add texture'}">${t ? '' : icon('plus')}</button></span></div>`;
   }
 
   /** The selection's painted geometries (paintlayer.js: paint sits on a layer of its own over the material). */
@@ -2361,11 +2361,11 @@ class App {
     sel = this.matTargets(sel); // a linked material: its other objects change too
     const mode = effectiveLook(sel[0]).mode, shader = lookCategory(mode) === 'shader';
     const m = (shader ? { color: new THREE.Color(0xffffff) } : this.sampleMaterial(sel)) || {};
-    const set = (key, value) => {
+    const set = (key, value, also = {}) => {
       const entries = new Set(), before = this.matState(sel);
       for (const o of sel) {
         const a = { ...(o.userData.matAdj || {}) };
-        if (value == null) delete a[key]; else a[key] = value;
+        for (const [k, v] of Object.entries({ ...also, [key]: value })) if (v == null) delete a[k]; else a[k] = v;
         if (Object.keys(a).length) o.userData.matAdj = a; else delete o.userData.matAdj;
         const e = this.models.entryOf(o);
         if (e) entries.add(e);
@@ -2378,6 +2378,7 @@ class App {
     };
     const near = (v, d) => Math.abs(v - d) < 1e-6;
     this.bindSliderField(el, 'adj-opacity', (v) => set('opacity', near(v, 100) ? null : v / 100));
+    if (el.querySelector('#adj-texmix')) this.bindSliderField(el, 'adj-texmix', (v) => set('texMix', near(v, 100) ? null : v / 100, { tex: null })); // Texture %: 0 = only the colour (looks.js texStrength); it takes over the old on / off switch
     // back at the file's value: no adjustment (a Phong / Lambert material keeps its own kind)
     const std = !!m.isMeshStandardMaterial;
     const slide = (id, fn) => { if (el.querySelector(`#${id}`)) this.bindSliderField(el, id, fn); };
