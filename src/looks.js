@@ -156,7 +156,7 @@ function material(mode, color, mesh) {
 function setMeshLook(mesh, look) {
   const ud = mesh.userData;
   if (!('origMaterial' in ud)) ud.origMaterial = mesh.material;
-  for (const c of [...mesh.children]) if (c.userData.lookPart) mesh.remove(c);
+  for (const c of [...mesh.children]) if (c.userData.lookPart && !c.userData.paintOverlay) mesh.remove(c); // (the paint layer stays: it shows over every look)
   if (!look) { mesh.material = ud.origMaterial; return; }
   if (look.mode === 'copy') { // the source's own material (one slot per group when the counts match)
     if (ud.paintMat?.key === copyKey(look)) { mesh.material = ud.paintMat.m; return; } // painted: its own copy of it

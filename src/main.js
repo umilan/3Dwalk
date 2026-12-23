@@ -71,6 +71,7 @@ import { Outliner } from './outline.js';
 import { BEHIND_MODES } from './behind.js';
 import { MaterialsPanel, thumbOf } from './materials.js';
 import { sliderFieldHtml, initSliderFields } from './sliderfield.js';
+import { initPaintLayers } from './paintlayer.js';
 import { Aligner } from './align.js';
 import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks, setLookEntries, copyLook, copySource, effectiveAdj } from './looks.js';
 import { PROJECTIONS } from './texproj.js';
@@ -997,6 +998,7 @@ class App {
     this.initPanelFade();
     this.initCollapsibleSections();
     initSliderFields();
+    this.paintLayers = initPaintLayers(this);
     const indent = () => {
       document.documentElement.style.setProperty('--tree-indent', `${settings.treeIndent ?? 8}px`);
       document.documentElement.style.setProperty('--tree-gap', `${settings.treeGap ?? 8}px`);
@@ -2409,7 +2411,6 @@ class App {
         if (e) entries.add(e);
       }
       for (const e of entries) applyLooks(e);
-      if (!color && mode !== 'original' && mode !== 'copy' && this.hasPaint(sel)) this.toast('The paint stays in the texture, hidden while this style shows — Texture · Original shows it again', '', 3200);
       // a colour being dragged is one step; picking a look is a step of its own
       this.recordMaterial(sel, before, color ? 'Look colour' : 'Material', color ? `color|${sel.map((o) => o.uuid).join()}` : null);
       this.session.saveState();
@@ -2430,16 +2431,6 @@ class App {
     // colour: picker right in the panel (updates live while dragging)
     const c = el.querySelector('#sel-look-color');
     if (c) colorPicker(c, { value: c.dataset.value, def: c.dataset.default, label: 'Look colour', onInput: (hex) => set(cur(), hex) });
-  }
-
-  /** Has anything in sel been painted (a texture Paint draws into)? */
-  hasPaint(sel) {
-    let y = false;
-    for (const o of sel) o.traverse((x) => {
-      if (y || !x.isMesh) return;
-      for (const m of [x.userData.origMaterial ?? x.material, x.userData.paintMat?.m].flat()) if (m?.map?.userData?.paintCtx && m.map.userData.painted) y = true;
-    });
-    return y;
   }
 
   /** "…" menu of the Material switch: the looks that are not Solid, Texture or Shader (and the planned ones, disabled). */

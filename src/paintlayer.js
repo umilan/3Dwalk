@@ -1,0 +1,143 @@
+// Paint layer: what the Paint brush sprays goes into a transparent texture of its own, kept per geometry (a mirrored
+// copy shares its original's), and is drawn on top of whatever the object shows — its texture, a Solid colour, a
+// Shader — by a see-through copy of the mesh just above its surface (an overlay, not a layer of the model). The
+// model's own texture stays as it was; Save (⌘S) bakes the paint into the written material's texture.
+import * as THREE from 'three';
+
+const overlays = new Set(); // every overlay mesh made
+let layers = 0; // how many geometries have a paint layer (nothing to look for while 0)
+
+/** The geometry's paint layer { tex, ctx, mat } or null. */
+export const layerOf = (geom) => geom?.userData?.paintLayer || null;
+
+/**
+ * The geometry's paint layer, made at the first stroke: a transparent canvas the size of the material's texture
+ * (1024–4096 px), or 2048 px when it has none.
+ */
+export function ensureLayer(geom, base, renderer) {
+  let L = layerOf(geom);
+  if (L) return L;
+  let S = 2048;
+  for (const m of [base].flat()) { const img = m?.map?.image; if (img?.width > 0) S = Math.min(4096, Math.max(1024, 2 ** Math.ceil(Math.log2(Math.max(img.width, img.height))))); }
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = true; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = renderer?.capabilities.getMaxAnisotropy() || 1;
+  tex.name = 'paint';
+  tex.userData.paintCtx = ctx;
+  tex.userData.paintLayer = true;
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex, transparent: true, depthWrite: false, roughness: 0.8, metalness: 0,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.FrontSide,
+  });
+  mat.name = 'paint layer';
+  L = geom.userData.paintLayer = { tex, ctx, mat };
+  layers++;
+  return L;
+}
+
+/** A see-through copy of the mesh carrying its paint (not picked, not saved, not in Layers). */
+function addOverlay(mesh) {
+  const L = layerOf(mesh.geometry);
+  const ov = new THREE.Mesh(mesh.geometry, L.mat);
+  ov.name = 'paint';
+  Object.assign(ov.userData, { lookPart: true, noCollide: true, paintOverlay: true });
+  ov.raycast = () => {};
+  ov.renderOrder = (mesh.renderOrder || 0) + 1;
+  mesh.add(ov);
+  overlays.add(ov);
+}
+
+/** Every frame: the overlays follow their mesh's geometry; now and then, meshes with paint get one. */
+export function initPaintLayers(app) {
+  let pending = null;
+  const scan = () => {
+    let added = 0;
+    app.viewer.scene.traverse((o) => { // (the whole scene: a Symmetry's mirrored copies are not layers of the model)
+      if (!o.isMesh || o.userData.lookPart || !layerOf(o.geometry)) return;
+      if (!o.children.some((c) => c.userData.paintOverlay)) { addOverlay(o); added++; }
+    });
+    return added;
+  };
+  app.viewer.onUpdate(() => {
+    if (!layers) return;
+    // five times a second: meshes that now show a painted geometry (a new mirrored copy, a duplicate) get their overlay
+    if (!pending) pending = setTimeout(() => { pending = null; scan(); }, 200);
+    for (const ov of overlays) {
+      const m = ov.parent;
+      if (!m) { overlays.delete(ov); continue; }
+      const L = layerOf(m.geometry);
+      ov.visible = !!L && m.material?.visible !== false;
+      if (!L) continue;
+      if (ov.geometry !== m.geometry) ov.geometry = m.geometry;
+      if (ov.material !== L.mat) ov.material = L.mat;
+    }
+  });
+  return { scan };
+}
+
+/** Has the layer any paint (a pixel that isn't clear)? Checked on a small copy. */
+function painted(L) {
+  if (!L.tex.userData.painted) return false;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(L.ctx.canvas, 0, 0, 64, 64);
+  const d = g.getImageData(0, 0, 64, 64).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i]) return true;
+  return false;
+}
+
+/** One material with the paint baked into its texture (its texture, or its colour, under the layer). */
+function bakeOne(m, L) {
+  if (!m || !('map' in m)) return m;
+  const W = L.ctx.canvas.width, H = L.ctx.canvas.height;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  const map = m.map, img = map?.image;
+  if (map) {
+    if (map.isCompressedTexture || map.isDataTexture || !(img?.width > 0)) return m; // (unreadable: left as it is)
+    if (map.matrixAutoUpdate) map.updateMatrix();
+    const e = map.matrix.elements;
+    const plain = e[0] === 1 && e[4] === 1 && e[1] === 0 && e[3] === 0 && e[6] === 0 && e[7] === 0 && map.flipY && (map.channel || 0) === 0;
+    if (plain) g.drawImage(img, 0, 0, W, H);
+    else { // tiled / moved / turned: each texel looks its colour up through the texture's transform
+      const bw = img.width, bh = img.height, bc = document.createElement('canvas');
+      bc.width = bw; bc.height = bh;
+      const bg = bc.getContext('2d', { willReadFrequently: true });
+      bg.drawImage(img, 0, 0);
+      const src = bg.getImageData(0, 0, bw, bh).data, out = g.createImageData(W, H), D = out.data;
+      const wrap = (v, mode) => (mode === THREE.ClampToEdgeWrapping ? Math.min(1 - 1e-6, Math.max(0, v)) : v - Math.floor(v));
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const u0 = (x + 0.5) / W, v0 = 1 - (y + 0.5) / H;
+        const u = wrap(e[0] * u0 + e[3] * v0 + e[6], map.wrapS), v = wrap(e[1] * u0 + e[4] * v0 + e[7], map.wrapT);
+        const X = Math.floor(u * bw), Y = Math.floor((map.flipY ? 1 - v : v) * bh) % bh, s = (Y * bw + X) * 4, o = (y * W + x) * 4;
+        D[o] = src[s]; D[o + 1] = src[s + 1]; D[o + 2] = src[s + 2]; D[o + 3] = 255;
+      }
+      g.putImageData(out, 0, 0);
+    }
+  } else {
+    g.fillStyle = `#${(m.color || new THREE.Color(1, 1, 1)).getHexString(THREE.SRGBColorSpace)}`;
+    g.fillRect(0, 0, W, H);
+  }
+  g.drawImage(L.ctx.canvas, 0, 0, W, H);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace; t.flipY = true; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.name = `${m.name || 'material'}-painted`;
+  const c = m.clone();
+  c.map = t;
+  if (!map && c.color) c.color.set(0xffffff); // (the colour is in the texture now)
+  return c;
+}
+
+/** For Save: the material(s) to write for a mesh — with its paint baked in when it has any. */
+export function bakePaint(geom, material) {
+  const L = layerOf(geom);
+  if (!L || !painted(L)) return material;
+  const done = new Map();
+  const one = (m) => { if (!done.has(m)) done.set(m, bakeOne(m, L)); return done.get(m); };
+  return Array.isArray(material) ? material.map(one) : one(material);
+}

@@ -485,13 +485,15 @@ function syncNode(a, b, dim, selSet, top = false) {
     const base = a.material, want = dim ? (Array.isArray(base) ? base.map(dimOf) : dimOf(base)) : base;
     if (Array.isArray(want) ? !(Array.isArray(b.material) && want.every((x, i) => b.material[i] === x)) : b.material !== want) b.material = want;
   }
-  const ak = kidsOf(a);
-  if (ak.length !== b.children.length || ak.some((k, i) => b.children[i].userData.src !== k)) {
-    const have = new Map(b.children.map((k) => [k.userData.src, k]));
-    for (const k of [...b.children]) b.remove(k);
+  const ak = kidsOf(a), own = () => b.children.filter((k) => !k.userData.paintOverlay); // (its paint overlay is its own: paintlayer.js)
+  let bk = own();
+  if (ak.length !== bk.length || ak.some((k, i) => bk[i].userData.src !== k)) {
+    const have = new Map(bk.map((k) => [k.userData.src, k]));
+    for (const k of bk) b.remove(k);
     for (const k of ak) b.add(have.get(k) || cloneNode(k));
     changed = true;
+    bk = own();
   }
-  ak.forEach((k, i) => { if (syncNode(k, b.children[i], dim, selSet)) changed = true; });
+  ak.forEach((k, i) => { if (syncNode(k, bk[i], dim, selSet)) changed = true; });
   return changed;
 }

@@ -11,6 +11,7 @@ import { settings, setSetting } from './settings.js';
 import { icon } from './icons.js';
 import { applyLooks, effectiveLook, copySource, copyKey } from './looks.js';
 import { uvOverlap, unwrapGeometry, bakeInto } from './unwrap.js';
+import { ensureLayer, layerOf } from './paintlayer.js';
 
 const TILE = 256;
 const MAX_TEX = 8192;
@@ -178,7 +179,7 @@ export class Painter {
       const locked = e.pointerType === 'mouse' && app.input.locked;
       if (e.pointerType === 'mouse' && e.button !== 0) return; // right / middle: orbit, pan as usual
       const pos = locked ? null : { x: e.clientX, y: e.clientY };
-      const hit = this.picking || e.altKey || (this.cloning && !this.clone) ? this.hitTexel(pos) : this.brushHit(pos); // (a stroke: the brush's edge counts too)
+      const hit = this.picking || e.altKey || (this.cloning && !this.clone) ? this.hitTexel(pos, this.picking || e.altKey) : this.brushHit(pos); // (a stroke: the brush's edge counts too)
       // off the model (the sky, the ground): picking a colour or a clone source needs a hit, a stroke doesn't — it
       // starts there and sprays once the brush gets onto a surface (orbit: right-drag or ⌘-drag)
       if (!hit && (this.picking || e.altKey || (this.cloning && !this.clone))) return;
@@ -303,7 +304,7 @@ export class Painter {
 
   // ---------------------------------------------------------------- hit → texel
   /** The texel under a screen point (null = the crosshair): { mesh, tex, ctx, px, py, texR, world, worldR, normal } or null. */
-  hitTexel(pos) {
+  hitTexel(pos, pick = this.picking) {
     const app = this.app;
     const hit = app.pick(pos);
     let mesh = hit?.object, mirror = null;
@@ -332,7 +333,18 @@ export class Painter {
       mesh = src;
     }
     const matIndex = this.materialIndex(geom, h.faceIndex);
-    const target = this.ensureCanvas(mesh, matIndex);
+    if (pick) { // Pick: the paint where there is some, else the material's colour where it has no texture
+      const L = layerOf(geom);
+      if (L) {
+        const W = L.ctx.canvas.width, Hh = L.ctx.canvas.height, fr = (v) => v - Math.floor(v);
+        const lx = Math.min(W - 1, Math.floor(fr(h.uv.x) * W)), ly = Math.min(Hh - 1, Math.floor((1 - fr(h.uv.y)) * Hh));
+        if (L.ctx.getImageData(lx, ly, 1, 1).data[3] > 127) return { mesh, ctx: L.ctx, px: lx, py: ly, world: h.point.clone().applyMatrix4(mesh.matrixWorld) };
+      }
+      const base = mesh.userData.origMaterial ?? mesh.material, m = Array.isArray(base) ? base[matIndex] : base;
+      if (m && !m.map && m.color) return { mesh, pickHex: `#${m.color.getHexString(THREE.SRGBColorSpace)}` };
+    }
+    // the paint layer (paintlayer.js) — Clone and Pick work on the model's own texture
+    const target = this.cloning || pick ? this.ensureCanvas(mesh, matIndex) : this.layerFor(mesh);
     if (!target) return null;
     const { tex, ctx } = target;
     // uv → texel (texture transform, wrapping, flipY)
@@ -418,7 +430,7 @@ export class Painter {
     if (look?.mode === 'copy') { // a material picked from another object: paint what it shows, as its own copy
       const pm = this.pickedOwn(mesh, look);
       if (pm) base = pm;
-    } else if (look && look.mode !== 'original') this.showTexture(mesh, look);
+    } else if (look && look.mode !== 'original' && this.cloning) this.showTexture(mesh, look); // (Clone copies the model's own texture: it must show)
     let mat = Array.isArray(base) ? base[matIndex] : base;
     if (!mat || !('map' in mat)) return null;
     if (!mat.map && !mat.userData.paintOwn) {
@@ -592,7 +604,7 @@ export class Painter {
     s.lastDab = performance.now();
     const R = h.worldR, c = h.world;
     if (!(R > 0)) return;
-    const col = new THREE.Color(this.color);
+    const col = new THREE.Color(this.color).getRGB({}, THREE.SRGBColorSpace); // (the canvas holds sRGB pixels: the colour as picked, not its linear value)
     const cr = col.r * 255, cg = col.g * 255, cb = col.b * 255;
     this._lastWorld = c.clone();
     let sample = null;
@@ -624,7 +636,7 @@ export class Painter {
         va.fromBufferAttribute(pos, ia).applyMatrix4(mw); vb.fromBufferAttribute(pos, ib).applyMatrix4(mw); vc.fromBufferAttribute(pos, ic).applyMatrix4(mw);
         // only the side facing the brush (not the back of a thin wall)
         if (nrm) { fn.crossVectors(e1.subVectors(vb, va), e2.subVectors(vc, va)); if (fn.lengthSq() > 0 && fn.normalize().dot(nrm) < -0.2) continue; }
-        const target = this.target(s, mesh, this.materialIndex(geom, f));
+        const target = this.target(s, mesh, this.materialIndex(geom, f), !sample); // colour: the paint layer
         if (!target) continue;
         this.rasterTri(s, target, uvA, ia, ib, ic, va, vb, vc, c, R, inner, strength, cr, cg, cb, sample);
       }
@@ -647,16 +659,24 @@ export class Painter {
     return s.meshes.filter((m) => m.bs.intersectsSphere(sphere)).map((m) => m.o);
   }
 
-  /** The canvas texture of a mesh's material (cached per stroke). */
-  target(s, mesh, matIndex) {
-    const key = `${mesh.id}:${matIndex}`;
+  /** The mesh's paint layer (made at its first stroke): { tex, ctx } like ensureCanvas. */
+  layerFor(mesh) {
+    const em = this.app._editMat?.mesh === mesh ? this.app._editMat : null;
+    const L = ensureLayer(mesh.geometry, mesh.userData.origMaterial ?? (em ? em.orig : mesh.material), this.app.viewer.renderer);
+    return { tex: L.tex, ctx: L.ctx };
+  }
+
+  /** The canvas a stroke paints on (cached per stroke): the mesh's paint layer, or (layer false: Clone, Flatten) its
+   *  material's own texture. */
+  target(s, mesh, matIndex, layer = false) {
+    const key = layer ? `${mesh.id}:L` : `${mesh.id}:${matIndex}`;
     if (s.targets.has(key)) return s.targets.get(key);
-    const t = this.ensureCanvas(mesh, matIndex);
+    const t = layer ? this.layerFor(mesh) : this.ensureCanvas(mesh, matIndex);
     let out = null;
     if (t) {
       const tex = t.tex;
       if (tex.matrixAutoUpdate) tex.updateMatrix();
-      out = { tex, ctx: t.ctx, W: t.ctx.canvas.width, H: t.ctx.canvas.height, m: tex.matrix.elements, clampS: tex.wrapS === THREE.ClampToEdgeWrapping, clampT: tex.wrapT === THREE.ClampToEdgeWrapping, flipY: tex.flipY };
+      out = { tex, layer, ctx: t.ctx, W: t.ctx.canvas.width, H: t.ctx.canvas.height, m: tex.matrix.elements, clampS: tex.wrapS === THREE.ClampToEdgeWrapping, clampT: tex.wrapT === THREE.ClampToEdgeWrapping, flipY: tex.flipY };
     }
     s.targets.set(key, out);
     return out;
@@ -764,8 +784,13 @@ export class Painter {
         }
         if (!tile || X < tile.x || Y < tile.y || X >= tile.x + tile.w || Y >= tile.y + tile.h) tile = this.tile(s, t, X, Y);
         const o = ((Y - tile.y) * tile.w + (X - tile.x)) * 4, D = tile.cur.data;
-        D[o] += (cr - D[o]) * a; D[o + 1] += (cg - D[o + 1]) * a; D[o + 2] += (cb - D[o + 2]) * a;
-        if (D[o + 3] < 255) D[o + 3] += (255 - D[o + 3]) * a;
+        if (t.layer) { // the paint layer is see-through: the colour goes over what is there ("over", straight alpha)
+          const A0 = D[o + 3] / 255, A = a + A0 * (1 - a), k = A > 0 ? A0 * (1 - a) / A : 0, j = A > 0 ? a / A : 0;
+          D[o] = cr * j + D[o] * k; D[o + 1] = cg * j + D[o + 1] * k; D[o + 2] = cb * j + D[o + 2] * k; D[o + 3] = A * 255;
+        } else {
+          D[o] += (cr - D[o]) * a; D[o + 1] += (cg - D[o + 1]) * a; D[o + 2] += (cb - D[o + 2]) * a;
+          if (D[o + 3] < 255) D[o + 3] += (255 - D[o + 3]) * a;
+        }
         tile.dirty = true;
       }
     }
@@ -863,8 +888,11 @@ export class Painter {
   }
 
   pickColor(h) {
-    const d = h.ctx.getImageData(Math.min(h.ctx.canvas.width - 1, Math.floor(h.px)), Math.min(h.ctx.canvas.height - 1, Math.floor(h.py)), 1, 1).data;
-    const hex = `#${[d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    let hex = h.pickHex;
+    if (!hex) {
+      const d = h.ctx.getImageData(Math.min(h.ctx.canvas.width - 1, Math.floor(h.px)), Math.min(h.ctx.canvas.height - 1, Math.floor(h.py)), 1, 1).data;
+      hex = `#${[d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    }
     setSetting('paintColor', hex);
     this.remember(hex);
     this.picking = false;
