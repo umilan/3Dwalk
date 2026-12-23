@@ -658,7 +658,7 @@ body.pegman-armed #viewport canvas { cursor: url("data:image/svg+xml,%3Csvg xmln
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 #status-line .stat:not([hidden]) ~ .stat:not([hidden])::before { content: ' · '; }
-body.touch #status-line { top: calc(58px + var(--safe-top)); }
+body.land #status-line { top: calc(58px + var(--safe-top)); } /* (tablets: at the top edge, as on a desktop) */
 
 /* Slider + number field; double-click either to reset to the default */
 .slider-field { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; justify-content: flex-end; }
@@ -1612,10 +1612,10 @@ body.touch:not(.sheets):not(.land):not(.walking) #touch-ui { display: none; }
   transition: opacity .16s ease, transform .18s cubic-bezier(.3,1.4,.6,1); }
 #fab.open :is(.fab-ring, .fab-labels) { opacity: 1; transform: none; }
 #fab.open .fab-ring { pointer-events: auto; }
-#fab .fab-seg { fill: rgba(38,41,48,.94); stroke: rgba(255,255,255,.08); stroke-width: 1; transition: fill .1s ease; }
-#fab .fab-seg.pressed { fill: rgba(80,86,98,.98); }
-#fab .fab-seg.on { fill: var(--accent, #3b82f6); }
-#fab .fab-seg.locked { fill: var(--accent, #3b82f6); stroke: #fff; stroke-width: 2; }
+#fab .fab-seg { --seg: rgb(38,41,48); fill: var(--seg); stroke: var(--seg); stroke-width: 10; stroke-linejoin: round; transition: fill .1s ease, stroke .1s ease; } /* (the stroke: 2 × ROUND in fab.js — the rounded corners) */
+#fab .fab-seg.pressed { --seg: rgb(80,86,98); }
+#fab .fab-seg.on { --seg: var(--accent, #3b82f6); }
+#fab .fab-seg.locked { --seg: var(--accent-hover, #60a5fa); }
 #fab .fab-label { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 1px; color: #e8eaee;
   font: 500 10px/1.1 system-ui, sans-serif; pointer-events: none; }
 #fab .fab-label b { font: 600 17px/1 system-ui, sans-serif; }
@@ -1633,3 +1633,5 @@ body:not(.sheets):not(.land) #toolbar { flex-wrap: wrap; justify-content: center
 #map-ctrls.folded [data-id="mapFold"] { height: 40px; }
 /* the empty space below a side panel's content: drag it sideways to resize the panel (main.js) */
 .side.blank-resize { cursor: col-resize; }
+/* Tablets: the panel toggles sit low in the corners */
+body.touch:not(.sheets):not(.land) .side-toggle { bottom: calc(8px + var(--safe-bottom)); }

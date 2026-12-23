@@ -527,7 +527,7 @@ class App {
     const st = $('#stage').getBoundingClientRect();
     const w = menu.offsetWidth;
     menu.style.left = `${Math.max(8, Math.min(st.width - w - 8, btn.right - st.left - w))}px`;
-    if (isTouch) { menu.style.top = `${btn.bottom - st.top + 8}px`; menu.style.bottom = ''; }
+    if (this.menuBelow(btn)) { menu.style.top = `${btn.bottom - st.top + 8}px`; menu.style.bottom = ''; }
     else { menu.style.bottom = `${st.bottom - btn.top + 8}px`; menu.style.top = ''; }
   }
 
@@ -627,7 +627,7 @@ class App {
     };
     const r = btnEl.getBoundingClientRect(), st = $('#stage').getBoundingClientRect(), w = menu.offsetWidth;
     menu.style.left = `${Math.max(8, Math.min(st.width - w - 8, r.left + r.width / 2 - st.left - w / 2))}px`;
-    if (isTouch) { menu.style.top = `${r.bottom - st.top + 8}px`; menu.style.bottom = ''; }
+    if (this.menuBelow(r)) { menu.style.top = `${r.bottom - st.top + 8}px`; menu.style.bottom = ''; }
     else { menu.style.bottom = `${st.bottom - r.top + 8}px`; menu.style.top = ''; }
     if (focus) btns[0]?.focus({ preventScroll: true });
   }
@@ -3460,6 +3460,12 @@ class App {
     if (this.undoStack.length > 50) this.undoStack.shift().drop?.();
     this.redoStack = [];
     this.syncUndoButtons();
+  }
+
+  /** A bar menu opens below its button when the bar is at the top (phones), above it when the bar is at the bottom. */
+  menuBelow(rect) {
+    const b = document.body.classList;
+    return b.contains('land') || b.contains('sheets') || rect.top < window.innerHeight / 2;
   }
 
   /** Fold the top-right view controls into one button (the compass) or open them again; kept in Settings. */

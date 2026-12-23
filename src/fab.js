@@ -9,6 +9,7 @@ import { settings, setSetting, onSettingChange } from './settings.js';
 import { icon } from './icons.js';
 
 const R_OUT = 92, R_IN = 40;            // the ring (px)
+const ROUND = 5, GAP = 4;               // segments: corner rounding (a round-joined stroke of their own colour) and the gap between them (px)
 const DRAG = 6;                         // px before a press on the button / grip becomes a drag
 const MODS = { shift: { key: 'Shift', code: 'ShiftLeft', glyph: '⇧', label: 'Shift' },
   meta: { key: 'Meta', code: 'MetaLeft', glyph: '⌘', label: 'Cmd' },
@@ -22,7 +23,7 @@ const ITEMS = [
   { id: 'close', icon: 'close', title: 'Close the menu' },
   { id: 'redo', icon: 'redo', text: 'Redo', title: 'Redo (⇧⌘Z)' },
   { id: 'undo', icon: 'undo', text: 'Undo', title: 'Undo (⌘Z)' },
-  { id: 'keyA', text: 'A', big: true, title: 'The A key: fit to view · with ⌘: select all · with ⇧: isolate' },
+  { id: 'keyA', text: 'A', sub: 'Fit', big: true, title: 'The A key: fit to view · with ⌘: select all · with ⇧: isolate' },
 ];
 
 /** Whether the FAB belongs on this screen: touch tablets (phones have their own bars), and the setting is on. */
@@ -41,12 +42,14 @@ export function initFab(app) {
   let open = false;
 
   // ---- the ring ----
-  const n = ITEMS.length, gap = 2.2 * Math.PI / 180, step = 2 * Math.PI / n;
+  const n = ITEMS.length, step = 2 * Math.PI / n;
   const pt = (r, a) => `${(r * Math.sin(a)).toFixed(2)} ${(-r * Math.cos(a)).toFixed(2)}`;
   ITEMS.forEach((it, i) => {
-    const a0 = (i - 0.5) * step + gap / 2, a1 = (i + 0.5) * step - gap / 2;
+    // the path sits ROUND inside the segment on every side; its stroke (ROUND wide each way, round joins) fills it back out
+    const ro = R_OUT - ROUND, ri = R_IN + ROUND, off = (r) => (GAP / 2 + ROUND) / r;
+    const o0 = (i - 0.5) * step + off(ro), o1 = (i + 0.5) * step - off(ro), i0 = (i - 0.5) * step + off(ri), i1 = (i + 0.5) * step - off(ri);
     const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    p.setAttribute('d', `M ${pt(R_OUT, a0)} A ${R_OUT} ${R_OUT} 0 0 1 ${pt(R_OUT, a1)} L ${pt(R_IN, a1)} A ${R_IN} ${R_IN} 0 0 0 ${pt(R_IN, a0)} Z`);
+    p.setAttribute('d', `M ${pt(ro, o0)} A ${ro} ${ro} 0 0 1 ${pt(ro, o1)} L ${pt(ri, i1)} A ${ri} ${ri} 0 0 0 ${pt(ri, i0)} Z`);
     p.dataset.id = it.id; p.classList.add('fab-seg'); if (it.mod) p.classList.add('fab-mod');
     svg.appendChild(p);
     const m = it.mod && MODS[it.mod], a = i * step, rm = (R_OUT + R_IN) / 2;
@@ -55,7 +58,7 @@ export function initFab(app) {
     l.style.left = `${R_OUT + 2 + rm * Math.sin(a)}px`; l.style.top = `${R_OUT + 2 - rm * Math.cos(a)}px`;
     l.innerHTML = m ? `<b>${m.glyph}</b><small>${m.label}</small>`
       : it.icon ? `${icon(it.icon)}${it.text ? `<small>${it.text}</small>` : ''}`
-        : it.glyph ? `<b>${it.glyph}</b><small>${it.text}</small>` : `<b>${it.text}</b>`;
+        : it.glyph ? `<b>${it.glyph}</b><small>${it.text}</small>` : `<b>${it.text}</b>${it.sub ? `<small>${it.sub}</small>` : ''}`;
     p.innerHTML = `<title>${m ? `${m.label}: tap for the next action, tap again to lock, a third time to release` : it.title}</title>`;
     labels.appendChild(l);
   });
