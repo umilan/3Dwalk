@@ -1793,7 +1793,7 @@ class App {
     const nMat = matKeys.size;
     // Actions are always listed; one that doesn't apply to this selection is shown disabled (why: its tooltip)
     const dis = (ok, html, why = 'Not available for this selection') => ok ? html : html.replace(/<button ([^>]*?)title="([^"]*)"/g, (m, a, t) => `<button disabled ${a}title="${why} — ${t}"`).replace(/<button (?![^>]*disabled)/g, '<button disabled ');
-    el.innerHTML = `<div class="section-title">Selection <span class="sec-count" title="${sel.length} object${sel.length === 1 ? '' : 's'} selected">(${sel.length})</span><button type="button" class="icon-btn sm sec-more" data-s="selMore" aria-haspopup="menu" aria-expanded="false" title="More — Hide / Show, Isolate, Show all, Duplicate, Group, Ungroup, Delete">${icon('more')}</button></div>
+    el.innerHTML = `<div class="section-title">Selection <span class="sec-count" title="${sel.length} object${sel.length === 1 ? '' : 's'} selected">(${sel.length})</span><button type="button" class="icon-btn sm sec-more" data-s="selMore" aria-haspopup="menu" aria-expanded="false" title="More — Hide / Show, Isolate, Show all, Lock, Duplicate, Group, Ungroup, Delete">${icon('more')}</button></div>
       ${multi ? `<div class="row"><label>Layers</label><span class="val sel-name-val" title="${esc(sel.map((x) => x.name || x.type).join(', '))}">${sel.length} selected</span></div>`
         : `<div class="row"><label>${o.userData.entry ? 'File' : o.userData.folder ? 'Models' : o.userData.note ? 'Annotation' : o.userData.measure ? 'Measurement' : o.userData.symPlane ? 'Mirror' : esc(o.type)}</label><span class="val sel-name-val" title="${esc(name)}">${esc(name)}</span></div>`}
       ${allMeas ? (meas.length ? `<div class="row"><label>Length</label><span class="val">${meas.map((m) => formatLen(this.measure.lengthOf(m))).join(' · ')}</span></div>` : '') + (!multi && o.userData.note ? `<div class="row"><label>Text</label><span class="val sel-name-val" title="${esc(o.userData.note.text)}">${esc(o.userData.note.text.slice(0, 60))}${o.userData.note.text.length > 60 ? '…' : ''}</span></div>` : '') : `${ob ? `<div class="row"><label title="${ob.baked ? 'The shape is turned (found from its faces)' : 'The layer is rotated'}: width × depth × height along its own axes, as outlined in the view">Local size</label><span class="val">${formatLen(ob.size.x)} × ${formatLen(ob.size.z)} × ${formatLen(ob.size.y)}</span></div>
@@ -1814,9 +1814,7 @@ class App {
         ${dis(meshes && !this.meshEdit, `<div class="btn-group" role="group" aria-label="Subdivide"><button class="btn small" data-s="subdiv" title="Split every face of the selected meshes into quads (a quad into 4, a triangle into 3) — the shape stays as it is. Again: finer">Subdivide</button><button class="btn small" data-s="subsmooth" title="Split every face into quads and round the shape (Catmull-Clark) — a cube becomes a rounded box. Again: smoother">Smooth</button></div>`)}
         ${dis(!this.meshEdit && this.boolTool.parts(sel).length >= 2, `<button class="btn small${this.boolTool.open === 'bool' ? ' active' : ''}" data-s="boolean" aria-pressed="${this.boolTool.open === 'bool'}" title="Combine the selected objects into one mesh: Union, Subtract (the others out of the primary selection) or Intersect">Boolean…</button>`, 'Select two or more objects or groups')}
         ${dis(meshes, `<button class="btn small" data-s="replaceTex" title="Choose an image: it becomes the texture of the selection (and everything inside it). ⌘S saves it into the file">Replace texture…</button>`)}
-        ${dis(sel.some((x) => !x.userData.measure), (() => { const locked = sel.every((x) => x.userData.locked); return `<button class="btn small${locked ? ' active' : ''}" data-s="lock" aria-pressed="${locked}" title="${locked ? 'Unlock: selectable in the view again' : 'Lock: not selectable in the view (Layers still selects it); a duplicate is locked too'} (⇧⌘L)">${icon(locked ? 'lock' : 'unlock')}${locked ? 'Unlock' : 'Lock'}</button>`; })())}
       </div>${this.objSym.linkHtml(sel)}${this.objSym.sectionHtml(sel)}${this.boolTool.sectionHtml(sel)}`;
-    el.querySelector('[data-s="lock"]')?.addEventListener('click', () => this.toggleLockSelected());
     this.bindLookRows(el, sel);
     this.bindAdjustRows(el, sel);
     this.gizmo.bindPanel(el);
@@ -1849,6 +1847,7 @@ class App {
     m.className = 'menu filter-menu more-menu sel-menu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Selection');
     m.innerHTML = item('vis', shown ? 'eyeOff' : 'eye', shown ? 'Hide' : 'Show', '⇧⌘H')
       + item('isolate', 'filter', 'Isolate', '⇧A') + item('showall', 'eye', 'Show all layers', '')
+      + (() => { const locked = sel.every((x) => x.userData.locked); return item('lock', locked ? 'unlock' : 'lock', locked ? 'Unlock' : 'Lock', '⇧⌘L', sel.some((x) => !x.userData.measure)); })()
       + '<div class="menu-sep"></div>'
       + item('duplicate', 'plus', 'Duplicate', '⌘D', this.dupParts(sel).length && !this.meshEdit)
       + item('group', 'group', 'Group', '⌘G', !this.meshEdit && (this.movableLayers(sel).length || this.topItems(sel).length))
@@ -1872,6 +1871,7 @@ class App {
       if (id === 'vis') this.tree.setVisible(sel, !shown);
       else if (id === 'isolate') this.tree.isolate(sel);
       else if (id === 'showall') this.tree.showAll();
+      else if (id === 'lock') this.toggleLockSelected();
       else if (id === 'duplicate') this.duplicateSelected();
       else if (id === 'group') this.groupSelected();
       else if (id === 'ungroup') this.ungroupSelected();

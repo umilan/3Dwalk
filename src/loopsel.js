@@ -115,7 +115,15 @@ export function loopAt(vs, h, x, y, op) {
       const dd = Math.hypot(ax + tt * dx - x, ay + tt * dy - y);
       if (dd < bd) { bd = dd; best = k; }
     }
+    if (op === 'set') { // the loop runs across that edge: along the face's next side — switchable in the panel
+      const a = c[(best + 1) % 4], b2 = c[(best + 2) % 4];
+      if (loopButton(vs, { seeds: [...c], edir: [0, 1, 2].map((k) => d.gp[3 * b2 + k] - d.gp[3 * a + k]) })) return true;
+    }
     pts = faceLoop(el, fi, c[best], c[(best + 1) % 4], t);
+  }
+  if (op === 'set' && h.kind === 'edge') { // along the edge, with its directions in the panel (Loop section)
+    const [a, b] = h.groups;
+    if (loopButton(vs, { seeds: [a, b], edir: [0, 1, 2].map((k) => d.gp[3 * b + k] - d.gp[3 * a + k]) })) return true;
   }
   vs.clickElement({ kind: h.kind, groups: [...pts] }, op);
   return true;
@@ -145,24 +153,24 @@ function pointOptions(el, t, gp, p) {
 const selKey = (vs) => { const k = []; if (vs.sel) for (let i = 0; i < vs.sel.length; i++) if (vs.sel[i]) k.push(i); return k.join(); };
 
 /** The Loop button: selected edges → their loops; only points → their loop, and again → the next direction. */
-export function loopButton(vs) {
+export function loopButton(vs, forced = null) {
   const d = vs.data();
   if (!d || !vs.sel) return 0;
-  let cyc = loopLive(vs);
+  let cyc = forced ? null : loopLive(vs);
   if (cyc) cyc.k = (cyc.k + 1) % cyc.n; // clicked again: the next direction
   else {
     const el = vs.elements(d), t = topo(el, d.gp);
-    const seeds = [];
-    for (let i = 0; i < vs.sel.length; i++) if (vs.sel[i]) seeds.push(i);
+    const seeds = forced ? [...forced.seeds] : [];
+    if (!forced) for (let i = 0; i < vs.sel.length; i++) if (vs.sel[i]) seeds.push(i);
     // a selected edge (faces and edges are selected as their points): the loop starts along it
-    let edir = null;
+    let edir = forced?.edir || null;
     for (let i = 0; i < el.edges.length && !edir; i += 2) {
       const a = el.edges[i], b = el.edges[i + 1];
       if (vs.sel[a] && vs.sel[b]) edir = [0, 1, 2].map((k) => d.gp[3 * b + k] - d.gp[3 * a + k]);
     }
-    if (!seeds.length) { vs._loopCycle = null; return growToLoops(vs); }
+    if (!seeds.length) { vs._loopCycle = null; return forced ? 0 : growToLoops(vs); }
     const opts = seeds.map((p) => pointOptions(el, t, d.gp, p)).filter((o) => o.length);
-    if (!opts.length) { vs._loopCycle = null; return growToLoops(vs); }
+    if (!opts.length) { vs._loopCycle = null; return forced ? 0 : growToLoops(vs); }
     let k = 0;
     if (edir) { // the direction most parallel to that edge
       const L = Math.hypot(...edir) || 1;
