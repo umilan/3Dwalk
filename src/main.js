@@ -187,7 +187,7 @@ class App {
 
     this.orbit = new OrbitControls(this.viewer.camera, this.viewer.renderer.domElement);
     this.orbit.enabled = false;
-    this.orbit.enableDamping = true;
+    this.orbit.enableDamping = false; // no momentum: the view stops when the finger / mouse stops
     // turning the view by hand makes it your own view again (§ comes back to it after the preset views)
     this.orbit.addEventListener('start', () => { if (!this.camAnim) this.viewIdx = -1; });
     this.orbit.addEventListener('end', () => this.snapToView());
@@ -4230,17 +4230,22 @@ class App {
         cancel();
         if (e.pointerType === 'mouse' || !e.isPrimary || !this.mode.orbit || this.tool || this.pegman.armed || this.matPick) return;
         const at = { x: e.clientX, y: e.clientY };
-        lp = { x: at.x, y: at.y, timer: setTimeout(() => {
-          lp = null;
+        // Held on: one level deeper every second (the touch form of ⌘+click), until the object itself.
+        // A press on an object with nothing deeper to reach fits it to the view (A), as before.
+        const step = (first) => {
           const hit = this.pick(at, { select: true });
-          if (!hit) return;
-          const sel = this.tree.selection.length ? this.tree.selection : this.tree.selected ? [this.tree.selected] : [];
+          if (!hit) { lp = null; return; }
+          const t = this.tree, sel = t.selection.length ? t.selection : t.selected ? [t.selected] : [];
           const inSel = sel.some((o) => { for (let p = hit.object; p; p = p.parent) if (p === o) return true; return false; });
-          if (!inSel) this.tree.select(this.tree.pickTarget(hit.object, false), true);
+          const next = inSel ? t.pickTarget(hit.object, true) : t.pickTarget(hit.object, false);
           this._longPressAt = performance.now(); // the tap that ends this press does not select again
-          navigator.vibrate?.(10);
-          this.fitView();
-        }, 550) };
+          if (next && next !== t.selected) { t.select(next, true); navigator.vibrate?.(10); }
+          const deeper = t.pickTarget(hit.object, true);
+          if (deeper && deeper !== t.selected && lp) { lp.timer = setTimeout(() => step(false), 1000); return; }
+          lp = null;
+          if (first) { navigator.vibrate?.(10); this.fitView(); } // a plain object: fit it (A)
+        };
+        lp = { x: at.x, y: at.y, timer: setTimeout(() => step(true), 550) };
       });
       cv.addEventListener('pointermove', (e) => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) cancel(); });
       for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, cancel);

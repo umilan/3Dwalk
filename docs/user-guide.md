@@ -301,6 +301,7 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 
 ## 14. Phones and tablets
 
+- **Long-press (touch):** in the 3D view, press and hold an object. On an object inside groups, the hold steps in one level each second, the touch form of ⌘+click: after about half a second the outer group is selected, then the group inside it, and so on down to the object itself (a short buzz each step; lift when the right level is selected). On an object with nothing deeper to reach, the hold fits it to the view (same as A). Turning, panning and zooming the view stop as soon as you let go (no momentum).
 **Tablets — fingers and pencil:** a **two-finger tap** undoes (⌘Z), a **three-finger tap** redoes. With a pencil (Apple Pencil or another pen), dragging turns the view more slowly (Settings → Phones → *Pencil drag speed*, 0.5× by default), and for the first 100 ms after the tip touches the view doesn't turn at all — so a tap lands where you aimed even if the tip slides a little (a pencil tap may move up to 16 px). While the pencil is down, fingers on the screen act as keys: the **first finger is Shift**, the **second is ⌘** (Ctrl) — e.g. hold a finger to add to the selection, or to snap while measuring; those fingers don't turn or zoom the view.
 
 - **Tablets (iPad)** keep the desktop layout — panels left and right, the bar on top; the walk joystick and buttons show only while walking or flying. The phone layouts below are for screens under 600 px on their short side.
