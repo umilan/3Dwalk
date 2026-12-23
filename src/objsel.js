@@ -79,7 +79,7 @@ export class ObjectSelect {
 
   tip() {
     const m = this.mode, how = m === 'marquee' ? 'Drag a rectangle over objects' : m === 'lasso' ? 'Draw around objects' : m === 'poly' ? 'Click corners around objects — click the first corner, double-click or Enter to finish; Backspace takes the last one back' : 'Paint over objects';
-    if (this.app.isTouch) return `${how} (start on an object; drag elsewhere to turn)`;
+    if (this.app.isTouch) return `${how} (draw anywhere · two fingers pan and zoom · ⌘ (Keys) + drag turns)`;
     return `${how} · Shift adds, Alt removes · L ⇧L M P · X through walls · ⌘/Ctrl+drag orbits`;
   }
 
@@ -237,11 +237,12 @@ export class ObjectSelect {
   bind() {
     const app = this.app, cv = app.viewer.renderer.domElement;
     cv.addEventListener('pointerdown', (e) => {
+      if (this.active && this.drag && e.pointerType !== 'mouse') { e.preventDefault(); e.stopImmediatePropagation(); return; } // touch: another finger while drawing does not turn the view
       if (!this.active || this.drag || app.spacePan || app.meshEdit) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return; // right / middle: orbit, pan as usual
       if (e.metaKey || e.ctrlKey) return; // ⌘/Ctrl+drag: orbit the view
       if (this.mode === 'poly') { e.preventDefault(); e.stopImmediatePropagation(); this.polyClick(e); return; }
-      if (e.pointerType !== 'mouse' && !this.ok(app.pick({ x: e.clientX, y: e.clientY }, { select: true })?.object)) return; // touch: start on an object
+      // (touch and pen draw from anywhere too — one finger does not turn the view while an area tool is on; ⌘ on the keyboard button + drag does)
       e.preventDefault(); e.stopImmediatePropagation();
       try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
       const op = e.altKey ? 'sub' : e.shiftKey ? 'add' : 'set';

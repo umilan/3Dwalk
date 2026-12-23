@@ -409,7 +409,7 @@ export class VertexSelect {
     if (!this.active) return t ? 'Pick Lasso, Polyline, Marquee or Brush to select more' : 'L lasso · ⇧L polyline · M marquee · P brush to select more · Esc clears';
     const m = settings.vselMode;
     const how = m === 'marquee' ? 'Drag a rectangle — left to right: wholly inside · right to left: touching' : m === 'lasso' ? 'Draw around — faces and edges whose middle is inside' : m === 'poly' ? 'Click corners around points — click the first corner, double-click or Enter to finish; Backspace takes the last one back' : 'Paint over points';
-    if (t) return `${how} (start on the mesh; drag elsewhere to turn)`;
+    if (t) return `${how} (draw anywhere · two fingers pan and zoom · ⌘ (Keys) + drag turns)`;
     return `${how} · Shift adds, Alt removes · click a point · ⌘/Ctrl+drag orbits · Space/right-drag pans`;
   }
 
@@ -550,6 +550,7 @@ export class VertexSelect {
   bind() {
     const app = this.app, cv = app.viewer.renderer.domElement;
     cv.addEventListener('pointerdown', (e) => {
+      if (this.active && this.drag && e.pointerType !== 'mouse') { e.preventDefault(); e.stopImmediatePropagation(); return; } // touch: another finger while drawing does not turn the view
       if (!this.active || this.drag || app.spacePan) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return; // right / middle: orbit, pan as usual
       if (e.metaKey || e.ctrlKey) return; // ⌘/Ctrl+drag: orbit the view
@@ -557,8 +558,7 @@ export class VertexSelect {
       if (settings.vselMode === 'poly') { e.preventDefault(); e.stopImmediatePropagation(); this.polyClick(e); return; }
       const d = this.data();
       if (!d) return;
-      // touch: start on the mesh to select (elsewhere one finger turns the view)
-      if (e.pointerType !== 'mouse') { const h = app.pick({ x: e.clientX, y: e.clientY }); if (!h || h.object !== this.mesh) return; }
+      // (touch and pen draw from anywhere too — one finger does not turn the view while an area tool is on; ⌘ on the keyboard button + drag does)
       e.preventDefault(); e.stopImmediatePropagation();
       try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
       const op = e.altKey ? 'sub' : e.shiftKey ? 'add' : settings.vselMode === 'brush' ? 'add' : 'set';
