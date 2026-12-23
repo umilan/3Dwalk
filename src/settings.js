@@ -11,6 +11,7 @@ export const DEFAULTS = {
   crouchEye: 0.5,        // m — eye height while crouching (hold C when walking)
   jumpHeight: 1.5,       // m
   mouseSens: 1.0,
+  penSens: 0.5,         // tablets: how fast a pencil drag turns the view (× the usual speed; tablet.js)
   touchSens: 1.0,       // one-finger drag look speed (phones)
   joySens: 1.0,         // joystick: deflection × this, capped at full speed
   invertY: false,

@@ -85,6 +85,7 @@ import { subdivideGeometry } from './subdivide.js';
 import { ObjectSymmetry, withMirrors } from './objsym.js';
 import { ToolDock } from './tooldock.js';
 import { PointSnap } from './snappoint.js';
+import { initTablet } from './tablet.js';
 import { MatPreview } from './matpreview.js';
 import { initBarTips } from './bartip.js';
 import { LayerMenu } from './layermenu.js';
@@ -204,6 +205,7 @@ class App {
     this.simplifier = new Simplifier(this);
     this.vsel = new VertexSelect(this);
     this.osel = new ObjectSelect(this);
+    initTablet(this); // tablets: two-finger tap undo, the pencil's slower drag and dead time, fingers as Shift / ⌘ (before the gizmo: it sees presses first)
     this.gizmo = new Gizmo(this);
     this.healer = new Healer(this);
     this.primPanel = new PrimPanel(this);
@@ -1477,7 +1479,7 @@ class App {
     const check = (key, label) => `<div class="row"><label for="s-${key}">${label}</label><input id="s-${key}" type="checkbox" data-key="${key}" data-default="${DEFAULTS[key]}" ${settings[key] ? 'checked' : ''}></div>`;
     const select = (key, label, opts) => `<div class="row"><label for="s-${key}">${label}</label><select id="s-${key}" data-key="${key}">${opts.map(([v, t]) => `<option value="${v}" ${String(settings[key]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
     // unit shown after each slider's number field
-    const fmts = { walkSpeed: 'm/s', flySpeed: 'm/s', sprintMult: '×', eyeHeight: 'm', jumpHeight: 'm', mouseSens: '', touchSens: '×', joySens: '×', pointSize: '×' };
+    const fmts = { walkSpeed: 'm/s', flySpeed: 'm/s', sprintMult: '×', eyeHeight: 'm', jumpHeight: 'm', mouseSens: '', touchSens: '×', penSens: '×', joySens: '×', pointSize: '×' };
     this.settingFmts = fmts;
     // walking settings (speed, run, eye/jump height, person scale, look, physics) live in Settings → Walk (top)
     rows.push('<div id="walk-settings"></div>');
@@ -1524,6 +1526,7 @@ class App {
     rows.push('<p class="muted">Indent: shift per level. Gap: space between chevron, icon and name.</p>');
     rows.push('<div class="divider"></div><div class="section-title">Phones</div>');
     rows.push(slider('touchSens', 'Drag look speed', 0.2, 3, 0.1, '×'));
+    rows.push(slider('penSens', 'Pencil drag speed', 0.1, 2, 0.05, '×'));
     rows.push(slider('joySens', 'Joystick sensitivity', 0.3, 3, 0.1, '×'));
     rows.push('<p class="muted">Joystick: above 1× a smaller push reaches full speed; below 1× the top speed is lower.</p>');
     rows.push(check('gyro', 'Gyroscope look'));

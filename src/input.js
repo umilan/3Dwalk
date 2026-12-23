@@ -244,13 +244,14 @@ export class Input extends EventTarget {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       drag.x = e.clientX; drag.y = e.clientY;
       drag.moved += Math.abs(dx) + Math.abs(dy);
-      const k = drag.type === 'mouse' ? 1 : 1.6 * settings.touchSens;
+      const k = drag.type === 'mouse' ? 1 : 1.6 * settings.touchSens * (drag.type === 'pen' ? settings.penSens ?? 0.5 : 1);
       this.look.dx += dx * k; this.look.dy += dy * k;
       this.emit('drag');
     });
     const end = (e) => {
       if (!drag || drag.id !== e.pointerId) return;
-      const isClick = drag.moved < 8 && performance.now() - drag.t < 500;
+      const isClick = drag.moved < (drag.type === 'pen' ? 16 : 8) && performance.now() - drag.t < 500 // (a pencil tap may slide a little more)
+        && !(drag.type === 'touch' && this.multiTouchAt > drag.t); // (a two- / three-finger tap is undo / redo, not a click)
       const info = { x: e.clientX, y: e.clientY, type: drag.type, button: drag.button, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey || e.ctrlKey };
       drag = null;
       if (isClick && e.type === 'pointerup') this.emit('click', info);
