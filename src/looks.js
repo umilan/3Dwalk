@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { applyProjection } from './texproj.js';
 import { quadEdges } from './primitives.js';
+import { libSource } from './matlib.js';
 
 /** Menu of looks. `color`: the look uses the colour picker (value = default colour). `soon`: listed, not built yet. */
 export const LOOKS = [
@@ -43,9 +44,12 @@ let entriesFn = () => [];
 export function setLookEntries(fn) { entriesFn = fn; }
 /** The object a 'copy' look takes its material from (null when it is gone). */
 export function copySource(look) {
+  if (look.lib) return libSource(look.lib); // a material that comes with the app (matlib.js)
   const e = entriesFn()[look.file || 0];
   return e && look.src != null ? fromPath(e, look.src) : null;
 }
+/** What a 'copy' look shows, as a key (a painted copy of it is kept for this key). */
+export const copyKey = (look) => JSON.stringify([look.file || 0, look.src ?? null, look.lib || null]);
 /** Make a 'copy' look for source mesh src (keeps its file and place, so it survives a reload). */
 export function copyLook(src) {
   const list = entriesFn();
@@ -155,7 +159,7 @@ function setMeshLook(mesh, look) {
   for (const c of [...mesh.children]) if (c.userData.lookPart) mesh.remove(c);
   if (!look) { mesh.material = ud.origMaterial; return; }
   if (look.mode === 'copy') { // the source's own material (one slot per group when the counts match)
-    if (ud.paintMat?.key === JSON.stringify([look.file || 0, look.src])) { mesh.material = ud.paintMat.m; return; } // painted: its own copy of it
+    if (ud.paintMat?.key === copyKey(look)) { mesh.material = ud.paintMat.m; return; } // painted: its own copy of it
     const src = copySource(look);
     const sm = src ? (src.userData.origMaterial ?? src.material) : null;
     if (!sm) { mesh.material = ud.origMaterial; return; }
@@ -329,7 +333,7 @@ export function restoreLooks(entry, list = []) {
   for (const l of list) {
     const o = fromPath(entry, l.path);
     if (!o) continue;
-    if (BY_ID.has(l.mode) && !BY_ID.get(l.mode).soon) o.userData.look = l.mode === 'copy' ? { mode: 'copy', src: l.src, file: l.file } : { mode: l.mode, color: l.color };
+    if (BY_ID.has(l.mode) && !BY_ID.get(l.mode).soon) o.userData.look = l.mode === 'copy' ? (l.lib ? { mode: 'copy', lib: l.lib } : { mode: 'copy', src: l.src, file: l.file }) : { mode: l.mode, color: l.color };
     if (typeof l.name === 'string' && l.name) o.userData.matName = l.name; // its own material, unlinked from the file's
     if (l.adj && typeof l.adj === 'object') {
       o.userData.matAdj = Object.fromEntries([...ADJ_KEYS, 'proj'].filter((k) => l.adj[k] != null).map((k) => [k, l.adj[k]])); // proj: Texture projection

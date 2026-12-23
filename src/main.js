@@ -1,5 +1,6 @@
 // FreeDee — app wiring: loading, walking, UI.
 import { duplicateNode } from './duplicate.js';
+import { LIB, libSource, libSwatch } from './matlib.js';
 import { LiveBoolean } from './boollive.js';
 import { ObjectSelect } from './objsel.js';
 import * as THREE from 'three';
@@ -1967,12 +1968,12 @@ class App {
   /** Give the selection the material of src: its look when it has one, else its own material. */
   applyPickedMaterial(src) {
     const sel = this.tree.selection.length ? this.tree.selection : [this.tree.selected].filter(Boolean);
-    if (!sel.length || !src?.isMesh) return;
-    const own = effectiveLook(src);
-    const look = own.mode !== 'original' ? { ...own } : copyLook(src);
+    if (!sel.length || !(src?.isMesh || src?.isLib)) return;
+    const own = src.isLib ? { mode: 'original' } : effectiveLook(src);
+    const look = src.isLib ? { mode: 'copy', lib: src.libId } : own.mode !== 'original' ? { ...own } : copyLook(src); // (the app's library: its entry)
     if (!look) return;
     const entries = new Set(), before = this.matState(sel);
-    const srcName = src.userData.matName, srcAdj = effectiveAdj(src); // the whole material: its Adjust values too
+    const srcName = src.userData.matName, srcAdj = src.isLib ? null : effectiveAdj(src); // the whole material: its Adjust values too
     for (const o of sel) {
       o.userData.look = { ...look };
       o.traverse((x) => {
@@ -2172,23 +2173,26 @@ class App {
    */
   showMaterialMenu(anchor, sel) {
     if (document.querySelector('.mat-menu')) { document.querySelector('.mat-menu').remove(); anchor.setAttribute('aria-expanded', 'false'); return; }
-    const rows = this.materialsPanel.rowsNow(), keys = this.materialsPanel.selectedKeys(sel);
+    const keys = this.materialsPanel.selectedKeys(sel);
+    // two groups: the materials the project uses, then the ones that come with the app (a used one shows in both)
+    const rows = [...this.materialsPanel.rowsNow().map((r) => ({ ...r, group: 'project' })),
+      ...LIB.map((l) => ({ key: `lib:${l.id}`, lib: l.id, name: l.name, sub: 'In the app', type: 'Library', swatch: libSwatch(l.id), meshes: [], group: 'app' }))];
     const bg = (r) => (r.swatch.startsWith('url(') ? `background-image:${r.swatch}` : `background:${r.swatch}`);
     const m = document.createElement('div');
     m.className = 'menu mat-menu';
-    m.innerHTML = `<div class="menu-head">Materials in the project</div>
-      <div class="mat-search"><span class="mat-search-ico">${icon('search')}</span><input type="text" role="combobox" aria-expanded="true" aria-controls="mat-menu-list" aria-autocomplete="list" placeholder="Search materials" autocomplete="off" spellcheck="false" aria-label="Search materials"></div>
+    m.innerHTML = `<div class="mat-search"><span class="mat-search-ico">${icon('search')}</span><input type="text" role="combobox" aria-expanded="true" aria-controls="mat-menu-list" aria-autocomplete="list" placeholder="Search materials" autocomplete="off" spellcheck="false" aria-label="Search materials"></div>
       <div class="mat-menu-list" id="mat-menu-list" role="listbox" aria-label="Materials"></div>`;
     document.body.appendChild(m);
     anchor.setAttribute('aria-expanded', 'true');
     const input = m.querySelector('input'), list = m.querySelector('.mat-menu-list');
-    let shown = rows, active = Math.max(0, rows.findIndex((r) => keys.has(r.key)));
+    let shown = rows, active = Math.max(0, rows.findIndex((r) => r.group === 'project' && keys.has(r.key)));
     const draw = () => {
       const q = input.value.trim().toLowerCase();
       shown = q ? rows.filter((r) => `${r.name} ${r.sub} ${r.type}`.toLowerCase().includes(q)) : rows;
       active = Math.min(Math.max(active, 0), shown.length - 1);
-      list.innerHTML = shown.length ? shown.map((r, i) => `<button type="button" role="option" id="mat-opt-${i}" aria-selected="${i === active}" class="${i === active ? 'kb-active' : ''}" data-i="${i}" tabindex="-1" title="${esc(r.name)}${r.sub ? ` — ${esc(r.sub)}` : ''}">
-        <span class="mi-check">${keys.has(r.key) ? icon('check') : ''}</span><span class="mat-swatch" style="${bg(r)}"></span><span class="mi-label">${esc(r.name)}</span><span class="mi-count">${r.meshes.length}</span></button>`).join('')
+      const head = (g) => `<div class="menu-head mat-group" role="presentation">${g === 'project' ? 'In the project' : 'In the app'}</div>`;
+      list.innerHTML = shown.length ? shown.map((r, i) => `${i === 0 || shown[i - 1].group !== r.group ? head(r.group) : ''}<button type="button" role="option" id="mat-opt-${i}" aria-selected="${i === active}" class="${i === active ? 'kb-active' : ''}" data-i="${i}" tabindex="-1" title="${esc(r.name)}${r.sub ? ` — ${esc(r.sub)}` : ''}">
+        <span class="mi-check">${r.group === 'project' && keys.has(r.key) ? icon('check') : ''}</span><span class="mat-swatch" style="${bg(r)}"></span><span class="mi-label">${esc(r.name)}</span><span class="mi-count">${r.group === 'project' ? r.meshes.length : ''}</span></button>`).join('')
         : '<div class="mat-menu-empty">No material matches</div>';
       if (shown.length) input.setAttribute('aria-activedescendant', `mat-opt-${active}`); else input.removeAttribute('aria-activedescendant');
     };
@@ -2213,7 +2217,7 @@ class App {
     const away = (e) => { if (!m.contains(e.target) && !anchor.contains(e.target)) close(); };
     document.addEventListener('pointerdown', away, true);
     const pick = (i) => {
-      const r = shown[i], src = r?.meshes.find((x) => this.models.entryOf(x));
+      const r = shown[i], src = r?.lib ? libSource(r.lib) : r?.meshes.find((x) => this.models.entryOf(x));
       close();
       anchor.focus();
       if (src) { this.applyPickedMaterial(src); this.renderSelection(); requestAnimationFrame(() => document.querySelector('#design-selection .mat-field')?.focus()); }

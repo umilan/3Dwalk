@@ -2,7 +2,7 @@
 // variables. Rows group what looks the same (the same key as Select same material: texture image, else colour and
 // kind of shading, or the look). A click selects every layer with that material; Shift / ⌘ adds or removes it.
 // Rows of the materials in the current selection show as selected.
-import { lookInfo } from './looks.js';
+import { lookInfo, effectiveLook, copySource } from './looks.js';
 import { settings, setSetting } from './settings.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -83,7 +83,9 @@ export class MaterialsPanel {
     const app = this.app, byKey = new Map();
     for (const e of app.models.entries) e.inner.traverse((m) => {
       if (!isMesh(m)) return;
-      const mats = [m.userData.origMaterial ?? m.material].flat();
+      let mats = [m.userData.origMaterial ?? m.material].flat();
+      const look = effectiveLook(m);
+      if (look.mode === 'copy') { const s = copySource(look); if (s) mats = [s.userData.origMaterial ?? s.material].flat(); } // what it shows
       app.materialKeys(m).forEach((k, i) => {
         let r = byKey.get(k);
         if (!r) byKey.set(k, (r = { key: k, meshes: new Set(), mat: mats[i] ?? mats[0], mesh: m }));

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { settings, setSetting } from './settings.js';
 import { icon } from './icons.js';
-import { applyLooks, effectiveLook, copySource } from './looks.js';
+import { applyLooks, effectiveLook, copySource, copyKey } from './looks.js';
 import { uvOverlap, unwrapGeometry, bakeInto } from './unwrap.js';
 
 const TILE = 256;
@@ -525,7 +525,7 @@ export class Painter {
    * Kept in userData.paintMat (for that look; picking another material drops it). Not kept after a reload, like paint.
    */
   pickedOwn(mesh, look) {
-    const key = JSON.stringify([look.file || 0, look.src]), ud = mesh.userData;
+    const key = copyKey(look), ud = mesh.userData;
     if (ud.paintMat?.key === key) return ud.paintMat.m;
     const src = copySource(look);
     let sm = src ? (src.userData.origMaterial ?? src.material) : null;
