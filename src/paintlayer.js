@@ -141,3 +141,26 @@ export function bakePaint(geom, material) {
   const one = (m) => { if (!done.has(m)) done.set(m, bakeOne(m, L)); return done.get(m); };
   return Array.isArray(material) ? material.map(one) : one(material);
 }
+
+/** Has this geometry's paint layer any paint? */
+export function hasPaint(geom) { const L = layerOf(geom); return !!L && painted(L); }
+
+/** A small picture of a geometry's paint (over a checkerboard) for the Material section's Paint row. */
+export function paintThumb(geom) {
+  const L = layerOf(geom);
+  if (!L) return null;
+  const c = Object.assign(document.createElement('canvas'), { width: 48, height: 48 }), g = c.getContext('2d');
+  for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) { g.fillStyle = (x + y) % 2 ? '#9aa0a8' : '#c9ccd1'; g.fillRect(x * 8, y * 8, 8, 8); }
+  g.drawImage(L.ctx.canvas, 0, 0, 48, 48);
+  return c.toDataURL();
+}
+
+/** Clear the paint of these geometries (the texture under it was never changed). Returns the undo (→ redo → undo …). */
+export function clearPaint(geoms) {
+  const saved = geoms.map((g) => layerOf(g)).filter(Boolean).map((L) => ({ L, data: L.ctx.getImageData(0, 0, L.ctx.canvas.width, L.ctx.canvas.height) }));
+  const clear = () => { for (const { L } of saved) { L.ctx.clearRect(0, 0, L.ctx.canvas.width, L.ctx.canvas.height); L.tex.needsUpdate = true; } };
+  const put = () => { for (const { L, data } of saved) { L.ctx.putImageData(data, 0, 0); L.tex.needsUpdate = true; } };
+  clear();
+  const undo = () => { put(); return () => { clear(); return undo; }; };
+  return undo;
+}

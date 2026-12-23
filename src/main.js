@@ -71,7 +71,7 @@ import { Outliner } from './outline.js';
 import { BEHIND_MODES } from './behind.js';
 import { MaterialsPanel, thumbOf } from './materials.js';
 import { sliderFieldHtml, initSliderFields } from './sliderfield.js';
-import { initPaintLayers } from './paintlayer.js';
+import { initPaintLayers, hasPaint, paintThumb, clearPaint } from './paintlayer.js';
 import { Aligner } from './align.js';
 import { LOOKS, lookInfo, applyLooks, effectiveLook, restoreLooks, setLookEntries, copyLook, copySource, effectiveAdj } from './looks.js';
 import { PROJECTIONS } from './texproj.js';
@@ -2278,6 +2278,7 @@ class App {
       <div class="row adj-head"><span class="sub-title">Adjust</span><button type="button" class="icon-btn xf-reset" data-adj="reset" ${own ? '' : 'disabled'} title="Reset: back to the file's values for the selection and everything inside it" aria-label="Reset adjustments">${icon('reset')}</button></div>
       ${tint ? `<div class="row"><label for="adj-color" title="${shader ? 'Tints the matcap' : 'Tints the texture; with the texture off, the fill colour'}">Colour</label><span class="bg-ctrl">${this.colorTile('adj-color', a.color || baseCol, 'Material colour')}</span></div><div class="cp-pop" data-for="adj-color" hidden></div>` : ''}
       ${texture ? (() => { const cs = mode === 'copy' ? copySource(effectiveLook(sel[0]))?.material : null; const tm = cs ? [cs].flat()[0] : m; return this.textureRowHtml(tm, hasMap || !!tm?.map, a); })() : ''}
+      ${this.paintRowHtml(sel)}
       ${slider('opacity', 'Opacity', 'See-through: 100 % solid', { min: 0, max: 100, step: 1, value: pct(a.opacity ?? 1), def: 100, unit: '%' })}
       ${has.rough ? slider('rough', 'Roughness', '0 glossy, 1 matte', { min: 0, max: 1, step: 0.01, value: a.rough ?? m.roughness ?? 0.8, def: +(m.roughness ?? 0.8).toFixed(2) }) : ''}
       ${has.metal ? slider('metal', 'Metalness', '0 plastic / stone, 1 metal', { min: 0, max: 1, step: 0.01, value: a.metal ?? m.metalness ?? 0, def: +(m.metalness ?? 0).toFixed(2) }) : ''}
@@ -2293,6 +2294,23 @@ class App {
   textureRowHtml(m, hasMap, a) {
     const t = thumbOf(m?.map);
     return `<div class="row tex-row"><label title="The material's texture (an image laid over the shape)">Texture</label><span class="bg-ctrl">${hasMap ? `<input type="checkbox" id="adj-tex" ${a.tex === false ? '' : 'checked'} aria-label="Texture on" title="Off: only the colour shows">` : ''}<button type="button" class="tex-tile${t ? '' : ' empty'}" data-s="replaceTex" ${t ? `style="background-image:url(${t})"` : ''} title="${hasMap ? 'Replace the texture: choose an image (⌘S saves it into the file)' : 'Add a texture: choose an image'}" aria-label="${hasMap ? 'Replace texture' : 'Add texture'}">${t ? '' : icon('plus')}</button></span></div>`;
+  }
+
+  /** The selection's painted geometries (paintlayer.js: paint sits on a layer of its own over the material). */
+  paintedGeoms(sel) {
+    const out = new Set();
+    for (const o of sel) o.traverse((x) => { if (x.isMesh && !x.userData.lookPart && hasPaint(x.geometry)) out.add(x.geometry); });
+    return [...out];
+  }
+
+  /** Material → the Paint row (only when there is paint): a picture of it and Reset (clears it — one ⌘Z). */
+  paintRowHtml(sel) {
+    const gs = this.paintedGeoms(sel);
+    if (!gs.length) return '';
+    const t = paintThumb(gs[0]);
+    return `<div class="row tex-row paint-mrow"><label title="Paint sprayed with the Paint tool: a layer over the material (⌘S bakes it into the saved texture)">Paint</label><span class="bg-ctrl">
+      <button type="button" class="icon-btn xf-reset" data-paint-reset aria-label="Remove paint" title="Remove the paint (the texture under it is as it was) — ⌘Z brings it back">${icon('reset')}</button>
+      <span class="tex-tile" style="${t ? `background-image:url(${t})` : ''}" title="The paint on ${gs.length > 1 ? `${gs.length} objects` : 'this object'}"></span></span></div>`;
   }
 
   /** Material → Texture projection (how the texture is laid onto the shape) and Texture transformation. */
@@ -2317,6 +2335,13 @@ class App {
   bindAdjustRows(el, sel) {
     if (!el.querySelector('.adjust-sub')) return;
     this.bindTextureRows(el, sel);
+    el.querySelector('[data-paint-reset]')?.addEventListener('click', () => {
+      const undo = clearPaint(this.paintedGeoms(sel));
+      const wrap = (u) => () => { const r = u(); this.renderSelection(); return wrap(r); };
+      this.pushUndo({ undo: wrap(undo) });
+      this.toast('Paint removed · ⌘Z brings it back', '', 1500);
+      this.renderSelection();
+    });
     const shown = sel;
     sel = this.matTargets(sel); // a linked material: its other objects change too
     const mode = effectiveLook(sel[0]).mode, shader = lookCategory(mode) === 'shader';

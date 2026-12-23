@@ -250,6 +250,7 @@ export class Painter {
       for (const t of tiles) { t.ctx.putImageData(t.data, t.x, t.y); this.dirty.add(t.tex); }
       this.flush(true);
       this.app.toast('Paint stroke undone', '', 1000);
+      this.app.renderSelection?.();
       return () => {
         for (const t of tiles) { t.ctx.putImageData(t.cur, t.x, t.y); this.dirty.add(t.tex); }
         this.flush(true);
@@ -262,6 +263,7 @@ export class Painter {
     if (sw) this.app.toast(`${sw} can't show paint — switched to Texture · ⌘Z undoes the stroke, then the switch`, '', 3500);
     else if (!this._told) { this._told = true; this.app.toast('Painted — ⌘Z undoes a stroke · ⌘S saves the model with its paint (not kept after a reload)', '', 3500); }
     if (this.box && !this.box.hidden) this.render();
+    this.app.renderSelection?.(); // (Material's Paint row)
   }
 
   /** Flatten (Select points): repaint these triangles with the texture found at `offset` (world, destination −
