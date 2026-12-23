@@ -275,10 +275,10 @@ class App {
       ['measure', 'measure', 'Measure (Shift+M) — distance; rest the pointer here for the menu'],
       ['paint', 'brush', 'Paint (B) — spray colour onto the texture (clone too)'],
       ['sep'],
-      ['objEdit', 'editMesh', 'Edit mesh (Enter) — its points, edges and faces, with its wireframe shown and the rest greyed'],
       ['objSym', 'symmetry', 'Symmetry — a live mirrored copy of the selection, in a Symmetry group with a Mirror plane you move or turn (the copy follows)'],
       ['objBool', 'boolean', 'Boolean — combine the selected objects (Union, Subtract, Intersect) in a live Boolean group: move or edit them and the result follows; Apply makes it a mesh'],
       ['objCut', 'scissors', 'Cut — cut or crop the selection with a plane, box, sphere or cylinder that you place with the gizmo'],
+      ['objEdit', 'editMesh', 'Edit mesh (Enter) — its points, edges and faces, with its wireframe shown and the rest greyed'],
     ];
     const mk = (parent, id, ic, title) => {
       const b = document.createElement('button');
@@ -1479,7 +1479,7 @@ class App {
     rows.push(check('isoLocal', 'Isolate (Shift+A) shows the layer on its own: at 0, 0 on the ground, without the scene\'s turn and scale'));
     rows.push(slider('viewSnap', 'Snap to front / top / side views within', 0, 10, 0.5, '°'));
     rows.push('<div class="divider"></div><div class="section-title">Tools</div>');
-    rows.push(check('toolOnce', 'Back to Select after each use (stroke, selection, dimension)'));
+    rows.push(check('toolOnce', 'Back to Select after each use (stroke, selection, dimension — Paint stays on until you choose another tool)'));
     rows.push(slider('gizmoSize', 'Gizmo size (centre to arrow tip)', 50, 240, 5, 'px'));
     rows.push(check('shiftSmart', 'Smart Shift — a move with Shift snaps in steps that follow the zoom: 5 mm close up, 50 cm – 1 m in a room, 5 – 10 m over a floor plan (the step shows by the pointer)'));
     rows.push(slider('shiftMult', settings.shiftSmart ? 'Shift step (scale with Alt snaps to 1 % × this; fields change this much faster — moves follow the zoom)' : 'Shift step (gizmo snaps to 1 cm / 1° / 1 % × this; fields change this much faster)', 1, 100, 1, '×'));

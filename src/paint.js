@@ -210,7 +210,7 @@ export class Painter {
       }
       s.pos = to;
     }, true);
-    const end = (e) => { if (this.stroke && e.pointerId === this.stroke.id) { const painted = this.stroke.tiles.size > 0; this.endStroke(); if (painted) app.toolDone(); } }; // (a stroke that never reached a surface: the tool stays)
+    const end = (e) => { if (this.stroke && e.pointerId === this.stroke.id) { this.endStroke(); } }; // Paint stays on until another tool (or Select) is chosen
     window.addEventListener('pointerup', end, true);
     window.addEventListener('pointercancel', end, true);
     cv.addEventListener('pointerleave', () => { if (!this.stroke && !app.input.locked) this.ring.hidden = true; });
