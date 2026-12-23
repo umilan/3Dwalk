@@ -3072,8 +3072,21 @@ class App {
 
   /** Delete / Backspace: delete the selection — measurements, and model layers (⌘Z brings layers back). */
   deleteSelected() {
-    const sel = this.tree.selection;
+    let sel = this.tree.selection;
     if (!sel.length) return;
+    // a Mirror plane: its Symmetry ends — the group is ungrouped (its originals back in its place, the plane and the
+    // mirrored copies gone), one ⌘Z; anything else selected with it is deleted as usual
+    const planes = sel.filter((o) => o.userData.symPlane && o.parent && this.canUngroup(o.parent));
+    if (planes.length && !this.meshEdit) {
+      const rest = sel.filter((o) => !planes.includes(o) && !planes.some((pl) => pl.parent === o));
+      if (rest.length) { this.tree.setSelection(rest, rest[0]); this.deleteSelected(); }
+      const groups = [...new Set(planes.map((pl) => pl.parent))].filter((g) => g.parent);
+      if (!groups.length) return;
+      this.tree.setSelection(groups, groups[0]);
+      this.ungroupSelected();
+      this.toast(`Symmetry off — ${groups.length > 1 ? `${groups.length} Symmetry groups` : 'its group'} ungrouped · ⌘Z undoes`, '', 1800);
+      return;
+    }
     // whole models and groups of models (top-level rows): they leave the scene, one ⌘Z brings them back
     const tops = sel.filter((o) => o.userData.folder || (o.userData.entry && this.models.entries.includes(o.userData.entry)));
     if (tops.length) {
