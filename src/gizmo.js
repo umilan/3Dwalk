@@ -68,6 +68,30 @@ function plate(pts, color, edge = EDGE) {
   return m;
 }
 
+/**
+ * A box's outline with only its front edges: each edge knows its two faces' normals and is drawn when one of them
+ * faces the camera (the gizmo draws over everything, so the back edges would show through and the cube look hollow).
+ */
+function frontEdges(boxGeom) {
+  const g = new THREE.EdgesGeometry(boxGeom), pos = g.attributes.position, n1 = [], n2 = [];
+  for (let i = 0; i < pos.count; i += 2) {
+    const m = [0, 1, 2].map((k) => (pos.array[i * 3 + k] + pos.array[i * 3 + 3 + k]) / 2); // the edge's middle: off-centre on two axes
+    const ax = [0, 1, 2].filter((k) => Math.abs(m[k]) > 1e-6), v = (k) => [0, 1, 2].map((j) => (j === k ? Math.sign(m[k]) : 0));
+    const a = v(ax[0]), b = v(ax[1] ?? ax[0]);
+    n1.push(...a, ...a); n2.push(...b, ...b);
+  }
+  g.setAttribute('n1', new THREE.Float32BufferAttribute(n1, 3));
+  g.setAttribute('n2', new THREE.Float32BufferAttribute(n2, 3));
+  const m = new THREE.LineBasicMaterial({ color: EDGE, depthTest: false, depthWrite: false, transparent: true, fog: false });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute vec3 n1;\nattribute vec3 n2;\nvarying float vFront;\nvoid main() {')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n  vec3 toEye = isOrthographic ? vec3(0.0, 0.0, 1.0) : -mvPosition.xyz;\n  vFront = max(dot(normalMatrix * n1, toEye), dot(normalMatrix * n2, toEye));');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying float vFront;\nvoid main() {\n  if (vFront < 0.0) discard;');
+  };
+  m.customProgramCacheKey = () => 'gizmo-front-edges';
+  return new THREE.LineSegments(g, m);
+}
+
 /** Build every handle: { kind, axis, vis (Object3D), pick (Object3D), mats, base colours }. */
 function buildHandles() {
   const hs = [];
@@ -89,7 +113,7 @@ function buildHandles() {
     add('move', i, mv, mp, 1001);
     // scale: a small grey cube on the axis
     const cube = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.085), mat(GREY, true));
-    cube.add(new THREE.LineSegments(new THREE.EdgesGeometry(cube.geometry), new THREE.LineBasicMaterial({ color: EDGE, depthTest: false, depthWrite: false, transparent: true, fog: false })));
+    cube.add(frontEdges(cube.geometry));
     cube.position.copy(AX[i]).multiplyScalar(CUBE_AT); cube.quaternion.copy(q);
     const cp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), PICK); cp.position.copy(cube.position);
     add('scale', i, cube, cp, 1003);

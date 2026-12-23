@@ -128,7 +128,7 @@ Select one or more layers in the 3D view and a gizmo appears, by default at the 
 | Arrow | move along an axis | snap the pivot to the grid | — |
 | Triangle (outside an arc) | move in that plane | snap to the grid | — |
 | Centre dot | **face placing**: the selection goes onto the face under the pointer, turned to it — the face of its box that needs the least turn lies on that face (a cube sits on a wall or a slope, a 2D plane lies flat on it); when the pivot is on a face of the box, such as Bottom centre or a shape's origin, that face goes down and the pivot stays under the pointer | snap along the surface, keeping its height | move in the screen's plane instead |
-| Grey cube | scale along its axis | scale all three axes 1:1:1 | snap the scale to 1 % steps |
+| Grey cube (solid: only its front edges are outlined) | scale along its axis | scale all three axes 1:1:1 | snap the scale to 1 % steps |
 | Square (inside an arc) | scale along two axes | all three axes 1:1:1 | snap the scale |
 | Arc | rotate | 15° steps | — |
 
