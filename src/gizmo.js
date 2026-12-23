@@ -370,9 +370,9 @@ export class Gizmo {
 
   onDown(e) {
     this.pressAt = 0;
-    if (e.target !== this.el || (e.button !== 0 && e.button !== 2) || this.app.spacePan || e.metaKey || this.drag) return; // ⌘ / Space: the view
+    if (e.target !== this.el || (e.button !== 0 && e.button !== 2) || this.app.spacePan || this.drag) return; // Space: the view
     const h = this.hit(e);
-    if (!h) return;
+    if (!h || (e.metaKey && !(e.button === 0 && (h.kind === 'scale' || h.kind === 'scale2')))) return; // ⌘: the view — but ⌘ on a scale cube / square keeps the aspect ratio
     if (e.button === 2) { // right-drag: the pivot itself — the dot moves it (snapping to points), an arc turns its axes
       if (!startPivotEdit(this, e, h)) return;
       e.stopPropagation(); e.preventDefault();
@@ -399,7 +399,7 @@ export class Gizmo {
       if (dup) this.sync();
     }
     const P0 = this.proxy.position.clone(), q0 = this.proxy.quaternion.clone();
-    const d = this.drag = { h, id: e.pointerId, P0, q0, x0: e.clientX, y0: e.clientY, moved: false, dup, shift: e.shiftKey,
+    const d = this.drag = { h, id: e.pointerId, P0, q0, x0: e.clientX, y0: e.clientY, moved: false, dup, shift: e.shiftKey, cmd: e.metaKey || e.ctrlKey,
       start: this.objs.map((o) => ({ o, w: o.matrixWorld.clone(), before: snap(o) })), pts: this.pts ? this.startPoints() : null };
     const tc = this.toCam();
     if (h.kind === 'move' || h.kind === 'plane' || h.kind === 'scale' || h.kind === 'scale2') d.size0 = this.sizeAlong(q0); // for the readout
@@ -504,17 +504,23 @@ export class Gizmo {
     } else if (h.kind === 'scale' || h.kind === 'scale2') {
       const s = new THREE.Vector2(e.clientX, e.clientY).sub(d.ps).dot(d.dir);
       let f = THREE.MathUtils.clamp(s / d.s0, 0.001, 1000);
-      if (e.altKey) { const st = 0.01 * (settings.shiftMult || 10); f = Math.max(Math.round(f / st) * st, st); } // Alt: 1 % × the Shift step
+      const uni = e.metaKey || e.ctrlKey; // ⌘ (Ctrl): all three in proportion (1:1:1), keeping the aspect ratio
+      if (e.shiftKey) { // Shift: the new size of the dragged axis in whole Shift steps (as a move's: Smart Shift follows the zoom)
+        const ax = h.kind === 'scale' ? h.axis : [0, 1, 2].find((i) => i !== h.axis), s0 = d.size0?.getComponent(ax);
+        if (s0 > 1e-9) { const st = this.dragStep(); f = Math.max(Math.round((s0 * f) / st), 1) * st / s0; }
+        else { const st = 0.01 * (settings.shiftMult || 10); f = Math.max(Math.round(f / st) * st, st); } // (no size: steps of the factor)
+      }
       let v;
-      if (e.shiftKey) v = new THREE.Vector3(f, f, f); // Shift: all three in proportion (1:1:1)
+      if (uni) v = new THREE.Vector3(f, f, f);
       else if (h.kind === 'scale') v = new THREE.Vector3(1, 1, 1).setComponent(h.axis, f);
       else v = new THREE.Vector3(f, f, f).setComponent(h.axis, 1); // the square: the two axes of its plane
       const pc = (f - 1) * 100;
-      const which = e.shiftKey ? 'XYZ' : h.kind === 'scale' ? AXN[h.axis] : AXN.filter((_, i) => i !== h.axis).join('');
+      const which = uni ? 'XYZ' : h.kind === 'scale' ? AXN[h.axis] : AXN.filter((_, i) => i !== h.axis).join('');
       // the new size along each scaled axis, then the factor and its %
       const scaled = [0, 2, 1].filter((i) => which.includes(AXN[i]));
       tip = d.size0 ? scaled.map((i) => [AXN[i], formatLen(d.size0.getComponent(i) * v.getComponent(i))]) : [];
       tip.push([d.size0 ? '' : which, `×${f.toFixed(f < 10 ? 3 : 1)} (${pc >= 0 ? '+' : '−'}${Math.abs(pc).toFixed(1)} %)`]);
+      if (e.shiftKey && d.size0) tip.push(['⇧', `steps of ${fmtLen(this.dragStep(), false)}`]);
       const R = new THREE.Matrix4().makeRotationFromQuaternion(d.q0);
       D = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(R).multiply(new THREE.Matrix4().makeScale(v.x, v.y, v.z))
         .multiply(R.clone().invert()).multiply(new THREE.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
@@ -827,7 +833,7 @@ export class Gizmo {
       return;
     }
     // a click on a handle (no drag): type how much instead — on the centre ball: pick the pivot among balls
-    if (!cancel && !d.moved) setTimeout(() => (d.h.kind === 'free' ? this.openPivotPick() : this.openEdit(d.h, d.x0, d.y0, d.shift)), 0); // Shift+click on a scale cube / square: one factor for X, Y and Z
+    if (!cancel && !d.moved) setTimeout(() => (d.h.kind === 'free' ? this.openPivotPick() : this.openEdit(d.h, d.x0, d.y0, d.cmd)), 0); // ⌘+click on a scale cube / square: one factor for X, Y and Z
     if (d.pts) { this.finishPoints(d.pts, `${what} points`, cancel || !d.moved); this.sync(); return; }
     if (cancel) { for (const st of d.start) put(st.o, st.before); this.app.onTransformed(true); this.sync(); return; }
     for (const st of d.start) st.after = snap(st.o);
