@@ -307,7 +307,7 @@ class App {
         ['opBevel', 'bevel', 'Bevel (B) — drag the dot on an edge off it'],
         ['opWeld', 'weld', 'Weld (X) — merge the selected points that are close together; its Distance slider in the panel then adjusts it'],
         ['opSculpt', 'sculpt', 'Sculpt (S) — brush over the surface to shape it: Draw, Smooth, Flatten, Grab'],
-        ['simplify', 'simplify', 'Simplify (Shift+B) — brush over dense areas to thin them out'],
+        ['simplify', 'simplify', 'Simplify · Refine (Z) — brush to thin the mesh out, or to add detail: Alt+drag simplifies, Shift+drag refines (splits long edges)'],
       ]) mk(tb, id, ic, title).classList.add('me-only');
       const s3 = document.createElement('div'); s3.className = 'sep me-only'; tb.appendChild(s3);
       for (const [id, ic, title] of [ // a mode for all of mesh edit, not a tool
@@ -3639,7 +3639,7 @@ class App {
     this.tree.refreshHighlight(true); // no selection box while editing
     this.setEditNormals(true); // the view stays as it is; the mesh shows its shape (normals) while editing
     const tris = mesh.geometry.index ? mesh.geometry.index.count / 3 : mesh.geometry.attributes.position.count / 3;
-    this.toast(`Editing ${mesh.name || 'mesh'} · ${Math.round(tris).toLocaleString()} triangles — Select points (Shift+V), Paint (B), Simplify (Shift+B) · Esc finishes`, '', 3000);
+    this.toast(`Editing ${mesh.name || 'mesh'} · ${Math.round(tris).toLocaleString()} triangles — Select points (Shift+V), Paint (B), Simplify · Refine (Z) · Esc finishes`, '', 3000);
     this.updateHud();
     this.updateToolbarState();
     this.renderSelection();

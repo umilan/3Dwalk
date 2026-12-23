@@ -7,6 +7,8 @@
 // Merge layers (option): a surface hidden right behind the one under the brush (within Depth, any object) is
 // removed first, so doubled scan layers or two sheets lying on each other become one surface.
 // In mesh edit with Symmetry on, every dab is repeated at the mirrored spot (the same plane Sculpt uses).
+// Refine (the opposite, refine.js): the same brush splits long edges instead — Shift+drag, or the panel's Refine.
+// Alt+drag always simplifies; a plain drag does what the panel's Simplify | Refine switch says.
 import { bindBrushKeys } from './brushkeys.js';
 import { markEdited } from './meshsave.js';
 import * as THREE from 'three';
@@ -15,6 +17,8 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { settings, setSetting } from './settings.js';
 import { icon } from './icons.js';
 import { symPlane, mirrorPoint } from './symmetry.js';
+import { RefineStroke } from './refine.js';
+import { geomState, setGeomState } from './geomstate.js';
 
 const state = new WeakMap();      // geometry → persistent work state (see prepare)
 const simplified = new WeakSet(); // geometries with unused vertices (the exporter compacts them)
@@ -76,8 +80,18 @@ export class Simplifier {
     this.picking = false;
     this.lastSpacing = 0; // world metres used by the last stroke (shown in the box)
     this.bind();
-    this.alt = false; // Alt held: the next click picks
-    this.setAlt = bindBrushKeys(this, 'simpSize', 8, 300);
+    this.mod = null; // a key held: 'simplify' (Alt) or 'refine' (Shift) — what the next stroke does
+    bindBrushKeys(this, 'simpSize', 8, 300, { alt: false });
+    const setMod = (e) => {
+      const m = this.active ? (e.altKey ? 'simplify' : e.shiftKey ? 'refine' : null) : null;
+      if (m === this.mod) return;
+      this.mod = m;
+      if (this.active && !this.stroke) this.render();
+    };
+    window.addEventListener('keydown', (e) => { if (e.key === 'Alt' || e.key === 'Shift') { if (this.active && e.key === 'Alt') e.preventDefault(); setMod(e); } });
+    window.addEventListener('keyup', (e) => { if (e.key === 'Alt' || e.key === 'Shift') setMod(e); });
+    window.addEventListener('blur', () => setMod({}));
+    window.addEventListener('pointermove', setMod, true);
     new ResizeObserver(() => { if (!this.box.hidden) document.documentElement.style.setProperty('--toolbox-h', `${this.box.classList.contains('docked') ? 0 : this.box.offsetHeight}px`); }).observe(this.box);
   }
 
@@ -85,29 +99,37 @@ export class Simplifier {
     this.active = on;
     this.box.hidden = !on;
     this.picking = false;
-    if (!on) this.setAlt?.(false);
+    if (!on) this.mod = null;
     if (!on) { this.endStroke(); this.ring.hidden = true; }
     else this.render();
     document.body.classList.toggle('tool-simplify', on);
   }
 
   // ---------------------------------------------------------------- UI
+  /** What a plain drag does now: the key held (Alt: simplify · Shift: refine), else the panel's switch. */
+  mode() { return this.mod || (settings.simpMode === 'refine' ? 'refine' : 'simplify'); }
+
   render() {
-    const s = settings;
+    const s = settings, refine = this.mode() === 'refine';
     const sp = s.simpSpacing > 0 ? `${fmtLen(s.simpSpacing)} picked` : this.lastSpacing ? `auto ≈ ${fmtLen(this.lastSpacing)}` : 'auto';
+    const seg = (v, label, key, title) => `<button type="button" role="radio" aria-checked="${this.mode() === v}" class="${this.mode() === v ? 'active' : ''}" data-sm="${v}" title="${title}">${label} <kbd>${key}</kbd></button>`;
     this.box.innerHTML = `
+      <div class="paint-row"><div class="segmented paint-mode simp-mode" role="radiogroup" aria-label="Brush does">
+        ${seg('simplify', 'Simplify', 'Alt', 'Thin out the mesh where you brush (hold Alt to simplify whatever is chosen here)')}${seg('refine', 'Refine', '⇧', 'Add detail where you brush: long edges are split (hold Shift to refine whatever is chosen here)')}
+      </div></div>
       <div class="paint-row paint-sliders">
         <label title="Brush size on screen">Size <input type="range" data-k="simpSize" min="8" max="300" step="1" value="${s.simpSize}"><output>${s.simpSize}</output></label>
-        <label title="How far the surface may move: flat areas simplify fully, curved ones keep their shape">Keep shape <input type="range" data-k="simpTol" min="0" max="100" step="1" value="${tolToSlider(s.simpTol)}"><output>${fmtLen(s.simpTol)}</output></label>
-        <label title="Edge spacing: × the spacing of the mesh around the brush (or the picked one)">Coarser <input type="range" data-k="simpMul" min="0.5" max="6" step="0.1" value="${s.simpMul}"><output>×${(+s.simpMul).toFixed(1)}</output></label>
+        ${refine ? `<label title="Edge spacing: the spacing of the mesh under the brush (or the picked one) ÷ this">Finer <input type="range" data-k="refineMul" min="1" max="8" step="0.1" value="${s.refineMul}"><output>÷${(+s.refineMul).toFixed(1)}</output></label>`
+    : `<label title="How far the surface may move: flat areas simplify fully, curved ones keep their shape">Keep shape <input type="range" data-k="simpTol" min="0" max="100" step="1" value="${tolToSlider(s.simpTol)}"><output>${fmtLen(s.simpTol)}</output></label>
+        <label title="Edge spacing: × the spacing of the mesh around the brush (or the picked one)">Coarser <input type="range" data-k="simpMul" min="0.5" max="6" step="0.1" value="${s.simpMul}"><output>×${(+s.simpMul).toFixed(1)}</output></label>`}
       </div>
-      <div class="paint-row paint-sliders">
+      ${refine ? '' : `<div class="paint-row paint-sliders">
         <label class="simp-merge" title="Also remove a surface hidden right behind the one you brush (double layers of a scan, two sheets on each other) — any object"><input type="checkbox" data-c="simpMerge"${s.simpMerge ? ' checked' : ''}> Merge layers</label>
         <label title="How far behind the surface a hidden layer is merged"${s.simpMerge ? '' : ' class="off"'}>Depth <input type="range" data-k="simpDepth" min="0" max="100" step="1" value="${tolToSlider(s.simpDepth)}"${s.simpMerge ? '' : ' disabled'}><output>${fmtLen(s.simpDepth)}</output></label>
-      </div>
+      </div>`}
       <div class="paint-row">
         <span class="simp-spacing" title="Target edge length">Spacing: ${sp}</span>
-        <button class="btn small paint-pick${this.picking || this.alt ? ' on' : ''}" data-p="pick" title="Take the spacing from an area of the model with the density you want (or Alt+click)">${icon('eyedropper')}<span>Pick spacing</span></button>
+        <button class="btn small paint-pick${this.picking ? ' on' : ''}" data-p="pick" title="Take the spacing from an area of the model with the density you want (then click there)">${icon('eyedropper')}<span>Pick spacing</span></button>
         ${s.simpSpacing > 0 ? '<button class="btn small" data-p="auto" title="Match the mesh around the brush again">Auto</button>' : ''}
       </div>
       <div class="paint-row">
@@ -118,7 +140,9 @@ export class Simplifier {
     this.box.querySelector('[data-p="pick"]').onclick = () => { this.picking = !this.picking; this.render(); };
     const auto = this.box.querySelector('[data-p="auto"]');
     if (auto) auto.onclick = () => { setSetting('simpSpacing', 0); this.render(); };
-    this.box.querySelector('[data-c="simpMerge"]').onchange = (e) => { setSetting('simpMerge', e.target.checked); this.render(); };
+    const mc = this.box.querySelector('[data-c="simpMerge"]');
+    if (mc) mc.onchange = (e) => { setSetting('simpMerge', e.target.checked); this.render(); };
+    for (const b of this.box.querySelectorAll('[data-sm]')) b.onclick = () => { setSetting('simpMode', b.dataset.sm); this.render(); };
     this.box.querySelector('[data-p="undo"]').onclick = () => this.app.undoDelete();
     this.box.querySelector('[data-p="close"]').onclick = () => this.app.setTool(null);
     for (const r of this.box.querySelectorAll('input[type=range]')) {
@@ -126,17 +150,17 @@ export class Simplifier {
         const k = r.dataset.k;
         const v = k === 'simpTol' || k === 'simpDepth' ? sliderToTol(+r.value) : +r.value;
         setSetting(k, v);
-        r.nextElementSibling.textContent = k === 'simpSize' ? r.value : k === 'simpTol' || k === 'simpDepth' ? fmtLen(v) : `×${v.toFixed(1)}`;
+        r.nextElementSibling.textContent = k === 'simpSize' ? r.value : k === 'simpTol' || k === 'simpDepth' ? fmtLen(v) : k === 'refineMul' ? `÷${v.toFixed(1)}` : `×${v.toFixed(1)}`;
         this.updateRing();
       };
     }
   }
 
   tip() {
-    if (this.picking || this.alt) return `${this.app.isTouch ? 'Tap' : 'Click'} an area whose density you want`;
-    if (!this.app.mode.orbit && this.app.input.locked) return 'Hold the mouse button to simplify at the crosshair';
-    if (this.app.isTouch) return 'Drag over dense areas to thin them out';
-    return `Brush over dense areas to thin them out · Alt+click picks a spacing${this.app.mode.orbit ? ' · right-drag orbits' : ''}`;
+    if (this.picking) return `${this.app.isTouch ? 'Tap' : 'Click'} an area whose density you want`;
+    const refine = this.mode() === 'refine';
+    if (this.app.isTouch) return refine ? 'Drag where you want more detail' : 'Drag over dense areas to thin them out';
+    return `${refine ? 'Brush where you want more detail' : 'Brush over dense areas to thin them out'} · Alt+drag simplifies · Shift+drag refines${this.app.mode.orbit ? ' · right-drag orbits' : ''}`;
   }
 
   updateRing(x, y) {
@@ -167,10 +191,12 @@ export class Simplifier {
       const hit = this.hit(pos);
       if (!hit) return; // the sky: orbit / look as usual
       e.preventDefault(); e.stopImmediatePropagation();
-      if (this.picking || e.altKey) { this.pickSpacing(hit); return; }
+      if (this.picking) { this.pickSpacing(hit); return; }
+      const mode = e.altKey ? 'simplify' : e.shiftKey ? 'refine' : settings.simpMode === 'refine' ? 'refine' : 'simplify';
       const w = this.prepare(hit.mesh);
       if (!w) return;
       if (!locked) { try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ } }
+      if (mode === 'refine') { this.startRefine(e, pos, locked, hit, w); return; }
       this.stroke = { id: e.pointerId, pos, last: pos, locked, mesh: hit.mesh, w, log: new Map(), normals: new Map(), removed: 0, lastDab: 0, target: 0, dirty: false, others: new Map() };
       this.beginStroke(this.stroke, hit);
       this.dab(hit);
@@ -186,7 +212,7 @@ export class Simplifier {
       for (let t = step; t <= dist; t += step) {
         const p = { x: from.x + (to.x - from.x) * (t / dist), y: from.y + (to.y - from.y) * (t / dist) };
         const h = this.hit(p);
-        if (h && (h.mesh === s.mesh || settings.simpMerge)) this.dab(h);
+        if (h && (h.mesh === s.mesh || (settings.simpMerge && !s.r))) this.dab(h);
         s.last = p;
       }
       s.pos = to;
@@ -202,8 +228,12 @@ export class Simplifier {
       const s = this.stroke;
       if (!s) return;
       const now = performance.now();
-      if (now - s.lastDab > 90) { const h = this.hit(s.locked ? null : s.pos); if (h && (h.mesh === s.mesh || settings.simpMerge)) this.dab(h); }
-      if (now - (s.shown || 0) > 60) { for (const c of [s, ...s.others.values()]) if (c.dirty) { this.show(c.w); c.dirty = false; } s.shown = now; }
+      if (now - s.lastDab > 90) { const h = this.hit(s.locked ? null : s.pos); if (h && (h.mesh === s.mesh || (settings.simpMerge && !s.r))) this.dab(h); }
+      if (now - (s.shown || 0) > 60) {
+        if (s.r) { if (s.dirty) { s.r.write(THREE); s.dirty = false; } } // Refine: the grown mesh in new buffers
+        else for (const c of [s, ...s.others.values()]) if (c.dirty) { this.show(c.w); c.dirty = false; }
+        s.shown = now;
+      }
       if (s.locked) this.updateRing();
       requestAnimationFrame(tick);
     };
@@ -383,9 +413,31 @@ export class Simplifier {
   }
 
   // ---------------------------------------------------------------- the dab
+  /** A Refine stroke starts: the target spacing (the mesh under the brush, or the picked one, ÷ Finer), a work copy. */
+  startRefine(e, pos, locked, hit, w) {
+    const s0 = { w, vf: new Map() };
+    this.beginStrokeCsr(s0);
+    const picked = settings.simpSpacing > 0 ? settings.simpSpacing / hit.scale : 0;
+    const base = picked || this.spacingAround(s0, hit.local, hit.rLocal, false) || this.typicalEdge(w) || hit.rLocal * 0.5;
+    const T = base / Math.max(1, +settings.refineMul || 2);
+    const geom = hit.mesh.geometry;
+    state.delete(geom); // the triangles change: Simplify starts afresh next time
+    this.lastSpacing = T * hit.scale;
+    this.stroke = { id: e.pointerId, pos, last: pos, locked, mesh: hit.mesh, r: new RefineStroke(geom, T), before: geomState(geom), target: T, scale: hit.scale, lastDab: 0, dirty: false, others: new Map() };
+    this.dab(hit);
+    this.loop();
+  }
+
   dab(h) {
     const s = this.stroke;
     s.lastDab = performance.now();
+    if (s.r) { // Refine
+      if (h.mesh !== s.mesh) return;
+      if (s.r.dab(h.local, h.rLocal)) s.dirty = true;
+      const sp = this.app.meshEdit === h.mesh && settings.sculptSym ? symPlane(h.mesh, settings.sculptSym, settings.sculptSymOffset || 0) : null;
+      if (sp && s.r.dab(mirrorPoint(h.local.clone(), sp), h.rLocal)) s.dirty = true;
+      return;
+    }
     if (settings.simpMerge) this.mergeDab(s, h);
     if (h.mesh !== s.mesh) return;
     this.dabAt(s, h.local, h.rLocal);
@@ -636,6 +688,7 @@ export class Simplifier {
     const s = this.stroke;
     this.stroke = null;
     if (!s) return;
+    if (s.r) { this.endRefine(s); return; }
     const ctxs = [s, ...s.others.values()].filter((c) => c.log.size);
     if (!ctxs.length) {
       // nothing thinner to do: the mesh is already at the target spacing (or curved beyond the tolerance)
@@ -705,6 +758,30 @@ export class Simplifier {
     if (this.box && !this.box.hidden) this.render();
   }
 }
+
+// ------------------------------------------------------------------ Refine: finish a stroke (one ⌘Z)
+Simplifier.prototype.endRefine = function endRefine(s) {
+  const app = this.app, geom = s.mesh.geometry, n = s.r.splits;
+  if (!n) {
+    app.toast(`Already at ≈ ${fmtLen(s.target * s.scale)} spacing here — raise Finer, or Pick spacing from a finer area`, '', 3000);
+    return;
+  }
+  s.r.write(THREE);
+  const vs = app.vsel, changed = () => { if (vs?.mesh === s.mesh) vs.changed(geom); else { geometryEdited(geom); app.scheduleColliderRebuild(); app.session?.saveState(); } };
+  changed();
+  const before = s.before;
+  const undo = () => {
+    const after = geomState(geom);
+    setGeomState(geom, before); changed();
+    app.toast('Refine stroke undone', '', 1000);
+    return () => { setGeomState(geom, after); changed(); app.toast('Refine stroke redone', '', 1000); return undo; };
+  };
+  app.pushUndo({ undo });
+  const nf = geom.index.count / 3;
+  app.toast(`+${n.toLocaleString()} triangles (${Math.round(nf).toLocaleString()} now)${this._told ? '' : ' · ⌘Z undoes'}`, '', 2000);
+  this._told = true;
+  if (this.box && !this.box.hidden) this.render();
+};
 
 // ------------------------------------------------------------------ helpers
 

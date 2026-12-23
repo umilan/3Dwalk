@@ -37,6 +37,8 @@ export const DEFAULTS = {
   simpSize: 48,          // simplify brush radius, screen px
   simpTol: 0.01,         // simplify: how far the surface may move (m)
   simpMul: 1,            // simplify: × the spacing around the brush
+  simpMode: 'simplify',  // Simplify tool: what a plain drag does — 'simplify' or 'refine' (Alt / Shift held: that one)
+  refineMul: 2,          // refine: the spacing under the brush ÷ this (how much finer)
   simpMerge: false,      // simplify: also remove a surface hidden right behind the brushed one
   simpDepth: 0.05,       // simplify: how far behind (m) a hidden layer is merged
   gizmo: true,           // the move / rotate / scale gizmo on the selection (G)

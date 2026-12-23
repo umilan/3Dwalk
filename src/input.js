@@ -185,6 +185,7 @@ export class Input extends EventTarget {
           KeyM: 'measure', KeyH: 'help', KeyG: 'grid', Escape: 'escape', Backquote: 'settings',
           KeyP: 'props', KeyL: 'lassoKey', KeyX: 'xrayKey', Backslash: 'togglePanels', KeyV: 'selectTool', KeyI: 'pickMaterial', KeyB: 'paintTool', Backspace: 'backspace', Delete: 'deleteKey' };
         if (code === 'KeyB' && e.shiftKey) this.emit('action', 'simplifyTool');
+        else if (code === 'KeyZ' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && document.body.classList.contains('mesh-edit')) this.emit('action', 'simplifyTool'); // Z: Simplify · Refine
         else if (code === 'KeyV' && e.shiftKey) this.emit('action', 'vselTool');
         else if (map[code] && !(code === 'KeyL' && e.altKey)) this.emit('action', map[code]);
         if (code === 'KeyF' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) this.emit('action', 'walkKey'); // F: walk mode on / off

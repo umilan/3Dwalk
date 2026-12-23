@@ -221,10 +221,11 @@ Open it for one mesh: double-click it in Layers, double-click it in the view onc
 
 **Clone** (Spray | Clone in the paint box): a clone stamp. Alt+click (or **Set source**) the spot to copy from, then paint where it should go.
 
-**Simplify (Shift+B):** brush over a dense area to thin its mesh to the density around it.
-- **Pick spacing** (or Alt+click) takes the density from an area you like; **Coarser** multiplies it.
+**Simplify · Refine (Z or Shift+B):** brush over a dense area to thin its mesh to the density around it.
+- **Pick spacing** (the button, then a click) takes the density from an area you like; **Coarser** multiplies it.
 - **Keep shape** (default 1 cm) protects curved detail.
 - **Merge layers** (with **Depth**) also removes a surface hidden right behind the brushed one, e.g. doubled scan layers.
+- **Refine** (its opposite, same tool): hold Shift while you brush, or set the panel's Simplify | Refine switch to Refine — the long edges under the brush are split at their middle until they are the spacing under the brush ÷ **Finer** (or the picked spacing ÷ Finer); the shape stays, texture seams stay closed, neighbouring faces are split too so the mesh stays whole, Symmetry mirrors it, one ⌘Z per stroke. Alt while you brush always simplifies. Z opens the tool in mesh edit (Shift+B too); Pick spacing is now the button only.
 
 For all brushes: **[ / ]** change the size, holding **Alt** arms the picker, ⌘-drag orbits and Space+drag pans while the tool stays on.
 
@@ -308,7 +309,7 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 | H | help |
 | G · ⌘' | ground grid |
 | Shift+M (walking: M) | measure |
-| B · Shift+B | paint · simplify (mesh edit) |
+| B · Z (or Shift+B) | paint · simplify / refine (mesh edit) |
 | [ · ] · hold Alt | brush smaller · larger · pick |
 | I | pick material |
 | W · Shift+W | Global / Local axes · next pivot |
