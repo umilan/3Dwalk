@@ -88,6 +88,7 @@ import { PointSnap } from './snappoint.js';
 import { initTablet } from './tablet.js';
 import { initFab } from './fab.js';
 import { SideRail } from './siderail.js';
+import { reloadApp } from './reload.js';
 import { MatPreview } from './matpreview.js';
 import { initBarTips } from './bartip.js';
 import { LayerMenu } from './layermenu.js';
@@ -481,6 +482,7 @@ class App {
       null,
       ['settings', 'Settings', `${mod},`, true],
       ['help', 'Help & shortcuts', '?', true],
+      ['reload', 'Reload app (newest version)', `v${VERSION}`, true],
       null,
       ['left', 'Model panel (layers)', 'T', true, this.leftOpen],
       ['right', 'Properties panel', '⇧P', true, this.rightOpen],
@@ -493,6 +495,7 @@ class App {
       import: () => { this._importing = true; $('#file-input').click(); }, save: () => this.saveModels($('#app-menu-btn')),
       autosave: () => this.setAutosave(!settings.restoreLast),
       settings: () => this.toggleRightTab('settings'), help: () => this.toggleRightTab('help'),
+      reload: () => { if (has && !settings.restoreLast && !confirm('Autosave is off: reloading closes this scene. Reload anyway?')) return; reloadApp(this); }, // (fetches the files past the cache, then reloads: reload.js)
       left: () => this.setLeft(!this.leftOpen), right: () => this.setRight(!this.rightOpen),
     };
     for (const b of menu.querySelectorAll('[data-m]')) b.onclick = () => { this.showAppMenu(false); const m = b.dataset.m; if (m.startsWith('proj:')) this.projects.open(m.slice(5)); else act[m]?.(); };
