@@ -87,6 +87,7 @@ import { ToolDock } from './tooldock.js';
 import { PointSnap } from './snappoint.js';
 import { initTablet } from './tablet.js';
 import { initFab } from './fab.js';
+import { SideRail } from './siderail.js';
 import { MatPreview } from './matpreview.js';
 import { initBarTips } from './bartip.js';
 import { LayerMenu } from './layermenu.js';
@@ -207,6 +208,7 @@ class App {
     this.vsel = new VertexSelect(this);
     this.osel = new ObjectSelect(this);
     initTablet(this); // tablets: two-finger tap undo, the pencil's slower drag and dead time, fingers as Shift / ⌘ (before the gizmo: it sees presses first)
+    this.rail = new SideRail(this); // tablets: the navigation rail on the left (one panel at a time beside it)
     initFab(this); // tablets: the floating action button (undo, redo, A, Tab and the modifier keys on a ring) — before the gizmo, so its keys reach the gizmo's presses
     this.gizmo = new Gizmo(this);
     this.healer = new Healer(this);
@@ -947,6 +949,7 @@ class App {
     const check = () => {
       const phone = isTouch && Math.min(screen.width, screen.height) < 600; // tablets (iPad) keep the desktop layout
       const on = phone && window.innerHeight > window.innerWidth;
+      body.classList.toggle('tablet', isTouch && !phone); // the rail layout (siderail.js)
       const land = phone && !on; // landscape phones: panels on the right, vertical bar, joystick left + actions right
       if (on !== body.classList.contains('sheets') || land !== body.classList.contains('land')) {
         body.classList.toggle('sheets', on); body.classList.toggle('land', land); this.updateToolbarState();
@@ -1176,7 +1179,8 @@ class App {
     // The 3D view runs under the see-through panels (wide layout); keep the canvas and projection in step.
     const syncUnderlay = () => {
       const cover = (el) => (!this.narrow && !el.hidden ? el.offsetWidth : 0);
-      const l = cover($('#left-panel')), r = cover($('#right-panel'));
+      let l = cover($('#left-panel')), r = cover($('#right-panel'));
+      if (this.rail?.on) { l += r; r = 0; } // tablets: the panel always sits on the left, beside the rail
       const st = $('#stage').style;
       st.setProperty('--under-l', `${l}px`); st.setProperty('--under-r', `${r}px`);
       this.viewer.setUnderlay(l, r);
@@ -1204,7 +1208,7 @@ class App {
         if (!start || e.pointerId !== start.id) return;
         const dx = e.clientX - start.x;
         const max = Math.min(MAX, window.innerWidth - 480 - (side === 'left' ? (this.rightOpen ? $('#right-panel').offsetWidth : 0) : (this.leftOpen ? $('#left-panel').offsetWidth : 0)));
-        apply(side, Math.min(Math.max(MIN, max), start.w + (side === 'left' ? dx : -dx)));
+        apply(side, Math.min(Math.max(MIN, max), start.w + (side === 'left' || this.rail?.on ? dx : -dx))); // (tablets: the right panel sits on the left too)
       });
       const end = (e) => {
         if (!start || (e && e.pointerId !== start.id)) return;
@@ -1251,7 +1255,7 @@ class App {
     if (typeof tab === 'boolean') { remember = tab; tab = null; }
     this.leftOpen = open;
     $('#left-panel').hidden = !open;
-    if (open) { this.tree.render(); if (this.narrow) this.setRight(false, null, false); this.input.exitLock(); }
+    if (open) { this.tree.render(); if (this.narrow || this.rail?.on) this.setRight(false, null, false); this.input.exitLock(); } // (tablets: one panel at a time, beside the rail)
     if (remember && !this.narrow) setSetting('leftPanel', open);
     this.updateToolbarState();
   }
@@ -1339,7 +1343,7 @@ class App {
     if (open) {
       if (this.rightTab === 'design') this.renderDesign();
       if (this.rightTab === 'settings') this.renderSettings();
-      if (this.narrow) this.setLeft(false, false);
+      if (this.narrow || this.rail?.on) this.setLeft(false, false);
       this.input.exitLock();
     }
     if (remember && !this.narrow) setSetting('rightPanel', open);
@@ -1352,6 +1356,7 @@ class App {
   }
 
   updateToolbarState() {
+    this.rail?.sync(); // (tablets: the rail's lit item)
     this.fab?.sync?.(); // (the keyboard button's Points / Edges / Faces)
     const walking = !this.mode.orbit && this.models.entries.length > 0;
     $('#toolbar').hidden = walking;
@@ -1670,7 +1675,7 @@ class App {
   /** Design tab, Scene section: background colour, ground grid, perspective (field of view). */
   renderScene() {
     const el = $('#design-scene');
-    if (!this.models.entries.length || this.tree?.selected) { el.innerHTML = ''; return; }
+    if (!this.models.entries.length || (this.tree?.selected && !(this.rail?.on && this.rail.pane === 'scene'))) { el.innerHTML = ''; return; } // (tablets: the rail's Scene shows it always)
     const bg = '#' + this.viewer.scene.background.getHexString();
     const groundCol = settings.groundColor || this.viewer.groundAutoColor();
     const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
@@ -3828,6 +3833,7 @@ class App {
     this.setTool(null);
     this.meshEdit = mesh;
     if (this.vsel) this.vsel.selType = null; // any: the first pick (a point, an edge or a face) decides
+    if (this.rail?.on) queueMicrotask(() => this.rail.show('tool')); // tablets: the select tool in the panel, not over the view
     const wire = this.meshEditWireFor(mesh.geometry);
     this.meshEditWire = wire;
     // typical edge length (sampled), for fading the wire when its triangles get small on screen
@@ -4077,6 +4083,7 @@ class App {
     this.vsel.setActive(t === 'vsel');
     this.osel?.setActive(t === 'osel');
     if (['paint', 'measure', 'annotate'].includes(t) && this.rightOpen && this.rightTab !== 'design') this.setRight(true, 'design'); // their settings are in Design
+    if (t && this.rail?.on) this.rail.show('tool'); // tablets: the tool's settings in the panel (no box over the view)
     if (this.meshEdit) this.setEditNormals(t !== 'paint'); // painting shows the real material
     this.updateHud();
     this.updateToolbarState();

@@ -1641,3 +1641,37 @@ body.touch:not(.sheets):not(.land) #toolbar { bottom: calc(8px + var(--safe-bott
 #fab .fab-x svg { width: 22px; height: 22px; }
 #fab .fab-turn { display: grid; place-items: center; transition: transform .18s ease; }
 #fab .fab-label.off { opacity: .4; }
+/* ---------- Tablets: the navigation rail (siderail.js) — one panel at a time beside it, on the left ---------- */
+#side-rail { display: none; }
+body.tablet #side-rail { order: -2;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; width: 72px; z-index: 31;
+  padding: calc(8px + var(--safe-top)) 4px calc(8px + var(--safe-bottom)) calc(4px + var(--safe-left));
+  background: var(--surface-solid); border-right: var(--border);
+}
+#side-rail button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; padding: 8px 0 6px;
+  background: transparent; border: 0; border-radius: var(--radius-lg); color: var(--text-dim); font: 500 11px/1.1 inherit; font-family: inherit; cursor: pointer; }
+#side-rail .rail-ic { display: grid; place-items: center; width: 48px; height: 32px; border-radius: 16px; transition: background .12s ease; }
+#side-rail .rail-ic svg { width: 22px; height: 22px; }
+#side-rail button:hover .rail-ic { background: var(--surface-hover); }
+#side-rail button.on { color: var(--text); }
+#side-rail button.on .rail-ic { background: var(--accent-soft); color: var(--accent); }
+#side-rail .rail-gap { flex: 1; }
+#side-rail .rail-dot { display: none; position: absolute; top: 8px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+#side-rail button.busy .rail-dot { display: block; }
+/* the right panel opens on the left (beside the rail), without its tabs (the rail has them) */
+body.tablet .side.right { order: -1; border-left: 0; border-right: var(--border); }
+body.tablet .side.right .resize-handle { left: auto; right: -4px; }
+body.tablet #panel-tabs { display: none; }
+body.tablet .side.right .side-head { display: none; }
+body.tablet .side-toggle { display: none; }
+/* Design's panes: Design (the selection), Tool (what the tool that is on needs), Scene */
+#tab-design .rail-empty { display: none; padding: 16px; }
+#tab-design.pane-tool .rail-empty:not([hidden]) { display: block; }
+#tab-design.pane-design #design-scene { display: none; }
+#tab-design.pane-scene :is(#design-selection, #design-models, #tool-slot) { display: none; }
+#tab-design.pane-tool :is(#design-models, #design-scene) { display: none; }
+/* Tool: only what holds a tool's settings (and its section's title) — at any depth inside the selection's sections */
+#tab-design.pane-tool #design-selection :not(:is(#me-points-slot, #me-adjust-slot, #me-sym-slot, #tool-slot)):not(:has(#me-points-slot, #me-adjust-slot, #me-sym-slot, #tool-slot)):not(.section-title:has(+ .section-body :is(#me-points-slot, #me-adjust-slot, #me-sym-slot, #tool-slot))):not(.section-title:has(+ .section-body:has(#me-points-slot, #me-adjust-slot, #me-sym-slot, #tool-slot))):not(:is(#me-points-slot, #me-adjust-slot, #me-sym-slot, #tool-slot) *) { display: none; }
+/* tool boxes never float over the view on tablets: they are in Tool */
+body.tablet :is(#measure-box, #annotate-box, #paint-box, #simplify-box, #vsel-box, #osel-box):not(.docked) { display: none !important; }
+#tab-design.pane-scene #design-scene > .divider:first-child { display: none; }
