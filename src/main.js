@@ -85,6 +85,7 @@ import { subdivideGeometry } from './subdivide.js';
 import { ObjectSymmetry, withMirrors } from './objsym.js';
 import { ToolDock } from './tooldock.js';
 import { PointSnap } from './snappoint.js';
+import { MatPreview } from './matpreview.js';
 import { initBarTips } from './bartip.js';
 import { LayerMenu } from './layermenu.js';
 import { ProjectorEdit } from './projgizmo.js';
@@ -197,6 +198,7 @@ class App {
     setLookEntries(() => this.models.entries);
     this.measure = new MeasureTool(this);
     this.annotate = new AnnotateTool(this); // Measure → Annotation: numbered notes pinned to the model
+    this.matPreview = new MatPreview(this); // the material on a sphere, at the top of Material
     this.pointSnap = new PointSnap(this); // Shift: Measure / Annotation snap to the model's points
     this.painter = new Painter(this);
     this.simplifier = new Simplifier(this);
@@ -2151,7 +2153,8 @@ class App {
     const bg = (r) => (r.swatch.startsWith('url(') ? `background-image:${r.swatch}` : `background:${r.swatch}`);
     const label = one ? `<span class="mat-swatch" style="${bg(one)}"></span><span class="mat-field-name">${esc(one.name)}</span>`
       : `<span class="mat-swatch mixed"></span><span class="mat-field-name muted">${mine.length ? `Mixed (${mine.length})` : 'No material'}</span>`;
-    return `<div class="mat-field-row">
+    return `<button type="button" class="mat-preview" ${rows.length ? '' : 'disabled'} title="The selection's material on a sphere — click to give it another one" aria-label="Material preview — change material"><canvas></canvas></button>
+      <div class="mat-field-row">
       <button type="button" class="mat-field" aria-haspopup="menu" aria-expanded="false" ${rows.length ? '' : 'disabled'} title="The selection's material — click to give it another one from the project">${label}<span class="mat-caret">${icon('caret')}</span></button>
     </div>`;
   }
@@ -2174,6 +2177,7 @@ class App {
     el.querySelector('.mat-act[data-m="unlink"]')?.addEventListener('click', () => this.unlinkMaterial(sel));
     el.querySelector('.mat-act[data-m="pick"]')?.addEventListener('click', () => this.setMatPick(!this.matPick));
     el.querySelector('.mat-field')?.addEventListener('click', (ev) => this.showMaterialMenu(ev.currentTarget, sel));
+    el.querySelector('.mat-preview')?.addEventListener('click', () => el.querySelector('.mat-field')?.click()); // (the big tile opens the same menu)
   }
 
   /**
