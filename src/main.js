@@ -109,9 +109,8 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeou
 /** Show or hide a side panel. Hiding plays its slide-out (CSS .closing: out of the layout, over the view) and then
  *  sets hidden; not on phones (their sheets swipe) or with reduced motion. Showing again cancels it. */
 function panelHidden(el, hide) {
-  clearTimeout(el._closeT);
-  if (!hide) { el.classList.remove('closing'); el.hidden = false; return; }
-  if (el.hidden || el.classList.contains('closing')) return;
+  if (!hide) { clearTimeout(el._closeT); el.classList.remove('closing'); el.hidden = false; return; }
+  if (el.hidden || el.classList.contains('closing')) return; // (closing already: its timer hides it — a second close must not cancel that)
   const b = document.body.classList;
   if (b.contains('sheets') || b.contains('land') || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.hidden = true; return; }
   el.classList.add('closing');
@@ -1195,7 +1194,7 @@ class App {
     const syncUnderlay = () => {
       const cover = (el) => (!this.narrow && !el.hidden ? el.offsetWidth : 0);
       let l = cover($('#left-panel')), r = cover($('#right-panel'));
-      if (this.rail?.on) { l += r; r = 0; } // tablets: the panel always sits on the left, beside the rail
+      if (this.rail?.on) { if (settings.railSide === 'left') { l += r; r = 0; } else { r += l; l = 0; } } // tablets: the panel sits beside the rail, on its edge
       const st = $('#stage').style;
       st.setProperty('--under-l', `${l}px`); st.setProperty('--under-r', `${r}px`);
       this.viewer.setUnderlay(l, r);
@@ -1223,7 +1222,7 @@ class App {
         if (!start || e.pointerId !== start.id) return;
         const dx = e.clientX - start.x;
         const max = Math.min(MAX, window.innerWidth - 480 - (side === 'left' ? (this.rightOpen ? $('#right-panel').offsetWidth : 0) : (this.leftOpen ? $('#left-panel').offsetWidth : 0)));
-        apply(side, Math.min(Math.max(MIN, max), start.w + (side === 'left' || this.rail?.on ? dx : -dx))); // (tablets: the right panel sits on the left too)
+        apply(side, Math.min(Math.max(MIN, max), start.w + ((this.rail?.on ? settings.railSide === 'left' : side === 'left') ? dx : -dx))); // (tablets: both panels sit on the rail's edge)
       });
       const end = (e) => {
         if (!start || (e && e.pointerId !== start.id)) return;
@@ -1582,6 +1581,7 @@ class App {
     rows.push('<div class="divider"></div><div class="section-title">Phones</div>');
     rows.push(slider('touchSens', 'Drag look speed', 0.2, 3, 0.1, '×'));
     rows.push(slider('penSens', 'Pencil drag speed', 0.1, 2, 0.05, '×'));
+    rows.push(select('railSide', 'Panel rail (tablets)', [['right', 'Right edge'], ['left', 'Left edge']]));
     rows.push(check('fab', 'Floating action button (tablets)'));
     rows.push(slider('joySens', 'Joystick sensitivity', 0.3, 3, 0.1, '×'));
     rows.push('<p class="muted">Joystick: above 1× a smaller push reaches full speed; below 1× the top speed is lower.</p>');

@@ -1,4 +1,4 @@
-// Tablets: a navigation rail on the left edge instead of the two side panels' toggles and tabs. One panel at a time
+// Tablets: a navigation rail on the right edge (or the left: Settings → Phones → Panel rail) instead of the two side panels' toggles and tabs. One panel at a time
 // opens beside it, on the left (sliding in):
 //   Menu (the app menu; a dot: a newer version is out) · Layers (layers and materials) · Object (the selection and
 //   its transform) · Material (the selection's material) · Tool (the tool that is on: the other tools of its toolbar
@@ -7,6 +7,7 @@
 // Tapping the lit item again closes its panel. A pane with nothing to show says why. Tool boxes never float over the
 // view on tablets: they are in Tool (CSS), which opens by itself when a tool or mesh edit starts.
 import { icon } from './icons.js';
+import { settings, onSettingChange } from './settings.js';
 
 const ITEMS = [
   ['menu', 'menu', 'Menu'],
@@ -44,6 +45,8 @@ export class SideRail {
     document.getElementById('tab-design').before(this.tools);
     this.tools.addEventListener('click', (e) => { const b = e.target.closest('[data-item]'); if (b && this.toolMenu) this.app.toolMenus[this.toolMenu].pick(b.dataset.item); });
     this.frame = 0;
+    const side = () => document.body.classList.toggle('rail-right', settings.railSide !== 'left'); // (Settings → Phones → Panel rail)
+    side(); onSettingChange((k) => { if (k === 'railSide' || !k) { side(); window.dispatchEvent(new Event('resize')); } });
     app.viewer.onUpdate(() => this.tick());
   }
 
@@ -79,7 +82,8 @@ export class SideRail {
     if (!m.hidden) { a.showAppMenu(false); return; }
     a.showAppMenu(true);
     if (m.parentNode !== document.getElementById('app')) document.getElementById('app').appendChild(m);
-    m.style.position = 'absolute'; m.style.left = '80px'; m.style.top = 'calc(8px + var(--safe-top))'; m.style.right = 'auto';
+    const right = settings.railSide !== 'left';
+    m.style.position = 'absolute'; m.style.left = right ? 'auto' : '80px'; m.style.right = right ? '80px' : 'auto'; m.style.top = 'calc(8px + var(--safe-top))';
   }
 
   /** The lit item and the pane classes follow the panels; a pane switch fades its content in. */

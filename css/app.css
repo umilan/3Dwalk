@@ -1726,3 +1726,18 @@ body.tablet .side.closing { left: 72px; right: auto; }
 body:not(.sheets):not(.land) .side.left.closing:not([hidden]) { animation: side-out-l .18s cubic-bezier(.4, 0, 1, 1) forwards; }
 body:not(.sheets):not(.land) .side.right.closing:not([hidden]) { animation: side-out-r .18s cubic-bezier(.4, 0, 1, 1) forwards; }
 body.tablet:not(.sheets):not(.land) .side.right.closing:not([hidden]) { animation-name: side-out-l; }
+/* the rail on the right edge (Settings → Phones → Panel rail, the default): the view, then the panel, then the rail */
+body.tablet.rail-right #side-rail { order: 10; border-right: 0; border-left: var(--border); padding-left: 4px; padding-right: calc(4px + var(--safe-right)); }
+body.tablet.rail-right .side { order: 5; border-right: 0; border-left: var(--border); padding-left: 0; padding-right: 0; }
+body.tablet.rail-right .side .resize-handle { right: auto; left: -4px; }
+body.tablet.rail-right:not(.sheets):not(.land) .side:not([hidden]) { animation-name: side-in-r; }
+body.tablet.rail-right .side.closing { left: auto; right: 72px; }
+body.tablet.rail-right:not(.sheets):not(.land) .side.closing:not([hidden]) { animation-name: side-out-r; }
+/* segmented switches break onto a second line when the panel is too narrow */
+.segmented { flex-wrap: wrap; }
+.segmented > button { min-width: max-content; }
+/* tablets: more room between rows (fingers) */
+body.tablet .side .row { min-height: 40px; margin-bottom: 12px; }
+/* the keyboard button: round while the ring is open (its × closes) */
+#fab .fab-btn { transition: transform .18s ease, opacity .16s ease, border-radius .18s ease; }
+#fab.open .fab-btn { border-radius: 50%; }

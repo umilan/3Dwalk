@@ -14,7 +14,7 @@ import { icon } from './icons.js';
 const R_OUT = 92, R_IN = 40;            // the ring (px)
 const ROUND = 5, GAP = 4;               // segments: corner rounding (a round-joined stroke of their own colour) and the gap between them (px)
 const DRAG = 6;                         // px before a press on the button / grip becomes a drag
-const ELEMS = { point: { icon: 'selPoint', text: 'Points' }, edge: { icon: 'selEdge', text: 'Edges' }, face: { icon: 'selFace', text: 'Faces' } };
+const ELEMS = { enter: { text: 'Enter' }, point: { icon: 'selPoint', text: 'Points' }, edge: { icon: 'selEdge', text: 'Edges' }, face: { icon: 'selFace', text: 'Faces' } };
 const MODS = { shift: { key: 'Shift', code: 'ShiftLeft', glyph: '⇧', label: 'Shift' },
   meta: { key: 'Meta', code: 'MetaLeft', glyph: '⌘', label: 'Cmd' },
   alt: { key: 'Alt', code: 'AltLeft', glyph: '⌥', label: 'Alt' } };
@@ -24,7 +24,7 @@ const ITEMS = [
   { id: 'shift', mod: 'shift' },
   { id: 'meta', mod: 'meta' },
   { id: 'alt', mod: 'alt' },
-  { id: 'elem', icon: 'selPoint', text: 'Points', title: 'Mesh edit: what a tap selects — tap to switch Points → Edges → Faces' },
+  { id: 'elem', icon: 'selPoint', text: 'Points', title: 'Object mode: the Enter key (edit the selected mesh) · mesh edit: what a tap selects — tap to switch Points → Edges → Faces' },
   { id: 'redo', icon: 'redo', text: 'Redo', title: 'Redo (⇧⌘Z)' },
   { id: 'undo', icon: 'undo', text: 'Undo', title: 'Undo (⌘Z)' },
   { id: 'keyA', text: 'A', sub: 'Fit', big: true, title: 'The A key: fit to view · with ⌘: select all · with ⇧: isolate' },
@@ -59,7 +59,7 @@ export function initFab(app) {
   const putSlot = (r, before) => { const ref = items(r).find((c) => keyOf(c) === before) || null; if (slot.parentNode !== r || slot.nextSibling !== ref) r.insertBefore(slot, ref); };
   /** Where a drop at height y goes: before the first item whose middle is below it. */
   const dropKey = (r, y) => keyOf(items(r).find((c) => { const b = c.getBoundingClientRect(); return y < b.top + b.height / 2; }));
-  const overRail = (x, y) => { const r = rail(); if (!r) return null; const b = r.getBoundingClientRect(); return x >= b.left && x <= b.right + 16 && y >= b.top && y <= b.bottom ? r : null; };
+  const overRail = (x, y) => { const r = rail(); if (!r) return null; const b = r.getBoundingClientRect(); return x >= b.left - 16 && x <= b.right + 16 && y >= b.top && y <= b.bottom ? r : null; };
   /** While dragging: follow the finger; over the rail, the slot shows where it would dock. */
   const dragAt = (x, y) => {
     place({ x, y });
@@ -106,7 +106,7 @@ export function initFab(app) {
     const w = window.innerWidth, h = window.innerHeight, m = open ? R_OUT + 4 : 32;
     if (docked() && slot.isConnected && !slot.hidden) { // open from the rail: the ring beside it, level with the slot
       const rb = rail().getBoundingClientRect(), sb = slot.getBoundingClientRect();
-      return { x: rb.right + R_OUT + 8, y: Math.min(h - R_OUT - 8, Math.max(R_OUT + 8, sb.top + sb.height / 2)) };
+      return { x: settings.railSide === 'left' ? rb.right + R_OUT + 8 : rb.left - R_OUT - 8, y: Math.min(h - R_OUT - 8, Math.max(R_OUT + 8, sb.top + sb.height / 2)) };
     }
     let p = settings.fabPos;
     if (!p) { // not moved yet: the view's top-left corner, like the corner buttons (it follows the left panel)
@@ -141,10 +141,10 @@ export function initFab(app) {
     slot.querySelector('.rail-mods').textContent = root.querySelector('.fab-mods').textContent = Object.keys(MODS).filter((k) => state[k]).map((k) => MODS[k].glyph).join('');
     root.classList.toggle('has-mods', Object.values(state).some(Boolean));
     // Points / Edges / Faces: the current kind (in mesh edit), its icon spins once at each switch
-    const t = app.meshEdit ? app.vsel?.selType || 'point' : 'point', ET = ELEMS[t];
-    const el = labels.querySelector('[data-id="elem"]'), seg = svg.querySelector('[data-id="elem"]');
-    if (el && el.dataset.t !== t) { el.dataset.t = t; el.innerHTML = `<span class="fab-turn" style="transform: rotate(${elemTurn}deg)">${icon(ET.icon)}</span><small>${ET.text}</small>`; }
-    el?.classList.toggle('off', !app.meshEdit); seg?.classList.toggle('off', !app.meshEdit);
+    // (in object mode the segment is the Enter key: edit the selected mesh)
+    const t = app.meshEdit ? app.vsel?.selType || 'point' : 'enter', ET = ELEMS[t];
+    const el = labels.querySelector('[data-id="elem"]');
+    if (el && el.dataset.t !== t) { el.dataset.t = t; el.innerHTML = t === 'enter' ? '<b>⏎</b><small>Enter</small>' : `<span class="fab-turn" style="transform: rotate(${elemTurn}deg)">${icon(ET.icon)}</span><small>${ET.text}</small>`; }
     if (!dragging) place();
   };
   let elemTurn = 0;
@@ -173,7 +173,7 @@ export function initFab(app) {
     else if (id === 'keyA') press('a', 'KeyA');
     else if (id === 'tab') press('Tab', 'Tab');
     else if (id === 'elem') {
-      if (!app.meshEdit) app.toast('Points / Edges / Faces: in mesh edit (double-tap a mesh)', '', 1600);
+      if (!app.meshEdit) press('Enter', 'Enter'); // object mode: the Enter key (edit the selected mesh)
       else {
         const cur = app.vsel.selType || 'point', next = { point: 'edge', edge: 'face', face: 'point' }[cur];
         elemTurn += 360; // a full turn: it ends upright on the new kind
