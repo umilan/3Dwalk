@@ -1786,3 +1786,9 @@ body.tablet .side .icon-btn { min-width: 40px; min-height: 40px; }
 #tab-design.pane-design #design-selection :is(.divider:has(+ .tool-head), .tool-head, .tool-head + .section-body, .sec-slot) { display: none; }
 body.tablet .side .xf-field { height: 40px; } /* (the X / Y / Z boxes: the label draws the box, the input fills it) */
 body.tablet .side .xf-field > input { height: 100%; min-height: 0; }
+/* tablets: the app menu is the rail's ☰ on top (no label, level with the panel's header); the header's own ☰ goes */
+body.tablet #app-menu-btn { display: none; }
+#side-rail [data-rail="menu"] { padding: 4px 0; margin-bottom: 4px; }
+#side-rail [data-rail="menu"] .rail-tx { display: none; }
+#side-rail [data-rail="menu"] .rail-ic { height: 40px; width: 48px; border-radius: var(--radius-lg); }
+#side-rail [data-rail="menu"] .rail-dot { top: 6px; right: 10px; }

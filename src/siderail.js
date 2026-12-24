@@ -1,6 +1,6 @@
 // Tablets: a navigation rail on the right edge (or the left: Settings → Phones → Panel rail) instead of the two side panels' toggles and tabs. One panel at a time
 // opens beside it, on the left (sliding in):
-//   Menu (the app menu; a dot: a newer version is out) · Layers (layers and materials) · Object (the selection and
+//   ☰ (the app menu, on top without a label — the Layers header has none on tablets; a dot: a newer version is out) · Layers (layers and materials) · Object (the selection and
 //   its transform) · Material (the selection's material) · Tool (the tool that is on: the other tools of its toolbar
 //   menu on top, then its settings box; mesh edit's select tool) · Scene (background, lighting, effects) ·
 //   Settings · Help
