@@ -59,7 +59,13 @@ export class SideRail {
       if (id === 'measure' && a.toolMenus?.measure) { a.toolMenus.measure.pick('distance'); this.renderTools(true); return; }
       o.click();
     });
-    this.tools.addEventListener('click', (e) => { const b = e.target.closest('[data-item]'); if (b && this.toolMenu) this.app.toolMenus[this.toolMenu].pick(b.dataset.item); });
+    this.tools.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-item]');
+      if (!b || !this.toolMenu) return;
+      const m = this.toolMenu;
+      this.app.toolMenus[m].pick(b.dataset.item);
+      if (m === 'add' && document.body.classList.contains('phone-up')) { this.menuPick = null; this.app.setRight(false); } // (upright phones: the sheet goes, the new shape shows)
+    });
     this.head = document.createElement('div'); // tablets: the app heading across the rail and the open panel
     this.head.id = 'rail-head';
     document.getElementById('app').appendChild(this.head);
@@ -157,7 +163,7 @@ export class SideRail {
     this.barSig = sig + this.menuPick;
     this.bar.hidden = !bs.length;
     const name = (b) => (b.title || '').split(/ \(| —|:/)[0].replace(/^Polyline lasso$/, 'Polyline').replace(/^Edit mesh$/, 'Edit');
-    this.bar.innerHTML = bs.length ? `<div class="rail-tools-title">Tools</div><div class="rail-tools-grid">${bs.map((b) => `<button type="button" data-bar="${b.dataset.id}" class="${b.classList.contains('active') || b.classList.contains('on') || (this.menuPick === 'add' && b.dataset.id === 'add') ? 'on' : ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title)}">${b.innerHTML.replace(/<i[^>]*class="[^"]*caret[^"]*"[^>]*><\/i>/g, '')}<span>${esc(name(b))}</span></button>`).join('')}</div>` : '';
+    this.bar.innerHTML = bs.length ? `<div class="rail-tools-title">Tools</div><div class="rail-tools-grid">${bs.map((b) => `<button type="button" data-bar="${b.dataset.id}" class="${(this.menuPick === 'add' ? b.dataset.id === 'add' : b.classList.contains('active') || b.classList.contains('on')) ? 'on' : ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title)}">${b.innerHTML.replace(/<i[^>]*class="[^"]*caret[^"]*"[^>]*><\/i>/g, '')}<span>${esc(name(b))}</span></button>`).join('')}</div>` : '';
   }
 
   /** Why the pane is empty ('' when it is not). */
