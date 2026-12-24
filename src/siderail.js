@@ -81,8 +81,9 @@ export class SideRail {
   placeHead() {
     const bar = document.querySelector('.file-bar');
     if (!bar) return;
-    if (this.on && bar.parentNode !== this.head) this.head.appendChild(bar);
-    else if (!this.on && bar.parentNode === this.head) document.getElementById('left-panel').prepend(bar);
+    const menu = document.getElementById('app-menu'), app = document.getElementById('app'), left = document.getElementById('left-panel');
+    if (this.on && bar.parentNode !== this.head) { this.head.appendChild(bar); app.appendChild(menu); } // (the menu too: it opens with every panel closed)
+    else if (!this.on && bar.parentNode === this.head) { left.prepend(bar); bar.after(menu); }
   }
 
   /** A newer version is out: a dot on Menu. */
