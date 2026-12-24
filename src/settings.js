@@ -14,6 +14,7 @@ export const DEFAULTS = {
   mapFolded: false,     // the top-right view controls folded into one button (main.js foldMapCtrls)
   fab: true,            // tablets: the floating action button with undo / redo / A / Tab and the modifier keys (fab.js)
   fabPos: null,          // its place: { x, y } as fractions of the window (null: the view's top-left corner)
+  settingsTab: 'walk',   // Settings panel: the tab shown — 'walk', 'view', 'tools' or 'app'
   railSide: 'left',      // tablets: the navigation rail (and its panel) on the 'left' or 'right' edge
   barSide: 'auto',       // the toolbar's edge of the view: 'bottom', 'top', 'left', 'right' ('auto': bottom, on tablets right)
   fabDock: 'menu',       // tablets: closed, it sits in the rail before this item ('menu', 'layers'…, 'gap', '' = last); null: it floats at fabPos

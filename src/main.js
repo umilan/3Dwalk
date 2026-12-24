@@ -1330,7 +1330,6 @@ class App {
       <div class="section-title">Looking</div>
       ${isTouch ? sset('touchSens', 'Look speed (drag)', 0.2, 3, 0.1, '×') + sset('joySens', 'Joystick sensitivity', 0.3, 3, 0.1, '×') : sset('mouseSens', 'Mouse sensitivity', 0.2, 3, 0.1, '')}
       ${scheck('invertY', 'Invert vertical look')}
-      <div class="divider"></div>
 `;
     el.querySelector('#w-noclip').onchange = (e) => { this.mode.noclip = e.target.checked; if (this.mode.noclip) this.mode.fly = true; this.updateHud(); this.renderWalk(); };
     this.bindSliderField(el, 'w-speed', (v) => { this.speedMult = Math.max(0.01, v / base); this.updateHud(); });
@@ -1541,8 +1540,13 @@ class App {
     const fmts = { walkSpeed: 'm/s', flySpeed: 'm/s', sprintMult: '×', eyeHeight: 'm', jumpHeight: 'm', mouseSens: '', touchSens: '×', penSens: '×', joySens: '×', pointSize: '×' };
     this.settingFmts = fmts;
     // walking settings (speed, run, eye/jump height, person scale, look, physics) live in Settings → Walk (top)
-    rows.push('<div id="walk-settings"></div>');
-    rows.push('<div class="section-title">Display</div>');
+    // tabs group the sections (like Layers · Materials): Walk · View · Tools · App
+    const tabs = [['walk', 'Walk', 'Walking: speed, body, physics, looking'], ['view', 'View', 'Display: units, outlines, markers'], ['tools', 'Tools', 'Tools, toolbar, panels, layers'], ['app', 'App', 'Touch devices, loading, advanced, reset']];
+    const cur = tabs.some(([t]) => t === settings.settingsTab) ? settings.settingsTab : 'walk';
+    const group = (t) => `<div class="stab-group" data-sgroup="${t}"${t === cur ? '' : ' hidden'}>`;
+    rows.push(`<div class="side-subhead settings-tabs-head"><div class="left-tabs settings-tabs" role="tablist">${tabs.map(([t, n, tip]) => `<button type="button" role="tab" data-stab="${t}" title="${tip}" class="${t === cur ? 'active' : ''}" aria-selected="${t === cur}">${n}</button>`).join('')}</div></div>`);
+    rows.push(group('walk'), '<div id="walk-settings"></div></div>');
+    rows.push(group('view'), '<div class="section-title">Display</div>');
     rows.push(select('units', 'Units (sizes, positions, dimension lines)', [['mm', 'Millimetres (mm)'], ['cm', 'Centimetres (cm)'], ['m', 'Metres (m)']]));
     rows.push(check('doubleSided', 'Show back faces'));
     rows.push(slider('pointSize', 'Point size', 0.2, 5, 0.1, '×'));
@@ -1563,7 +1567,7 @@ class App {
     rows.push(select('behindMarkers', 'Other markers (point pairs, hole outlines, boxes)', BEHIND_MODES));
     rows.push(check('isoLocal', 'Isolate (Shift+A) shows the layer on its own: at 0, 0 on the ground, without the scene\'s turn and scale'));
     rows.push(slider('viewSnap', 'Snap to front / top / side views within', 0, 10, 0.5, '°'));
-    rows.push('<div class="divider"></div><div class="section-title">Tools</div>');
+    rows.push('</div>', group('tools'), '<div class="section-title">Tools</div>');
     rows.push(check('toolOnce', 'Back to Select after each use (stroke, selection, dimension — Paint stays on until you choose another tool)'));
     rows.push(slider('gizmoSize', 'Gizmo size (centre to arrow tip)', 50, 240, 5, 'px'));
     rows.push(check('shiftSmart', 'Smart Shift — a move with Shift snaps in steps that follow the zoom: 5 mm close up, 50 cm – 1 m in a room, 5 – 10 m over a floor plan (the step shows by the pointer)'));
@@ -1585,7 +1589,7 @@ class App {
     rows.push(slider('treeIndent', 'Indent', 0, 32, 1, 'px'));
     rows.push(slider('treeGap', 'Gap', 0, 24, 1, 'px'));
     rows.push('<p class="muted">Indent: shift per level. Gap: space between chevron, icon and name.</p>');
-    rows.push('<div class="divider"></div><div class="section-title">Phones</div>');
+    rows.push('</div>', group('app'), '<div class="section-title">Phones</div>');
     rows.push(slider('touchSens', 'Drag look speed', 0.2, 3, 0.1, '×'));
     rows.push(slider('penSens', 'Pencil drag speed', 0.1, 2, 0.05, '×'));
     rows.push(select('railSide', 'Panel rail (tablets)', [['left', 'Left edge'], ['right', 'Right edge']]));
@@ -1598,8 +1602,15 @@ class App {
     rows.push(select('maxPoints', 'Max points per cloud', [[1e6, '1 M'], [3e6, '3 M'], [5e6, '5 M'], [1e7, '10 M'], [2e7, '20 M'], [5e7, '50 M']]));
     rows.push('<div class="divider"></div><div class="section-title">Advanced</div>');
     rows.push(slider('iconStroke', 'Icon line thickness', 1, 3, 0.25, 'px'));
-    rows.push('<div class="btn-row"><button class="btn small" id="reset-settings">Reset settings</button></div>');
+    rows.push('<div class="btn-row"><button class="btn small" id="reset-settings">Reset settings</button></div></div>');
     el.innerHTML = rows.join('');
+    el.querySelector('.settings-tabs').onclick = (ev) => {
+      const b = ev.target.closest('[data-stab]'); if (!b) return;
+      setSetting('settingsTab', b.dataset.stab);
+      for (const x of el.querySelectorAll('[data-stab]')) { const on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-selected', on); }
+      for (const g of el.querySelectorAll('.stab-group')) g.hidden = g.dataset.sgroup !== b.dataset.stab;
+      el.scrollTop = 0;
+    };
     this.renderWalk();
     for (const [key, label] of [['outlineSelColor', 'Selection outline colour'], ['outlineHovColor', 'Hover outline colour']]) {
       this.bindColorTile(el, `s-${key}`, { value: settings[key], def: DEFAULTS[key], label, onInput: (hex) => setSetting(key, hex), rerender: () => this.renderSettings() });

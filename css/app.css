@@ -1808,3 +1808,8 @@ body.tablet.rail-open .side { border-left-color: transparent; }
 @media (prefers-reduced-motion: reduce) { #rail-head { transition: none !important; } }
 body.tablet #rail-head .file-bar > :not(#app-menu-btn) { transition: opacity .18s ease; }
 body.tablet:not(.rail-open) #rail-head .file-bar > :not(#app-menu-btn) { opacity: 0; pointer-events: none; } /* (no panel open: only the ☰) */
+/* Settings tabs (Walk · View · Tools · App), like Layers · Materials: stay on top while the settings scroll */
+.settings-tabs-head { position: sticky; top: calc(-1 * var(--tab-pad, 16px)); z-index: 2; background: var(--surface-solid); margin: calc(-1 * var(--tab-pad, 16px)) calc(-1 * var(--tab-pad, 16px)) 12px; padding: 8px; border-bottom: var(--border); }
+.stab-group[hidden] { display: none; }
+body.tablet .settings-tabs button { min-height: 40px; padding: 0 12px; font-size: 12px; }
+.side .row > select { min-width: 0; max-width: 62%; text-overflow: ellipsis; }
