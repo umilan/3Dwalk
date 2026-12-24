@@ -140,6 +140,9 @@ export class SideRail {
     const a = this.app, busy = !!(a.tool || a.meshEdit);
     this.el.querySelector('[data-rail="tool"]').classList.toggle('busy', busy);
     if (this.frame++ % 8) return;
+    // the ☰ cell spans the panels' header band (its bottom line runs on across the rail)
+    const hd = document.querySelector('#left-panel:not([hidden]) .file-bar, #right-panel:not([hidden]) .side-head');
+    if (hd && hd.offsetHeight) { const h = `${Math.round(hd.getBoundingClientRect().bottom - this.el.getBoundingClientRect().top)}px`; if (this.headH !== h) { this.headH = h; this.el.style.setProperty('--rail-head', h); } }
     const open = a.rightOpen && a.rightTab === 'design';
     this.renderTools(open && this.pane === 'tool');
     const t = open ? this.why() : '';

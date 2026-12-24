@@ -1788,7 +1788,10 @@ body.tablet .side .xf-field { height: 40px; } /* (the X / Y / Z boxes: the label
 body.tablet .side .xf-field > input { height: 100%; min-height: 0; }
 /* tablets: the app menu is the rail's ☰ on top (no label, level with the panel's header); the header's own ☰ goes */
 body.tablet #app-menu-btn { display: none; }
-#side-rail [data-rail="menu"] { padding: 4px 0; margin-bottom: 4px; }
+#side-rail [data-rail="menu"] { flex: none; box-sizing: border-box; height: var(--rail-head, calc(56px + var(--safe-top))); padding: var(--safe-top) 0 0; justify-content: center;
+  margin: calc(-8px - var(--safe-top)) -4px 8px calc(-4px - var(--safe-left)); width: calc(100% + 8px + var(--safe-left)); border-radius: 0; border-bottom: var(--border); }
+body.tablet .app-brand { display: none; } /* (tablets: no title in the header — the line is the menu, undo, redo, save, open) */
+body.tablet .file-bar .file-actions { margin-left: auto; }
 #side-rail [data-rail="menu"] .rail-tx { display: none; }
 #side-rail [data-rail="menu"] .rail-ic { height: 40px; width: 48px; border-radius: var(--radius-lg); }
 #side-rail [data-rail="menu"] .rail-dot { top: 6px; right: 10px; }
