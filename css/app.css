@@ -1686,14 +1686,14 @@ body.tablet :is(#measure-box, #annotate-box, #paint-box, #simplify-box, #vsel-bo
 #fab.to-dock { opacity: .5; }
 /* Tool: the other tools of the active tool's toolbar menu, on top */
 #rail-tools { flex: none; padding: 0 0 8px; border-bottom: var(--border); }
-#rail-tools .rail-tools-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 0 16px; }
-#rail-tools button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border: 0; border-radius: var(--radius); background: var(--surface-hover);
+:is(#rail-tools, #rail-bar-tools) .rail-tools-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 0 16px; }
+:is(#rail-tools, #rail-bar-tools) button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border: 0; border-radius: var(--radius); background: var(--surface-hover);
   color: var(--text); font: 500 11px/1.2 inherit; font-family: inherit; cursor: pointer; }
-#rail-tools button svg { width: 20px; height: 20px; }
-#rail-tools button:hover { background: var(--surface-active); }
-#rail-tools button.on { background: var(--accent); color: #fff; }
-#rail-tools button:disabled { opacity: .4; cursor: default; }
-#rail-tools .rail-tools-sep { grid-column: 1 / -1; height: 4px; }
+:is(#rail-tools, #rail-bar-tools) button svg { width: 20px; height: 20px; }
+:is(#rail-tools, #rail-bar-tools) button:hover { background: var(--surface-active); }
+:is(#rail-tools, #rail-bar-tools) button.on { background: var(--accent); color: #fff; }
+:is(#rail-tools, #rail-bar-tools) button:disabled { opacity: .4; cursor: default; }
+:is(#rail-tools, #rail-bar-tools) .rail-tools-sep { grid-column: 1 / -1; height: 4px; }
 /* a newer version is out: a dot on the ☰ button */
 #app-menu-btn.has-update { position: relative; }
 #app-menu-btn.has-update::after { content: ''; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
@@ -1706,7 +1706,7 @@ body:not(.sheets):not(.land) .side.right:not([hidden]) { animation: side-in-r .2
 body.tablet:not(.sheets):not(.land) .side.right:not([hidden]) { animation-name: side-in-l; } /* (it sits on the left there) */
 body.tablet .side .tab.active, #tab-design.pane-anim, body.tablet #rail-tools:not([hidden]) { animation: pane-in .2s cubic-bezier(.2, .8, .2, 1); }
 @media (prefers-reduced-motion: reduce) { .side, .side .tab, #rail-tools { animation: none !important; } }
-#rail-tools .rail-tools-title { padding: 16px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+:is(#rail-tools, #rail-bar-tools) .rail-tools-title { padding: 16px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
 /* the keyboard button: pops in when it shows, shrinks away with the ring when it goes back into the rail */
 @keyframes fab-pop { from { transform: scale(.5); opacity: 0; } }
 #fab:not([hidden]) .fab-btn { animation: fab-pop .18s cubic-bezier(.3, 1.4, .6, 1); }
@@ -1820,12 +1820,12 @@ body.tablet:not(.sheets):not(.land) #touch-row { left: auto; width: 136px; displ
 body.tablet:not(.sheets):not(.land) #touch-row [data-act="noclip"] { display: none; }
 body.tablet:not(.sheets):not(.land) #touch-row [data-act="gyro"] { order: -1; }
 /* the rail's tool tiles (Select · Lasso · … · All · None · Invert): all the same size, the label on one line */
-#rail-tools .rail-tools-grid { grid-auto-rows: 64px; }
-body.tablet #rail-tools .rail-tools-grid { grid-auto-rows: 72px; gap: 8px; }
-#rail-tools button { justify-content: center; min-width: 0; height: 100%; }
-#rail-tools button > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#rail-tools .rail-tools-sep { display: none; }
-#rail-tools .rail-tools-sep + * { grid-column-start: 1; } /* (the second group starts a new row, at the same spacing) */
+:is(#rail-tools, #rail-bar-tools) .rail-tools-grid { grid-auto-rows: 64px; }
+body.tablet :is(#rail-tools, #rail-bar-tools) .rail-tools-grid { grid-auto-rows: 72px; gap: 8px; }
+:is(#rail-tools, #rail-bar-tools) button { justify-content: center; min-width: 0; height: 100%; }
+:is(#rail-tools, #rail-bar-tools) button > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(#rail-tools, #rail-bar-tools) .rail-tools-sep { display: none; }
+:is(#rail-tools, #rail-bar-tools) .rail-tools-sep + * { grid-column-start: 1; } /* (the second group starts a new row, at the same spacing) */
 /* tablets: a line between the rail and the open panel (the rail keeps its edge line) */
 /* tablets: the app menu opens under the heading's ☰, whichever panel is open (or none) */
 body.tablet #app > #app-menu { position: absolute; z-index: 40; top: calc(56px + var(--safe-top) + 4px); left: calc(8px + var(--safe-left)); max-height: calc(100% - 56px - var(--safe-top) - 16px); overflow-y: auto; }
@@ -1931,3 +1931,10 @@ body.tablet.phone:not(.phone-up) #rail-head .file-bar { width: calc(64px + var(-
 body.tablet.phone:not(.phone-up):not(.sheets):not(.land) #toolbar { flex-wrap: nowrap; max-width: calc(100% - 16px); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; gap: 0; padding: 4px; }
 body.tablet.phone:not(.phone-up):not(.sheets):not(.land) #toolbar .icon-btn { width: 36px; min-width: 36px; height: 36px; flex: none; }
 body.tablet.phone:not(.phone-up):not(.sheets):not(.land) #toolbar .sep { margin: 0 2px; }
+/* Tool, on top: the toolbar's tools (the toolbar stays) — 4 to a row; the active tool's own (Select · Lasso…) under them */
+#rail-bar-tools { flex: none; padding: 0 0 8px; }
+#rail-bar-tools .rail-tools-grid { grid-template-columns: repeat(4, 1fr); }
+#rail-bar-tools button > svg ~ svg { display: none; } /* (one icon a tile) */
+#rail-bar-tools + #rail-tools .rail-tools-title { padding-top: 8px; }
+#rail-bar-tools button > span { font-size: 11px; }
+body.tablet #rail-bar-tools button { padding-inline: 2px; } body.tablet #rail-bar-tools .rail-tools-grid { gap: 6px; }

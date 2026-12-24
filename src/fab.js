@@ -57,7 +57,7 @@ export function initFab(app) {
   const items = (r) => [...r.children].filter((c) => c !== slot);
   /** The slot into the rail, before the item with this key ('' = last). */
   const putSlot = (r, before) => { let ref = items(r).find((c) => keyOf(c) === before) || null;
-    if (ref?.dataset.rail === 'menu') ref = ref.nextElementSibling === slot ? slot.nextElementSibling : ref.nextElementSibling; // (the ☰ stays on top)
+    while (ref && ['menu', 'tool'].includes(ref.dataset.rail)) ref = ref.nextElementSibling === slot ? slot.nextElementSibling : ref.nextElementSibling; // (the ☰ and Tool stay on top)
     if (slot.parentNode !== r || slot.nextSibling !== ref) r.insertBefore(slot, ref); };
   /** Where a drop at height y goes: before the first item whose middle is below it. */
   const dropKey = (r, y) => keyOf(items(r).find((c) => { const b = c.getBoundingClientRect(); return y < b.top + b.height / 2; }));

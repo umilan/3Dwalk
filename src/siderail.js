@@ -12,10 +12,10 @@ import { settings, onSettingChange } from './settings.js';
 
 const ITEMS = [
   ['menu', 'menu', 'Menu'],
+  ['tool', 'toolbox', 'Tool'],
   ['layers', 'tree', 'Layers'],
   ['design', 'gizmo', 'Object'],
   ['material', 'palette', 'Material'],
-  ['tool', 'toolbox', 'Tool'],
   ['scene', 'sun', 'Scene'],
   null,
   ['settings', 'settings', 'Settings'],
@@ -44,6 +44,11 @@ export class SideRail {
     this.tools.id = 'rail-tools';
     this.tools.hidden = true;
     document.getElementById('tab-design').before(this.tools);
+    // Tool, on top: the toolbar's tools as tiles (the toolbar stays too) — a tap is a tap on the toolbar's button
+    this.bar = document.createElement('div');
+    this.bar.id = 'rail-bar-tools'; this.bar.hidden = true;
+    this.tools.before(this.bar);
+    this.bar.addEventListener('click', (e) => { const b = e.target.closest('[data-bar]'); const o = b && document.querySelector(`#toolbar [data-id="${b.dataset.bar}"]`); if (o && !o.disabled) o.click(); });
     this.tools.addEventListener('click', (e) => { const b = e.target.closest('[data-item]'); if (b && this.toolMenu) this.app.toolMenus[this.toolMenu].pick(b.dataset.item); });
     this.head = document.createElement('div'); // tablets: the app heading across the rail and the open panel
     this.head.id = 'rail-head';
@@ -120,6 +125,7 @@ export class SideRail {
   /** Tool: the toolbar menu of the tool that is on (none in mesh edit: its select box has the same switch). */
   renderTools(showing) {
     const a = this.app;
+    this.renderBar(showing);
     let id = null;
     if (showing && !a.meshEdit && a.mode?.orbit) id = a.tool === 'measure' || a.tool === 'annotate' ? 'measure' : !a.tool || a.tool === 'osel' ? 'pick' : null;
     const tm = id && a.toolMenus?.[id], items = tm ? tm.items() : [];
@@ -130,6 +136,17 @@ export class SideRail {
     if (!tm) return;
     this.tools.innerHTML = `<div class="rail-tools-title">${esc(tm.title)}</div><div class="rail-tools-grid">${items.map((it) => (it.sep ? '<span class="rail-tools-sep"></span>'
       : `<button type="button" data-item="${it.id}" class="${it.on ? 'on' : ''}"${it.off ? ' disabled' : ''} title="${esc(it.title || it.label)}">${it.ic ? icon(it.ic) : ''}<span>${esc(it.label.replace(/^Polyline lasso$/, 'Polyline'))}</span></button>`)).join('')}</div>`;
+  }
+
+  /** Tool, on top: tiles for the toolbar's buttons (its menus and tools), lit like them; rebuilt only when they change. */
+  renderBar(showing) {
+    const bs = showing ? [...document.querySelectorAll('#toolbar > .icon-btn[data-id]')].filter((b) => getComputedStyle(b).display !== 'none') : [];
+    const sig = bs.map((b) => `${b.dataset.id}${b.classList.contains('active') || b.classList.contains('on') ? '+' : ''}${b.disabled ? '-' : ''}${b.dataset.shown || ''}`).join(',');
+    if (sig === this.barSig) return;
+    this.barSig = sig;
+    this.bar.hidden = !bs.length;
+    const name = (b) => (b.title || '').split(/ \(| —|:/)[0].replace(/^Polyline lasso$/, 'Polyline').replace(/^Edit mesh$/, 'Edit');
+    this.bar.innerHTML = bs.length ? `<div class="rail-tools-title">Tools</div><div class="rail-tools-grid">${bs.map((b) => `<button type="button" data-bar="${b.dataset.id}" class="${b.classList.contains('active') || b.classList.contains('on') ? 'on' : ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title)}">${b.innerHTML.replace(/<i[^>]*class="[^"]*caret[^"]*"[^>]*><\/i>/g, '')}<span>${esc(name(b))}</span></button>`).join('')}</div>` : '';
   }
 
   /** Why the pane is empty ('' when it is not). */
@@ -145,7 +162,7 @@ export class SideRail {
     }
     if (this.pane === 'tool') {
       const slot = document.getElementById('tool-slot');
-      const has = a.meshEdit || !this.tools.hidden || (slot && !slot.hidden && slot.children.length > 1);
+      const has = a.meshEdit || !this.tools.hidden || !this.bar.hidden || (slot && !slot.hidden && slot.children.length > 1);
       return has ? '' : !a.mode?.orbit ? 'Walking — the tools work in the 3D view (leave walking with the × in the bar).' : 'No tool is on — pick one in the bottom bar (Select area, Measure, Paint…) or double-tap a mesh to edit it.';
     }
     if (this.pane === 'scene') return models ? '' : `${none} The scene settings (background, lighting, effects) belong to it.`;
