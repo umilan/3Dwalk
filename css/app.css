@@ -1907,3 +1907,11 @@ body.tablet.phone-up:not(.sheets):not(.land) #toolbar .sep { margin: 0 2px; }
 body.phone-up.walking .hint { display: none; }
 body.phone-up #toasts { top: calc(64px + var(--safe-top)); } /* (under the toolbar) */
 body.tablet.phone-up:not(.sheets):not(.land) #touch-buttons .tbtn:not(.big) { width: 104px; }
+/* ---------- Phones: the view controls are a dropdown from the toolbar's last button (viewdrop.js) ---------- */
+#toolbar .view-drop { display: none; }
+body:is(.phone, .phone-up) #toolbar .view-drop { display: inline-flex; }
+body:is(.phone, .phone-up) #app #map-ctrls { display: none; }
+body:is(.phone, .phone-up).view-drop-open #app.has-model #map-ctrls { display: flex; position: fixed; left: auto; z-index: 45; opacity: 1;
+  background: var(--surface-solid); border: var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 4px; }
+body:is(.phone, .phone-up) #map-ctrls [data-id="mapFold"] { display: none; } /* (the dropdown is the fold) */
+body:is(.phone, .phone-up) #map-ctrls.folded > :not([data-id="mapFold"]) { display: inline-flex; }

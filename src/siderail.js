@@ -73,6 +73,8 @@ export class SideRail {
   show(pane) {
     if (!this.on) return;
     this.pane = pane;
+    // upright phones: the panel is a sheet over the view — a tool needs the view, so the sheet closes (Tool in the nav opens it)
+    if (pane === 'tool' && document.body.classList.contains('phone-up')) { this.app.setLeft(false); this.app.setRight(false); this.sync(); return; }
     if (!this.app.rightOpen || this.app.rightTab !== 'design') { this.app.setLeft(false); this.app.setRight(true, 'design'); }
     this.sync();
   }

@@ -88,6 +88,7 @@ import { PointSnap } from './snappoint.js';
 import { initTablet } from './tablet.js';
 import { initFab } from './fab.js';
 import { SideRail } from './siderail.js';
+import { initViewDrop } from './viewdrop.js';
 import { reloadApp, watchUpdates } from './reload.js';
 import { initBarDock, placeBeside } from './bardock.js';
 import { MatPreview } from './matpreview.js';
@@ -389,6 +390,7 @@ class App {
     mk(mc, 'zoomOut', 'minus', 'Zoom out');
     mk(mc, 'fitView', 'fit', 'Fit to view — the selection, or everything (A)');
     mk(mc, 'pegman', 'pegman', 'Walk mode (F) — Click, or drag and drop onto the model, to enable');
+    initViewDrop(this); // phones: these controls are a dropdown from the toolbar
     bindMeshTools(this);
     this.initToolMenus();
     this.initPanelTab();
