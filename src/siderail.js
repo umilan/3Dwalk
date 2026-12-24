@@ -96,6 +96,7 @@ export class SideRail {
     a.showAppMenu(true);
     if (m.parentNode !== document.getElementById('app')) document.getElementById('app').appendChild(m);
     const right = settings.railSide !== 'left';
+    if (document.body.classList.contains('phone-up')) { m.removeAttribute('style'); return; } // (upright phones: above the nav, from the stylesheet)
     m.style.position = 'absolute'; m.style.left = right ? 'auto' : '80px'; m.style.right = right ? '80px' : 'auto'; m.style.top = 'calc(8px + var(--safe-top))';
   }
 

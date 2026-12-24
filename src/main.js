@@ -967,12 +967,13 @@ class App {
     const body = document.body, stage = $('#stage');
     const check = () => {
       const phone = isTouch && Math.min(screen.width, screen.height) < 600; // tablets (iPad) keep the desktop layout
-      // upright phones: bottom sheets ('sheets'); every other touch device — tablets, and phones on their side — has the
-      // rail layout (siderail.js), phones with a few tweaks (body.phone). (The older 'land' layout is off.)
-      const on = phone && window.innerHeight > window.innerWidth;
-      body.classList.toggle('tablet', isTouch && !on); // the rail layout
-      body.classList.toggle('phone', phone && !on);
-      const land = false;
+      // every touch device has the rail layout (siderail.js); phones get a few tweaks (body.phone), and upright ones
+      // (body.phone-up) turn the rail into a bottom nav bar with the panels as bottom sheets above it.
+      const up = phone && window.innerHeight > window.innerWidth;
+      body.classList.toggle('tablet', isTouch); // the rail layout — on an upright phone a bottom nav bar, panels as bottom sheets
+      body.classList.toggle('phone', phone);
+      body.classList.toggle('phone-up', up);
+      const on = false, land = false; // (the older phone layouts are off)
       if (on !== body.classList.contains('sheets') || land !== body.classList.contains('land')) {
         body.classList.toggle('sheets', on); body.classList.toggle('land', land); this.updateToolbarState();
       }

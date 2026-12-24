@@ -1865,3 +1865,45 @@ body.phone.walking .hint { display: none; } /* (no room: the walking help is in 
   body.tablet .xf-row:has(.xf-fields, .segmented) > .xf-label, body.tablet .side .row:has(> .segmented) > label { flex: 1 0 100%; }
   body.tablet .xf-row > .segmented, body.tablet .side .row > .segmented { flex: 1; }
 }
+/* ---------- Upright phones: the rail is a bottom nav bar (☰ · Keys · Layers · Object · Material · Tool · Scene);
+   a panel opens as a bottom sheet above it; the heading bar goes (☰ is in the nav, the rest in its menu) ---------- */
+body.phone-up { --nav-h: calc(60px + var(--safe-bottom)); }
+body.tablet.phone-up:not(.sheets):not(.land) #side-rail { position: absolute; left: 0; right: 0; bottom: 0; top: auto; width: auto; height: var(--nav-h); z-index: 33;
+  flex-direction: row; justify-content: space-around; align-items: stretch; gap: 0; overflow: visible;
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left); border-right: 0; border-top: var(--border); }
+body.tablet.phone-up:not(.sheets):not(.land) #side-rail > * { flex: 1 1 0; min-width: 0; }
+body.tablet.phone-up:not(.sheets):not(.land) #side-rail button { width: auto; height: 60px; padding: 6px 0 4px; gap: 2px; justify-content: center; }
+body.tablet.phone-up:not(.sheets):not(.land) #side-rail .rail-ic { width: 44px; height: 28px; }
+body.tablet.phone-up:not(.sheets):not(.land) #side-rail .rail-tx { display: block; font-size: 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.tablet.phone-up:not(.sheets):not(.land) #side-rail .rail-gap, body.tablet.phone-up:not(.sheets):not(.land) #side-rail :is([data-rail="settings"], [data-rail="help"]) { display: none; }
+body.tablet.phone-up:not(.sheets):not(.land) #side-rail [data-rail="menu"] { display: flex; height: 60px; margin: 0; width: auto; border: 0; padding: 6px 0 4px; }
+body.tablet.phone-up:not(.sheets):not(.land) #side-rail [data-rail="menu"] .rail-ic { width: 44px; height: 28px; }
+body.tablet.phone-up:not(.sheets):not(.land) #side-rail .rail-fab { height: 60px; }
+body.tablet.phone-up:not(.sheets):not(.land) #rail-head { display: none; }
+body.tablet.phone-up:not(.sheets):not(.land) #app > #app-menu { top: auto; bottom: calc(var(--nav-h) + 4px); left: calc(8px + var(--safe-left)); max-height: calc(100% - var(--nav-h) - 16px - var(--safe-top)); }
+/* the open panel: a sheet over the bottom of the view */
+body.tablet.phone-up:not(.sheets):not(.land) .side:not(.closing), body.tablet.phone-up:not(.sheets):not(.land) .side.closing { position: absolute; left: 0; right: 0; top: auto; bottom: var(--nav-h); width: auto; max-width: none;
+  height: min(62%, calc(100% - var(--nav-h) - 72px - var(--safe-top))); padding-top: 0; z-index: 30;
+  border: 0; border-top: var(--border); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, .25); }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
+@keyframes sheet-down { to { transform: translateY(24px); opacity: 0; } }
+body.tablet.phone-up:not(.sheets):not(.land) .side:not([hidden]):not(.closing) { animation: sheet-up .22s cubic-bezier(.2, .8, .2, 1); }
+body.tablet.phone-up:not(.sheets):not(.land) .side.closing:not([hidden]) { animation: sheet-down .18s cubic-bezier(.4, 0, 1, 1) forwards; }
+/* the view's own controls: the toolbar on top, the view controls under it, walking above the nav */
+body.tablet.phone-up:not(.sheets):not(.land) #map-ctrls { top: calc(72px + var(--safe-top)); }
+body.tablet.phone-up:not(.sheets):not(.land) #touch-ui { --tb-row: calc(var(--nav-h) + 16px); --tb-above: calc(var(--nav-h) + 16px + 48px + 8px); }
+body.tablet.phone-up:not(.sheets):not(.land) #joystick { bottom: var(--tb-row); }
+body.tablet.phone-up:not(.sheets):not(.land) #walkbar { top: calc(16px + var(--safe-top)); bottom: auto; }
+body.tablet.phone-up:not(.sheets):not(.land) .side.side { position: absolute; } /* (over the narrow-window and tablet placements) */
+body.tablet.phone-up:not(.sheets):not(.land) #touch-row { flex-direction: row; width: calc(2 * 104px + 8px); gap: 8px; }
+body.tablet.phone-up:not(.sheets):not(.land) #touch-row .tbtn { flex: 1; }
+body.tablet.phone-up:not(.sheets):not(.land) #touch-buttons { grid-template-columns: 104px 104px; }
+body.tablet.phone-up:not(.sheets):not(.land) #touch-buttons .tbtn.big { width: 216px; }
+/* the toolbar on top: compact, on one line */
+body.tablet.phone-up:not(.sheets):not(.land) #toolbar { flex-wrap: nowrap; max-width: calc(100% - 16px); gap: 0; padding: 4px; }
+body.tablet.phone-up:not(.sheets):not(.land) #toolbar .icon-btn { width: 34px; min-width: 34px; height: 36px; }
+body.tablet.phone-up:not(.sheets):not(.land) #toolbar .bar-grip { display: none; }
+body.tablet.phone-up:not(.sheets):not(.land) #toolbar .sep { margin: 0 2px; }
+body.phone-up.walking .hint { display: none; }
+body.phone-up #toasts { top: calc(64px + var(--safe-top)); } /* (under the toolbar) */
+body.tablet.phone-up:not(.sheets):not(.land) #touch-buttons .tbtn:not(.big) { width: 104px; }
