@@ -125,7 +125,7 @@ export class SideRail {
     this.tools.hidden = !tm;
     if (!tm) return;
     this.tools.innerHTML = `<div class="rail-tools-title">${esc(tm.title)}</div><div class="rail-tools-grid">${items.map((it) => (it.sep ? '<span class="rail-tools-sep"></span>'
-      : `<button type="button" data-item="${it.id}" class="${it.on ? 'on' : ''}"${it.off ? ' disabled' : ''} title="${esc(it.title || it.label)}">${it.ic ? icon(it.ic) : ''}<span>${esc(it.label)}</span></button>`)).join('')}</div>`;
+      : `<button type="button" data-item="${it.id}" class="${it.on ? 'on' : ''}"${it.off ? ' disabled' : ''} title="${esc(it.title || it.label)}">${it.ic ? icon(it.ic) : ''}<span>${esc(it.label.replace(/^Polyline lasso$/, 'Polyline'))}</span></button>`)).join('')}</div>`;
   }
 
   /** Why the pane is empty ('' when it is not). */

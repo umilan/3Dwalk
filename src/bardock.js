@@ -39,6 +39,10 @@ export function initBarDock() {
   new MutationObserver(ensure).observe(tb, { childList: true });
   new MutationObserver(apply).observe(document.body, { attributes: true, attributeFilter: ['class'] }); // (tablet / phone classes)
   new ResizeObserver(sizes).observe(tb);
+  // a toolbar on the right sits below the view controls (top right corner), centred in the height left
+  const mc = document.getElementById('map-ctrls');
+  const ctrls = () => { const b = mc && !mc.hidden ? Math.round(mc.getBoundingClientRect().bottom - stage.getBoundingClientRect().top) : 0; document.documentElement.style.setProperty('--mc-b', `${Math.max(0, b)}px`); };
+  if (mc) { new ResizeObserver(ctrls).observe(mc); window.addEventListener('resize', ctrls); ctrls(); }
 
   /** The edge nearest to the pointer. */
   const nearest = (x, y) => {

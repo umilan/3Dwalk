@@ -1755,8 +1755,8 @@ body.bar-right:not(.sheets):not(.land) #toolbar { left: auto; right: calc(16px +
 body:is(.bar-left, .bar-right):not(.sheets):not(.land) #toolbar .sep { width: 24px; height: 1px; margin: 4px 0; }
 body:is(.bar-left, .bar-right):not(.sheets):not(.land) #toolbar .bar-grip { width: auto; min-width: 0; height: 20px; }
 body:is(.bar-left, .bar-right):not(.sheets):not(.land) #toolbar .bar-grip svg { transform: rotate(90deg); }
-/* the view controls (top right) step aside for a toolbar on the right */
-body.bar-right:not(.sheets):not(.land) #map-ctrls { right: calc(16px + var(--bar-w, 0px) + 8px); }
+/* a toolbar on the right: the view controls keep the top right corner; the bar is centred in the height below them */
+body.bar-right:not(.sheets):not(.land) #toolbar { top: calc(var(--mc-b, 0px) + 8px + (100% - var(--mc-b, 0px) - 24px) / 2); max-height: calc(100% - var(--mc-b, 0px) - 24px); }
 #bar-drop { position: absolute; z-index: 19; background: var(--accent); opacity: .35; border-radius: 4px; pointer-events: none; }
 #bar-drop[data-side="bottom"] { left: 16px; right: 16px; bottom: 8px; height: 6px; }
 #bar-drop[data-side="top"] { left: 16px; right: 16px; top: 8px; height: 6px; }
@@ -1803,7 +1803,6 @@ body.tablet #rail-head .file-bar { box-sizing: border-box; width: calc(72px + va
 body.tablet #side-rail { padding-top: calc(56px + 8px + var(--safe-top)); }
 body.tablet .side { padding-top: calc(56px + var(--safe-top)); }
 body.tablet #side-rail [data-rail="menu"] { display: none; } /* (the heading's ☰ is the menu) */
-body.tablet.rail-open #side-rail { border-right-color: transparent; }
 body.tablet.rail-open .side { border-left-color: transparent; }
 @media (prefers-reduced-motion: reduce) { #rail-head { transition: none !important; } }
 body.tablet #rail-head .file-bar > :not(#app-menu-btn) { transition: opacity .18s ease; }
@@ -1820,3 +1819,11 @@ body.tablet:not(.sheets):not(.land) #joystick { bottom: var(--tb-row); }
 body.tablet:not(.sheets):not(.land) #touch-row { left: auto; width: 136px; display: flex; flex-direction: column; gap: calc(48px + 16px); }
 body.tablet:not(.sheets):not(.land) #touch-row [data-act="noclip"] { display: none; }
 body.tablet:not(.sheets):not(.land) #touch-row [data-act="gyro"] { order: -1; }
+/* the rail's tool tiles (Select · Lasso · … · All · None · Invert): all the same size, the label on one line */
+#rail-tools .rail-tools-grid { grid-auto-rows: 64px; }
+body.tablet #rail-tools .rail-tools-grid { grid-auto-rows: 72px; gap: 8px; }
+#rail-tools button { justify-content: center; min-width: 0; height: 100%; }
+#rail-tools button > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#rail-tools .rail-tools-sep { display: none; }
+#rail-tools .rail-tools-sep + * { grid-column-start: 1; } /* (the second group starts a new row, at the same spacing) */
+/* tablets: a line between the rail and the open panel (the rail keeps its edge line) */
