@@ -1837,3 +1837,8 @@ body.tablet #rail-head .file-bar .file-actions { gap: 4px; }
 /* (the stacked column spans Jump's slot: only its buttons take taps, so Jump between them gets its own) */
 body.tablet:not(.sheets):not(.land) #touch-row { pointer-events: none; }
 body.tablet:not(.sheets):not(.land) #touch-row .tbtn { pointer-events: auto; }
+/* tablets in portrait (under 900 px wide): the open panel still sits beside the rail, not floating on the right */
+@media (max-width: 900px) {
+  body.tablet:not(.sheets):not(.land) .side:not(.closing) { position: relative; top: auto; bottom: auto; box-shadow: none; }
+  body.tablet:not(.sheets):not(.land) .side.right, body.tablet:not(.sheets):not(.land) .side.left { right: auto; left: auto; width: var(--right-w, 296px); max-width: calc(100vw - 72px - 160px); }
+}
