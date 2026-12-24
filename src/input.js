@@ -382,9 +382,20 @@ export class Input extends EventTarget {
   }
   disableGyro() { this.gyro.active = false; this.gyro.has = false; }
 
+  /** The screen's turn (0, 90, 180, 270), read fresh each frame: a rotation event can be missed (iPad), so it is checked
+      against the window's shape — on a portrait-first device (phones, iPads) a wide window is turned 90 or 270. */
+  screenAngle() {
+    let a = typeof window.orientation === 'number' ? window.orientation : (screen.orientation?.angle ?? this.gyro.screen ?? 0);
+    a = ((a % 360) + 360) % 360;
+    const wide = innerWidth > innerHeight;
+    if (wide !== (a % 180 !== 0)) a = wide ? (a === 180 ? 270 : 90) : (a === 270 ? 180 : 0);
+    return a;
+  }
+
   /** Device orientation as a camera quaternion (world: Y up). */
   gyroQuaternion(out) {
-    const { alpha, beta, gamma, screen: orient } = this.gyro;
+    const { alpha, beta, gamma } = this.gyro;
+    const orient = this.screenAngle();
     const d = THREE.MathUtils.DEG2RAD;
     euler.set(beta * d, alpha * d, -gamma * d, 'YXZ');
     out.setFromEuler(euler);

@@ -1834,3 +1834,6 @@ body.tablet #rail-head .file-bar .icon-btn { width: 44px; height: 44px; min-widt
 body.tablet #rail-head .file-bar .icon-btn svg { width: 22px; height: 22px; }
 body.tablet #rail-head .file-bar { gap: 8px; padding-left: 14px; }
 body.tablet #rail-head .file-bar .file-actions { gap: 4px; }
+/* (the stacked column spans Jump's slot: only its buttons take taps, so Jump between them gets its own) */
+body.tablet:not(.sheets):not(.land) #touch-row { pointer-events: none; }
+body.tablet:not(.sheets):not(.land) #touch-row .tbtn { pointer-events: auto; }
