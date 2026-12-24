@@ -1883,7 +1883,7 @@ body.tablet.phone-up:not(.sheets):not(.land) #rail-head { display: none; }
 body.tablet.phone-up:not(.sheets):not(.land) #app > #app-menu { top: auto; bottom: calc(var(--nav-h) + 4px); left: calc(8px + var(--safe-left)); max-height: calc(100% - var(--nav-h) - 16px - var(--safe-top)); }
 /* the open panel: a sheet over the bottom of the view */
 body.tablet.phone-up:not(.sheets):not(.land) .side:not(.closing), body.tablet.phone-up:not(.sheets):not(.land) .side.closing { position: absolute; left: 0; right: 0; top: auto; bottom: var(--nav-h); width: auto; max-width: none;
-  height: min(62%, calc(100% - var(--nav-h) - 72px - var(--safe-top))); padding-top: 0; z-index: 30;
+  height: min(var(--sheet-h, 62%), calc(100% - var(--nav-h) - 72px - var(--safe-top))); padding-top: 0; z-index: 30;
   border: 0; border-top: var(--border); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, .25); }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
 @keyframes sheet-down { to { transform: translateY(24px); opacity: 0; } }
@@ -1915,3 +1915,19 @@ body:is(.phone, .phone-up).view-drop-open #app.has-model #map-ctrls { display: f
   background: var(--surface-solid); border: var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 4px; }
 body:is(.phone, .phone-up) #map-ctrls [data-id="mapFold"] { display: none; } /* (the dropdown is the fold) */
 body:is(.phone, .phone-up) #map-ctrls.folded > :not([data-id="mapFold"]) { display: inline-flex; }
+/* upright phones: the sheet's grab bar on top — drag it to make the sheet taller or lower, pull it down to close */
+body.tablet.phone-up:not(.sheets):not(.land) .side .sheet-grab { display: block; position: relative; flex: none; height: 20px; cursor: ns-resize; touch-action: none; }
+body.tablet.phone-up:not(.sheets):not(.land) .side .sheet-grab::after { content: ''; position: absolute; left: 50%; top: 8px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--text-dim); opacity: .6; }
+body.tablet.phone-up:not(.sheets):not(.land) .side.swiping { animation: none !important; }
+/* phones on their side: the rail is as wide as the notch inset plus its own width; Settings and Help are in ☰'s menu */
+body.tablet.phone:not(.phone-up) #side-rail { width: calc(64px + var(--safe-left)); padding-left: calc(4px + var(--safe-left)); padding-right: 4px; box-sizing: border-box; }
+body.tablet.phone:not(.phone-up) #side-rail :is([data-rail="settings"], [data-rail="help"]) { display: none; }
+body.tablet.phone:not(.phone-up) #side-rail button { width: 56px; padding: 2px 0; }
+body.tablet.phone:not(.phone-up) #side-rail .rail-ic { height: 36px; }
+body.tablet.phone:not(.phone-up) #rail-head { width: calc(64px + var(--safe-left)); }
+body.tablet.phone.rail-open:not(.phone-up) #rail-head { width: calc(64px + var(--safe-left) + var(--right-w, 296px)); }
+body.tablet.phone:not(.phone-up) #rail-head .file-bar { width: calc(64px + var(--right-w, 296px)); padding-left: 10px; }
+/* phones on their side: the toolbar on one compact line (it scrolls sideways when the view is narrow) */
+body.tablet.phone:not(.phone-up):not(.sheets):not(.land) #toolbar { flex-wrap: nowrap; max-width: calc(100% - 16px); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; gap: 0; padding: 4px; }
+body.tablet.phone:not(.phone-up):not(.sheets):not(.land) #toolbar .icon-btn { width: 36px; min-width: 36px; height: 36px; flex: none; }
+body.tablet.phone:not(.phone-up):not(.sheets):not(.land) #toolbar .sep { margin: 0 2px; }
