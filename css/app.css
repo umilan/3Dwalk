@@ -1938,3 +1938,4 @@ body.tablet.phone:not(.phone-up):not(.sheets):not(.land) #toolbar .sep { margin:
 #rail-bar-tools + #rail-tools .rail-tools-title { padding-top: 8px; }
 #rail-bar-tools button > span { font-size: 11px; }
 body.tablet #rail-bar-tools button { padding-inline: 2px; } body.tablet #rail-bar-tools .rail-tools-grid { gap: 6px; }
+body.phone-up .side { overflow-x: hidden; } body.phone-up .side .side-body { overflow-x: hidden; touch-action: pan-y; }
