@@ -293,6 +293,8 @@ Not in the history: the camera, modes, tool and view settings, and opening files
 
 ## 13. Settings
 
+**Settings tabs:** the Settings panel's sections are grouped in tabs at the top, like Layers · Materials — **Walk** (walk, speed, body, physics, looking), **View** (display), **Tools** (tools, toolbar, panels, layers) and **App** (touch devices, loading, advanced, reset). The tabs stay on top while you scroll; the tab you chose is kept.
+
 Settings are saved in the browser. Walking settings are in the **Walk** tab, shown while walking.
 
 - **Display:** back faces, point size, animations, FPS, outline width and stripes, selection and hover colours, hover fill and pulse, view snapping.
