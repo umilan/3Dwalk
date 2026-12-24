@@ -48,7 +48,17 @@ export class SideRail {
     this.bar = document.createElement('div');
     this.bar.id = 'rail-bar-tools'; this.bar.hidden = true;
     this.tools.before(this.bar);
-    this.bar.addEventListener('click', (e) => { const b = e.target.closest('[data-bar]'); const o = b && document.querySelector(`#toolbar [data-id="${b.dataset.bar}"]`); if (o && !o.disabled) o.click(); });
+    this.bar.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-bar]'), id = b?.dataset.bar, a = this.app;
+      const o = b && document.querySelector(`#toolbar [data-id="${id}"]`);
+      if (!o || o.disabled) return;
+      // a tool with a menu (Add, Select, Measure): its items show here, under the tiles — not the toolbar's dropdown
+      if (id === 'add') { this.menuPick = this.menuPick === 'add' ? null : 'add'; this.barSig = this.toolSig = null; this.renderTools(true); return; }
+      this.menuPick = null; this.barSig = this.toolSig = null;
+      if (id === 'pick' && a.toolMenus?.pick && !a.meshEdit) { a.toolMenus.pick.pick('select'); this.renderTools(true); return; }
+      if (id === 'measure' && a.toolMenus?.measure) { a.toolMenus.measure.pick('distance'); this.renderTools(true); return; }
+      o.click();
+    });
     this.tools.addEventListener('click', (e) => { const b = e.target.closest('[data-item]'); if (b && this.toolMenu) this.app.toolMenus[this.toolMenu].pick(b.dataset.item); });
     this.head = document.createElement('div'); // tablets: the app heading across the rail and the open panel
     this.head.id = 'rail-head';
@@ -127,7 +137,8 @@ export class SideRail {
     const a = this.app;
     this.renderBar(showing);
     let id = null;
-    if (showing && !a.meshEdit && a.mode?.orbit) id = a.tool === 'measure' || a.tool === 'annotate' ? 'measure' : !a.tool || a.tool === 'osel' ? 'pick' : null;
+    if (showing && this.menuPick === 'add' && a.mode?.orbit && !a.meshEdit) id = 'add';
+    else if (showing && !a.meshEdit && a.mode?.orbit) id = a.tool === 'measure' || a.tool === 'annotate' ? 'measure' : !a.tool || a.tool === 'osel' ? 'pick' : null;
     const tm = id && a.toolMenus?.[id], items = tm ? tm.items() : [];
     const sig = `${id}|${items.map((i) => `${i.id}${i.on ? '+' : ''}${i.off ? '-' : ''}`).join(',')}`;
     if (sig === this.toolSig) return;
@@ -142,11 +153,11 @@ export class SideRail {
   renderBar(showing) {
     const bs = showing ? [...document.querySelectorAll('#toolbar > .icon-btn[data-id]')].filter((b) => getComputedStyle(b).display !== 'none') : [];
     const sig = bs.map((b) => `${b.dataset.id}${b.classList.contains('active') || b.classList.contains('on') ? '+' : ''}${b.disabled ? '-' : ''}${b.dataset.shown || ''}`).join(',');
-    if (sig === this.barSig) return;
-    this.barSig = sig;
+    if (sig + this.menuPick === this.barSig) return;
+    this.barSig = sig + this.menuPick;
     this.bar.hidden = !bs.length;
     const name = (b) => (b.title || '').split(/ \(| —|:/)[0].replace(/^Polyline lasso$/, 'Polyline').replace(/^Edit mesh$/, 'Edit');
-    this.bar.innerHTML = bs.length ? `<div class="rail-tools-title">Tools</div><div class="rail-tools-grid">${bs.map((b) => `<button type="button" data-bar="${b.dataset.id}" class="${b.classList.contains('active') || b.classList.contains('on') ? 'on' : ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title)}">${b.innerHTML.replace(/<i[^>]*class="[^"]*caret[^"]*"[^>]*><\/i>/g, '')}<span>${esc(name(b))}</span></button>`).join('')}</div>` : '';
+    this.bar.innerHTML = bs.length ? `<div class="rail-tools-title">Tools</div><div class="rail-tools-grid">${bs.map((b) => `<button type="button" data-bar="${b.dataset.id}" class="${b.classList.contains('active') || b.classList.contains('on') || (this.menuPick === 'add' && b.dataset.id === 'add') ? 'on' : ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title)}">${b.innerHTML.replace(/<i[^>]*class="[^"]*caret[^"]*"[^>]*><\/i>/g, '')}<span>${esc(name(b))}</span></button>`).join('')}</div>` : '';
   }
 
   /** Why the pane is empty ('' when it is not). */
@@ -175,6 +186,10 @@ export class SideRail {
     if (!this.head.firstChild) { this.placeHead(); this.sync(); }
     const a = this.app, busy = !!(a.tool || a.meshEdit);
     this.el.querySelector('[data-rail="tool"]').classList.toggle('busy', busy);
+    // the Tool item shows the active tool's icon (the lit toolbar button's: Select, Lasso, Measure…; none lit: the toolbox)
+    const lit = document.querySelector('#toolbar > .icon-btn[data-id].active, #toolbar > .icon-btn[data-id].on');
+    const ic = lit?.querySelector('svg')?.outerHTML || icon('toolbox');
+    if (ic !== this.toolIc) { this.toolIc = ic; this.el.querySelector('[data-rail="tool"] .rail-ic').innerHTML = ic; }
     if (this.frame++ % 8) return;
     const open = a.rightOpen && a.rightTab === 'design';
     this.renderTools(open && this.pane === 'tool');

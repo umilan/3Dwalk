@@ -1945,3 +1945,7 @@ body.tablet.phone:not(.phone-up) #rail-head { width: 64px; padding-left: 0; }
 body.tablet.phone.rail-open:not(.phone-up) #rail-head { width: calc(64px + var(--right-w, 296px)); }
 body.tablet.phone:not(.phone-up) #app > #app-menu { left: 8px; }
 #tab-design.pane-material #design-selection > .mat-head { margin-top: 0; } /* (first in the pane: no gap above it) */
+/* phones: the big material preview goes — the material field's swatch shows it */
+body:is(.phone, .phone-up) .mat-preview { display: none; }
+/* upright phones: the toolbar spans the width, its buttons spread out evenly */
+body.tablet.phone-up:not(.sheets):not(.land) #toolbar { left: calc(8px + var(--safe-left)); right: calc(8px + var(--safe-right)); width: auto; max-width: none; transform: none; justify-content: space-between; }

@@ -783,7 +783,7 @@ class App {
       after();
     };
     put();
-    this.setLeft(true, 'layers');
+    if (!(this.rail?.on && this.rightOpen)) this.setLeft(true, 'layers'); // (tablets: a panel already open — Tool's Add — stays)
     this.toast(`${m.name} added — ⌘Z to undo`, '', 1400);
     const undo = () => { take(); this.toast(`Undone: add ${m.name}`, '', 1000); return () => { put(); this.toast(`Redone: add ${m.name}`, '', 1000); return undo; }; };
     this.pushUndo({ undo });
