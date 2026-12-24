@@ -1,6 +1,7 @@
 // Tablets: a navigation rail on the right edge (or the left: Settings → Phones → Panel rail) instead of the two side panels' toggles and tabs. One panel at a time
 // opens beside it, on the left (sliding in):
-//   ☰ (the app menu, on top without a label — the Layers header has none on tablets; a dot: a newer version is out) · Layers (layers and materials) · Object (the selection and
+//   (the app menu is the heading's ☰: the heading — ☰ · FreeDee · undo · redo · save · open — is a bar across the
+//   top of the rail and the open panel) · Layers (layers and materials) · Object (the selection and
 //   its transform) · Material (the selection's material) · Tool (the tool that is on: the other tools of its toolbar
 //   menu on top, then its settings box; mesh edit's select tool) · Scene (background, lighting, effects) ·
 //   Settings · Help
@@ -44,6 +45,9 @@ export class SideRail {
     this.tools.hidden = true;
     document.getElementById('tab-design').before(this.tools);
     this.tools.addEventListener('click', (e) => { const b = e.target.closest('[data-item]'); if (b && this.toolMenu) this.app.toolMenus[this.toolMenu].pick(b.dataset.item); });
+    this.head = document.createElement('div'); // tablets: the app heading across the rail and the open panel
+    this.head.id = 'rail-head';
+    document.getElementById('app').appendChild(this.head);
     this.frame = 0;
     const side = () => document.body.classList.toggle('rail-right', settings.railSide !== 'left'); // (Settings → Phones → Panel rail)
     side(); onSettingChange((k) => { if (k === 'railSide' || !k) { side(); window.dispatchEvent(new Event('resize')); } });
@@ -73,6 +77,14 @@ export class SideRail {
     this.sync();
   }
 
+  /** Tablets: the Layers panel's file bar (☰ · FreeDee · undo · redo · save · open) in the heading bar on top; elsewhere back in its panel. */
+  placeHead() {
+    const bar = document.querySelector('.file-bar');
+    if (!bar) return;
+    if (this.on && bar.parentNode !== this.head) this.head.appendChild(bar);
+    else if (!this.on && bar.parentNode === this.head) document.getElementById('left-panel').prepend(bar);
+  }
+
   /** A newer version is out: a dot on Menu. */
   newer() { this.el.querySelector('[data-rail="menu"]').classList.add('busy'); }
 
@@ -92,6 +104,8 @@ export class SideRail {
     const cur = a.leftOpen ? 'layers' : a.rightOpen ? (a.rightTab === 'design' ? this.pane : a.rightTab) : null;
     for (const b of this.el.querySelectorAll('[data-rail]')) b.classList.toggle('on', b.dataset.rail === cur);
     for (const p of PANES) tab.classList.toggle(`pane-${p}`, this.on && this.pane === p);
+    document.body.classList.toggle('rail-open', this.on && !!cur); // (the heading spans the rail and the open panel)
+    this.placeHead();
     if (this.on && cur !== this.shown) {
       if (PANES.includes(cur) && PANES.includes(this.shown)) { tab.classList.remove('pane-anim'); void tab.offsetWidth; tab.classList.add('pane-anim'); }
       this.shown = cur;
@@ -136,13 +150,11 @@ export class SideRail {
 
   /** Each frame (the panel's parts a few times a second): the Tool dot, the tool row, the empty note. */
   tick() {
-    if (!this.on) return;
+    if (!this.on) { if (this.head.firstChild) this.placeHead(); return; }
+    if (!this.head.firstChild) { this.placeHead(); this.sync(); }
     const a = this.app, busy = !!(a.tool || a.meshEdit);
     this.el.querySelector('[data-rail="tool"]').classList.toggle('busy', busy);
     if (this.frame++ % 8) return;
-    // the ☰ cell spans the panels' header band (its bottom line runs on across the rail)
-    const hd = document.querySelector('#left-panel:not([hidden]) .file-bar, #right-panel:not([hidden]) .side-head');
-    if (hd && hd.offsetHeight) { const h = `${Math.round(hd.getBoundingClientRect().bottom - this.el.getBoundingClientRect().top)}px`; if (this.headH !== h) { this.headH = h; this.el.style.setProperty('--rail-head', h); } }
     const open = a.rightOpen && a.rightTab === 'design';
     this.renderTools(open && this.pane === 'tool');
     const t = open ? this.why() : '';

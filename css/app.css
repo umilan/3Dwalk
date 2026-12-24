@@ -1786,12 +1786,25 @@ body.tablet .side .icon-btn { min-width: 40px; min-height: 40px; }
 #tab-design.pane-design #design-selection :is(.divider:has(+ .tool-head), .tool-head, .tool-head + .section-body, .sec-slot) { display: none; }
 body.tablet .side .xf-field { height: 40px; } /* (the X / Y / Z boxes: the label draws the box, the input fills it) */
 body.tablet .side .xf-field > input { height: 100%; min-height: 0; }
-/* tablets: the app menu is the rail's ☰ on top (no label, level with the panel's header); the header's own ☰ goes */
-body.tablet #app-menu-btn { display: none; }
-#side-rail [data-rail="menu"] { flex: none; box-sizing: border-box; height: var(--rail-head, calc(56px + var(--safe-top))); padding: var(--safe-top) 0 0; justify-content: center;
-  margin: calc(-8px - var(--safe-top)) -4px 8px calc(-4px - var(--safe-left)); width: calc(100% + 8px + var(--safe-left)); border-radius: 0; border-bottom: var(--border); }
-body.tablet .app-brand { display: none; } /* (tablets: no title in the header — the line is the menu, undo, redo, save, open) */
-body.tablet .file-bar .file-actions { margin-left: auto; }
+
 #side-rail [data-rail="menu"] .rail-tx { display: none; }
 #side-rail [data-rail="menu"] .rail-ic { height: 40px; width: 48px; border-radius: var(--radius-lg); }
 #side-rail [data-rail="menu"] .rail-dot { top: 6px; right: 10px; }
+/* ---------- Tablets: the app heading (☰ · FreeDee · undo · redo · save · open) is a bar across the top of the rail and
+   the open panel, whichever it is (siderail.js moves the Layers panel's file bar into it); the rail and the panel
+   sit below it, with no line between them while a panel is open ---------- */
+#rail-head { display: none; }
+body.tablet #rail-head { display: block; position: absolute; top: 0; left: 0; z-index: 32; box-sizing: border-box; overflow: hidden;
+  width: calc(72px + var(--safe-left)); height: calc(56px + var(--safe-top)); padding: var(--safe-top) 0 0 var(--safe-left);
+  background: var(--surface-solid); border-bottom: var(--border); border-right: var(--border);
+  transition: width .22s cubic-bezier(.2, .8, .2, 1); }
+body.tablet.rail-open #rail-head { width: calc(72px + var(--safe-left) + var(--right-w, 296px)); border-right-color: transparent; }
+body.tablet #rail-head .file-bar { box-sizing: border-box; width: calc(72px + var(--right-w, 296px)); min-height: 55px; padding: 0 4px 0 20px; border: 0; gap: 12px; }
+body.tablet #side-rail { padding-top: calc(56px + 8px + var(--safe-top)); }
+body.tablet .side { padding-top: calc(56px + var(--safe-top)); }
+body.tablet #side-rail [data-rail="menu"] { display: none; } /* (the heading's ☰ is the menu) */
+body.tablet.rail-open #side-rail { border-right-color: transparent; }
+body.tablet.rail-open .side { border-left-color: transparent; }
+@media (prefers-reduced-motion: reduce) { #rail-head { transition: none !important; } }
+body.tablet #rail-head .file-bar > :not(#app-menu-btn) { transition: opacity .18s ease; }
+body.tablet:not(.rail-open) #rail-head .file-bar > :not(#app-menu-btn) { opacity: 0; pointer-events: none; } /* (no panel open: only the ☰) */
