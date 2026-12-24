@@ -291,7 +291,7 @@ Not in the history: the camera, modes, tool and view settings, and opening files
 
 **Sessions.** The last models (dropped files too, kept in the browser's IndexedDB), their units, scale, up axis, hidden and deleted parts, moves, looks, adjustments, measurements and your viewpoint come back when you reopen the page. The start screen's **Restore previous session** loads them again as you left them; it is disabled when there is none. Turn it off in Settings → Loading.
 
-**Walking on a tablet:** the joystick sits at the bottom left; **Gyro**, **Jump** (▲ ▼ while flying) and **Shift** stack at the right edge — no row across the bottom. No-clip is in Settings → Walk (or N).
+**Walking on a tablet:** the joystick sits at the bottom left; **Gyro**, **Jump** (▲ ▼ while flying) and **Shift** stack at the right edge — no row across the bottom. No-clip is in Settings → Walk (or N). Tap the lit walk figure (pegman) again to leave walking, like Esc.
 
 ## 13. Settings
 
