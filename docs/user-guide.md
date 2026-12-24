@@ -295,7 +295,7 @@ Not in the history: the camera, modes, tool and view settings, and opening files
 
 ## 13. Settings
 
-**Settings tabs:** the Settings panel's sections are grouped in tabs at the top, like Layers · Materials — **Walk** (walk, speed, body, physics, looking), **View** (Model · Mesh edit · Performance · Selection & hover · Behind walls · Views), **Tools** (tools, toolbar, panels, layers) and **App** (touch devices, loading, advanced, reset). The tabs stay on top while you scroll; the tab you chose is kept.
+**Settings tabs:** the Settings panel's sections are grouped in tabs at the top, like Layers · Materials — **Walk** (walk, speed, body, physics, looking), **View** (Model · Mesh edit · Performance · Selection & hover · Behind walls · Views), **Tools** (tools, toolbar, panels, layers) and **App** (touch devices, loading, advanced, reset). The tabs stay on top while you scroll; the tab you chose is kept. Its sections start folded — tap a heading to open it; the ones you open stay open.
 
 Settings are saved in the browser. Walking settings are in the **Walk** tab, shown while walking.
 

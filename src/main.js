@@ -1065,7 +1065,12 @@ class App {
     const KEY = '3dwalk.collapsed.v1';
     let folded;
     try { folded = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { folded = new Set(); }
-    const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...folded])); } catch { /* private mode */ } };
+    // Settings' sections start folded: there the sections you opened are remembered instead
+    const OKEY = '3dwalk.opened.v1';
+    let opened;
+    try { opened = new Set(JSON.parse(localStorage.getItem(OKEY) || '[]')); } catch { opened = new Set(); }
+    const isFolded = (key) => (key.startsWith('tab-settings:') ? !opened.has(key) : folded.has(key));
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...folded])); localStorage.setItem(OKEY, JSON.stringify([...opened])); } catch { /* private mode */ } };
     const panel = $('#right-panel');
     const setFold = (head, body, on) => {
       head.classList.toggle('folded', on);
@@ -1095,10 +1100,10 @@ class App {
         head.onclick = (e) => {
           if (e.target.closest('a, input, select, kbd, .sec-more, .sec-close, .sec-acts') && !e.target.closest('.sec-toggle')) return;
           const on = !head.classList.contains('folded');
-          on ? folded.add(key) : folded.delete(key);
+          if (key.startsWith('tab-settings:')) on ? opened.delete(key) : opened.add(key); else on ? folded.add(key) : folded.delete(key);
           save(); setFold(head, body, on);
         };
-        setFold(head, body, folded.has(key));
+        setFold(head, body, isFolded(key));
       }
     };
     new MutationObserver(wrap).observe(panel, { childList: true, subtree: true });
