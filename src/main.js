@@ -1215,9 +1215,29 @@ class App {
       st.setProperty('--under-l', `${l}px`); st.setProperty('--under-r', `${r}px`);
       this.viewer.setUnderlay(l, r);
     };
-    const ro = new ResizeObserver(syncUnderlay);
+    // Upright phones: an open bottom sheet shortens the 3D view instead of covering it (the model stays in sight above it)
+    const syncBottom = () => {
+      let b = 0;
+      if (document.body.classList.contains('phone-up')) {
+        const sb = $('#stage').getBoundingClientRect().bottom;
+        for (const el of [$('#left-panel'), $('#right-panel')]) {
+          if (el.hidden || getComputedStyle(el).display === 'none') continue;
+          const r = el.getBoundingClientRect();
+          if (r.height > 0 && r.top < sb && r.bottom > sb - 120 && r.width > innerWidth * 0.6) b = Math.max(b, Math.round(sb - r.top));
+        }
+      }
+      const v = `${b}px`;
+      if ($('#stage').style.getPropertyValue('--under-b') !== v) $('#stage').style.setProperty('--under-b', v);
+    };
+    const syncAll = () => { syncUnderlay(); syncBottom(); };
+    const ro = new ResizeObserver(syncAll);
     ro.observe($('#left-panel')); ro.observe($('#right-panel')); ro.observe($('#stage'));
-    for (const id of ['#left-panel', '#right-panel']) new MutationObserver(syncUnderlay).observe($(id), { attributes: true, attributeFilter: ['hidden'] });
+    for (const id of ['#left-panel', '#right-panel']) {
+      new MutationObserver(syncAll).observe($(id), { attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+      $(id).addEventListener('transitionend', syncBottom); // (a sheet slides in: measure where it ends)
+    }
+    new MutationObserver(syncBottom).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(syncBottom).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] }); // (--sheet-h: the grab bar resizes it)
     apply('left', settings.leftWidth || defs.left);
     apply('right', settings.rightWidth || defs.right);
     for (const side of ['left', 'right']) {

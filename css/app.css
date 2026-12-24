@@ -43,7 +43,7 @@ html, body {
 #app { position: fixed; inset: 0; display: flex; }
 #stage { position: relative; flex: 1; min-width: 0; overflow: visible; }
 /* The canvas extends under the side panels, which turn see-through when the pointer / focus is elsewhere */
-#viewport { position: absolute; top: 0; bottom: 0; left: calc(-1 * var(--under-l, 0px)); right: calc(-1 * var(--under-r, 0px)); touch-action: none; }
+#viewport { position: absolute; top: 0; bottom: var(--under-b, 0px); left: calc(-1 * var(--under-l, 0px)); right: calc(-1 * var(--under-r, 0px)); touch-action: none; }
 #viewport canvas { display: block; width: 100%; height: 100%; outline: none; }
 
 /* ---------- Buttons ---------- */
