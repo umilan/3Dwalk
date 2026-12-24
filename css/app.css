@@ -1741,3 +1741,27 @@ body.tablet .side .row { min-height: 40px; margin-bottom: 12px; }
 /* the keyboard button: round while the ring is open (its × closes) */
 #fab .fab-btn { transition: transform .18s ease, opacity .16s ease, border-radius .18s ease; }
 #fab.open .fab-btn { border-radius: 50%; }
+/* ---------- The toolbar on any edge (bardock.js): its grip, the sides, the drop hint ---------- */
+#toolbar .bar-grip { width: 20px; min-width: 20px; padding: 0; color: var(--text-dim); cursor: grab; touch-action: none; }
+#toolbar .bar-grip svg { width: 16px; height: 16px; }
+body:is(.sheets, .land) #toolbar .bar-grip { display: none; }
+body.bar-dragging #toolbar { opacity: .85; transition: none; }
+body.bar-dragging #toolbar .bar-grip { cursor: grabbing; }
+body.bar-top:not(.sheets):not(.land) #toolbar { top: calc(16px + var(--safe-top)); bottom: auto; }
+body:is(.bar-left, .bar-right):not(.sheets):not(.land) #toolbar { top: 50%; bottom: auto; transform: translateY(-50%); flex-direction: column; flex-wrap: nowrap;
+  width: auto; max-width: none; max-height: calc(100% - 32px); overflow-y: auto; overflow-x: hidden; }
+body:not(.touch):is(.bar-left, .bar-right):not(.sheets):not(.land) #toolbar { max-height: calc(100% - 160px); } /* (clear of the panel toggles in the bottom corners) */
+body.bar-left:not(.sheets):not(.land) #toolbar { left: calc(16px + var(--safe-left)); }
+body.bar-right:not(.sheets):not(.land) #toolbar { left: auto; right: calc(16px + var(--safe-right)); }
+body:is(.bar-left, .bar-right):not(.sheets):not(.land) #toolbar .sep { width: 24px; height: 1px; margin: 4px 0; }
+body:is(.bar-left, .bar-right):not(.sheets):not(.land) #toolbar .bar-grip { width: auto; min-width: 0; height: 20px; }
+body:is(.bar-left, .bar-right):not(.sheets):not(.land) #toolbar .bar-grip svg { transform: rotate(90deg); }
+/* the view controls (top right) step aside for a toolbar on the right */
+body.bar-right:not(.sheets):not(.land) #map-ctrls { right: calc(16px + var(--bar-w, 0px) + 8px); }
+#bar-drop { position: absolute; z-index: 19; background: var(--accent); opacity: .35; border-radius: 4px; pointer-events: none; }
+#bar-drop[data-side="bottom"] { left: 16px; right: 16px; bottom: 8px; height: 6px; }
+#bar-drop[data-side="top"] { left: 16px; right: 16px; top: 8px; height: 6px; }
+#bar-drop[data-side="left"] { top: 16px; bottom: 16px; left: 8px; width: 6px; }
+#bar-drop[data-side="right"] { top: 16px; bottom: 16px; right: 8px; width: 6px; }
+/* tablets: Layers as wide as the other panels of the rail (one width: --right-w) */
+body.tablet .side.left { width: var(--right-w, 296px); }

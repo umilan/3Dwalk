@@ -54,8 +54,11 @@ export function initBarTips() {
     tip.hidden = false;
     const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
-    const side = b.closest('#map-ctrls'); // the view controls (top right): to their left
-    if (side) tip.style.transform = `translate(${Math.round(r.left - w - 8)}px, ${Math.round(r.top + r.height / 2 - h / 2)}px)`;
+    const bar = b.closest('#toolbar') && document.body.classList, onSide = bar && (bar.contains('bar-left') || bar.contains('bar-right'));
+    const side = b.closest('#map-ctrls') || (bar && bar.contains('bar-right')); // the view controls (top right), a toolbar on the right: to their left
+    if (onSide && !side) tip.style.transform = `translate(${Math.round(r.right + 8)}px, ${Math.round(r.top + r.height / 2 - h / 2)}px)`; // toolbar on the left: to its right
+    else if (bar && bar.contains('bar-top')) tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(r.bottom + 8)}px)`; // on top: below
+    else if (side) tip.style.transform = `translate(${Math.round(r.left - w - 8)}px, ${Math.round(r.top + r.height / 2 - h / 2)}px)`;
     else tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(r.top - h - 8)}px)`;
   });
   document.addEventListener('pointerdown', hide, true);

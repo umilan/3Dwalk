@@ -14,7 +14,8 @@ export const DEFAULTS = {
   mapFolded: false,     // the top-right view controls folded into one button (main.js foldMapCtrls)
   fab: true,            // tablets: the floating action button with undo / redo / A / Tab and the modifier keys (fab.js)
   fabPos: null,          // its place: { x, y } as fractions of the window (null: the view's top-left corner)
-  railSide: 'right',     // tablets: the navigation rail (and its panel) on the 'right' or 'left' edge
+  railSide: 'left',      // tablets: the navigation rail (and its panel) on the 'left' or 'right' edge
+  barSide: 'auto',       // the toolbar's edge of the view: 'bottom', 'top', 'left', 'right' ('auto': bottom, on tablets right)
   fabDock: 'menu',       // tablets: closed, it sits in the rail before this item ('menu', 'layers'…, 'gap', '' = last); null: it floats at fabPos
   penSens: 0.5,         // tablets: how fast a pencil drag turns the view (× the usual speed; tablet.js)
   touchSens: 1.0,       // one-finger drag look speed (phones)
@@ -149,6 +150,7 @@ export const DEFAULTS = {
   treeGap: 8,
   zoomCtrlsOpen: false,  // top-right view controls: collapsed into one button by default, or the full bar            // px: Layers gap between chevron, icon and name
   panelDim: false,       // side panels see-through and slowly fading while not in use (off by default since v0.386)
+  railLeftOnce: true,    // (migration flag: v0.399 put the tablet rail back on the left once)
   panelDimOff: true,     // (migration flag: v0.386 turned panelDim off once for settings saved before)
   panelIdle: 75,         // % opacity right after leaving a panel
   panelMin: 10,          // % opacity the fade stops at
@@ -168,6 +170,7 @@ function load() {
     if (raw.sizeUnit) { raw.units ??= raw.sizeUnit; delete raw.sizeUnit; } // v0.219: one unit for the whole app
     if (!raw.pivotBottom) { if (raw.gizmoPivot === 'center') delete raw.gizmoPivot; raw.pivotBottom = true; }
     if (raw.meshOp === 'grow' || raw.meshOp === 'weld') raw.meshOp = 'extrude'; // v0.289: Grow / Weld are panel actions now
+    if (!raw.railLeftOnce) { raw.railSide = 'left'; raw.railLeftOnce = true; } // v0.399: the rail back on the left (v0.398 had it right)
     if (!raw.panelDimOff) { raw.panelDim = false; raw.panelDimOff = true; } // v0.386: panel dimming off by default (once)
     return { ...DEFAULTS, ...raw };
   } catch {

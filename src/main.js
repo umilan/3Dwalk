@@ -89,6 +89,7 @@ import { initTablet } from './tablet.js';
 import { initFab } from './fab.js';
 import { SideRail } from './siderail.js';
 import { reloadApp, watchUpdates } from './reload.js';
+import { initBarDock, placeBeside } from './bardock.js';
 import { MatPreview } from './matpreview.js';
 import { initBarTips } from './bartip.js';
 import { LayerMenu } from './layermenu.js';
@@ -243,6 +244,7 @@ class App {
     // remember whether the last click was in a panel / tool bar (then A = fit view) or in the 3D view
 
     this.buildToolbar();
+    this.barDock = initBarDock(); // the toolbar on any edge: drag its grip (bardock.js)
     this.pegman = new Pegman(this, $('#map-ctrls [data-id="pegman"]'));
     this.bindUI();
     this.bindInput();
@@ -542,6 +544,7 @@ class App {
     const btn = $('#toolbar [data-id="more"]').getBoundingClientRect();
     const st = $('#stage').getBoundingClientRect();
     const w = menu.offsetWidth;
+    if (placeBeside(menu, btn)) return;
     menu.style.left = `${Math.max(8, Math.min(st.width - w - 8, btn.right - st.left - w))}px`;
     if (this.menuBelow(btn)) { menu.style.top = `${btn.bottom - st.top + 8}px`; menu.style.bottom = ''; }
     else { menu.style.bottom = `${st.bottom - btn.top + 8}px`; menu.style.top = ''; }
@@ -642,9 +645,11 @@ class App {
       e.stopPropagation();
     };
     const r = btnEl.getBoundingClientRect(), st = $('#stage').getBoundingClientRect(), w = menu.offsetWidth;
-    menu.style.left = `${Math.max(8, Math.min(st.width - w - 8, r.left + r.width / 2 - st.left - w / 2))}px`;
-    if (this.menuBelow(r)) { menu.style.top = `${r.bottom - st.top + 8}px`; menu.style.bottom = ''; }
-    else { menu.style.bottom = `${st.bottom - r.top + 8}px`; menu.style.top = ''; }
+    if (!placeBeside(menu, r)) { // (a bar on a side: the menu beside it)
+      menu.style.left = `${Math.max(8, Math.min(st.width - w - 8, r.left + r.width / 2 - st.left - w / 2))}px`;
+      if (this.menuBelow(r)) { menu.style.top = `${r.bottom - st.top + 8}px`; menu.style.bottom = ''; }
+      else { menu.style.bottom = `${st.bottom - r.top + 8}px`; menu.style.top = ''; }
+    }
     if (focus) btns[0]?.focus({ preventScroll: true });
   }
 
@@ -1187,7 +1192,7 @@ class App {
     const defs = { left: 256, right: 296 };
     const apply = (side, w) => {
       w = Math.round(Math.min(MAX, Math.max(MIN, w, 0)));
-      document.documentElement.style.setProperty(`--${side}-w`, `${w}px`);
+      document.documentElement.style.setProperty(`--${this.rail?.on ? 'right' : side}-w`, `${w}px`); // (tablets: one width for every panel of the rail)
       return w;
     };
     // The 3D view runs under the see-through panels (wide layout); keep the canvas and projection in step.
@@ -1228,11 +1233,11 @@ class App {
         if (!start || (e && e.pointerId !== start.id)) return;
         start = null;
         h.classList.remove('dragging'); document.body.classList.remove('resizing');
-        setSetting(`${side}Width`, Math.round(panel.getBoundingClientRect().width));
+        setSetting(`${this.rail?.on ? 'right' : side}Width`, Math.round(panel.getBoundingClientRect().width));
       };
       h.addEventListener('pointerup', end);
       h.addEventListener('pointercancel', end);
-      h.addEventListener('dblclick', () => setSetting(`${side}Width`, apply(side, defs[side])));
+      h.addEventListener('dblclick', () => setSetting(`${this.rail?.on ? 'right' : side}Width`, apply(side, defs[this.rail?.on ? 'right' : side])));
       // the empty space below the panel's content resizes it too: a sideways drag there works like the border
       // (a plain click keeps doing what it did — e.g. clearing the selection in Layers)
       const blank = (e) => {
@@ -1563,6 +1568,8 @@ class App {
     rows.push(slider('gizmoSize', 'Gizmo size (centre to arrow tip)', 50, 240, 5, 'px'));
     rows.push(check('shiftSmart', 'Smart Shift — a move with Shift snaps in steps that follow the zoom: 5 mm close up, 50 cm – 1 m in a room, 5 – 10 m over a floor plan (the step shows by the pointer)'));
     rows.push(slider('shiftMult', settings.shiftSmart ? 'Shift step (scale with Alt snaps to 1 % × this; fields change this much faster — moves follow the zoom)' : 'Shift step (gizmo snaps to 1 cm / 1° / 1 % × this; fields change this much faster)', 1, 100, 1, '×'));
+    rows.push(select('barSide', 'Toolbar edge', [['auto', 'Auto (bottom; tablets: right)'], ['bottom', 'Bottom'], ['top', 'Top'], ['left', 'Left'], ['right', 'Right']]));
+    rows.push('<p class="muted">Or drag the toolbar by its grip (the dots at its start) to an edge.</p>');
     rows.push('<div class="divider"></div><div class="section-title">Panels</div>');
     rows.push(check('panelDim', 'Dim panels when not in use'));
     if (settings.panelDim) {
@@ -1581,7 +1588,7 @@ class App {
     rows.push('<div class="divider"></div><div class="section-title">Phones</div>');
     rows.push(slider('touchSens', 'Drag look speed', 0.2, 3, 0.1, '×'));
     rows.push(slider('penSens', 'Pencil drag speed', 0.1, 2, 0.05, '×'));
-    rows.push(select('railSide', 'Panel rail (tablets)', [['right', 'Right edge'], ['left', 'Left edge']]));
+    rows.push(select('railSide', 'Panel rail (tablets)', [['left', 'Left edge'], ['right', 'Right edge']]));
     rows.push(check('fab', 'Floating action button (tablets)'));
     rows.push(slider('joySens', 'Joystick sensitivity', 0.3, 3, 0.1, '×'));
     rows.push('<p class="muted">Joystick: above 1× a smaller push reaches full speed; below 1× the top speed is lower.</p>');
@@ -4349,7 +4356,8 @@ class App {
         }
         if ((!this.tool || this.tool === 'meshop') && !info.center && !info.shift && !info.alt) { // a double-click beside the mesh: finish editing
           const now = performance.now();
-          if (now - (this._meBgAt || 0) < 400 && Math.hypot(info.x - this._meBgX, info.y - this._meBgY) < 8 && !this.vsel.faceAt(info.x, info.y)) { this._meBgAt = 0; this.exitMeshEdit(); return; }
+          const [ms, px] = this.isTouch ? [500, 30] : [400, 8]; // (a finger: slower, and lands a little apart)
+          if (now - (this._meBgAt || 0) < ms && Math.hypot(info.x - this._meBgX, info.y - this._meBgY) < px && !this.vsel.faceAt(info.x, info.y)) { this._meBgAt = 0; this.exitMeshEdit(); return; }
           this._meBgAt = this.vsel.faceAt(info.x, info.y) ? 0 : now; this._meBgX = info.x; this._meBgY = info.y;
         }
         if ((!this.tool || this.tool === 'meshop') && this.vsel.shown && !info.shift && !info.alt) { this.vsel.setHoles(null); this.vsel.clear(); this.vsel.syncBox(); }
