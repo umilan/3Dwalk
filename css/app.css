@@ -1939,3 +1939,9 @@ body.tablet.phone:not(.phone-up):not(.sheets):not(.land) #toolbar .sep { margin:
 #rail-bar-tools button > span { font-size: 11px; }
 body.tablet #rail-bar-tools button { padding-inline: 2px; } body.tablet #rail-bar-tools .rail-tools-grid { gap: 6px; }
 body.phone-up .side { overflow-x: hidden; } body.phone-up .side .side-body { overflow-x: hidden; touch-action: pan-y; }
+/* phones on their side: the rail uses the notch's inset too (no empty strip beside the notch) */
+body.tablet.phone:not(.phone-up) #side-rail { width: 64px; padding-left: 4px; }
+body.tablet.phone:not(.phone-up) #rail-head { width: 64px; padding-left: 0; }
+body.tablet.phone.rail-open:not(.phone-up) #rail-head { width: calc(64px + var(--right-w, 296px)); }
+body.tablet.phone:not(.phone-up) #app > #app-menu { left: 8px; }
+#tab-design.pane-material #design-selection > .mat-head { margin-top: 0; } /* (first in the pane: no gap above it) */
