@@ -1546,14 +1546,17 @@ class App {
     const group = (t) => `<div class="stab-group" data-sgroup="${t}"${t === cur ? '' : ' hidden'}>`;
     rows.push(`<div class="side-subhead settings-tabs-head"><div class="left-tabs settings-tabs" role="tablist">${tabs.map(([t, n, tip]) => `<button type="button" role="tab" data-stab="${t}" title="${tip}" class="${t === cur ? 'active' : ''}" aria-selected="${t === cur}">${n}</button>`).join('')}</div></div>`);
     rows.push(group('walk'), '<div id="walk-settings"></div></div>');
-    rows.push(group('view'), '<div class="section-title">Display</div>');
+    rows.push(group('view'), '<div class="section-title">Model</div>');
     rows.push(select('units', 'Units (sizes, positions, dimension lines)', [['mm', 'Millimetres (mm)'], ['cm', 'Centimetres (cm)'], ['m', 'Metres (m)']]));
     rows.push(check('doubleSided', 'Show back faces'));
     rows.push(slider('pointSize', 'Point size', 0.2, 5, 0.1, '×'));
-    rows.push(select('editSurface', 'Mesh edit: surfaces', [['normals', 'Normals'], ['clay', 'Clay'], ['xray', 'X-ray'], ['material', 'Own material']]).replace('<div class="row">', '<div class="row" data-keep-select>'));
+    rows.push('<div class="divider"></div><div class="section-title">Mesh edit</div>');
+    rows.push(select('editSurface', 'Surfaces', [['normals', 'Normals'], ['clay', 'Clay'], ['xray', 'X-ray'], ['material', 'Own material']]).replace('<div class="row">', '<div class="row" data-keep-select>'));
     rows.push(slider('editFacing', 'Facing contrast', 0, 200, 5, '%').replace('<div class="row"', '<div class="row sub" title="Faces and lines turned to you show stronger; past 100 % what is turned away fades out — at 200 % it is gone"')); // under Mesh edit: surfaces
+    rows.push('<div class="divider"></div><div class="section-title">Performance</div>');
     rows.push(check('playAnimations', 'Play animations'));
     rows.push(check('showFps', 'Show FPS'));
+    rows.push('<div class="divider"></div><div class="section-title">Selection &amp; hover</div>');
     rows.push(slider('outlineWidth', 'Outline of the selection / hover', 1, 12, 1, 'px'));
     rows.push(check('outlineStripes', 'Moving stripes on the outline'));
     const tile = (key, label) => `<div class="row"><label for="s-${key}">${label}</label><span class="bg-ctrl">${this.colorTile(`s-${key}`, settings[key], label)}</span></div><div class="cp-pop" data-for="s-${key}" hidden></div>`;
@@ -1561,10 +1564,12 @@ class App {
     rows.push(tile('outlineHovColor', 'Hover outline colour'));
     rows.push(slider('hoverFill', 'Hover fill (white over the object)', 0, 100, 5, '%'));
     rows.push(check('hoverPulse', 'Pulse the hover fill'));
-    rows.push('<div class="row"><span class="muted">Behind walls (where a surface is in front)</span></div>');
+    rows.push('<div class="divider"></div><div class="section-title">Behind walls</div>');
+    rows.push('<p class="muted">Where a surface is in front of it.</p>');
     rows.push(select('behindMeasure', 'Dimension lines', BEHIND_MODES));
     rows.push(select('behindOutline', 'Selection outline', BEHIND_MODES));
     rows.push(select('behindMarkers', 'Other markers (point pairs, hole outlines, boxes)', BEHIND_MODES));
+    rows.push('<div class="divider"></div><div class="section-title">Views</div>');
     rows.push(check('isoLocal', 'Isolate (Shift+A) shows the layer on its own: at 0, 0 on the ground, without the scene\'s turn and scale'));
     rows.push(slider('viewSnap', 'Snap to front / top / side views within', 0, 10, 0.5, '°'));
     rows.push('</div>', group('tools'), '<div class="section-title">Tools</div>');

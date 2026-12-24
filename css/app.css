@@ -1829,3 +1829,8 @@ body.tablet #rail-tools .rail-tools-grid { grid-auto-rows: 72px; gap: 8px; }
 /* tablets: a line between the rail and the open panel (the rail keeps its edge line) */
 /* tablets: the app menu opens under the heading's ☰, whichever panel is open (or none) */
 body.tablet #app > #app-menu { position: absolute; z-index: 40; top: calc(56px + var(--safe-top) + 4px); left: calc(8px + var(--safe-left)); max-height: calc(100% - 56px - var(--safe-top) - 16px); overflow-y: auto; }
+/* tablets: the heading's buttons (☰ · undo · redo · save · open) finger-sized */
+body.tablet #rail-head .file-bar .icon-btn { width: 44px; height: 44px; min-width: 44px; }
+body.tablet #rail-head .file-bar .icon-btn svg { width: 22px; height: 22px; }
+body.tablet #rail-head .file-bar { gap: 8px; padding-left: 14px; }
+body.tablet #rail-head .file-bar .file-actions { gap: 4px; }
