@@ -1813,3 +1813,10 @@ body.tablet:not(.rail-open) #rail-head .file-bar > :not(#app-menu-btn) { opacity
 .stab-group[hidden] { display: none; }
 body.tablet .settings-tabs button { min-height: 40px; padding: 0 12px; font-size: 12px; }
 .side .row > select { min-width: 0; max-width: 62%; text-overflow: ellipsis; }
+/* Tablets, walking: no wide row along the bottom — Gyro, Jump (or up / down) and Shift stack at the right edge;
+   No-clip is in Settings → Walk (and N); the joystick sits at the bottom left */
+body.tablet:not(.sheets):not(.land) #touch-ui { --tb-above: calc(16px + 48px + 8px + var(--safe-bottom)); }
+body.tablet:not(.sheets):not(.land) #joystick { bottom: var(--tb-row); }
+body.tablet:not(.sheets):not(.land) #touch-row { left: auto; width: 136px; display: flex; flex-direction: column; gap: calc(48px + 16px); }
+body.tablet:not(.sheets):not(.land) #touch-row [data-act="noclip"] { display: none; }
+body.tablet:not(.sheets):not(.land) #touch-row [data-act="gyro"] { order: -1; }
