@@ -1737,7 +1737,6 @@ body.tablet.rail-right:not(.sheets):not(.land) .side.closing:not([hidden]) { ani
 .segmented { flex-wrap: wrap; }
 .segmented > button { min-width: max-content; }
 /* tablets: more room between rows (fingers) */
-body.tablet .side .row { min-height: 40px; margin-bottom: 12px; }
 /* the keyboard button: round while the ring is open (its × closes) */
 #fab .fab-btn { transition: transform .18s ease, opacity .16s ease, border-radius .18s ease; }
 #fab.open .fab-btn { border-radius: 50%; }
@@ -1770,18 +1769,20 @@ body.tablet .side.left { width: var(--right-w, 296px); }
 .paint-sliders label:has(> input[type="range"] + output) { display: grid; grid-template-columns: minmax(72px, max-content) minmax(0, 1fr) minmax(32px, max-content); min-width: 0; }
 .paint-sliders input[type="range"] { width: 100%; min-width: 0; }
 /* ---------- Tablets: finger-sized controls in the panels (44 px targets, more air between rows) ---------- */
-body.tablet .side :is(.paint-row, .row):has(input, select, button, .segmented) { min-height: 44px; margin-bottom: 12px; } /* (rows of text only stay compact) */
+body.tablet .side :is(.paint-row, .row, .xf-row, .xf-head, .mat-field-row):has(input, select, button, .segmented) { min-height: 44px; margin-bottom: 8px; } /* (rows of text only stay as they are) */
 body.tablet .side .row .val { white-space: normal; text-align: right; min-width: 0; overflow-wrap: anywhere; }
 body.tablet .side .paint-sliders label { min-height: 44px; font-size: 14px; color: var(--text); }
 body.tablet .side input[type="range"] { height: 40px; }
 body.tablet .side .segmented { margin-bottom: 12px; }
-body.tablet .side .segmented > button { min-height: 40px; padding-inline: 12px; font-size: 14px; }
+body.tablet .side .segmented > button { height: auto; min-height: 40px; padding-inline: 12px; font-size: 14px; }
 body.tablet .side .vsel-shapes > button, body.tablet .side .segmented.paint-mode > button:has(svg) { min-height: 44px; min-width: 44px; }
 body.tablet .side .btn { min-height: 44px; font-size: 15px; }
 body.tablet .side .btn.small { min-height: 40px; }
 body.tablet .side .section-title { min-height: 44px; }
-body.tablet .side :is(input[type="text"], input[type="number"], select) { min-height: 40px; font-size: 15px; }
+body.tablet .side :is(input[type="text"], input[type="number"], input:not([type]), select) { height: 40px; min-height: 40px; font-size: 15px; }
 body.tablet .side .divider { margin: 8px 0; }
 body.tablet .side .icon-btn { min-width: 40px; min-height: 40px; }
 /* Object in mesh edit: the select tool and what it is doing (Grow, Symmetry…) are in Tool, not here as well */
 #tab-design.pane-design #design-selection :is(.divider:has(+ .tool-head), .tool-head, .tool-head + .section-body, .sec-slot) { display: none; }
+body.tablet .side .xf-field { height: 40px; } /* (the X / Y / Z boxes: the label draws the box, the input fills it) */
+body.tablet .side .xf-field > input { height: 100%; min-height: 0; }
