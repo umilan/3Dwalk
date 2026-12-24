@@ -1842,3 +1842,26 @@ body.tablet:not(.sheets):not(.land) #touch-row .tbtn { pointer-events: auto; }
   body.tablet:not(.sheets):not(.land) .side:not(.closing) { position: relative; top: auto; bottom: auto; box-shadow: none; }
   body.tablet:not(.sheets):not(.land) .side.right, body.tablet:not(.sheets):not(.land) .side.left { right: auto; left: auto; width: var(--right-w, 296px); max-width: calc(100vw - 72px - 160px); }
 }
+/* ---------- Phones on their side: the tablet layout (rail, heading, one panel), made to fit the low screen ---------- */
+body.phone #side-rail { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+body.phone #side-rail .rail-tx { display: none; } /* (icons only: the labels are in their tooltips) */
+body.phone #side-rail button { padding: 4px 0; }
+body.phone #side-rail .rail-ic { height: 40px; }
+/* walking: Gyro and Shift side by side along the bottom right, Jump (▲ ▼) above them — clear of the view controls */
+body.tablet.phone:not(.sheets):not(.land) #touch-row { flex-direction: row; width: calc(2 * 104px + 8px); gap: 8px; }
+body.tablet.phone:not(.sheets):not(.land) #touch-row .tbtn { flex: 1; }
+body.tablet.phone #touch-buttons { grid-template-columns: 104px 104px; }
+body.tablet.phone #touch-buttons .tbtn.big { width: 216px; }
+body.phone.walking .hint { display: none; } /* (no room: the walking help is in Help) */
+/* ---------- Tight panels: the label goes above its fields (Transform rows, shape rows, switches of several choices) ---------- */
+.side { container: side / inline-size; }
+@container side (max-width: 260px) {
+  .xf-row:has(.xf-fields, .segmented), .side .row:has(> .segmented) { flex-wrap: wrap; row-gap: 4px; }
+  .xf-row:has(.xf-fields, .segmented) > .xf-label, .side .row:has(> .segmented) > label { flex: 1 0 100%; }
+  .xf-row > .segmented, .side .row > .segmented { flex: 1; }
+}
+@container side (max-width: 340px) { /* (tablets: the bigger fields need more room) */
+  body.tablet .xf-row:has(.xf-fields, .segmented), body.tablet .side .row:has(> .segmented) { flex-wrap: wrap; row-gap: 6px; }
+  body.tablet .xf-row:has(.xf-fields, .segmented) > .xf-label, body.tablet .side .row:has(> .segmented) > label { flex: 1 0 100%; }
+  body.tablet .xf-row > .segmented, body.tablet .side .row > .segmented { flex: 1; }
+}

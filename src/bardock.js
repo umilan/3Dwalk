@@ -12,7 +12,7 @@ const DRAG = 6; // px before a press on the grip becomes a drag
 export function barSide() {
   const b = document.body.classList;
   if (b.contains('sheets') || b.contains('land')) return 'bottom'; // (phones: their own places)
-  return SIDES.includes(settings.barSide) ? settings.barSide : b.contains('tablet') ? 'right' : 'bottom';
+  return SIDES.includes(settings.barSide) ? settings.barSide : b.contains('tablet') && !b.contains('phone') ? 'right' : 'bottom'; // (phones on their side: too low for an upright bar)
 }
 
 /** Place a bar menu (or tooltip-like box) beside its button when the bar is on a side; false: not on a side. */

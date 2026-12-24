@@ -293,6 +293,8 @@ Not in the history: the camera, modes, tool and view settings, and opening files
 
 **Walking on a tablet:** the joystick sits at the bottom left; **Gyro**, **Jump** (▲ ▼ while flying) and **Shift** stack at the right edge — no row across the bottom. No-clip is in Settings → Walk (or N). Tap the lit walk figure (pegman) again to leave walking, like Esc.
 
+**Phones on their side** use the tablet layout too (heading bar, rail with icons only, one panel at a time, the toolbar along the bottom; walking: Jump above Gyro and Shift at the bottom right); upright phones keep the bottom sheets. **Narrow panels** put a label above its fields (Position, Rotation, Scale, Size, Units…) so the fields get the whole width.
+
 ## 13. Settings
 
 **Settings tabs:** the Settings panel's sections are grouped in tabs at the top, like Layers · Materials — **Walk** (walk, speed, body, physics, looking), **View** (Model · Mesh edit · Performance · Selection & hover · Behind walls · Views), **Tools** (tools, toolbar, panels, layers) and **App** (touch devices, loading, advanced, reset). The tabs stay on top while you scroll; the tab you chose is kept. Its sections start folded — tap a heading to open it; the ones you open stay open.
