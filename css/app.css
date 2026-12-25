@@ -1866,11 +1866,19 @@ body.phone.walking .hint { display: none; } /* (no room: the walking help is in 
   .xf-row:has(.xf-fields, .segmented), .side .row:has(> .segmented) { flex-wrap: wrap; row-gap: 4px; }
   .xf-row:has(.xf-fields, .segmented) > .xf-label, .side .row:has(> .segmented) > label { flex: 1 0 100%; }
   .xf-row > .segmented, .side .row > .segmented { flex: 1; }
+  .xf-row:has(.xf-fields, .segmented) > .xf-label { flex: 1 0 0; order: 0; } /* (the reset button beside the label, not in a column of its own) */
+  .xf-row:has(.xf-fields, .segmented) > :is(.xf-fields, .segmented, select) { flex: 1 0 100%; order: 2; margin-right: 0; }
+  .xf-row:has(.xf-fields, .segmented) > .xf-reset { order: 1; }
+  .xf-row select.xf-pivot { margin-right: 0; }
 }
 @container side (max-width: 340px) { /* (tablets: the bigger fields need more room) */
   body.tablet .xf-row:has(.xf-fields, .segmented), body.tablet .side .row:has(> .segmented) { flex-wrap: wrap; row-gap: 6px; }
   body.tablet .xf-row:has(.xf-fields, .segmented) > .xf-label, body.tablet .side .row:has(> .segmented) > label { flex: 1 0 100%; }
   body.tablet .xf-row > .segmented, body.tablet .side .row > .segmented { flex: 1; }
+  body.tablet .xf-row:has(.xf-fields, .segmented) > .xf-label { flex: 1 0 0; order: 0; } /* (the reset button beside the label, not in a column of its own) */
+  body.tablet .xf-row:has(.xf-fields, .segmented) > :is(.xf-fields, .segmented, select) { flex: 1 0 100%; order: 2; margin-right: 0; }
+  body.tablet .xf-row:has(.xf-fields, .segmented) > .xf-reset { order: 1; }
+  body.tablet .xf-row select.xf-pivot { margin-right: 0; }
 }
 /* ---------- Upright phones: the rail is a bottom nav bar (☰ · Keys · Layers · Object · Material · Tool · Scene);
    a panel opens as a bottom sheet above it; the heading bar goes (☰ is in the nav, the rest in its menu) ---------- */
