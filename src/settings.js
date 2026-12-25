@@ -17,6 +17,7 @@ export const DEFAULTS = {
   settingsTab: 'walk',   // Settings panel: the tab shown — 'walk', 'view', 'tools' or 'app'
   railSide: 'left',      // tablets: the navigation rail (and its panel) on the 'left' or 'right' edge
   barSide: 'auto',       // the toolbar's edge of the view: 'bottom', 'top', 'left', 'right' ('auto': bottom, on tablets right)
+  sheetH: null,          // phones: the bottom sheet's height in px, as its grab bar left it (kept for every panel and visit; null: the default)
   fabDockPhone: null,    // phones: the same, kept apart (null: it floats, in the view's bottom-left corner until moved)
   fabDock: 'menu',       // tablets: closed, it sits in the rail before this item ('menu', 'layers'…, 'gap', '' = last); null: it floats at fabPos
   penSens: 0.5,         // tablets: how fast a pencil drag turns the view (× the usual speed; tablet.js)

@@ -1038,6 +1038,8 @@ class App {
     for (const id of ['#left-panel', '#right-panel']) new MutationObserver(sync).observe($(id), { attributes: true, attributeFilter: ['hidden'] });
     window.addEventListener('resize', check);
     // drag the grab bar of a panel sheet: resize it; pull it most of the way down to close it
+    const keptH = () => { if (settings.sheetH > 0) document.documentElement.style.setProperty('--sheet-h', `${settings.sheetH}px`); else document.documentElement.style.removeProperty('--sheet-h'); };
+    keptH(); // (the height the user left it at: the same for every panel, only the grab bar changes it)
     for (const side of ['left', 'right']) {
       const panel = $(`#${side}-panel`);
       const grab = document.createElement('div');
@@ -1079,10 +1081,10 @@ class App {
         if (!was) return;
         dragged = true; setTimeout(() => { dragged = false; }, 0); // (the click that ends a drag does not press a tab)
         panel.classList.remove('swiping');
-        if (raw != null && raw <= headH() + 4) { // pulled down to its head: close, back to the usual height next time
+        if (raw != null && raw <= headH() + 4) { // pulled down to its head: close; it opens again at the height it had
           side === 'left' ? this.setLeft(false) : this.setRight(false);
-          document.documentElement.style.removeProperty('--sheet-h');
-        }
+          keptH();
+        } else if (raw != null) setSetting('sheetH', Math.round(Math.max(headH(), raw))); // the new height: kept
       };
       panel.addEventListener('pointerup', end); panel.addEventListener('pointercancel', end);
       panel.addEventListener('click', (e) => { if (dragged && e.target.closest(HEAD)) { e.stopPropagation(); e.preventDefault(); } }, true);

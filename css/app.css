@@ -1889,7 +1889,7 @@ body.tablet.phone-up:not(.sheets):not(.land) #rail-head { display: none; }
 body.tablet.phone-up:not(.sheets):not(.land) #app > #app-menu { top: auto; bottom: calc(var(--nav-h) + 4px); left: calc(8px + var(--safe-left)); max-height: calc(100% - var(--nav-h) - 16px - var(--safe-top)); }
 /* the open panel: a sheet over the bottom of the view */
 body.tablet.phone-up:not(.sheets):not(.land) .side:not(.closing), body.tablet.phone-up:not(.sheets):not(.land) .side.closing { position: absolute; left: 0; right: 0; top: auto; bottom: var(--nav-h); width: auto; max-width: none;
-  height: min(var(--sheet-h, 62%), calc(100% - var(--nav-h) - 72px - var(--safe-top))); padding-top: 0; z-index: 30;
+  height: min(var(--sheet-h, max(24%, 190px)), calc(100% - var(--nav-h) - 72px - var(--safe-top))); /* (by default: low, the model stays in view; the grab bar pulls it up) */ padding-top: 0; z-index: 30;
   border: 0; border-top: var(--border); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, .25); }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
 @keyframes sheet-down { to { transform: translateY(24px); opacity: 0; } }
