@@ -2119,11 +2119,12 @@ body.bar-top #toolbar .bar-ovf-sheet, body.phone-up #toolbar .bar-ovf-sheet { to
 
 /* Tool pane: a tool picked inside a menu folds the tile sections to their titles (siderail.js fold) */
 :is(#rail-tools, #rail-bar-tools) .rail-tools-title { display: flex; align-items: center; gap: 4px; }
-:is(#rail-tools, #rail-bar-tools) .rail-tools-title svg { width: 14px; height: 14px; margin-left: auto; margin-right: 16px; opacity: 0; transition: transform .15s; }
+:is(#rail-tools, #rail-bar-tools) .rail-tools-title { cursor: pointer; }
+:is(#rail-tools, #rail-bar-tools) .rail-tools-title svg { width: 14px; height: 14px; margin-left: auto; margin-right: 16px; opacity: .7; transform: rotate(90deg); transition: transform .15s; }
 :is(#rail-tools, #rail-bar-tools) .rt-pick { display: none; color: var(--text); text-transform: none; letter-spacing: 0; }
 :is(#rail-tools, #rail-bar-tools).folded .rt-pick { display: inline; }
 :is(#rail-tools, #rail-bar-tools).folded .rail-tools-title { cursor: pointer; }
-:is(#rail-tools, #rail-bar-tools).folded .rail-tools-title svg { opacity: .7; }
+:is(#rail-tools, #rail-bar-tools).folded .rail-tools-title svg { transform: none; }
 :is(#rail-tools, #rail-bar-tools).folded .rail-tools-grid { display: none; }
 
 /* Tool pane: the tool that is on names the section (siderail.js toolHead) — its own name row goes */

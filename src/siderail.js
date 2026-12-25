@@ -68,7 +68,7 @@ export class SideRail {
       if (!a.toolMenus?.[id] && !['exitMeshEdit', 'objEdit'].includes(id)) this.fold(true); // (a final tool — Bevel, Extrude, Draw…: the palette folds to “Tools · Bevel”, its settings show)
     };
     this.bar.addEventListener('click', barClick); this.elems.addEventListener('click', barClick);
-    const unfold = (e) => { if (e.target.closest('.rail-tools-title') && this.folded) { e.stopPropagation(); this.fold(false); } };
+    const unfold = (e) => { if (e.target.closest('.rail-tools-title')) { e.stopPropagation(); this.fold(!this.folded); } }; // (the titles fold and unfold the tiles)
     this.bar.addEventListener('click', unfold, true); this.tools.addEventListener('click', unfold, true);
     this.tools.addEventListener('click', (e) => {
       const b = e.target.closest('[data-item]');
