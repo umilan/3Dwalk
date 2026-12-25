@@ -497,11 +497,16 @@ class App {
       null,
       ['settings', 'Settings', `${mod},`, true],
       ['help', 'Help & shortcuts', '?', true],
-      ['reload', this.newerVersion ? `Reload app — v${this.newerVersion} is out` : 'Reload app (newest version)', `v${VERSION}`, true],
+      ...(this.newerVersion ? [] : [['reload', 'Reload app (newest version)', `v${VERSION}`, true]]),
       null,
       ['left', 'Model panel (layers)', 'T', true, this.leftOpen],
       ['right', 'Properties panel', '⇧P', true, this.rightOpen],
     ];
+    // a newer version is out: Reload goes next to the ☰ (first; last where the menu opens upward — upright phones), in red
+    if (this.newerVersion) {
+      const up = ['reload', `Reload app — v${this.newerVersion} is out`, `v${VERSION}`, true];
+      if (document.body.classList.contains('phone-up')) items.push(null, up); else items.unshift(up, null);
+    }
     menu.innerHTML = items.map((it) => (!it ? '<div class="menu-sep" role="separator"></div>'
       : `<button role="${it[4] != null ? 'menuitemcheckbox' : 'menuitem'}" data-m="${it[0]}" ${it[4] != null ? `aria-checked="${it[4]}"` : ''}${it[3] ? '' : ' disabled'}>
         <span class="mi-check">${it[4] ? icon('check') : ''}</span><span class="mi-label">${it[1]}</span>${it[2] ? `<kbd>${it[2]}</kbd>` : ''}</button>`)).join('');
@@ -515,6 +520,7 @@ class App {
     };
     for (const b of menu.querySelectorAll('[data-m]')) b.onclick = () => { this.showAppMenu(false); const m = b.dataset.m; if (m.startsWith('proj:')) this.projects.open(m.slice(5)); else act[m]?.(); };
     menu.querySelector('[data-m="hdr"]')?.classList.add('menu-hdr');
+    if (this.newerVersion) menu.querySelector('[data-m="reload"]')?.classList.add('menu-update');
     const r = btn.getBoundingClientRect();
     Object.assign(menu.style, { position: 'fixed', left: `${r.left}px`, top: `${r.bottom + 6}px`, bottom: 'auto', right: 'auto' });
   }

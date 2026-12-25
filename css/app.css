@@ -1949,3 +1949,7 @@ body.tablet.phone:not(.phone-up) #app > #app-menu { left: 8px; }
 body:is(.phone, .phone-up) .mat-preview { display: none; }
 /* upright phones: the toolbar spans the width, its buttons spread out evenly */
 body.tablet.phone-up:not(.sheets):not(.land) #toolbar { left: calc(8px + var(--safe-left)); right: calc(8px + var(--safe-right)); width: auto; max-width: none; transform: none; justify-content: space-between; }
+/* the menu's Reload when a newer version is out: red, next to the ☰ */
+#app-menu .menu-update, #app-menu .menu-update kbd { color: #ff6b6b; }
+#app-menu .menu-update .mi-label { font-weight: 600; }
+#app-menu .menu-update:hover { background: rgba(255, 107, 107, 0.14); }
