@@ -3,6 +3,8 @@
 // one changes that size live (the mesh is rebuilt from its parameters, like the Parametric shape fields) — one ⌘Z for
 // the drag. Widths and diameters grow on both sides of the middle; heights grow up from the base. Shift: steps of
 // 1 cm × the Shift multiplier. A box's top corners (a cube) and a rectangle's corners (a plane) are handles too: they
+// change both sizes at once. The gizmo's pivot stays put: the handles sit on the sides away from it, and the shape grows
+// around it (moved after each rebuild so the pivot's point of the shape stays where it was — one ⌘Z with the size).
 // change both sizes at once (⌘ / Ctrl: in proportion; Shift: whole steps, as everywhere). Rebuilt at most once a frame, just before it is drawn.
 import * as THREE from 'three';
 import { settings } from './settings.js';
@@ -72,7 +74,7 @@ export class PrimHandles {
         const b = document.createElement('button');
         b.type = 'button'; b.className = `prim-handle${h.corner ? ' corner' : ''}`; b.dataset.label = h.label;
         b.setAttribute('aria-label', `Drag to change the ${h.label.toLowerCase()}`);
-        b.addEventListener('pointerdown', (e) => this.down(e, m, h));
+        b.addEventListener('pointerdown', (e) => { const i = hs.indexOf(h), eh = this.eff?.[i]; if (eh) this.down(e, m, eh, i); });
         b.addEventListener('pointerenter', () => { this.hover = h; });
         b.addEventListener('pointerleave', () => { if (this.hover === h) this.hover = null; });
         return b;
@@ -84,23 +86,42 @@ export class PrimHandles {
     const cam = this.app.viewer.camera, r = this.app.viewer.renderer.domElement.getBoundingClientRect();
     m.updateWorldMatrix(true, false);
     const toScreen = (v) => { const s = v.clone().applyMatrix4(m.matrixWorld).project(cam); return s.z > 1 || s.z < -1 ? null : [r.left + (s.x + 1) / 2 * r.width, r.top + (1 - s.y) / 2 * r.height]; };
-    this.drawFaces(this.drag?.h || this.hover, bb, toScreen);
+    const f = this.drag?.f || this.fractions(m, bb), eff = hs.map((h) => this.placed(h, f));
+    this.eff = eff;
+    const hv = this.drag?.h || (this.hover && eff[hs.indexOf(this.hover)]);
+    this.drawFaces(hv, bb, toScreen, f);
     [...this.el.querySelectorAll('.prim-handle')].forEach((b, i) => {
-      const ax = hs[i].axes[0], loc = this.handlePos(m, hs[i], bb, c);
+      const ax = hs[i].axes[0], eh = eff[i];
+      if (!eh) { b.hidden = true; return; }
+      const loc = this.handlePos(m, eh, bb, c);
       const s = _v.copy(loc).applyMatrix4(m.matrixWorld).project(cam);
       const off = s.z > 1 || s.z < -1;
       b.hidden = off;
       if (!off) b.style.translate = `${Math.round(r.left + (s.x + 1) / 2 * r.width)}px ${Math.round(r.top + (1 - s.y) / 2 * r.height)}px`;
-      b.classList.toggle('on', this.drag?.h === hs[i]);
+      b.classList.toggle('on', !!this.drag && this.drag.i === i);
       b.dataset.ax = hs[i].corner ? 'c' : ax;
     });
   }
 
+  /** Where the gizmo's pivot sits in the shape's box, per axis: 0 its low side … 1 its high side (clamped). */
+  fractions(m, bb) {
+    const P = this.app.gizmo.proxy.position.clone().applyMatrix4(_inv.copy(m.matrixWorld).invert());
+    return [0, 1, 2].map((ax) => { const lo = bb.min.getComponent(ax), hi = bb.max.getComponent(ax); return hi - lo > 1e-9 ? THREE.MathUtils.clamp((P.getComponent(ax) - lo) / (hi - lo), 0, 1) : 0.5; });
+  }
+
+  /** A handle as it is placed for this pivot: a side on the side away from it; null for a corner on the pivot itself. */
+  placed(h, f) {
+    const at = (x, sg) => (sg > 0 ? x > 1 - 1e-3 : x < 1e-3);
+    if (h.corner) return h.axes.every((ax, i) => !at(f[ax], h.signs[i])) ? h : null;
+    return { ...h, signs: [f[h.axes[0]] > 0.5 + 1e-3 ? -1 : 1] };
+  }
+
   /** The faces of the shape's box that a handle moves, see-through (a width: both sides; a height: the top). */
-  drawFaces(h, bb, toScreen) {
+  drawFaces(h, bb, toScreen, f) {
     const polys = [];
     if (h) h.axes.forEach((ax, i) => {
-      const sides = h.from[i] === 'c' ? (h.corner ? [h.signs[i]] : [-1, 1]) : [1]; // (a corner: its own two sides)
+      const sg0 = h.signs[i], opp = sg0 > 0 ? f[ax] > 1e-3 : f[ax] < 1 - 1e-3; // (the far side moves too unless the pivot is on it)
+      const sides = h.corner ? [sg0] : opp ? [sg0, -sg0] : [sg0]; // (a corner: its own two sides)
       const [o1, o2] = [0, 1, 2].filter((a) => a !== ax);
       for (const sg of sides) {
         const v = (a, b) => { const p = new THREE.Vector3(); p.setComponent(ax, (sg > 0 ? bb.max : bb.min).getComponent(ax)); p.setComponent(o1, (a ? bb.max : bb.min).getComponent(o1)); p.setComponent(o2, (b ? bb.max : bb.min).getComponent(o2)); return toScreen(p); };
@@ -122,17 +143,18 @@ export class PrimHandles {
     return v;
   }
 
-  down(e, m, h) {
+  down(e, m, h, i) {
     e.preventDefault(); e.stopPropagation();
     const g = m.geometry; g.computeBoundingBox();
-    const bb = g.boundingBox, c = bb.getCenter(new THREE.Vector3());
-    const A = this.handlePos(m, h, bb, c), base = h.axes.map((ax, i) => (h.from[i] === 'c' ? c : bb.min).getComponent(ax));
+    const bb = g.boundingBox.clone(), c = bb.getCenter(new THREE.Vector3()), f = this.fractions(m, bb);
+    // grows around the pivot: its point in the box (base), kept where it is
+    const A = this.handlePos(m, h, bb, c), base = h.axes.map((ax) => THREE.MathUtils.lerp(bb.min.getComponent(ax), bb.max.getComponent(ax), f[ax]));
     const ext0 = h.axes.map((ax, i) => Math.abs(A.getComponent(ax) - base[i]));
     if (ext0.some((x) => x < 1e-9)) return;
     const b = e.currentTarget;
     try { b.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     const p0 = { ...m.userData.primParams };
-    this.drag = { m, h, A, base, ext0, p0, id: e.pointerId, vals: h.keys.map((k) => p0[k]) };
+    this.drag = { m, h, i, f, A, base, ext0, p0, id: e.pointerId, vals: h.keys.map((k) => p0[k]), pos0: m.position.clone(), t0: { p: m.position.clone(), q: m.quaternion.clone(), s: m.scale.clone() } };
     const move = (ev) => { if (ev.pointerId === e.pointerId) this.move(ev); };
     const up = (ev) => {
       if (ev.pointerId !== e.pointerId) return;
@@ -181,6 +203,7 @@ export class PrimHandles {
     const { m, h, p0, vals, ev } = d, app = this.app, next = { ...p0 };
     h.keys.forEach((k, i) => { next[k] = vals[i]; });
     app.primPanel.set(m, next, null, true);
+    this.keepPivot(d);
     const names = { w: 'Width', d: h.axes[1] === 1 ? 'Height' : 'Depth' };
     const tip = h.keys.map((k, i) => [h.keys.length > 1 ? names[k] : h.label, formatLen(vals[i] * app.primPanel.k(m, k))]);
     if (d.uni) tip.push(['⌘', 'in proportion']);
@@ -189,15 +212,41 @@ export class PrimHandles {
     this.update();
   }
 
+  /** After a rebuild: move the shape so its point at the pivot is where it was (the geometry is rebuilt centred). */
+  keepPivot(d) {
+    const { m, h, f, base, pos0 } = d, g = m.geometry;
+    g.computeBoundingBox();
+    const off = new THREE.Vector3();
+    h.axes.forEach((ax, i) => off.setComponent(ax, base[i] - THREE.MathUtils.lerp(g.boundingBox.min.getComponent(ax), g.boundingBox.max.getComponent(ax), f[ax])));
+    m.position.copy(pos0).add(off.multiply(m.scale).applyQuaternion(m.quaternion));
+    m.updateMatrixWorld(true);
+    this.app.gizmo?.sync();
+  }
+
   up(cancel) {
     const d = this.drag; this.drag = null;
     if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
     document.body.classList.remove('prim-handle-drag');
     this.app.gizmo?.hideTip();
     if (!d) return;
-    const same = d.h.keys.every((k, i) => d.vals[i] === d.p0[k]);
-    if (cancel || same) { if (!same) this.app.primPanel.set(d.m, d.p0, null, false); return; }
+    const app = this.app, same = d.h.keys.every((k, i) => d.vals[i] === d.p0[k]);
+    if (cancel || same) {
+      if (!same) app.primPanel.set(d.m, d.p0, null, false);
+      d.m.position.copy(d.pos0); d.m.updateMatrixWorld(true); app.gizmo?.sync();
+      return;
+    }
     const next = { ...d.p0 }; d.h.keys.forEach((k, i) => { next[k] = d.vals[i]; });
-    this.app.primPanel.set(d.m, next, `Shape: ${d.h.label.toLowerCase()}`, false);
+    const n0 = app.undoStack?.length || 0;
+    app.primPanel.set(d.m, next, `Shape: ${d.h.label.toLowerCase()}`, false);
+    this.keepPivot(d);
+    app.gizmo.commit([{ o: d.m, before: d.t0, after: { p: d.m.position.clone(), q: d.m.quaternion.clone(), s: d.m.scale.clone() } }], 'Resize');
+    // the size and the move: one ⌘Z
+    const st = app.undoStack || [];
+    if (st.length === n0 + 2) {
+      const b = st.pop(), a = st.pop();
+      const merge = (ua, ub) => () => { const rb = ub(), ra = ua(); return () => { const na = ra(), nb = rb(); return merge(na, nb); }; }; // (undo: b then a; redo: a then b)
+      st.push({ undo: merge(a.undo, b.undo) });
+      app.syncUndoButtons?.();
+    }
   }
 }
