@@ -2111,3 +2111,8 @@ body.tablet #tool-slot .tool-slot-close { width: 44px; height: 44px; min-width: 
 #toolbar .bar-ovf-sheet .sep { display: none; }
 body.bar-bottom #toolbar .bar-ovf-sheet, body:not(.bar-top):not(.phone-up) #toolbar .bar-ovf-sheet { top: auto; bottom: calc(100% + 8px); }
 body.bar-top #toolbar .bar-ovf-sheet, body.phone-up #toolbar .bar-ovf-sheet { top: calc(100% + 8px); bottom: auto; }
+
+/* Number fields everywhere in the panels look like Object's position fields: grey fill, border on hover, accent while typing */
+.side :is(.slider-field input.sf-num, .slider-field input.num, .row input[type=number]):not(.xf-field input) { background: var(--surface-hover); border: 1px solid transparent; border-radius: 4px; box-shadow: none; }
+.side :is(.slider-field input.sf-num, .slider-field input.num, .row input[type=number]):not(.xf-field input):hover { border-color: var(--border-color); }
+.side :is(.slider-field input.sf-num, .slider-field input.num, .row input[type=number]):not(.xf-field input):focus { border-color: var(--accent); background: transparent; outline: none; }
