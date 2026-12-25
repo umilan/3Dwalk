@@ -6,6 +6,7 @@
 // Every change is one undo step (⌘Z / ⌘⇧Z).
 import { icon } from './icons.js';
 import * as THREE from 'three';
+import { viewClip } from './primhandles.js';
 import { mirrorMove } from './meshsym.js';
 import { settings, setSetting } from './settings.js';
 import { objectForFace } from './physics.js';
@@ -1379,6 +1380,7 @@ export class Gizmo {
     const el = this.pickEl;
     if (!el) return;
     if (!this.objs.length || this.drag) { this.closePivotPick(); return; }
+    el.style.clipPath = viewClip(this.app.viewer.renderer.domElement); // (the dots and lines stay off the panels)
     const q = this.proxy.quaternion, cam = this.app.viewer.camera, r = this.el.getBoundingClientRect();
     const placed = [], at = {}, W = {};
     for (const b of el.querySelectorAll('.pv-ball')) {

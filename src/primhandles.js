@@ -45,6 +45,20 @@ const AT_BASE = new Set(['cone', 'pyramid']);
 
 const _v = new THREE.Vector3(), _inv = new THREE.Matrix4();
 
+/** The part of the view no panel covers, as a CSS clip-path for a full-screen overlay (drawn handles stay off the panels). */
+export function viewClip(canvas) {
+  const r = canvas.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+  let l = r.left, rt = r.right;
+  for (const id of ['side-rail', 'left-panel', 'right-panel']) {
+    const el = document.getElementById(id);
+    if (!el || el.hidden || getComputedStyle(el).display === 'none') continue;
+    const b = el.getBoundingClientRect();
+    if (b.width < 8 || b.height < H * 0.5) continue; // (a sheet along the bottom on phones: not a side)
+    if (b.left + b.width / 2 < W / 2) l = Math.max(l, b.right); else rt = Math.min(rt, b.left); // (by which half it sits in)
+  }
+  return `inset(${Math.round(r.top)}px ${Math.round(W - rt)}px ${Math.round(H - r.bottom)}px ${Math.round(l)}px)`;
+}
+
 export class PrimHandles {
   constructor(app) {
     this.app = app;
@@ -54,6 +68,10 @@ export class PrimHandles {
     this.drag = null;
     this.key = '';
     this.hover = null; // the handle under the pointer: its faces show see-through
+    // the panels change size without the view redrawing: then clip again
+    const reclip = () => { if (!this.el) return; this.clip = viewClip(this.app.viewer.renderer.domElement); this.el.style.clipPath = this.clip; };
+    if (window.ResizeObserver) { const ro = new ResizeObserver(reclip); for (const id of ['side-rail', 'left-panel', 'right-panel']) { const e = document.getElementById(id); if (e) ro.observe(e); } }
+    addEventListener('resize', reclip);
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.svg.setAttribute('class', 'prim-faces');
     // while a handle is held: the lines Set pivot… shows (the box, spokes from its middle to its sides); the gizmo hides
@@ -129,6 +147,7 @@ export class PrimHandles {
     const bb = g.boundingBox, c = bb.getCenter(new THREE.Vector3());
     const cam = this.app.viewer.camera, r = this.app.viewer.renderer.domElement.getBoundingClientRect();
     m.updateWorldMatrix(true, false);
+    { const c = viewClip(this.app.viewer.renderer.domElement); if (c !== this.clip) this.el.style.clipPath = this.clip = c; } // (off the panels)
     const toScreen = (v) => { const s = v.clone().applyMatrix4(m.matrixWorld).project(cam); return s.z > 1 || s.z < -1 ? null : [r.left + (s.x + 1) / 2 * r.width, r.top + (1 - s.y) / 2 * r.height]; };
     const f = this.drag?.f || this.fractions(m, bb), eff = hs.map((h) => this.placed(h, f));
     this.eff = eff;
