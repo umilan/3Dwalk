@@ -91,6 +91,7 @@ import { initFab } from './fab.js';
 import { initModBar } from './modbar.js';
 import { initEditLook } from './editlook.js';
 import { initBarOverflow } from './baroverflow.js';
+import { initModRelease } from './modrelease.js';
 import { SideRail } from './siderail.js';
 import { initViewDrop } from './viewdrop.js';
 import { initApplyFab } from './applyfab.js';
@@ -229,7 +230,7 @@ class App {
     initTablet(this); // tablets: two-finger tap undo, the pencil's slower drag and dead time, fingers as Shift / ⌘ (before the gizmo: it sees presses first)
     this.rail = new SideRail(this); // tablets: the navigation rail on the left (one panel at a time beside it)
     watchUpdates((v) => { this.newerVersion = v; $('#app-menu-btn')?.classList.add('has-update'); this.rail.newer(v); }); // a dot on the menu when a newer version is out
-    initFab(this); initModBar(this); initEditLook(this); initBarOverflow(this); { let me; this.viewer.onUpdate(() => { if (this.meshEdit !== me) { me = this.meshEdit; this.primPanel?.updateWire(); } }); } // (mesh edit starts / ends: the shape's selection wireframe goes / comes back) // (the Mods bar: the ring's modifier keys as a row)
+    initFab(this); initModBar(this); initEditLook(this); initBarOverflow(this); initModRelease(this); { let me; this.viewer.onUpdate(() => { if (this.meshEdit !== me) { me = this.meshEdit; this.primPanel?.updateWire(); } }); } // (mesh edit starts / ends: the shape's selection wireframe goes / comes back) // (the Mods bar: the ring's modifier keys as a row)
     // tablets: the floating action button (undo, redo, A, Tab and the modifier keys on a ring) — before the gizmo, so its keys reach the gizmo's presses
     this.gizmo = new Gizmo(this);
     this.healer = new Healer(this);
