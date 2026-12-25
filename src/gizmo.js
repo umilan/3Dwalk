@@ -14,6 +14,7 @@ import { pointDirs, islands, extrude } from './meshops.js';
 import { withMirrors } from './objsym.js';
 import { placeFaces, placeOnFace } from './faceplace.js';
 import { snapTarget, weldOnto } from './pointweld.js';
+import { openGizmoMenu, closeGizmoMenu } from './gizmomenu.js';
 import { applyCustom, followCustom, startPivotEdit, pivotDragMove, endPivotEdit } from './pivotedit.js';
 
 const DEG = 180 / Math.PI;
@@ -21,6 +22,7 @@ const DEG = 180 / Math.PI;
 const PIVOTS = [['center', 'Centre of the box'], ['bottom', 'Bottom centre (floor)'], ['top', 'Top centre'],
   ['left', 'Left (−X)'], ['right', 'Right (+X)'], ['front', 'Front (+Y)'], ['back', 'Back (−Y)'],
   ['origin', 'Layer origin (its 0, 0, 0)'], ['world', 'Scene origin (0, 0, 0)']];
+const PIVOT_LINES = [['left', 'right'], ['front', 'back'], ['bottom', 'top']]; // (Set pivot…: lines through the middle)
 const PREC = { pos: 2, rot: 1, scale: 3 }; // decimals shown: centimetres, tenths of a degree
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _w = new THREE.Matrix4();
 
@@ -247,8 +249,8 @@ export class Gizmo {
     const on = settings.gizmo !== false && this.usable;
     this.objs = on ? this.targets() : [];
     this.pts = on ? this.pointsCtx() : null;
-    this.root.visible = this.objs.length > 0 || !!this.pts;
-    if (!this.root.visible) { this.setHover(null); return; }
+    this.root.visible = (this.objs.length > 0 || !!this.pts) && !this.pickEl; // (Set pivot…: hidden, the dots show)
+    if (!this.root.visible) { this.setHover(null); if (this.pickEl && this.objs.length) this.place(); return; }
     this.place();
   }
 
@@ -904,7 +906,7 @@ export class Gizmo {
       return;
     }
     // a click on a handle (no drag): type how much instead — on the centre ball: pick the pivot among balls
-    if (!cancel && !d.moved) setTimeout(() => (d.h.kind === 'free' ? this.openPivotPick() : this.openEdit(d.h, d.x0, d.y0, d.cmd || !!d.h.uni)), 0); // ⌘+click on a scale cube / square: one factor for X, Y and Z
+    if (!cancel && !d.moved) setTimeout(() => (d.h.kind === 'free' ? openGizmoMenu(this, d.x0, d.y0) : this.openEdit(d.h, d.x0, d.y0, d.cmd || !!d.h.uni)), 0); // ⌘+click on a scale cube / square: one factor for X, Y and Z
     if (d.pts) {
       const weld = !cancel && d.moved && d.weldTo != null;
       const gone = weld ? weldOnto(d.pts, d.weldTo) : 0;
@@ -1311,7 +1313,10 @@ export class Gizmo {
     const el = this.pickEl = document.createElement('div');
     el.className = 'pivot-pick';
     const cur = settings.gizmoPivot || 'bottom';
-    el.innerHTML = PIVOTS.map(([id, label]) => `<button type="button" class="pv-ball${id === cur ? ' on' : ''}" data-pv="${id}" aria-label="Pivot: ${label}" data-label="${label}${id === cur ? ' — now' : ''}"></button>`).join('');
+    // lines joining the opposite dots (left–right, front–back, top–bottom): they cross in the middle
+    const lines = PIVOT_LINES.map(([a, b]) => `<line data-a="${a}" data-b="${b}"/>`).join('');
+    el.innerHTML = PIVOTS.map(([id, label]) => `<button type="button" class="pv-ball${id === cur ? ' on' : ''}" data-pv="${id}" aria-label="Pivot: ${label}" data-label="${label}${id === cur ? ' — now' : ''}"></button>`).join('')
+      + `<svg class="pv-lines">${lines}</svg>`;
     document.body.appendChild(el);
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-pv]');
@@ -1327,12 +1332,14 @@ export class Gizmo {
     this._pickAway = (e) => { if (!el.contains(e.target)) this.closePivotPick(); };
     this._pickKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); this.closePivotPick(); } };
     setTimeout(() => { window.addEventListener('pointerdown', this._pickAway, true); window.addEventListener('keydown', this._pickKey, true); }, 0);
+    this.root.visible = false; this.setHover(null); // the gizmo hides while the dots show
     this.updatePivotPick();
   }
 
   closePivotPick() {
     if (!this.pickEl) return;
     this.pickEl.remove(); this.pickEl = null;
+    this.sync(); // (the gizmo back)
     window.removeEventListener('pointerdown', this._pickAway, true);
     window.removeEventListener('keydown', this._pickKey, true);
   }
@@ -1341,20 +1348,25 @@ export class Gizmo {
   updatePivotPick() {
     const el = this.pickEl;
     if (!el) return;
-    if (!this.root.visible || this.drag) { this.closePivotPick(); return; }
+    if (!this.objs.length || this.drag) { this.closePivotPick(); return; }
     const q = this.proxy.quaternion, cam = this.app.viewer.camera, r = this.el.getBoundingClientRect();
-    const placed = [];
-    for (const b of el.children) {
+    const placed = [], at = {};
+    for (const b of el.querySelectorAll('.pv-ball')) {
       const p = this.pts ? pointsPivot(this.pts, q, new THREE.Vector3(), b.dataset.pv) : pivotOf(this.objs, q, new THREE.Vector3(), b.dataset.pv);
       const s = p.clone().project(cam);
       if (s.z > 1 || s.z < -1) { b.hidden = true; continue; } // behind the camera
       let x = r.left + (s.x + 1) / 2 * r.width, y = r.top + (1 - s.y) / 2 * r.height;
       // the same spot as another ball (e.g. the origin on the bottom): set it a little aside
       for (let k = 0; k < 4 && placed.some(([px, py]) => Math.hypot(px - x, py - y) < 12); k++) { x += 14; y += 10; }
-      placed.push([x, y]);
+      placed.push([x, y]); at[b.dataset.pv] = [x, y];
       const off = x < r.left - 8 || x > r.right + 8 || y < r.top - 8 || y > r.bottom + 8;
       b.hidden = off;
       b.style.translate = `${Math.round(x)}px ${Math.round(y)}px`; // (not transform: the hover scale would scale the offset too)
+    }
+    for (const ln of el.querySelectorAll('.pv-lines line')) {
+      const A = at[ln.dataset.a], B = at[ln.dataset.b];
+      ln.style.display = A && B ? '' : 'none';
+      if (A && B) { ln.setAttribute('x1', A[0]); ln.setAttribute('y1', A[1]); ln.setAttribute('x2', B[0]); ln.setAttribute('y2', B[1]); }
     }
   }
 
