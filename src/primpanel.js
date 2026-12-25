@@ -228,7 +228,7 @@ export class PrimPanel {
     }
     for (const m of want) {
       if (this.wires.has(m)) continue;
-      const line = new THREE.LineSegments(this.wireGeometry(m.geometry), (wireMat ||= new THREE.LineBasicMaterial({ color: 0x3d9bff, transparent: true, opacity: 0.9, depthWrite: false })));
+      const line = new THREE.LineSegments(this.wireGeometry(m.geometry), (wireMat ||= new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false })));
       Object.assign(line.userData, { lookPart: true, noCollide: true, primWire: true });
       line.raycast = () => {};
       line.renderOrder = 2;
