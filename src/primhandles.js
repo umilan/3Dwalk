@@ -46,6 +46,10 @@ export class PrimHandles {
     document.body.appendChild(this.el);
     this.drag = null;
     this.key = '';
+    this.hover = null; // the handle under the pointer: its faces show see-through
+    this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.svg.setAttribute('class', 'prim-faces');
+    this.el.appendChild(this.svg);
   }
 
   /** The shape the handles are for, or null (one parametric shape selected, the gizmo shown, nothing else going on). */
@@ -59,15 +63,18 @@ export class PrimHandles {
   /** Every frame: the handles follow the shape and the view. */
   update() {
     const m = this.target();
-    if (!m) { if (this.el.childElementCount) { this.el.replaceChildren(); this.key = ''; } return; }
+    if (!m) { if (this.key) { this.el.replaceChildren(this.svg); this.svg.replaceChildren(); this.key = ''; this.hover = null; } return; }
     const p = m.userData.primParams, hs = handlesOf(m.userData.prim, p), key = `${m.id}:${hs.map((h) => JSON.stringify(h)).join('|')}`;
     if (key !== this.key) { // (another shape, or another set of handles): build them
       this.key = key;
-      this.el.replaceChildren(...hs.map((h) => {
+      this.hover = null;
+      this.el.replaceChildren(this.svg, ...hs.map((h) => {
         const b = document.createElement('button');
         b.type = 'button'; b.className = `prim-handle${h.corner ? ' corner' : ''}`; b.dataset.label = h.label;
         b.setAttribute('aria-label', `Drag to change the ${h.label.toLowerCase()}`);
         b.addEventListener('pointerdown', (e) => this.down(e, m, h));
+        b.addEventListener('pointerenter', () => { this.hover = h; });
+        b.addEventListener('pointerleave', () => { if (this.hover === h) this.hover = null; });
         return b;
       }));
     }
@@ -76,7 +83,9 @@ export class PrimHandles {
     const bb = g.boundingBox, c = bb.getCenter(new THREE.Vector3());
     const cam = this.app.viewer.camera, r = this.app.viewer.renderer.domElement.getBoundingClientRect();
     m.updateWorldMatrix(true, false);
-    [...this.el.children].forEach((b, i) => {
+    const toScreen = (v) => { const s = v.clone().applyMatrix4(m.matrixWorld).project(cam); return s.z > 1 || s.z < -1 ? null : [r.left + (s.x + 1) / 2 * r.width, r.top + (1 - s.y) / 2 * r.height]; };
+    this.drawFaces(this.drag?.h || this.hover, bb, toScreen);
+    [...this.el.querySelectorAll('.prim-handle')].forEach((b, i) => {
       const ax = hs[i].axes[0], loc = this.handlePos(m, hs[i], bb, c);
       const s = _v.copy(loc).applyMatrix4(m.matrixWorld).project(cam);
       const off = s.z > 1 || s.z < -1;
@@ -85,6 +94,24 @@ export class PrimHandles {
       b.classList.toggle('on', this.drag?.h === hs[i]);
       b.dataset.ax = hs[i].corner ? 'c' : ax;
     });
+  }
+
+  /** The faces of the shape's box that a handle moves, see-through (a width: both sides; a height: the top). */
+  drawFaces(h, bb, toScreen) {
+    const polys = [];
+    if (h) h.axes.forEach((ax, i) => {
+      const sides = h.from[i] === 'c' ? (h.corner ? [h.signs[i]] : [-1, 1]) : [1]; // (a corner: its own two sides)
+      const [o1, o2] = [0, 1, 2].filter((a) => a !== ax);
+      for (const sg of sides) {
+        const v = (a, b) => { const p = new THREE.Vector3(); p.setComponent(ax, (sg > 0 ? bb.max : bb.min).getComponent(ax)); p.setComponent(o1, (a ? bb.max : bb.min).getComponent(o1)); p.setComponent(o2, (b ? bb.max : bb.min).getComponent(o2)); return toScreen(p); };
+        const q = [v(0, 0), v(1, 0), v(1, 1), v(0, 1)];
+        if (q.every(Boolean)) polys.push(q);
+      }
+    });
+    const key = polys.map((q) => q.map((p) => p.map(Math.round).join(',')).join(' ')).join('|');
+    if (key === this.facesKey) return;
+    this.facesKey = key;
+    this.svg.replaceChildren(...polys.map((q) => { const pg = document.createElementNS('http://www.w3.org/2000/svg', 'polygon'); pg.setAttribute('points', q.map((p) => p.join(',')).join(' ')); return pg; }));
   }
 
   /** Where a handle sits on the shape, in its own coordinates. */

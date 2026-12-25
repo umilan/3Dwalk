@@ -230,6 +230,7 @@ class App {
     this.healer = new Healer(this);
     this.primPanel = new PrimPanel(this);
     this.primHandles = new PrimHandles(this); // size handles on a selected shape from Add
+    this.viewer.onLateUpdate(() => { if (this.gizmo?.pickEl) this.gizmo.updatePivotPick(); this.primHandles.update(); }); // (after the camera moved: no lag)
     this.objSym = new ObjectSymmetry(this); // Actions → Symmetry: mirror copies / flips
     this.liveBool = new LiveBoolean(this); // the bottom bar's Boolean: a live Boolean group, Apply makes it a mesh
     this.tree.redirect = (o) => this.liveBool.redirect(this.objSym.redirect(o)); // a live mirror copy can't be selected: its original is (a Boolean's result: its group)

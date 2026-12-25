@@ -52,6 +52,7 @@ export class Viewer {
     this.grid = null;
 
     this.updaters = [];
+    this.lateUpdaters = []; // after every updater (the camera has moved): things drawn over the view in HTML
     this.timer = new THREE.Timer();
     this.timer.connect?.(document);
     this.frames = 0; this.fpsTime = 0; this.fps = 0;
@@ -289,6 +290,8 @@ export class Viewer {
   }
 
   onUpdate(fn) { this.updaters.push(fn); }
+  /** fn() each frame after the updaters, with the camera where this frame draws it (HTML over the view stays in step). */
+  onLateUpdate(fn) { this.lateUpdaters.push(fn); }
 
   /**
    * Orthographic projection (the side views): the same camera, with a flat projection that shows the
@@ -341,6 +344,7 @@ export class Viewer {
     const dt = Math.min(this.timer.getDelta(), 0.1);
     for (const fn of this.updaters) fn(dt);
     if (this.ortho) this.applyOrtho();
+    if (this.lateUpdaters.length) { this.camera.updateMatrixWorld(); for (const fn of this.lateUpdaters) fn(dt); }
     this.outliner?.render();
     if (settings.ao && this.composer && !this.ortho) this.renderAO(dt); // (AO expects perspective)
     else this.renderer.render(this.scene, this.camera);

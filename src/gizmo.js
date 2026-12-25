@@ -293,8 +293,6 @@ export class Gizmo {
 
   /** Every frame: the same size on screen, opened towards the camera, handles seen edge-on hidden. */
   update() {
-    if (this.pickEl) this.updatePivotPick();
-    this.app.primHandles?.update(); // (a shape's size handles follow too)
     if (!this.root.visible) return;
     const cam = this.app.viewer.camera, P = this.proxy.position;
     const d = this.app.viewer.ortho && this.app.viewer.orthoTarget ? cam.position.distanceTo(this.app.viewer.orthoTarget)

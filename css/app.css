@@ -2032,3 +2032,12 @@ body.prim-handle-drag, body.prim-handle-drag * { cursor: grabbing !important; }
 .prim-handle.corner, .prim-handle[data-ax="c"] { background: #fff; border-color: #4da3ff; }
 @media (hover: hover) { .prim-handle.corner:hover { background: #ffd84d; } }
 .prim-handle.corner.on { background: #ffd84d; }
+/* the shape handles smaller (8 px; tablets 12), at full size on hover and while dragged */
+.prim-handle { left: -4px; top: -4px; width: 8px; height: 8px; border-width: 1.5px; border-radius: 2px; transition: scale .1s ease; }
+body.tablet .prim-handle { left: -6px; top: -6px; width: 12px; height: 12px; border-width: 2px; }
+@media (hover: hover) { .prim-handle:hover { scale: 1.5; } }
+.prim-handle.on { scale: 1.5; }
+.prim-handle::after { inset: -12px; }
+/* what a hovered (or dragged) handle moves: those faces of the shape's box, see-through */
+.prim-handles .prim-faces { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.prim-handles .prim-faces polygon { fill: rgba(77, 163, 255, 0.22); stroke: rgba(77, 163, 255, 0.9); stroke-width: 1.5; stroke-linejoin: round; }
