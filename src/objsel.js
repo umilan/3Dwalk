@@ -161,7 +161,7 @@ export class ObjectSelect {
     else if (op === 'add') { const cur = tree.selection.slice(); list = [...cur, ...targets.filter((t) => !cur.includes(t) && !inside(t, cur))]; }
     else list = targets.filter((t) => !inside(t, targets));
     tree.setSelection(list, list.includes(tree.selected) ? tree.selected : list[0] || null, true);
-    if (list.length) this.app.setLeft(true, 'layers');
+    if (list.length) this.app.showLayersFor();
     const n = list.length;
     this.app.toast(n ? `${n.toLocaleString()} selected` : 'Nothing selected', '', 900);
     this.render();

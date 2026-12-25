@@ -651,7 +651,7 @@ class App {
     if (this.meshEdit) { this.vsel.syncMesh(); this.vsel.selAction(m); return; }
     if (m === 'none') { this.tree.setSelection([], null); return; }
     const n = m === 'all' ? this.tree.selectAllSiblings() : this.tree.invertSelection();
-    if (n) { this.setLeft(true, 'layers'); this.toast(`${n} layer${n === 1 ? '' : 's'} selected`, '', 900); }
+    if (n) { this.showLayersFor(); this.toast(`${n} layer${n === 1 ? '' : 's'} selected`, '', 900); }
     else if (m === 'invert') this.toast('Nothing else on this level', '', 1200);
   }
 
@@ -1365,6 +1365,13 @@ class App {
     if (open) { this.tree.render(); if (this.narrow || this.rail?.on) this.setRight(false, null, false); this.input.exitLock(); } // (tablets: one panel at a time, beside the rail)
     if (remember && !this.narrow) setSetting('leftPanel', open);
     this.updateToolbarState();
+  }
+
+  /** A selection made elsewhere (the view, a marquee, select all): Layers opens to show it — but on tablets a panel
+   *  already open (Material, Object, Tool…) stays where it is. */
+  showLayersFor() {
+    if (this.rail?.on && (this.rightOpen || this.leftOpen)) return;
+    this.setLeft(true, 'layers');
   }
 
   /** Show a tab of the right panel (does not open the panel or release the mouse). */
@@ -4349,7 +4356,7 @@ class App {
         case 'invertSel': if (this.mode.orbit) this.selectCmd('invert'); break;
         case 'selectAllLayers':
           if (this.meshEdit) { this.vsel.syncMesh(); this.vsel.selectAll(); break; }
-          if (this.mode.orbit) { const n = this.tree.selectAllSiblings(); if (n) { this.setLeft(true, 'layers'); this.toast(`${n} layers selected`, '', 900); } }
+          if (this.mode.orbit) { const n = this.tree.selectAllSiblings(); if (n) { this.showLayersFor(); this.toast(`${n} layers selected`, '', 900); } }
           break;
         case 'escape':
           if (!$('#more-menu').hidden) this.showMoreMenu(false);
@@ -4493,7 +4500,7 @@ class App {
         if (tool === 'annotate') this.annotate.add(info.shift ? this.pointSnap.apply(hit, info) : hit); // Shift: onto the model's nearest point
         else if (tool === 'measure') this.measure.add(info.shift ? this.pointSnap.apply(hit, info) : hit);
         else {
-          this.setLeft(true, 'layers');
+          this.showLayersFor();
           // Like Figma: a click picks the group (folder) level, a double-click goes one level deeper,
           // Cmd/Ctrl+click picks the deepest object; Shift adds / removes
           const now = performance.now();
@@ -4515,7 +4522,7 @@ class App {
       if (aimed && hitW) {
         if (this.tool === 'annotate') { this.input.exitLock?.(); this.annotate.add(hitW); }
         else if (this.tool === 'measure') this.measure.add(hitW);
-        else { this.setLeft(true, 'layers'); this.tree.select(hitW.object, true); } // selecting leaves walk mode
+        else { this.showLayersFor(); this.tree.select(hitW.object, true); } // selecting leaves walk mode
         return;
       }
       if (aimed && this.tool === 'measure') { this.toast('Nothing there', '', 1200); return; }
