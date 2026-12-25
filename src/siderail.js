@@ -24,8 +24,6 @@ const ITEMS = [
 const PANES = ['design', 'material', 'tool', 'scene']; // the parts of the Design tab
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-/** Toolbar buttons that only open a menu: in the rail their tile shows the menu's items in the pane instead. */
-const MENU_ONLY = ['add', 'meSelOps', 'objBool'];
 
 export class SideRail {
   constructor(app) {
@@ -59,13 +57,11 @@ export class SideRail {
       const b = e.target.closest('[data-bar]'), id = b?.dataset.bar, a = this.app;
       const o = b && document.querySelector(`#toolbar [data-id="${id}"]`);
       if (!o || o.disabled) return;
-      // a tool with a menu (Add, Select, Measure): its items show here, under the tiles — not the toolbar's dropdown
-      if (MENU_ONLY.includes(id)) { a.showToolMenu?.(id, false); this.menuPick = this.menuPick === id ? null : id; this.barSig = this.toolSig = null; this.renderTools(true); return; }
+      // a tool with a menu (Select, Selection, Add, Measure, Boolean): its items drop down under the tile — not the toolbar's menu
+      if (a.toolMenus?.[id]) { a.showToolMenu?.(id, false); this.menuPick = this.menuPick === id ? null : id; this.barSig = this.toolSig = null; this.renderTools(true); return; }
       const elem = ['selPoint', 'selEdge', 'selFace'].includes(id); // (Points · Edges · Faces: the palette stays as it is)
       if (!elem) { this.menuPick = null; this.fold(false); }
       this.barSig = this.toolSig = null;
-      if (id === 'pick' && a.toolMenus?.pick && !a.meshEdit) { a.toolMenus.pick.pick('select'); this.renderTools(true); return; }
-      if (id === 'measure' && a.toolMenus?.measure) { a.toolMenus.measure.pick('distance'); this.renderTools(true); return; }
       o.click();
       if (!a.toolMenus?.[id] && !['exitMeshEdit', 'objEdit', 'selPoint', 'selEdge', 'selFace'].includes(id)) this.fold(true); // (a final tool — Bevel, Extrude, Draw…: the palette folds to “Tools · Bevel”, its settings show)
     };
@@ -77,9 +73,15 @@ export class SideRail {
       if (!b || !this.toolMenu) return;
       const m = this.toolMenu;
       this.app.toolMenus[m].pick(b.dataset.item);
-      if (m !== 'add') this.fold(true); // (a third-level tool: Tools and its menu fold to their titles — its settings show below)
+      this.menuPick = null; this.toolSig = null; this.renderTools(true); // (picked: the dropdown closes)
+      if (m !== 'add') this.fold(true, this.bar); // (a third-level tool: Tools folds to its title — the tool's settings show below)
       if (m === 'add' && document.body.classList.contains('phone-up')) { this.menuPick = null; this.app.setRight(false); } // (upright phones: the sheet goes, the new shape shows)
     });
+    document.addEventListener('click', (e) => { if (e.target.closest?.('.tool-head .rt-close')) { e.stopPropagation(); this.app.setTool(null); this.fold(false); } }, true); // (the tool's ×: back to Select)
+    document.addEventListener('pointerdown', (e) => {
+      if (!this.menuPick || this.tools.contains(e.target) || e.target.closest?.(`[data-bar="${this.menuPick}"]`)) return;
+      this.menuPick = null; this.toolSig = this.barSig = null; this.renderTools(this.app.rightOpen && this.pane === 'tool');
+    }, true);
     this.head = document.createElement('div'); // tablets: the app heading across the rail and the open panel
     this.head.id = 'rail-head';
     document.getElementById('app').appendChild(this.head);
@@ -181,23 +183,31 @@ export class SideRail {
   /** Tool: the toolbar menu of the tool that is on (none in mesh edit: its select box has the same switch). */
   renderTools(showing) {
     const a = this.app;
-    if (this.menuPick === 'meSelOps' && !a.meshEdit) this.menuPick = null; // (mesh edit ended: its Selection tools go)
+    if (this.menuPick && (['meSelOps', 'mePick'].includes(this.menuPick) ? !a.meshEdit : !!a.meshEdit)) this.menuPick = null; // (the mode changed: its menu goes)
     this.renderBar(showing);
     let id = null;
-    if (showing && this.menuPick && a.mode?.orbit && (this.menuPick === 'meSelOps' ? !!a.meshEdit : !a.meshEdit) && a.toolMenus?.[this.menuPick]) id = this.menuPick; // (Add, Selection, Boolean: their items here)
-    else if (showing && a.meshEdit && a.mode?.orbit && (!a.tool || a.tool === 'vsel')) id = 'mePick'; // (mesh edit: Select's area tools as tiles too)
-    else if (showing && !a.meshEdit && a.mode?.orbit) id = a.tool === 'measure' || a.tool === 'annotate' ? 'measure' : !a.tool || a.tool === 'osel' ? 'pick' : null;
+    if (showing && this.menuPick && a.mode?.orbit && a.toolMenus?.[this.menuPick]) id = this.menuPick; // (only the menu opened from its tile: a dropdown)
     const tm = id && a.toolMenus?.[id], adj = id === 'meSelOps' ? a.vsel?.adjustPart?.()?.id : null;
     const items = tm ? tm.items().map((it) => (adj && it.id === adj ? { ...it, on: true } : it)) : []; // (Selection: the action whose settings show is lit)
     const sig = `${id}|${items.map((i) => `${i.id}${i.on ? '+' : ''}${i.off ? '-' : ''}`).join(',')}`;
-    if (sig === this.toolSig) return;
+    if (sig === this.toolSig) { this.placeDrop(); return; }
     this.toolSig = sig; this.toolMenu = id;
     this.tools.hidden = !tm;
+    this.tools.classList.toggle('drop', !!tm);
     if (!tm) return;
-    const litI = items.find((it) => it.on && !it.sep);
-    if (!litI) this.fold(false, this.tools); // (nothing picked at this level: its tiles show)
-    this.tools.innerHTML = `<div class="rail-tools-title" role="button" tabindex="0">${icon('chevron')}${esc(tm.title)}<span class="rt-pick">${litI ? ` · ${esc(litI.label.replace(/^Polyline lasso$/, 'Polyline'))}` : ''}</span></div><div class="rail-tools-grid">${items.filter((it) => !it.sep).map((it) => (it.sep ? '<span class="rail-tools-sep"></span>'
+    this.tools.innerHTML = `<div class="rail-tools-title">${esc(tm.title)}</div><div class="rail-tools-grid">${items.filter((it) => !it.sep).map((it) => (it.sep ? '<span class="rail-tools-sep"></span>'
       : `<button type="button" data-item="${it.id}" class="${it.on ? 'on' : ''}"${it.off ? ' disabled' : ''} title="${esc(it.title || it.label)}">${it.ic ? icon(it.ic) : ''}<span>${esc(it.label.replace(/^Polyline lasso$/, 'Polyline'))}</span></button>`)).join('')}</div>`;
+    this.placeDrop();
+  }
+
+  /** The open menu's dropdown: under its tile, across the panel's width (fixed, so it floats over the tiles below). */
+  placeDrop() {
+    if (this.tools.hidden || !this.menuPick) return;
+    const t = this.bar.querySelector(`[data-bar="${this.menuPick}"]`), g = this.bar.querySelector('.rail-tools-grid');
+    if (!t || !g || this.bar.classList.contains('folded')) { this.menuPick = null; this.toolSig = null; this.tools.hidden = true; return; }
+    const tr = t.getBoundingClientRect(), gr = g.getBoundingClientRect(), op = this.tools.offsetParent, o = op?.getBoundingClientRect() || { left: 0, top: 0 }; // (placed in its container: the pane's animation makes it the frame)
+    const css = `top:${Math.round(tr.bottom + 6 - o.top + (op?.scrollTop || 0))}px;left:${Math.round(gr.left + 8 - o.left)}px;width:${Math.round(gr.width - 16)}px;max-height:${Math.max(120, innerHeight - tr.bottom - 24)}px`;
+    if (this.tools.style.cssText !== css) this.tools.style.cssText = css;
   }
 
   /** The tool section's heading names the tool that is on (Bevel B) instead of “Select tool”; its own name row hides. */
@@ -213,8 +223,8 @@ export class SideRail {
     else if (this.elems.previousElementSibling !== this.tools) this.tools.after(this.elems);
     for (const h of heads) {
       if (h.dataset.orig == null) h.dataset.orig = h.innerHTML;
-      const want = html ? `<span class="vsel-op-name">${html}</span>` : h.dataset.orig;
-      if (h.innerHTML !== want) h.innerHTML = want;
+      const want = html ? `<span class="vsel-op-name">${html}</span><button type="button" class="icon-btn sm rt-close" title="Turn the tool off (back to Select)" aria-label="Turn the tool off">${icon('close')}</button>` : h.dataset.orig;
+      if (h.dataset.shown !== want) { h.dataset.shown = want; h.innerHTML = want; } // (compared with what was put in: the browser writes SVG back differently)
     }
   }
 
@@ -233,9 +243,9 @@ export class SideRail {
     this.bar.hidden = !bs.length;
     const name = (b) => (b.title || '').split(/ \(| —|:/)[0].replace(/^Polyline lasso$/, 'Polyline').replace(/^Edit mesh$/, 'Edit');
     const ELEM = ['selPoint', 'selEdge', 'selFace']; // (mesh edit: what a click selects — its own section)
-    const grid = (list) => `<div class="rail-tools-grid">${list.map((b) => `<button type="button" data-bar="${b.dataset.id}" class="${(this.menuPick && bs.some((x) => x.dataset.id === this.menuPick) ? b.dataset.id === this.menuPick : b.classList.contains('active') || b.classList.contains('on')) ? 'on' : ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title)}">${b.innerHTML.replace(/<i[^>]*class="[^"]*caret[^"]*"[^>]*><\/i>/g, '')}<span>${esc(name(b))}</span></button>`).join('')}</div>`;
+    const grid = (list) => `<div class="rail-tools-grid">${list.map((b) => `<button type="button" data-bar="${b.dataset.id}" class="${b.classList.contains('active') || b.classList.contains('on') ? 'on' : ''}${this.app.toolMenus?.[b.dataset.id] ? ' has-menu' : ''}${this.menuPick === b.dataset.id ? ' menu-open' : ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title)}">${b.innerHTML.replace(/<i[^>]*class="[^"]*caret[^"]*"[^>]*><\/i>/g, '')}<span>${esc(name(b))}</span></button>`).join('')}</div>`;
     const main = bs.filter((b) => !ELEM.includes(b.dataset.id)), elems = bs.filter((b) => ELEM.includes(b.dataset.id));
-    const litB0 = main.find((b) => (this.menuPick && bs.some((x) => x.dataset.id === this.menuPick) ? b.dataset.id === this.menuPick : b.classList.contains('active') || b.classList.contains('on')));
+    const litB0 = main.find((b) => b.classList.contains('active') || b.classList.contains('on'));
     const litB = litB0;
     if (litB?.dataset.id !== this.litBar) { this.litBar = litB?.dataset.id; if (!litB || this.app.toolMenus?.[litB.dataset.id]) this.fold(false); } // (back on a tool with a menu — Select: the tiles show)
     this.bar.innerHTML = main.length ? `<div class="rail-tools-title" role="button" tabindex="0">${icon('chevron')}Tools<span class="rt-pick">${litB ? ` · ${esc(name(litB))}` : ''}</span></div>${grid(main)}` : '';

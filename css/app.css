@@ -2159,3 +2159,16 @@ body.bar-top #toolbar .bar-ovf-sheet, body.phone-up #toolbar .bar-ovf-sheet { to
 /* Points · Edges · Faces inside the tool's options section */
 :is(.section-body, #me-points-slot) > #rail-elems { padding: 8px 0 0; border: 0; margin: 0; }
 :is(.section-body, #me-points-slot) > #rail-elems .rail-elems-seg { margin: 0; }
+
+/* Tool pane: tiles that open a menu carry the toolbar's corner triangle; the menu drops down under its tile, over the tiles below */
+:is(#rail-bar-tools) button.has-menu { position: relative; }
+:is(#rail-bar-tools) button.has-menu::after { content: ''; position: absolute; right: 8px; bottom: 8px; border-style: solid; border-width: 0 0 7px 7px; border-color: transparent transparent currentColor transparent; opacity: .6; }
+#rail-bar-tools button.menu-open:not(.on) { background: var(--surface-active); }
+#rail-tools.drop { position: absolute; z-index: 60; margin: 0; padding: 0 8px 8px; overflow: auto; border: var(--border); border-radius: 12px; background: var(--surface-solid); box-shadow: 0 12px 32px rgba(0, 0, 0, .5); animation: none; }
+#rail-tools.drop .rail-tools-title { padding: 12px 8px 8px; cursor: default; }
+#rail-tools.drop .rail-tools-grid { padding: 0; }
+#rail-tools.drop + #rail-elems, #rail-bar-tools:has(+ #rail-tools.drop) { border-bottom: var(--border); }
+/* the tool's × in its section heading */
+.tool-head .rt-close { margin-left: auto; color: var(--text-dim); }
+.tool-head .rt-close svg { width: 16px; height: 16px; }
+#tab-design > #rail-tools.drop { margin: 0; }
