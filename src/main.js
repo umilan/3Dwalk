@@ -1028,6 +1028,7 @@ class App {
       }
       // the sheet's whole head (grab bar, tabs, title) resizes it: a drag past a few px — a tap still works the tabs and buttons
       const HEAD = '.sheet-grab, .sheet-title, .side-subhead';
+      const headH = () => { let b = 0; for (const el of panel.querySelectorAll(HEAD)) if (el.offsetHeight && el.parentElement === panel) b = Math.max(b, el.offsetTop + el.offsetHeight); return b || 56; }; // (the head's height: grab bar + tabs or title)
       let st = null, dragged = false;
       panel.addEventListener('pointerdown', (e) => {
         const head = e.target.closest(HEAD);
@@ -1046,16 +1047,16 @@ class App {
         }
         const max = window.innerHeight - 160;
         const h = Math.min(max, st.h - (e.clientY - st.y));
-        document.documentElement.style.setProperty('--sheet-h', `${Math.max(80, h)}px`);
+        st.raw = h;
+        document.documentElement.style.setProperty('--sheet-h', `${Math.max(headH(), h)}px`); // (as low as its head: any height is kept)
       });
       const end = (e) => {
         if (!st || e.pointerId !== st.id) return;
-        const was = st.on; st = null;
+        const was = st.on, raw = st.raw; st = null;
         if (!was) return;
         dragged = true; setTimeout(() => { dragged = false; }, 0); // (the click that ends a drag does not press a tab)
-        const h = panel.offsetHeight;
         panel.classList.remove('swiping');
-        if (h < 160) { // pulled down: close, back to the usual height next time
+        if (raw != null && raw <= headH() + 4) { // pulled down to its head: close, back to the usual height next time
           side === 'left' ? this.setLeft(false) : this.setRight(false);
           document.documentElement.style.removeProperty('--sheet-h');
         }
