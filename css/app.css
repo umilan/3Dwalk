@@ -1953,3 +1953,13 @@ body.tablet.phone-up:not(.sheets):not(.land) #toolbar { left: calc(8px + var(--s
 #app-menu .menu-update, #app-menu .menu-update kbd { color: #ff6b6b; }
 #app-menu .menu-update .mi-label { font-weight: 600; }
 #app-menu .menu-update:hover { background: rgba(255, 107, 107, 0.14); }
+/* upright phones: the sheet's head — a tight grab bar, then its tabs or (panes without tabs) its name as a single tab; the whole head drags */
+.sheet-title { display: none; }
+body.tablet.phone-up:not(.sheets):not(.land) .side .sheet-grab { height: 14px; }
+body.tablet.phone-up:not(.sheets):not(.land) .side .sheet-grab::after { top: 6px; }
+body.tablet.phone-up:not(.sheets):not(.land) .side .side-subhead { padding-top: 0; touch-action: none; cursor: ns-resize; }
+body.tablet.phone-up:not(.sheets):not(.land) #right-panel:has(#tab-design.active) .sheet-title { display: block; }
+body.tablet.phone-up:not(.sheets):not(.land) .sheet-title .left-tabs { min-height: 44px; align-items: center; }
+.sheet-title-tx { padding: 4px 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); }
+body.tablet.phone-up:not(.sheets):not(.land) #right-panel #tab-design.active { padding-top: 0; }
+body.tablet.phone-up:not(.sheets):not(.land) #right-panel #tab-design.active > :first-child:not([hidden]), body.tablet.phone-up:not(.sheets):not(.land) #right-panel #design-selection > .section-title:first-of-type { margin-top: 0; }

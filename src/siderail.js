@@ -130,6 +130,8 @@ export class SideRail {
     for (const b of this.el.querySelectorAll('[data-rail]')) b.classList.toggle('on', b.dataset.rail === cur);
     for (const p of PANES) tab.classList.toggle(`pane-${p}`, this.on && this.pane === p);
     document.body.classList.toggle('rail-open', this.on && !!cur); // (the heading spans the rail and the open panel)
+    const tt = document.querySelector('#right-panel .sheet-title-tx'); // (upright phones: the sheet's heading)
+    if (tt && cur && cur !== 'layers') tt.textContent = (ITEMS.find((it) => it?.[0] === cur) || [])[2] || '';
     this.placeHead();
     if (this.on && cur !== this.shown) {
       if (PANES.includes(cur) && PANES.includes(this.shown)) { tab.classList.remove('pane-anim'); void tab.offsetWidth; tab.classList.add('pane-anim'); }

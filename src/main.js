@@ -1020,29 +1020,48 @@ class App {
       const grab = document.createElement('div');
       grab.className = 'sheet-grab'; grab.title = 'Drag to resize · pull down to close';
       panel.prepend(grab);
-      let st = null;
-      grab.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        st = { id: e.pointerId, y: e.clientY, h: panel.offsetHeight };
-        try { grab.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
-        panel.classList.add('swiping');
+      if (side === 'right') { // (panes without tabs: their name as a single tab, as the sheet's heading — upright phones)
+        const t = document.createElement('div');
+        t.className = 'side-subhead sheet-title';
+        t.innerHTML = '<div class="left-tabs"><span class="sheet-title-tx"></span></div>';
+        grab.after(t);
+      }
+      // the sheet's whole head (grab bar, tabs, title) resizes it: a drag past a few px — a tap still works the tabs and buttons
+      const HEAD = '.sheet-grab, .sheet-title, .side-subhead';
+      let st = null, dragged = false;
+      panel.addEventListener('pointerdown', (e) => {
+        const head = e.target.closest(HEAD);
+        if (!head || !panel.contains(head) || !document.body.classList.contains('phone-up')) return;
+        if (e.target.closest('input, select, textarea')) return;
+        if (head === grab) e.preventDefault();
+        st = { id: e.pointerId, y: e.clientY, h: panel.offsetHeight, on: head === grab, el: head };
+        if (st.on) { try { grab.setPointerCapture(e.pointerId); } catch { /* synthetic */ } panel.classList.add('swiping'); }
       });
-      grab.addEventListener('pointermove', (e) => {
+      panel.addEventListener('pointermove', (e) => {
         if (!st || e.pointerId !== st.id) return;
+        if (!st.on) {
+          if (Math.abs(e.clientY - st.y) < 6) return;
+          st.on = true; panel.classList.add('swiping');
+          try { st.el.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+        }
         const max = window.innerHeight - 160;
         const h = Math.min(max, st.h - (e.clientY - st.y));
         document.documentElement.style.setProperty('--sheet-h', `${Math.max(80, h)}px`);
       });
       const end = (e) => {
         if (!st || e.pointerId !== st.id) return;
-        const h = panel.offsetHeight; st = null;
+        const was = st.on; st = null;
+        if (!was) return;
+        dragged = true; setTimeout(() => { dragged = false; }, 0); // (the click that ends a drag does not press a tab)
+        const h = panel.offsetHeight;
         panel.classList.remove('swiping');
         if (h < 160) { // pulled down: close, back to the usual height next time
           side === 'left' ? this.setLeft(false) : this.setRight(false);
           document.documentElement.style.removeProperty('--sheet-h');
         }
       };
-      grab.addEventListener('pointerup', end); grab.addEventListener('pointercancel', end);
+      panel.addEventListener('pointerup', end); panel.addEventListener('pointercancel', end);
+      panel.addEventListener('click', (e) => { if (dragged && e.target.closest(HEAD)) { e.stopPropagation(); e.preventDefault(); } }, true);
     }
     check();
   }

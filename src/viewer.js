@@ -284,6 +284,8 @@ export class Viewer {
     this.centerNdcX = ((l + sw / 2) / w) * 2 - 1;
     this.renderer.setSize(w, h);
     this.composer?.setSize(w, h);
+    // draw now: setSize clears the canvas, and the next frame comes after the page is painted (a blank flash while a sheet is dragged)
+    try { if (settings.ao && this.composer && !this.ortho) this.renderAO(0); else this.renderer.render(this.scene, this.camera); } catch { /* not ready yet */ }
   }
 
   onUpdate(fn) { this.updaters.push(fn); }
