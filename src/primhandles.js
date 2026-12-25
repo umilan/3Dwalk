@@ -285,7 +285,7 @@ export class PrimHandles {
     const b = e.currentTarget;
     try { b.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     const p0 = { ...m.userData.primParams };
-    this.drag = { m, h, i, f, f0: f, bb0: bb, A, base, ext0, p0, id: e.pointerId, keys: h.keys, vals: h.keys.map((k) => p0[k]),
+    this.drag = { m, h, i, f, f0: f, bb0: bb, A, base, ext0, p0, id: e.pointerId, mw0: m.matrixWorld.clone(), /* (the press's frame: the shape moves while it grows) */ keys: h.keys, vals: h.keys.map((k) => p0[k]),
       base3: [0, 1, 2].map((ax) => THREE.MathUtils.lerp(bb.min.getComponent(ax), bb.max.getComponent(ax), f[ax])), pos0: m.position.clone(), t0: { p: m.position.clone(), q: m.quaternion.clone(), s: m.scale.clone() } };
     const move = (ev) => { if (ev.pointerId === e.pointerId) this.move(ev); };
     const up = (ev) => {
@@ -312,7 +312,7 @@ export class PrimHandles {
     const cam = app.viewer.camera, r = app.viewer.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, cam);
-    _inv.copy(m.matrixWorld).invert();
+    _inv.copy(d.mw0).invert();
     const o = ray.ray.origin.clone().applyMatrix4(_inv), dir = ray.ray.origin.clone().add(ray.ray.direction).applyMatrix4(_inv).sub(o).normalize();
     let hit;
     if (h.axes.length === 1) { // a side: the point of its axis line nearest the ray
@@ -320,13 +320,19 @@ export class PrimHandles {
       if (den < 1e-6) return; // (looking straight along it)
       hit = A.clone().addScaledVector(u, (bdu * w0.dot(dir) - w0.dot(u)) / den);
     } else { // a corner: where the ray meets the plane of its two axes (three: a plane facing the camera through it)
-      const n = h.axes.length === 3 ? dir.clone().negate() : new THREE.Vector3().setComponent(3 - h.axes[0] - h.axes[1], 1), dn = dir.dot(n);
+      // three sizes: on the box's side that faces the camera most (picked at the press, so the corner stays under the finger)
+      if (h.axes.length === 3 && d.nAx == null) {
+        const q = new THREE.Quaternion(); d.mw0.decompose(new THREE.Vector3(), q, new THREE.Vector3());
+        const sc = [0, 1, 2].map((ax) => Math.abs(new THREE.Vector3().setComponent(ax, 1).applyQuaternion(q).dot(ray.ray.direction)));
+        d.nAx = sc.indexOf(Math.max(...sc));
+      }
+      const n = new THREE.Vector3().setComponent(h.axes.length === 3 ? d.nAx : 3 - h.axes[0] - h.axes[1], 1), dn = dir.dot(n);
       if (Math.abs(dn) < 1e-6) return; // (seen edge-on)
       const t = A.clone().sub(o).dot(n) / dn;
       if (t <= 0) return;
       hit = o.clone().addScaledVector(dir, t);
     }
-    const ratios = h.axes.map((ax, i) => Math.max(Math.abs(hit.getComponent(ax) - base[i]), 1e-4) / ext0[i]);
+    const ratios = h.axes.map((ax, i) => Math.max((hit.getComponent(ax) - base[i]) * Math.sign(A.getComponent(ax) - base[i]), 1e-4) / ext0[i]); // (past the other side: the smallest size, not mirrored)
     const step = e.shiftKey ? 0.01 * (settings.shiftMult || 10) : 0.001; // Shift: whole steps (both sizes of a corner); else millimetres
     d.one = one; d.uni = uni;
     const snap = (v) => +Math.max(Math.round(v / step) * step, step).toFixed(6); // (no float noise kept)
