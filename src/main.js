@@ -57,6 +57,7 @@ import { PRIMITIVES, makePrimitive, quadEdges, flipGeometry } from './primitives
 import { extrude, bevel, bindMeshTools, MESH_OPS, growOnce } from './meshops.js';
 import { drawCancel } from './draw.js';
 import { PrimPanel } from './primpanel.js';
+import { PrimHandles } from './primhandles.js';
 import { MODES as OSEL_MODES } from './objsel.js';
 const OSEL_ICON = { marquee: 'osel', lasso: 'oselLasso', poly: 'oselPoly', brush: 'oselBrush' };
 import { MeasureTool } from './measure.js';
@@ -228,6 +229,7 @@ class App {
     this.gizmo = new Gizmo(this);
     this.healer = new Healer(this);
     this.primPanel = new PrimPanel(this);
+    this.primHandles = new PrimHandles(this); // size handles on a selected shape from Add
     this.objSym = new ObjectSymmetry(this); // Actions → Symmetry: mirror copies / flips
     this.liveBool = new LiveBoolean(this); // the bottom bar's Boolean: a live Boolean group, Apply makes it a mesh
     this.tree.redirect = (o) => this.liveBool.redirect(this.objSym.redirect(o)); // a live mirror copy can't be selected: its original is (a Boolean's result: its group)
