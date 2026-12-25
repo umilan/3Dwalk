@@ -1966,3 +1966,21 @@ body.tablet.phone-up:not(.sheets):not(.land) #right-panel #tab-design.active > :
 /* phones: the toolbar docked on top sits 8 px from the edge (16 on bigger screens) */
 body.phone.bar-top:not(.sheets):not(.land) #toolbar { top: calc(8px + var(--safe-top)); }
 body.tablet.phone-up:not(.sheets):not(.land) #map-ctrls { top: calc(64px + var(--safe-top)); }
+/* upright phones: the pane's first section heading is the sheet's heading — the pane's name, the section's count and buttons; it stays on top */
+body.tablet.phone-up:not(.sheets):not(.land) #right-panel:has(#tab-design.active .sheet-head) .sheet-title { display: none; }
+body.tablet.phone-up:not(.sheets):not(.land) .section-title.sheet-head { position: sticky; top: 0; z-index: 3; margin: 0 -16px 8px !important; padding: 0 16px; min-height: 40px; background: var(--surface-solid); cursor: ns-resize; touch-action: none; }
+body.tablet.phone-up:not(.sheets):not(.land) .sheet-head .sec-toggle { display: none; }
+body.tablet.phone-up:not(.sheets):not(.land) .sheet-head .sec-label { font-size: 0; color: var(--text); }
+body.tablet.phone-up:not(.sheets):not(.land) .sheet-head .sec-label::before { content: attr(data-title); font-size: 11px; }
+body.tablet.phone-up:not(.sheets):not(.land) .sheet-head .sec-label > .sec-count { font-size: 11px; margin-left: 6px; }
+body.tablet.phone-up:not(.sheets):not(.land) .sheet-head .sec-label > :is(.sec-more, .sec-acts, .sec-close) { font-size: 11px; margin-left: auto; }
+body.tablet.phone-up:not(.sheets):not(.land) .sheet-head + .section-body[hidden] { display: block !important; }
+/* Tool: no second "Tools" line under its heading; Help: its name as the heading */
+body.tablet.phone-up:not(.sheets):not(.land) #rail-bar-tools > .rail-tools-title { display: none; }
+body.tablet.phone-up:not(.sheets):not(.land) #right-panel:has(#tab-help.active) .sheet-title { display: block; }
+/* upright phones: the sheet moves in from the bottom edge and back out (the whole way, not just a fade) */
+@keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sheet-out { from { transform: none; } to { transform: translateY(100%); } }
+body.tablet.phone-up:not(.sheets):not(.land) .side:not([hidden]):not(.closing) { animation: sheet-in .26s cubic-bezier(.2, .8, .2, 1); }
+body.tablet.phone-up:not(.sheets):not(.land) .side.closing:not([hidden]) { animation: sheet-out .16s cubic-bezier(.4, 0, 1, 1) forwards; }
+body.tablet.phone-up:not(.sheets):not(.land) #side-rail { z-index: 34; } /* (the sheet slides out from behind the nav bar) */

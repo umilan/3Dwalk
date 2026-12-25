@@ -1027,7 +1027,7 @@ class App {
         grab.after(t);
       }
       // the sheet's whole head (grab bar, tabs, title) resizes it: a drag past a few px — a tap still works the tabs and buttons
-      const HEAD = '.sheet-grab, .sheet-title, .side-subhead';
+      const HEAD = '.sheet-grab, .sheet-title, .side-subhead, .sheet-head';
       const headH = () => { let b = 0; for (const el of panel.querySelectorAll(HEAD)) if (el.offsetHeight && el.parentElement === panel) b = Math.max(b, el.offsetTop + el.offsetHeight); return b || 56; }; // (the head's height: grab bar + tabs or title)
       let st = null, dragged = false;
       panel.addEventListener('pointerdown', (e) => {
@@ -1131,6 +1131,7 @@ class App {
         head.append(btn, label); // the chevron first: the heading's right end is for its own buttons
         head.onclick = (e) => {
           if (e.target.closest('a, input, select, kbd, .sec-more, .sec-close, .sec-acts') && !e.target.closest('.sec-toggle')) return;
+          if (head.classList.contains('sheet-head')) return; // (upright phones: the sheet's heading does not fold)
           const on = !head.classList.contains('folded');
           if (key.startsWith('tab-settings:')) on ? opened.delete(key) : opened.add(key); else on ? folded.add(key) : folded.delete(key);
           save(); setFold(head, body, on);
@@ -1261,6 +1262,7 @@ class App {
     for (const id of ['#left-panel', '#right-panel']) {
       new MutationObserver(syncAll).observe($(id), { attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
       $(id).addEventListener('transitionend', syncBottom); // (a sheet slides in: measure where it ends)
+      $(id).addEventListener('animationend', syncBottom);
     }
     new MutationObserver(syncBottom).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     new MutationObserver(syncBottom).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] }); // (--sheet-h: the grab bar resizes it)

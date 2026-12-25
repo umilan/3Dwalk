@@ -109,6 +109,29 @@ export class SideRail {
     else if (!this.on && bar.parentNode === this.head) { left.prepend(bar); bar.after(menu); }
   }
 
+  /** Upright phones: the pane's first section heading is the sheet's heading (the pane's name, with the section's count and buttons). */
+  sheetHeadSoon() {
+    if (!this.headObs) {
+      this.headObs = new MutationObserver(() => this.sheetHeadSoon());
+      this.headObs.observe(document.getElementById('tab-design'), { childList: true, subtree: true });
+    }
+    if (this.headRaf) return;
+    this.headRaf = requestAnimationFrame(() => { this.headRaf = 0; this.sheetHead(); });
+  }
+
+  /** (see sheetHeadSoon) */
+  sheetHead() {
+    const tab = document.getElementById('tab-design');
+    const want = this.on && document.body.classList.contains('phone-up') && tab.classList.contains('active') && ['design', 'material', 'scene'].includes(this.pane)
+      ? [...tab.querySelectorAll('.section-title[data-fold]')].find((h) => h.getClientRects().length) : null;
+    for (const h of tab.querySelectorAll('.section-title.sheet-head')) if (h !== want) h.classList.remove('sheet-head');
+    if (!want) return;
+    want.classList.add('sheet-head');
+    const lab = want.querySelector('.sec-label');
+    const name = (ITEMS.find((it) => it?.[0] === this.pane) || [])[2] || '';
+    if (lab && lab.dataset.title !== name) lab.dataset.title = name;
+  }
+
   /** A newer version is out: a dot on Menu. */
   newer() { this.el.querySelector('[data-rail="menu"]').classList.add('busy'); }
 
@@ -132,6 +155,7 @@ export class SideRail {
     document.body.classList.toggle('rail-open', this.on && !!cur); // (the heading spans the rail and the open panel)
     const tt = document.querySelector('#right-panel .sheet-title-tx'); // (upright phones: the sheet's heading)
     if (tt && cur && cur !== 'layers') tt.textContent = (ITEMS.find((it) => it?.[0] === cur) || [])[2] || '';
+    this.sheetHeadSoon();
     this.placeHead();
     if (this.on && cur !== this.shown) {
       if (PANES.includes(cur) && PANES.includes(this.shown)) { tab.classList.remove('pane-anim'); void tab.offsetWidth; tab.classList.add('pane-anim'); }
