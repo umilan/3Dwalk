@@ -61,17 +61,20 @@ export class SideRail {
       if (!o || o.disabled) return;
       // a tool with a menu (Add, Select, Measure): its items show here, under the tiles — not the toolbar's dropdown
       if (MENU_ONLY.includes(id)) { a.showToolMenu?.(id, false); this.menuPick = this.menuPick === id ? null : id; this.barSig = this.toolSig = null; this.renderTools(true); return; }
-      this.menuPick = null; this.barSig = this.toolSig = null;
+      this.menuPick = null; this.barSig = this.toolSig = null; this.fold(false);
       if (id === 'pick' && a.toolMenus?.pick && !a.meshEdit) { a.toolMenus.pick.pick('select'); this.renderTools(true); return; }
       if (id === 'measure' && a.toolMenus?.measure) { a.toolMenus.measure.pick('distance'); this.renderTools(true); return; }
       o.click();
     };
     this.bar.addEventListener('click', barClick); this.elems.addEventListener('click', barClick);
+    const unfold = (e) => { if (e.target.closest('.rail-tools-title') && this.folded) { e.stopPropagation(); this.fold(false); } };
+    this.bar.addEventListener('click', unfold, true); this.tools.addEventListener('click', unfold, true);
     this.tools.addEventListener('click', (e) => {
       const b = e.target.closest('[data-item]');
       if (!b || !this.toolMenu) return;
       const m = this.toolMenu;
       this.app.toolMenus[m].pick(b.dataset.item);
+      if (m !== 'add') this.fold(true); // (a third-level tool: Tools and its menu fold to their titles — its settings show below)
       if (m === 'add' && document.body.classList.contains('phone-up')) { this.menuPick = null; this.app.setRight(false); } // (upright phones: the sheet goes, the new shape shows)
     });
     this.head = document.createElement('div'); // tablets: the app heading across the rail and the open panel
@@ -181,14 +184,24 @@ export class SideRail {
     if (showing && this.menuPick && a.mode?.orbit && (this.menuPick === 'meSelOps' ? !!a.meshEdit : !a.meshEdit) && a.toolMenus?.[this.menuPick]) id = this.menuPick; // (Add, Selection, Boolean: their items here)
     else if (showing && a.meshEdit && a.mode?.orbit && (!a.tool || a.tool === 'vsel')) id = 'mePick'; // (mesh edit: Select's area tools as tiles too)
     else if (showing && !a.meshEdit && a.mode?.orbit) id = a.tool === 'measure' || a.tool === 'annotate' ? 'measure' : !a.tool || a.tool === 'osel' ? 'pick' : null;
-    const tm = id && a.toolMenus?.[id], items = tm ? tm.items() : [];
+    const tm = id && a.toolMenus?.[id], adj = id === 'meSelOps' ? a.vsel?.adjustPart?.()?.id : null;
+    const items = tm ? tm.items().map((it) => (adj && it.id === adj ? { ...it, on: true } : it)) : []; // (Selection: the action whose settings show is lit)
     const sig = `${id}|${items.map((i) => `${i.id}${i.on ? '+' : ''}${i.off ? '-' : ''}`).join(',')}`;
     if (sig === this.toolSig) return;
     this.toolSig = sig; this.toolMenu = id;
     this.tools.hidden = !tm;
     if (!tm) return;
-    this.tools.innerHTML = `<div class="rail-tools-title">${esc(tm.title)}</div><div class="rail-tools-grid">${items.filter((it) => !it.sep).map((it) => (it.sep ? '<span class="rail-tools-sep"></span>'
+    const litI = items.find((it) => it.on && !it.sep);
+    if (!litI) this.fold(false); // (nothing picked at this level: the tiles show)
+    this.tools.innerHTML = `<div class="rail-tools-title" role="button" tabindex="0">${esc(tm.title)}<span class="rt-pick">${litI ? ` · ${esc(litI.label.replace(/^Polyline lasso$/, 'Polyline'))}` : ''}</span>${icon('chevron')}</div><div class="rail-tools-grid">${items.filter((it) => !it.sep).map((it) => (it.sep ? '<span class="rail-tools-sep"></span>'
       : `<button type="button" data-item="${it.id}" class="${it.on ? 'on' : ''}"${it.off ? ' disabled' : ''} title="${esc(it.title || it.label)}">${it.ic ? icon(it.ic) : ''}<span>${esc(it.label.replace(/^Polyline lasso$/, 'Polyline'))}</span></button>`)).join('')}</div>`;
+  }
+
+  /** Fold the Tool pane's tile sections to their titles (a tool picked inside a menu) or show them again. */
+  fold(v) {
+    if (!!this.folded === !!v) return;
+    this.folded = !!v;
+    for (const el of [this.bar, this.tools]) el.classList.toggle('folded', this.folded);
   }
 
   /** Tool, on top: tiles for the toolbar's buttons (its menus and tools), lit like them; rebuilt only when they change. */
@@ -202,8 +215,9 @@ export class SideRail {
     const ELEM = ['selPoint', 'selEdge', 'selFace']; // (mesh edit: what a click selects — its own section)
     const grid = (list) => `<div class="rail-tools-grid">${list.map((b) => `<button type="button" data-bar="${b.dataset.id}" class="${(this.menuPick && bs.some((x) => x.dataset.id === this.menuPick) ? b.dataset.id === this.menuPick : b.classList.contains('active') || b.classList.contains('on')) ? 'on' : ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title)}">${b.innerHTML.replace(/<i[^>]*class="[^"]*caret[^"]*"[^>]*><\/i>/g, '')}<span>${esc(name(b))}</span></button>`).join('')}</div>`;
     const main = bs.filter((b) => !ELEM.includes(b.dataset.id)), elems = bs.filter((b) => ELEM.includes(b.dataset.id));
-    this.bar.innerHTML = main.length ? `<div class="rail-tools-title">Tools</div>${grid(main)}` : '';
-    this.elems.hidden = !elems.length;
+    const litB = main.find((b) => (this.menuPick && bs.some((x) => x.dataset.id === this.menuPick) ? b.dataset.id === this.menuPick : b.classList.contains('active') || b.classList.contains('on')));
+    this.bar.innerHTML = main.length ? `<div class="rail-tools-title" role="button" tabindex="0">Tools<span class="rt-pick">${litB ? ` · ${esc(name(litB))}` : ''}</span>${icon('chevron')}</div>${grid(main)}` : '';
+    this.elems.hidden = true; // (Points · Edges · Faces: the toolbar shows and switches them — not repeated here)
     this.elems.innerHTML = elems.length ? `<div class="rail-tools-title">Elements</div>${grid(elems)}` : '';
   }
 
