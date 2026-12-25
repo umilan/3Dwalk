@@ -232,6 +232,16 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
     dlG[j] = tmp.x; dlG[j + 1] = tmp.y; dlG[j + 2] = tmp.z;
   }
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  // while they move, the moving faces (the copies) are the selection, lit like it — not only once the drag ends
+  const movingVerts = moving.filter((_, k) => k % 2 === 0);
+  const selVertsBefore = vs.selectedVerts(d); // (before the copies take the selection — for Cancel / ⌘Z)
+  let lit = false;
+  const follow = (dist) => {
+    if (vs.mesh?.geometry !== geom) return;
+    if (!dist) { if (lit) { lit = false; vs.selectVerts(selVertsBefore); } return; } // (back on the surface: the copies sit on the originals)
+    if (!lit) { lit = true; vs.selectVerts(movingVerts); return; }
+    vs.data(); vs.showPoints(); // (the positions changed: the lit faces follow)
+  };
   const place = (dist) => {
     const dl = oneWay() ? dlG : dlN;
     for (let k = 0; k < moving.length; k += 2) { const j = 3 * (k / 2); P.setXYZ(moving[k], base[j] + dl[j] * dist, base[j + 1] + dl[j + 1] * dist, base[j + 2] + dl[j + 2] * dist); }
@@ -245,6 +255,7 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
       nrm.needsUpdate = true;
     }
     geom.computeBoundingSphere();
+    follow(dist);
   };
   // the mean direction on screen: how many scene metres a pixel along it is
   const cam = app.viewer.camera, cv = app.viewer.renderer.domElement, r = cv.getBoundingClientRect();
@@ -332,7 +343,6 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
     if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); finish(true); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); finish(false); }
   };
-  const selVertsBefore = vs.selectedVerts(d);
   vs.changed(geom);
   if (opts.value != null) { st.dist = opts.value; place(st.dist); finish(true); return; } // typed in the panel
   window.addEventListener('pointermove', move, true);
