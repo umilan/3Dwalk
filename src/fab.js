@@ -231,7 +231,16 @@ export function initFab(app) {
       if (ev.pointerId !== e.pointerId) return;
       window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true);
       if (moved) dropAt(ev.clientX, ev.clientY, true);
-      else if (ev.type === 'pointerup') { open = !open; show(); }
+      else if (ev.type === 'pointerup') {
+        if (document.body.classList.contains('phone-up')) { // upright phones: no room beside the nav bar — a tap takes it out of the nav and opens it above
+          const sb = slot.getBoundingClientRect(), nb = rail().getBoundingClientRect();
+          const x = Math.min(window.innerWidth - R_OUT - 8, Math.max(R_OUT + 8, sb.left + sb.width / 2)), y = nb.top - R_OUT - 16;
+          setSetting('fabDock', null);
+          setSetting('fabPos', { x: +(x / window.innerWidth).toFixed(4), y: +(y / window.innerHeight).toFixed(4) });
+          open = true; show(); return;
+        }
+        open = !open; show();
+      }
     };
     window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
   });
