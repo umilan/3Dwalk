@@ -70,7 +70,7 @@ export class SideRail {
       if (!a.toolMenus?.[id] && !['exitMeshEdit', 'objEdit', 'selPoint', 'selEdge', 'selFace'].includes(id)) this.fold(true); // (a final tool — Bevel, Extrude, Draw…: the palette folds to “Tools · Bevel”, its settings show)
     };
     this.bar.addEventListener('click', barClick); this.elems.addEventListener('click', barClick);
-    const unfold = (e) => { if (e.target.closest('.rail-tools-title')) { e.stopPropagation(); this.fold(!this.folded); } }; // (the titles fold and unfold the tiles)
+    const unfold = (e) => { if (e.target.closest('.rail-tools-title')) { e.stopPropagation(); const sec = e.currentTarget; this.fold(!sec.classList.contains('folded'), sec); } }; // (each title folds and unfolds its own tiles)
     this.bar.addEventListener('click', unfold, true); this.tools.addEventListener('click', unfold, true);
     this.tools.addEventListener('click', (e) => {
       const b = e.target.closest('[data-item]');
@@ -195,7 +195,7 @@ export class SideRail {
     this.tools.hidden = !tm;
     if (!tm) return;
     const litI = items.find((it) => it.on && !it.sep);
-    if (!litI) this.fold(false); // (nothing picked at this level: the tiles show)
+    if (!litI) this.fold(false, this.tools); // (nothing picked at this level: its tiles show)
     this.tools.innerHTML = `<div class="rail-tools-title" role="button" tabindex="0">${icon('chevron')}${esc(tm.title)}<span class="rt-pick">${litI ? ` · ${esc(litI.label.replace(/^Polyline lasso$/, 'Polyline'))}` : ''}</span></div><div class="rail-tools-grid">${items.filter((it) => !it.sep).map((it) => (it.sep ? '<span class="rail-tools-sep"></span>'
       : `<button type="button" data-item="${it.id}" class="${it.on ? 'on' : ''}"${it.off ? ' disabled' : ''} title="${esc(it.title || it.label)}">${it.ic ? icon(it.ic) : ''}<span>${esc(it.label.replace(/^Polyline lasso$/, 'Polyline'))}</span></button>`)).join('')}</div>`;
   }
@@ -207,6 +207,10 @@ export class SideRail {
     pane?.classList.toggle('op-in-head', !!html);
     const adj = showing && !opOn && pane?.querySelector('#me-adjust-slot'), adjOn = !!(adj && !adj.hidden && adj.children.length);
     pane?.classList.toggle('adj-only', adjOn); // (Grow, Loop… open: Through walls is not theirs)
+    // Points · Edges · Faces: at the end of the tool's options (Select tool · Bevel…); with none showing, under the tiles
+    const body = showing && !adjOn ? heads.find((h) => h.getClientRects().length)?.nextElementSibling : null, home = body?.classList.contains('section-body') ? body.querySelector(':scope > #me-points-slot') || body : null; // (mesh edit: inside the points slot — the pane shows only it)
+    if (home) { if (this.elems.parentNode !== home || home.lastElementChild !== this.elems) home.appendChild(this.elems); }
+    else if (this.elems.previousElementSibling !== this.tools) this.tools.after(this.elems);
     for (const h of heads) {
       if (h.dataset.orig == null) h.dataset.orig = h.innerHTML;
       const want = html ? `<span class="vsel-op-name">${html}</span>` : h.dataset.orig;
@@ -215,10 +219,9 @@ export class SideRail {
   }
 
   /** Fold the Tool pane's tile sections to their titles (a tool picked inside a menu) or show them again. */
-  fold(v) {
-    if (!!this.folded === !!v) return;
-    this.folded = !!v;
-    for (const el of [this.bar, this.tools]) el.classList.toggle('folded', this.folded);
+  fold(v, el = null) {
+    for (const x of el ? [el] : [this.bar, this.tools]) x.classList.toggle('folded', !!v); // (one section — its title tapped — or both)
+    this.folded = this.bar.classList.contains('folded') || this.tools.classList.contains('folded');
   }
 
   /** Tool, on top: tiles for the toolbar's buttons (its menus and tools), lit like them; rebuilt only when they change. */
