@@ -616,6 +616,19 @@ export function bevel(app, drag = null, opts = {}) {
   document.body.appendChild(tip);
   const what = onPoints ? `${nPts} point${nPts > 1 ? 's' : ''}` : `${bev.size} edge${bev.size > 1 ? 's' : ''}`;
   const show = (x, y) => { tip.innerHTML = `<span class="gt-note">Bevel ${what}</span><span class="gt-item">${formatLen(st.w)}</span><span class="gt-note">away: wider · ${drag ? 'release' : 'click / Enter'} · Esc</span>`; tip.style.transform = `translate(${Math.round(x + 16)}px, ${Math.round(y + 20)}px)`; };
+  // while it is dragged: the new faces filled see-through yellow (they share the mesh's points, so they follow the width)
+  let fill = null;
+  if (vs.mesh && bevelFaces.length) {
+    const idx = [];
+    for (const i of bevelFaces) { const L = loops[i]; for (let k = 1; k + 1 < L.length; k++) idx.push(L[0], L[k], L[k + 1]); }
+    const fg = new THREE.BufferGeometry();
+    fg.setAttribute('position', Pa);
+    fg.setIndex(idx);
+    fill = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: 0xffd84d, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    fill.renderOrder = 5; fill.frustumCulled = false; fill.raycast = () => {};
+    vs.mesh.add(fill);
+  }
+  const unfill = () => { if (!fill) return; fill.removeFromParent(); fill.geometry.setIndex(null); fill.material.dispose(); fill = null; };
   st.w = place(w0);
   if (opts.axis && drag) st.t0 = axisAt(app, opts.axis, drag.clientX, drag.clientY);
   vs.changed(geom);
@@ -635,6 +648,7 @@ export function bevel(app, drag = null, opts = {}) {
     window.removeEventListener('pointerup', up, true);
     window.removeEventListener('keydown', key, true);
     tip.remove();
+    unfill();
     vs._extrude = null;
     opts.onEnd?.(ok && st.w >= 1e-6);
     if (!ok || st.w < 1e-6) { swap(before); vs.selectVerts(selBefore); app.toast('Bevel cancelled', '', 900); return; }
