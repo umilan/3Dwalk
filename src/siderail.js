@@ -138,13 +138,17 @@ export class SideRail {
   /** (see sheetHeadSoon) */
   sheetHead() {
     const tab = document.getElementById('tab-design');
-    const want = this.on && document.body.classList.contains('phone-up') && tab.classList.contains('active') && ['design', 'material', 'scene'].includes(this.pane)
-      ? [...tab.querySelectorAll('.section-title[data-fold]')].find((h) => h.getClientRects().length) : null;
+    const phone = this.on && document.body.classList.contains('phone-up') && tab.classList.contains('active');
+    const first = phone ? [...tab.querySelectorAll('.section-title[data-fold]')].find((h) => h.getClientRects().length) : null;
+    // Tool: a tool's own heading (Measure, Draw… with its ×) is the sheet's header when no tiles sit above it — one row, not two
+    const toolHead = this.pane === 'tool' && (first?.matches('.tool-close, .tool-slot-title, .tool-head') || !!first?.querySelector('.sec-close')) && !this.bar.getClientRects().length;
+    const want = phone && (['design', 'material', 'scene'].includes(this.pane) || toolHead) ? first : null;
     for (const h of tab.querySelectorAll('.section-title.sheet-head')) if (h !== want) h.classList.remove('sheet-head');
     if (!want) return;
     want.classList.add('sheet-head');
     const lab = want.querySelector('.sec-label');
-    const name = (ITEMS.find((it) => it?.[0] === this.pane) || [])[2] || '';
+    const name = toolHead ? [...lab.childNodes].filter((n) => n.nodeType === 3 || !n.matches?.('button, .sec-close, .sec-more, .sec-acts, kbd')).map((n) => n.textContent).join('').trim() // (its own name: Measure)
+      : (ITEMS.find((it) => it?.[0] === this.pane) || [])[2] || '';
     if (lab && lab.dataset.title !== name) lab.dataset.title = name;
   }
 
