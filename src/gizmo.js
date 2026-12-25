@@ -38,7 +38,7 @@ const AX = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Ve
 const COL = [0xff4d6a, 0x4da3ff, 0x5fd46a];      // shown as X red, Z (up) blue, Y (depth) green
 const GREY = 0xd5d9de, EDGE = 0x5d646e, HOT = 0xffd84d; // handles, their outline, hovered / dragged
 const LINE = 0.009;                               // line radius (about 2 px wide)
-const ARC_R = 0.76, CUBE_AT = 0.5, PLATE_AT = 0.6, TRI_AT = 0.86, TIP = 1;
+const ARC_R = 0.76, CUBE_AT = 0.5, PLATE_AT = 0.6, TRI_AT = 0.86, TIP = 1.09; // (on each axis: plate · cube · cone's middle evenly apart, 0.26)
 // which handle wins where pickers overlap (first = strongest)
 const PRIORITY = ['free', 'scale', 'scale2', 'plane', 'move', 'rotate'];
 
