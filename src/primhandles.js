@@ -119,8 +119,8 @@ export class PrimHandles {
         b.type = 'button'; b.className = `prim-handle${h.corner ? ' corner' : ''}`; b.dataset.label = h.label;
         b.setAttribute('aria-label', `Drag to change the ${h.label.toLowerCase()}`);
         b.addEventListener('pointerdown', (e) => { const i = hs.indexOf(h), eh = this.eff?.[i]; if (eh) this.down(e, m, eh, i); });
-        b.addEventListener('pointerenter', () => { this.hover = h; });
-        b.addEventListener('pointerleave', () => { if (this.hover === h) this.hover = null; });
+        b.addEventListener('pointerenter', () => { this.hover = hs.indexOf(h); }); // (an index: the handles are made anew each frame)
+        b.addEventListener('pointerleave', () => { if (this.hover === hs.indexOf(h)) this.hover = null; });
         return b;
       }));
     }
@@ -132,7 +132,7 @@ export class PrimHandles {
     const toScreen = (v) => { const s = v.clone().applyMatrix4(m.matrixWorld).project(cam); return s.z > 1 || s.z < -1 ? null : [r.left + (s.x + 1) / 2 * r.width, r.top + (1 - s.y) / 2 * r.height]; };
     const f = this.drag?.f || this.fractions(m, bb), eff = hs.map((h) => this.placed(h, f));
     this.eff = eff;
-    const hv = this.drag?.h || (this.hover && eff[hs.indexOf(this.hover)]);
+    const hv = this.drag?.h || (this.hover != null ? eff[this.hover] : null);
     this.drawFaces(hv, bb, toScreen, f);
     this.drawGuides(m, bb, toScreen);
     const plates = [...this.plates.querySelectorAll(':scope > polygon')], tab = document.body.classList.contains('tablet'), big = tab ? 4.5 : 3.5, cub = tab ? 6 : 5; // (half a plate's / a cube's side, px)
@@ -141,6 +141,8 @@ export class PrimHandles {
       const ax = hs[i].axes[0], eh = eff[i], pl = plates[i];
       if (!eh) { b.hidden = true; pl?.setAttribute('points', ''); const ce = pl?.nextElementSibling; if (ce?.classList?.contains('cube-of')) ce.remove(); return; }
       const loc = this.handlePos(m, eh, bb, c);
+      // behind the shape (none of its sides here faces the camera): dimmed
+      const at = eh.pos || eh, away = !at.axes.some((a, j) => (camL.getComponent(a) - (at.signs[j] > 0 ? bb.max : bb.min).getComponent(a)) * at.signs[j] > 0);
       const s = _v.copy(loc).applyMatrix4(m.matrixWorld).project(cam);
       const off = s.z > 1 || s.z < -1;
       b.hidden = off;
@@ -151,9 +153,9 @@ export class PrimHandles {
         const u = vec(a1), v = vec(a2);
         if (hs[i].corner && !off && P0) { // a corner: a small cube, its three sides toward the camera shaded
           const V = [vec(0), vec(1), vec(2)];
-          const hot = (this.drag && this.drag.i === i) || this.hover === hs[i];
+          const hot = (this.drag && this.drag.i === i) || this.hover === i;
           if (V.every(Boolean)) {
-            const k = (hot ? cub * 1.4 : cub) / Math.max(...V.map((q) => Math.hypot(...q)), 1e-6);
+            const k = (hot ? cub : cub / 3) / Math.max(...V.map((q) => Math.hypot(...q)), 1e-6);
             const pt = (sx, sy, sz) => `${(P0[0] + (sx * V[0][0] + sy * V[1][0] + sz * V[2][0]) * k).toFixed(1)},${(P0[1] + (sx * V[0][1] + sy * V[1][1] + sz * V[2][1]) * k).toFixed(1)}`;
             const sg = [0, 1, 2].map((a) => (camL.getComponent(a) >= loc.getComponent(a) ? 1 : -1)); // (the sides that face the camera)
             const face = (a) => { const [b1, b2] = [0, 1, 2].filter((x) => x !== a), c = (s1, s2) => { const q = [0, 0, 0]; q[a] = sg[a]; q[b1] = s1; q[b2] = s2; return pt(...q); }; return `${c(-1, -1)} ${c(1, -1)} ${c(1, 1)} ${c(-1, 1)}`; };
@@ -161,18 +163,18 @@ export class PrimHandles {
             pl.dataset.cube = '1';
             let cubeEl = pl.nextElementSibling?.classList?.contains('cube-of') ? pl.nextElementSibling : null;
             if (!cubeEl) { cubeEl = document.createElementNS('http://www.w3.org/2000/svg', 'g'); cubeEl.setAttribute('class', 'cube-of'); cubeEl.innerHTML = '<polygon/><polygon/><polygon/>'; pl.after(cubeEl); }
-            cubeEl.setAttribute('class', `cube-of${hot ? ' hot' : ''}`);
+            cubeEl.setAttribute('class', `cube-of${hot ? ' hot' : ''}${away ? ' away' : ''}`);
             const ps = cubeEl.children;
             [1, 0, 2].forEach((a, j) => { ps[j].setAttribute('points', face(a)); ps[j].setAttribute('class', `f${a}`); }); // (top drawn last of the light ones)
           }
           b.classList.add('plate');
         } else if (hs[i].corner || off || !P0 || !u || !v) pl.setAttribute('points', '');
         else {
-          const hot = (this.drag && this.drag.i === i) || this.hover === hs[i];
+          const hot = (this.drag && this.drag.i === i) || this.hover === i;
           const k = (hot ? big * 1.5 : big) / Math.max(Math.hypot(...u), Math.hypot(...v), 1e-6);
           const pt = (su, sv) => `${(P0[0] + (su * u[0] + sv * v[0]) * k).toFixed(1)},${(P0[1] + (su * u[1] + sv * v[1]) * k).toFixed(1)}`;
           pl.setAttribute('points', `${pt(-1, -1)} ${pt(1, -1)} ${pt(1, 1)} ${pt(-1, 1)}`);
-          pl.setAttribute('class', `ax${ax}${hot ? ' hot' : ''}`);
+          pl.setAttribute('class', `ax${ax}${hot ? ' hot' : ''}${away ? ' away' : ''}`);
         }
       }
       b.classList.add('plate'); // (every handle is drawn in the SVG: the button only takes the press)
