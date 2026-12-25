@@ -9,6 +9,9 @@ import { formatLen } from './scale.js';
 import { drawPress } from './draw.js';
 import { geomState, setGeomState } from './geomstate.js';
 import { growOnce } from './grow.js';
+/** The Shift step of a drag: the gizmo's (1 cm × the Shift step setting; Smart Shift: by the zoom). */
+const shiftStep = (app) => app.gizmo?.shiftStep?.() || 0.01 * (settings.shiftMult || 10);
+
 export { growOnce };
 import { sculptPress, sculptRing, sculptSign, updateSculptSymmetry } from './sculpt.js';
 
@@ -285,7 +288,7 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
     let dist = opts.axis ? axisAt(app, opts.axis, e.clientX, e.clientY) - st.t0 // a handle: exactly along it, under the pointer
       : inset ? Math.max(0, (st.start || 0) - (rad(e) - st.r0) * perPx) // towards the middle: deeper
       : ((e.clientX - st.x0) * dir2.x + (e.clientY - st.y0) * dir2.y) * perPx + (st.start || 0);
-    if (e.shiftKey) { const step = 0.01; /* Shift: whole centimetres */ dist = Math.round(dist / step) * step; }
+    if (e.shiftKey) { const step = shiftStep(app); /* Shift: the gizmo's step (Settings; Smart Shift follows the zoom) */ dist = Math.round(dist / step) * step; }
     if (inset) dist = Math.max(0, dist);
     st.dist = dist;
     place(dist);
@@ -637,7 +640,7 @@ export function bevel(app, drag = null, opts = {}) {
     let w = opts.axis ? (axisAt(app, opts.axis, e.clientX, e.clientY) - st.t0) * (opts.k || 1) // the dot: exactly under the pointer
       : w0 + (rad(e.clientX, e.clientY) - r0) * perPx;
     w = Math.max(0, w);
-    if (e.shiftKey) { const step = 0.01; /* Shift: whole centimetres */ w = Math.round(w / step) * step; }
+    if (e.shiftKey) { const step = shiftStep(app); /* Shift: the gizmo's step */ w = Math.round(w / step) * step; }
     st.w = place(w);
     opts.onDist?.(st.w);
     show(e.clientX, e.clientY);

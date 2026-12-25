@@ -325,7 +325,7 @@ export class VertexSelect {
   /** A Modeling tool is on: its own settings instead of the selection tools. */
   renderOp() {
     const s = settings, op = s.meshOp || 'extrude', O = MESH_OPS.find((o) => o[0] === op) || MESH_OPS[0];
-    const step = formatLen(0.01);
+    const step = settings.shiftSmart ? 'by the zoom' : formatLen(0.01 * (settings.shiftMult || 10)); // (the gizmo's Shift step)
     const amt = (key, label, title) => { const r = lenRange(this, key === 'bevelWidth' ? 0.25 : 0.5, s[key]); return sliderRow(key, label, `${title} — drag with something selected: it is done to the selection and follows the slider (one ⌘Z)`, r.min, r.max, r.step, s[key], formatLen(s[key]), 'vsel-amt'); };
     let body = '';
     if (op === 'extrude') body = `<div class="segmented paint-mode" role="radiogroup" aria-label="Direction">
