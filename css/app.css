@@ -1703,7 +1703,7 @@ body.tablet :is(#measure-box, #annotate-box, #paint-box, #simplify-box, #vsel-bo
 :is(#rail-tools, #rail-bar-tools, #rail-elems) .rail-tools-sep { grid-column: 1 / -1; height: 4px; }
 /* a newer version is out: a dot on the ☰ button */
 #app-menu-btn.has-update { position: relative; }
-#app-menu-btn.has-update::after { content: ''; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+#app-menu-btn.has-update::after { content: ''; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #ff4d4f; box-shadow: 0 0 0 2px var(--panel, #1c2027); } /* (red: a newer version, like the menu's Reload) */
 /* panels slide in when they open; panes and tabs fade in when switched */
 @keyframes side-in-l { from { transform: translateX(-24px); opacity: 0; } }
 @keyframes side-in-r { from { transform: translateX(24px); opacity: 0; } }
