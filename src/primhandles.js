@@ -280,9 +280,9 @@ export class PrimHandles {
 
   move(e) {
     const d = this.drag, { m, h, A, p0 } = d, app = this.app;
-    // it grows around the gizmo's point, each size on its own; ⌘ (Ctrl): all the shape's sizes in proportion;
-    // Alt: only the dragged side moves (the opposite one stays)
-    const uni = e.metaKey || e.ctrlKey, one = e.altKey, f = d.f0.slice();
+    // only the dragged side moves (the opposite one stays), each size on its own; ⌥ (Alt): it grows around the gizmo's
+    // point instead; ⌘ (Ctrl): all the shape's sizes in proportion
+    const uni = e.metaKey || e.ctrlKey, one = !e.altKey, f = d.f0.slice();
     if (one) h.axes.forEach((ax, i) => { f[ax] = h.signs[i] > 0 ? 0 : 1; });
     const base = h.axes.map((ax) => THREE.MathUtils.lerp(d.bb0.min.getComponent(ax), d.bb0.max.getComponent(ax), f[ax]));
     const ext0 = h.axes.map((ax, i) => Math.abs(A.getComponent(ax) - base[i]));
@@ -336,7 +336,7 @@ export class PrimHandles {
     const nm = { w: 'Width', h: 'Height', d: 'Depth', dia: 'Diameter', tube: 'Thickness' };
     const tip = d.keys.map((k, i) => [d.keys.length > 1 ? (h.keys.length > 1 && !d.uni ? names[k] : nm[k] || k) : h.label, formatLen(vals[i] * app.primPanel.k(m, k))]);
     if (d.uni) tip.push(['⌘', 'in proportion']);
-    if (d.one) tip.push(['⌥', 'one side']);
+    if (!d.one) tip.push(['⌥', 'around the gizmo']);
     if (ev.shiftKey) tip.push(['⇧', `steps of ${formatLen(0.01 * (settings.shiftMult || 10))}`]);
     app.gizmo?.showTip(ev, tip);
     this.update();
