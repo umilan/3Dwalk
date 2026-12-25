@@ -65,6 +65,7 @@ export class SideRail {
       if (id === 'pick' && a.toolMenus?.pick && !a.meshEdit) { a.toolMenus.pick.pick('select'); this.renderTools(true); return; }
       if (id === 'measure' && a.toolMenus?.measure) { a.toolMenus.measure.pick('distance'); this.renderTools(true); return; }
       o.click();
+      if (!a.toolMenus?.[id] && !['exitMeshEdit', 'objEdit'].includes(id)) this.fold(true); // (a final tool — Bevel, Extrude, Draw…: the palette folds to “Tools · Bevel”, its settings show)
     };
     this.bar.addEventListener('click', barClick); this.elems.addEventListener('click', barClick);
     const unfold = (e) => { if (e.target.closest('.rail-tools-title') && this.folded) { e.stopPropagation(); this.fold(false); } };
@@ -197,6 +198,18 @@ export class SideRail {
       : `<button type="button" data-item="${it.id}" class="${it.on ? 'on' : ''}"${it.off ? ' disabled' : ''} title="${esc(it.title || it.label)}">${it.ic ? icon(it.ic) : ''}<span>${esc(it.label.replace(/^Polyline lasso$/, 'Polyline'))}</span></button>`)).join('')}</div>`;
   }
 
+  /** The tool section's heading names the tool that is on (Bevel B) instead of “Select tool”; its own name row hides. */
+  toolHead(showing) {
+    const pane = document.getElementById('tab-design'), heads = pane ? [...pane.querySelectorAll('.tool-head')] : [];
+    const name = showing ? pane.querySelector('.vsel-op-name') : null, opOn = document.querySelector('#toolbar :is([data-id^="op"], [data-id="simplify"]):is(.on, .active)'), html = name && opOn && !name.closest('[hidden]') ? name.innerHTML : null; // (a mesh tool is on: Bevel, Extrude…)
+    pane?.classList.toggle('op-in-head', !!html);
+    for (const h of heads) {
+      if (h.dataset.orig == null) h.dataset.orig = h.innerHTML;
+      const want = html ? `<span class="vsel-op-name">${html}</span>` : h.dataset.orig;
+      if (h.innerHTML !== want) h.innerHTML = want;
+    }
+  }
+
   /** Fold the Tool pane's tile sections to their titles (a tool picked inside a menu) or show them again. */
   fold(v) {
     if (!!this.folded === !!v) return;
@@ -215,7 +228,9 @@ export class SideRail {
     const ELEM = ['selPoint', 'selEdge', 'selFace']; // (mesh edit: what a click selects — its own section)
     const grid = (list) => `<div class="rail-tools-grid">${list.map((b) => `<button type="button" data-bar="${b.dataset.id}" class="${(this.menuPick && bs.some((x) => x.dataset.id === this.menuPick) ? b.dataset.id === this.menuPick : b.classList.contains('active') || b.classList.contains('on')) ? 'on' : ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title)}">${b.innerHTML.replace(/<i[^>]*class="[^"]*caret[^"]*"[^>]*><\/i>/g, '')}<span>${esc(name(b))}</span></button>`).join('')}</div>`;
     const main = bs.filter((b) => !ELEM.includes(b.dataset.id)), elems = bs.filter((b) => ELEM.includes(b.dataset.id));
-    const litB = main.find((b) => (this.menuPick && bs.some((x) => x.dataset.id === this.menuPick) ? b.dataset.id === this.menuPick : b.classList.contains('active') || b.classList.contains('on')));
+    const litB0 = main.find((b) => (this.menuPick && bs.some((x) => x.dataset.id === this.menuPick) ? b.dataset.id === this.menuPick : b.classList.contains('active') || b.classList.contains('on')));
+    const litB = litB0;
+    if (litB?.dataset.id !== this.litBar) { this.litBar = litB?.dataset.id; if (!litB || this.app.toolMenus?.[litB.dataset.id]) this.fold(false); } // (back on a tool with a menu — Select: the tiles show)
     this.bar.innerHTML = main.length ? `<div class="rail-tools-title" role="button" tabindex="0">Tools<span class="rt-pick">${litB ? ` · ${esc(name(litB))}` : ''}</span>${icon('chevron')}</div>${grid(main)}` : '';
     this.elems.hidden = true; // (Points · Edges · Faces: the toolbar shows and switches them — not repeated here)
     this.elems.innerHTML = elems.length ? `<div class="rail-tools-title">Elements</div>${grid(elems)}` : '';
@@ -254,6 +269,7 @@ export class SideRail {
     if (this.frame++ % 8) return;
     const open = a.rightOpen && a.rightTab === 'design';
     this.renderTools(open && this.pane === 'tool');
+    this.toolHead(open && this.pane === 'tool');
     const t = open ? this.why() : '';
     if (this.empty.textContent !== t) this.empty.textContent = t;
     this.empty.hidden = !t;

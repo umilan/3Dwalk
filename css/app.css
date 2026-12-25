@@ -2125,3 +2125,8 @@ body.bar-top #toolbar .bar-ovf-sheet, body.phone-up #toolbar .bar-ovf-sheet { to
 :is(#rail-tools, #rail-bar-tools).folded .rail-tools-title { cursor: pointer; }
 :is(#rail-tools, #rail-bar-tools).folded .rail-tools-title svg { opacity: .7; }
 :is(#rail-tools, #rail-bar-tools).folded .rail-tools-grid { display: none; }
+
+/* Tool pane: the tool that is on names the section (siderail.js toolHead) — its own name row goes */
+#tab-design.op-in-head .vsel-op-head { display: none; }
+.tool-head .vsel-op-name { display: inline-flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--text); }
+.tool-head .vsel-op-name svg { width: 16px; height: 16px; }
