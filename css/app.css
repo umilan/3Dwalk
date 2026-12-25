@@ -2120,7 +2120,7 @@ body.bar-top #toolbar .bar-ovf-sheet, body.phone-up #toolbar .bar-ovf-sheet { to
 /* Tool pane: a tool picked inside a menu folds the tile sections to their titles (siderail.js fold) */
 :is(#rail-tools, #rail-bar-tools) .rail-tools-title { display: flex; align-items: center; gap: 4px; }
 :is(#rail-tools, #rail-bar-tools) .rail-tools-title { cursor: pointer; }
-:is(#rail-tools, #rail-bar-tools) .rail-tools-title svg { width: 14px; height: 14px; margin-left: auto; margin-right: 16px; opacity: .7; transform: rotate(90deg); transition: transform .15s; }
+:is(#rail-tools, #rail-bar-tools) .rail-tools-title svg { width: 14px; height: 14px; margin-left: -2px; margin-right: 4px; opacity: .7; transform: rotate(90deg); transition: transform .15s; }
 :is(#rail-tools, #rail-bar-tools) .rt-pick { display: none; color: var(--text); text-transform: none; letter-spacing: 0; }
 :is(#rail-tools, #rail-bar-tools).folded .rt-pick { display: inline; }
 :is(#rail-tools, #rail-bar-tools).folded .rail-tools-title { cursor: pointer; }
@@ -2131,3 +2131,9 @@ body.bar-top #toolbar .bar-ovf-sheet, body.phone-up #toolbar .bar-ovf-sheet { to
 #tab-design.op-in-head .vsel-op-head { display: none; }
 .tool-head .vsel-op-name { display: inline-flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--text); }
 .tool-head .vsel-op-name svg { width: 16px; height: 16px; }
+
+/* Tool pane (mesh edit): Points · Edges · Faces as one compact switch under the tiles */
+#rail-elems .rail-elems-seg { display: flex; margin: 4px 16px 12px; }
+#rail-elems .rail-elems-seg button { flex: 1 1 0; min-width: 0; flex-direction: row; gap: 6px; padding: 6px 4px; background: transparent; }
+#rail-elems .rail-elems-seg button.active { background: var(--accent); color: #06121f; }
+#rail-elems .rail-elems-seg button svg { width: 16px; height: 16px; }
