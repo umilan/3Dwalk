@@ -1662,6 +1662,8 @@ body.tablet #side-rail { order: -2;
 #side-rail .rail-gap { flex: 1; }
 #side-rail .rail-dot { display: none; position: absolute; top: 8px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 #side-rail button.busy .rail-dot { display: block; }
+/* a newer version is out: the dot on Menu (and ☰) is red, like the menu's Reload */
+#side-rail button.update .rail-dot, #app-menu-btn.has-update::after { background: #ff4d4f; box-shadow: 0 0 0 2px var(--panel, #1c2027); }
 /* the right panel opens on the left (beside the rail), without its tabs (the rail has them) */
 body.tablet .side.right { order: -1; border-left: 0; border-right: var(--border); }
 body.tablet .side.right .resize-handle { left: auto; right: -4px; }

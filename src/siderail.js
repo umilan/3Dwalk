@@ -133,7 +133,7 @@ export class SideRail {
   }
 
   /** A newer version is out: a dot on Menu. */
-  newer() { this.el.querySelector('[data-rail="menu"]').classList.add('busy'); }
+  newer() { this.el.querySelector('[data-rail="menu"]').classList.add('busy', 'update'); } // (red, as the menu's Reload)
 
   /** The app menu, next to the rail. */
   menu() {
