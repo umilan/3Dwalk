@@ -2056,3 +2056,13 @@ body.tablet .prim-handle { left: -6px; top: -6px; width: 12px; height: 12px; bor
 .prim-handle.plate { background: transparent !important; border-color: transparent; box-shadow: none; scale: 1 !important; } /* (a side: the plate is drawn; the button only takes the press) */
 .prim-handles .ph-pivot { fill: #fff; stroke: var(--accent, #4da3ff); stroke-width: 2; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7)); }
 .prim-handles .prim-faces polygon { fill: rgba(77, 163, 255, 0.22); stroke: rgba(77, 163, 255, 0.9); stroke-width: 1.5; stroke-linejoin: round; }
+
+/* a closing ×: the tool's (its heading in the panel, in place of Done) and the panel's (tablets: beside the open panel) */
+#tool-slot .tool-slot-title { display: flex; align-items: center; }
+#tool-slot .tool-slot-close { margin-left: auto; width: 32px; height: 32px; min-width: 32px; margin-block: -6px; }
+body.tablet #tool-slot .tool-slot-close { width: 44px; height: 44px; min-width: 44px; margin-block: -12px; margin-right: -10px; }
+#tool-slot .docked :is([data-m="close"], [data-p="close"], [data-p="done"]) { display: none; }
+#tool-slot .docked .tool-foot:not(:has(> :not([data-m="close"]):not([hidden]))) { display: none; }
+#rail-panel-close { position: fixed; left: 0; top: 0; z-index: 34; width: 40px; height: 40px; min-width: 40px; border-radius: 50%;
+  background: var(--panel, #1c2027); border: var(--border); box-shadow: 0 2px 8px rgba(0, 0, 0, .35); color: var(--text); }
+#rail-panel-close[hidden] { display: none; }
