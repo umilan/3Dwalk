@@ -52,7 +52,9 @@ export function initFab(app) {
   slot.type = 'button'; slot.className = 'rail-fab'; slot.setAttribute('aria-label', 'Keys (tap: open · drag: take out of the rail)');
   slot.innerHTML = `<span class="rail-ic">${icon('keyboard')}</span><span class="rail-tx">Keys</span><i class="rail-mods"></i>`;
   const rail = () => (document.body.classList.contains('tablet') ? document.getElementById('side-rail') : null);
-  const docked = () => !!rail() && settings.fabDock != null;
+  // phones keep their own choice (by default it floats in the view's bottom-left corner); tablets dock it in the rail
+  const DOCK = () => (document.body.classList.contains('phone') ? 'fabDockPhone' : 'fabDock');
+  const docked = () => !!rail() && settings[DOCK()] != null;
   const keyOf = (el) => (el ? el.dataset.rail || (el.classList.contains('rail-gap') ? 'gap' : '') : '');
   const items = (r) => [...r.children].filter((c) => c !== slot);
   /** The slot into the rail, before the item with this key ('' = last). */
@@ -73,8 +75,8 @@ export function initFab(app) {
   const dropAt = (x, y, fromDock = false) => {
     const r = overRail(x, y);
     dragging = false; root.classList.remove('to-dock', 'dragging'); slot.classList.remove('drop');
-    if (r) { open = false; setSetting('fabDock', dropKey(r, y)); } else {
-      setSetting('fabDock', null);
+    if (r) { open = false; setSetting(DOCK(), dropKey(r, y)); } else {
+      setSetting(DOCK(), null);
       if (fromDock) open = true; // taken out of the rail: the ring opens where it is dropped
       setSetting('fabPos', { x: +(x / window.innerWidth).toFixed(4), y: +(y / window.innerHeight).toFixed(4) });
     }
@@ -111,6 +113,13 @@ export function initFab(app) {
       return { x: settings.railSide === 'left' ? rb.right + R_OUT + 8 : rb.left - R_OUT - 8, y: Math.min(h - R_OUT - 8, Math.max(R_OUT + 8, sb.top + sb.height / 2)) };
     }
     let p = settings.fabPos;
+    if (!p && document.body.classList.contains('phone')) { // phones, not moved yet: the view's bottom-left corner (above the nav bar and an open sheet)
+      const vp = document.getElementById('viewport')?.getBoundingClientRect() || { left: 0, bottom: h };
+      const nav = rail(), nb = nav && document.body.classList.contains('phone-up') ? nav.getBoundingClientRect().top : h;
+      const bottom = Math.min(vp.bottom, nb), at = { x: vp.left + 16 + 24, y: bottom - 16 - 24 };
+      if (open) { at.x = Math.max(at.x, vp.left + R_OUT + 8); at.y = Math.min(at.y, bottom - R_OUT - 8); }
+      return at;
+    }
     if (!p) { // not moved yet: the view's top-left corner, like the corner buttons (it follows the left panel)
       const st = document.getElementById('stage')?.getBoundingClientRect() || { left: 0, top: 0 };
       const at = { x: st.left + 16 + 24, y: st.top + 16 + 24 };
@@ -122,7 +131,7 @@ export function initFab(app) {
   const place = (at = pos()) => { root.style.left = `${at.x}px`; root.style.top = `${at.y}px`; };
   const show = () => {
     const dk = wanted() && docked();
-    if (!dragging) { if (dk) { putSlot(rail(), settings.fabDock); slot.hidden = false; } else if (slot.parentNode) slot.remove(); }
+    if (!dragging) { if (dk) { putSlot(rail(), settings[DOCK()]); slot.hidden = false; } else if (slot.parentNode) slot.remove(); }
     slot.classList.toggle('on', open && dk);
     // the ring grows open and shrinks closed (CSS transitions): shown from the rail, the button comes first and the
     // ring opens a frame later; closed into the rail, the ring and button shrink before the button hides
@@ -208,8 +217,8 @@ export function initFab(app) {
       if (moved) dropAt(parseFloat(root.style.left), parseFloat(root.style.top)); else if (ev.type === 'pointerup') {
         const now = performance.now();
         if (now - lastTap < 350) { // a double-tap: back to its first place (the view's top-left corner), as it was
-          lastTap = 0; open = openBefore; setSetting('fabPos', null); if (rail()) setSetting('fabDock', 'menu');
-          show(); app.toast(rail() ? 'Keyboard button back in the rail' : 'Keyboard button back in its corner', '', 1200); return;
+          lastTap = 0; open = openBefore; setSetting('fabPos', null); if (rail()) setSetting(DOCK(), DOCK() === 'fabDock' ? 'menu' : null);
+          show(); app.toast(docked() ? 'Keyboard button back in the rail' : 'Keyboard button back in its corner', '', 1200); return;
         }
         lastTap = now; openBefore = open;
         open = !open; show();
@@ -235,7 +244,7 @@ export function initFab(app) {
         if (document.body.classList.contains('phone-up')) { // upright phones: no room beside the nav bar — a tap takes it out of the nav and opens it above
           const sb = slot.getBoundingClientRect(), nb = rail().getBoundingClientRect();
           const x = Math.min(window.innerWidth - R_OUT - 8, Math.max(R_OUT + 8, sb.left + sb.width / 2)), y = nb.top - R_OUT - 16;
-          setSetting('fabDock', null);
+          setSetting(DOCK(), null);
           setSetting('fabPos', { x: +(x / window.innerWidth).toFixed(4), y: +(y / window.innerHeight).toFixed(4) });
           open = true; show(); return;
         }
@@ -298,6 +307,9 @@ export function initFab(app) {
   const mo = new MutationObserver(show);
   mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', show);
+  // phones: the view grows and shrinks with a sheet — the button in its corner follows (not once it was moved)
+  { const vp = document.getElementById('viewport');
+    if (vp && window.ResizeObserver) new ResizeObserver(() => { if (!dragging && !settings.fabPos && !docked() && document.body.classList.contains('phone')) place(); }).observe(vp); }
   onSettingChange((k) => { if (k === 'fab' || !k) show(); });
   app.fab = { open: (v = true) => { open = v; show(); }, act, state, sync: () => show() };
   show();

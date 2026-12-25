@@ -212,6 +212,8 @@ Sliders in Settings, Scene, Walk and Material → Adjust have an editable number
 
 ## 8. Mesh edit
 
+While editing, a tap on another mesh in Layers switches mesh edit to that mesh. A double tap counts with up to 0.6 s and 40 px between the taps (a mouse: 0.45 s, 10 px).
+
 Open it for one mesh: double-click it in Layers, double-click it in the view once selected, press Enter, or use **Edit mesh**. The bar becomes **× Esc** plus Select, Modeling and Simplify. The mesh shows a see-through normals material with a white wireframe; every other object turns grey and see-through. Esc finishes.
 
 **Selecting points**
@@ -311,6 +313,7 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 
 ## 14. Phones and tablets
 
+- **Keys button on phones:** On phones the Keys button floats in the view's bottom-left corner by default (above the nav bar and an open sheet), a blue circle while closed; drag it into the nav bar to dock it there.
 - **Long-press (touch):** in the 3D view, press and hold an object. On an object inside groups, the hold steps in one level each second, the touch form of ⌘+click: after about half a second the outer group is selected, then the group inside it, and so on down to the object itself (a short buzz each step; lift when the right level is selected). On an object with nothing deeper to reach, the hold fits it to the view (same as A). Turning, panning and zooming the view stop as soon as you let go (no momentum).
 **Tablets — fingers and pencil:** a **two-finger tap** undoes (⌘Z), a **three-finger tap** redoes. With a pencil (Apple Pencil or another pen), dragging turns the view more slowly (Settings → Phones → *Pencil drag speed*, 0.5× by default), and for the first 100 ms after the tip touches the view doesn't turn at all — so a tap lands where you aimed even if the tip slides a little (a pencil tap may move up to 16 px). While the pencil is down, fingers on the screen act as keys: the **first finger is Shift**, the **second is ⌘** (Ctrl) — e.g. hold a finger to add to the selection, or to snap while measuring; those fingers don't turn or zoom the view.
 

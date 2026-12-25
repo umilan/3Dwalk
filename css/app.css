@@ -2001,3 +2001,5 @@ body.tablet #right-panel:has(#rail-tools:not([hidden])) .vsel-shapes { display: 
 body.tablet #tab-design { padding-bottom: calc(16px + var(--safe-bottom)); }
 /* tablets: the tiles a little smaller */
 body.tablet :is(#rail-tools, #rail-bar-tools) .rail-tools-grid { grid-auto-rows: 64px; }
+/* the floating Keys button, closed: a blue circle */
+#fab:not(.open) .fab-btn { background: var(--accent, #3b82f6); border-color: transparent; border-radius: 50%; color: #fff; }

@@ -117,6 +117,8 @@ export class TreePanel {
         this.toggle(obj); // Cmd+click: add / remove one layer
       } else if (ev.shiftKey && this.anchor) {
         this.selectRange(obj); // Shift+click: every visible row between the last click and this one
+      } else if (this.app.meshEdit && obj !== this.app.meshEdit && obj.isMesh && !obj.userData.measure && !obj.userData.note && !obj.userData.symPart) {
+        this.select(obj); this.app.enterMeshEdit(obj); // mesh edit on: another mesh's row edits that mesh instead
       } else {
         clearTimeout(this._deselectTimer);
         if (obj === this.selected && this.selection.length === 1) {

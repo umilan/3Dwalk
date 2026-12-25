@@ -4433,7 +4433,7 @@ class App {
         }
         if ((!this.tool || this.tool === 'meshop') && !info.center && !info.shift && !info.alt) { // a double-click beside the mesh: finish editing
           const now = performance.now();
-          const [ms, px] = this.isTouch ? [500, 30] : [400, 8]; // (a finger: slower, and lands a little apart)
+          const [ms, px] = this.isTouch ? [600, 40] : [450, 10]; // (a finger: slower, and lands a little apart)
           if (now - (this._meBgAt || 0) < ms && Math.hypot(info.x - this._meBgX, info.y - this._meBgY) < px && !this.vsel.faceAt(info.x, info.y)) { this._meBgAt = 0; this.exitMeshEdit(); return; }
           this._meBgAt = this.vsel.faceAt(info.x, info.y) ? 0 : now; this._meBgX = info.x; this._meBgY = info.y;
         }
@@ -4464,7 +4464,8 @@ class App {
           // Like Figma: a click picks the group (folder) level, a double-click goes one level deeper,
           // Cmd/Ctrl+click picks the deepest object; Shift adds / removes
           const now = performance.now();
-          const dbl = now - (this._pickAt || 0) < 400 && Math.hypot(info.x - this._pickX, info.y - this._pickY) < 8;
+          const [dms, dpx] = this.isTouch ? [600, 40] : [450, 10]; // (a finger: slower, and lands a little apart)
+          const dbl = now - (this._pickAt || 0) < dms && Math.hypot(info.x - this._pickX, info.y - this._pickY) < dpx;
           this._pickAt = dbl ? 0 : now; this._pickX = info.x; this._pickY = info.y;
           // double-click on the mesh that is already selected (the deepest level): edit it
           if (dbl && !info.shift && this.tree.selected === hit.object && this.tree.selection.length === 1 && this.tree.editable(hit.object)) { this.enterMeshEdit(hit.object); return; }
