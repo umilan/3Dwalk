@@ -2063,3 +2063,19 @@ body.tablet .prim-handle { left: -6px; top: -6px; width: 12px; height: 12px; bor
 body.tablet #tool-slot .tool-slot-close { width: 44px; height: 44px; min-width: 44px; margin-block: -12px; margin-right: -10px; }
 #tool-slot .docked :is([data-m="close"], [data-p="close"], [data-p="done"]) { display: none; }
 #tool-slot .docked .tool-foot:not(:has(> :not([data-m="close"]):not([hidden]))) { display: none; }
+
+/* the Mods bar (modbar.js): Shift · Alt · Cmd — the panel's footer, else at the bottom of the view / above a phone's sheet */
+#mod-bar { display: flex; gap: 8px; padding: 8px 16px calc(8px + var(--safe-bottom)); box-sizing: border-box; z-index: 31; }
+#mod-bar[hidden] { display: none; }
+#mod-bar.in-panel { flex: none; border-top: var(--border); background: var(--surface-solid); }
+#mod-bar.floating { position: fixed; bottom: 0; width: min(360px, calc(100% - 96px)); padding-bottom: calc(8px + var(--safe-bottom)); }
+#mod-bar.over-sheet { position: fixed; left: 0; right: 0; padding: 8px calc(8px + var(--safe-right)) 8px calc(8px + var(--safe-left)); background: var(--surface-solid); border-top: var(--border); z-index: 34; }
+#mod-bar .mb-key { flex: 1 1 0; min-width: 0; height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--border-color, rgba(255,255,255,.08));
+  border-radius: 8px; background: var(--surface-hover, #2a2f38); color: var(--text); font: 600 13px/1 var(--font); letter-spacing: .04em; text-transform: uppercase; touch-action: none; cursor: pointer; }
+#mod-bar .mb-key b { font-size: 17px; font-weight: 500; }
+#mod-bar.floating .mb-key { box-shadow: 0 4px 12px rgba(0, 0, 0, .3); background: var(--surface-solid); }
+#mod-bar .mb-key.pressed { filter: brightness(1.3); }
+#mod-bar .mb-key.on { background: var(--accent); border-color: var(--accent); color: #06121f; }
+#mod-bar .mb-key.locked { background: var(--accent-hover, #60a5fa); box-shadow: inset 0 0 0 2px #06121f; }
+@media (hover: hover) { #mod-bar .mb-key:not(.on):hover { background: var(--surface-active); } }
+#side-rail .rail-modbar.on .rail-ic { background: var(--accent-soft); color: var(--accent); }

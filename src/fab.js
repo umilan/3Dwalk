@@ -46,6 +46,7 @@ export function initFab(app) {
   let open = false, lastTap = 0, openBefore = false; // (a double-tap on the button: reset its place)
   let dragging = false; // (the button follows a finger: show() leaves its place alone)
   let hideT = 0; // (closing into the rail: the ring shrinks first, then the button hides)
+  const extra = []; // other holders of the modifier keys (the Mods bar, modbar.js): the same keys, the same state
 
   // ---- docked in the tablet rail ----
   const slot = document.createElement('button');
@@ -116,7 +117,8 @@ export function initFab(app) {
     if (!p && document.body.classList.contains('phone')) { // phones, not moved yet: the view's bottom-left corner (above the nav bar and an open sheet)
       const vp = document.getElementById('viewport')?.getBoundingClientRect() || { left: 0, bottom: h };
       const nav = rail(), nb = nav && document.body.classList.contains('phone-up') ? nav.getBoundingClientRect().top : h;
-      const bottom = Math.min(vp.bottom, nb), at = { x: vp.left + 16 + 24, y: bottom - 16 - 24 };
+      const mb = document.getElementById('mod-bar'), mbt = mb && !mb.hidden && !mb.classList.contains('in-panel') ? mb.getBoundingClientRect().top : h; // (above the Mods bar too)
+      const bottom = Math.min(vp.bottom, nb, mbt), at = { x: vp.left + 16 + 24, y: bottom - 16 - 24 };
       if (open) { at.x = Math.max(at.x, vp.left + R_OUT + 8); at.y = Math.min(at.y, bottom - R_OUT - 8); }
       return at;
     }
@@ -147,7 +149,7 @@ export function initFab(app) {
     }
     root.classList.toggle('open', open);
     for (const k of Object.keys(MODS)) {
-      for (const el of root.querySelectorAll(`[data-id="${k}"]`)) { el.classList.toggle('on', state[k] > 0); el.classList.toggle('locked', state[k] === 2); }
+      for (const el of [root, ...extra].flatMap((x) => [...x.querySelectorAll(`[data-id="${k}"]`)])) { el.classList.toggle('on', state[k] > 0); el.classList.toggle('locked', state[k] === 2); }
     }
     slot.querySelector('.rail-mods').textContent = root.querySelector('.fab-mods').textContent = Object.keys(MODS).filter((k) => state[k]).map((k) => MODS[k].glyph).join('');
     root.classList.toggle('has-mods', Object.values(state).some(Boolean));
@@ -269,9 +271,9 @@ export function initFab(app) {
   svg.addEventListener('touchend', (e) => { for (const t of e.changedTouches) release({ pointerId: `t${t.identifier}` }); });
   // and if even that never comes (iPad Safari can send a second finger's events to the element the first finger is on):
   // every touch event of the window lists all fingers — a new one on a key presses it, and it lets go once it's gone
-  const seen = new Set(), seg0 = (t) => { const el = document.elementFromPoint(t.clientX, t.clientY); return el && root.contains(el) ? el.closest('.fab-seg') : null; };
+  const seen = new Set(), seg0 = (t) => { const el = document.elementFromPoint(t.clientX, t.clientY); return el && (root.contains(el) || extra.some((x) => x.contains(el))) ? el.closest('.fab-seg') : null; };
   const scan = (e) => {
-    if (root.hidden || !root.classList.contains('open')) { seen.clear(); return; }
+    if ((root.hidden || !root.classList.contains('open')) && !extra.some((x) => !x.hidden && x.isConnected)) { seen.clear(); return; }
     const now = new Set();
     for (const t of e.touches) {
       now.add(t.identifier);
@@ -316,7 +318,7 @@ export function initFab(app) {
   for (const t of ['click', 'dblclick', 'pointerup']) root.addEventListener(t, (e) => e.stopPropagation());
 
   // ---- the modifiers on everything else ----
-  const inFab = (e) => e.target instanceof Node && (root.contains(e.target) || slot.contains(e.target));
+  const inFab = (e) => e.target instanceof Node && (root.contains(e.target) || slot.contains(e.target) || extra.some((x) => x.contains(e.target)));
   const patch = (e) => {
     if (inFab(e) || !Object.values(state).some(Boolean)) return;
     if (state.shift) Object.defineProperty(e, 'shiftKey', { value: true });
@@ -334,6 +336,21 @@ export function initFab(app) {
   { const vp = document.getElementById('viewport');
     if (vp && window.ResizeObserver) new ResizeObserver(() => { if (!dragging && !settings.fabPos && !docked() && document.body.classList.contains('phone')) place(); }).observe(vp); }
   onSettingChange((k) => { if (k === 'fab' || !k) show(); });
-  app.fab = { open: (v = true) => { open = v; show(); }, act, state, sync: () => show() };
+  /** Another element with the modifier keys (buttons with class fab-seg and data-id shift / meta / alt): pressed like the ring's. */
+  const bindKeys = (el) => {
+    extra.push(el);
+    el.addEventListener('pointerdown', (e) => segDown(e));
+    el.addEventListener('touchstart', (e) => {
+      if (performance.now() - downAt < 80) return;
+      for (const t of e.changedTouches) {
+        const at = document.elementFromPoint(t.clientX, t.clientY) || e.target;
+        if (at.closest?.('.fab-seg')) { e.preventDefault(); segDown({ target: at, pointerId: `t${t.identifier}`, preventDefault() {}, stopPropagation() {} }, true); }
+      }
+    }, { passive: false });
+    el.addEventListener('touchend', (e) => { for (const t of e.changedTouches) release({ pointerId: `t${t.identifier}` }); });
+    for (const t of ['click', 'dblclick', 'pointerup']) el.addEventListener(t, (e) => e.stopPropagation());
+    show();
+  };
+  app.fab = { open: (v = true) => { open = v; show(); }, act, state, sync: () => show(), bindKeys, slot };
   show();
 }
