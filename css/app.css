@@ -2028,3 +2028,7 @@ body.tablet .side { overflow-x: hidden; } body.tablet .side .side-body { overflo
 body.tablet .prim-handle { left: -9px; top: -9px; width: 18px; height: 18px; } /* (a finger: bigger) */
 .prim-handle::after { content: ''; position: absolute; inset: -10px; } /* (a bigger area to grab) */
 body.prim-handle-drag, body.prim-handle-drag * { cursor: grabbing !important; }
+/* the corner handles (two sizes at once): white with a blue border */
+.prim-handle.corner, .prim-handle[data-ax="c"] { background: #fff; border-color: #4da3ff; }
+@media (hover: hover) { .prim-handle.corner:hover { background: #ffd84d; } }
+.prim-handle.corner.on { background: #ffd84d; }

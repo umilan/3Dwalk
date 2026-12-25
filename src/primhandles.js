@@ -2,7 +2,8 @@
 // square on the shape for each of its sizes (a cube: width, depth, height; a cylinder: diameter, height; …). Dragging
 // one changes that size live (the mesh is rebuilt from its parameters, like the Parametric shape fields) — one ⌘Z for
 // the drag. Widths and diameters grow on both sides of the middle; heights grow up from the base. Shift: steps of
-// 1 cm × the Shift multiplier.
+// 1 cm × the Shift multiplier. A box's top corners (a cube) and a rectangle's corners (a plane) are handles too: they
+// change both sizes at once (Shift: in proportion). Rebuilt at most once a frame, just before it is drawn.
 import * as THREE from 'three';
 import { settings } from './settings.js';
 import { formatLen } from './scale.js';
@@ -18,9 +19,20 @@ const HANDLES = {
   capsule: [['dia', 0, 'c', 'Diameter'], ['h', 1, 'min', 'Height']],
   plane: [['w', 0, 'c', 'Width'], ['d', 2, 'c', 'Depth'], ['dia', 0, 'c', 'Diameter']],
 };
-/** Which of them apply to these parameters (a plane: rectangle or disc, lying or standing). */
-const handlesOf = (kind, p) => (HANDLES[kind] || []).filter(([key]) => kind !== 'plane' || (p.shape === 'disc' ? key === 'dia' : key !== 'dia'))
-  .map((h) => (kind === 'plane' && h[0] === 'd' && p.orient === 'wall' ? ['d', 1, 'min', 'Height'] : h));
+/** Which of them apply to these parameters (a plane: rectangle or disc, lying or standing), as
+ *  { keys, axes, from, signs, label, corner } — a side handle has one key, a corner two. */
+const handlesOf = (kind, p) => {
+  const side = (HANDLES[kind] || []).filter(([key]) => kind !== 'plane' || (p.shape === 'disc' ? key === 'dia' : key !== 'dia'))
+    .map((h) => (kind === 'plane' && h[0] === 'd' && p.orient === 'wall' ? ['d', 1, 'min', 'Height'] : h))
+    .map(([k, a, f, l]) => ({ keys: [k], axes: [a], from: [f], signs: [1], label: l }));
+  const corners = [];
+  const rect = kind === 'cube' || (kind === 'plane' && p.shape !== 'disc');
+  if (rect) {
+    const wall = kind === 'plane' && p.orient === 'wall', a2 = wall ? 1 : 2, f2 = wall ? 'min' : 'c', l = wall ? 'Width × height' : 'Width × depth';
+    for (const sx of [-1, 1]) for (const sz of (f2 === 'min' ? [1] : [-1, 1])) corners.push({ keys: ['w', 'd'], axes: [0, a2], from: ['c', f2], signs: [sx, sz], label: l, corner: true });
+  }
+  return [...side, ...corners];
+};
 /** Cones and pyramids are widest at the base: their width handle sits there; the others half-way up. */
 const AT_BASE = new Set(['cone', 'pyramid']);
 
@@ -48,13 +60,13 @@ export class PrimHandles {
   update() {
     const m = this.target();
     if (!m) { if (this.el.childElementCount) { this.el.replaceChildren(); this.key = ''; } return; }
-    const p = m.userData.primParams, hs = handlesOf(m.userData.prim, p), key = `${m.id}:${hs.map((h) => h.join()).join('|')}`;
+    const p = m.userData.primParams, hs = handlesOf(m.userData.prim, p), key = `${m.id}:${hs.map((h) => JSON.stringify(h)).join('|')}`;
     if (key !== this.key) { // (another shape, or another set of handles): build them
       this.key = key;
       this.el.replaceChildren(...hs.map((h) => {
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'prim-handle'; b.dataset.label = h[3];
-        b.setAttribute('aria-label', `Drag to change the ${h[3].toLowerCase()}`);
+        b.type = 'button'; b.className = `prim-handle${h.corner ? ' corner' : ''}`; b.dataset.label = h.label;
+        b.setAttribute('aria-label', `Drag to change the ${h.label.toLowerCase()}`);
         b.addEventListener('pointerdown', (e) => this.down(e, m, h));
         return b;
       }));
@@ -65,73 +77,96 @@ export class PrimHandles {
     const cam = this.app.viewer.camera, r = this.app.viewer.renderer.domElement.getBoundingClientRect();
     m.updateWorldMatrix(true, false);
     [...this.el.children].forEach((b, i) => {
-      const [, ax, , ] = hs[i], loc = this.handlePos(m, hs[i], bb, c);
+      const ax = hs[i].axes[0], loc = this.handlePos(m, hs[i], bb, c);
       const s = _v.copy(loc).applyMatrix4(m.matrixWorld).project(cam);
       const off = s.z > 1 || s.z < -1;
       b.hidden = off;
       if (!off) b.style.translate = `${Math.round(r.left + (s.x + 1) / 2 * r.width)}px ${Math.round(r.top + (1 - s.y) / 2 * r.height)}px`;
       b.classList.toggle('on', this.drag?.h === hs[i]);
-      b.dataset.ax = ax;
+      b.dataset.ax = hs[i].corner ? 'c' : ax;
     });
   }
 
   /** Where a handle sits on the shape, in its own coordinates. */
-  handlePos(m, [, ax, from], bb, c) {
+  handlePos(m, h, bb, c) {
     const v = c.clone();
-    v.setComponent(ax, bb.max.getComponent(ax));
-    if (ax !== 1) v.y = AT_BASE.has(m.userData.prim) ? bb.min.y : c.y;
+    h.axes.forEach((ax, i) => v.setComponent(ax, (h.signs[i] > 0 ? bb.max : bb.min).getComponent(ax)));
+    if (!h.axes.includes(1)) v.y = h.corner ? bb.max.y : AT_BASE.has(m.userData.prim) ? bb.min.y : c.y; // (a cube's corners: on top)
     return v;
   }
 
   down(e, m, h) {
     e.preventDefault(); e.stopPropagation();
     const g = m.geometry; g.computeBoundingBox();
-    const bb = g.boundingBox, c = bb.getCenter(new THREE.Vector3()), [key, ax, from] = h;
-    const A = this.handlePos(m, h, bb, c), base = from === 'c' ? c.getComponent(ax) : bb.min.getComponent(ax);
-    const ext0 = Math.abs(A.getComponent(ax) - base);
-    if (ext0 < 1e-9) return;
+    const bb = g.boundingBox, c = bb.getCenter(new THREE.Vector3());
+    const A = this.handlePos(m, h, bb, c), base = h.axes.map((ax, i) => (h.from[i] === 'c' ? c : bb.min).getComponent(ax));
+    const ext0 = h.axes.map((ax, i) => Math.abs(A.getComponent(ax) - base[i]));
+    if (ext0.some((x) => x < 1e-9)) return;
     const b = e.currentTarget;
     try { b.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     const p0 = { ...m.userData.primParams };
-    this.drag = { m, h, A, base, ext0, p0, id: e.pointerId, val: p0[key] };
+    this.drag = { m, h, A, base, ext0, p0, id: e.pointerId, vals: h.keys.map((k) => p0[k]) };
     const move = (ev) => { if (ev.pointerId === e.pointerId) this.move(ev); };
     const up = (ev) => {
       if (ev.pointerId !== e.pointerId) return;
       b.removeEventListener('pointermove', move); b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up);
-      this.up(ev.type === 'pointercancel');
+      this.flush(); this.up(ev.type === 'pointercancel');
     };
     b.addEventListener('pointermove', move); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
     document.body.classList.add('prim-handle-drag');
   }
 
   move(e) {
-    const d = this.drag, { m, h, A, base, ext0, p0 } = d, [key, ax, , label] = h, app = this.app;
-    // the pointer's ray, in the shape's own coordinates; the point of the handle's axis line nearest to it
+    const d = this.drag, { m, h, A, base, ext0, p0 } = d, app = this.app;
+    // the pointer's ray, in the shape's own coordinates
     const cam = app.viewer.camera, r = app.viewer.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, cam);
     _inv.copy(m.matrixWorld).invert();
-    const o = ray.ray.origin.clone().applyMatrix4(_inv), o2 = ray.ray.origin.clone().add(ray.ray.direction).applyMatrix4(_inv), dir = o2.sub(o).normalize();
-    const u = new THREE.Vector3().setComponent(ax, 1), w0 = A.clone().sub(o);
-    const bdu = u.dot(dir), den = 1 - bdu * bdu;
-    if (den < 1e-6) return; // (looking straight along it)
-    const t = (bdu * w0.dot(dir) - w0.dot(u)) / den; // along u from A
-    const ext = Math.max(Math.abs(A.getComponent(ax) + t - base), 1e-4);
-    let val = p0[key] * (ext / ext0);
-    const step = e.shiftKey ? 0.01 * (settings.shiftMult || 10) : 0.001; // Shift: whole steps; else millimetres
-    val = Math.max(Math.round(val / step) * step, step);
-    d.val = val;
-    app.primPanel.set(m, { ...p0, [key]: val }, null, true);
-    app.gizmo?.showTip(e, [[label, formatLen(val * app.primPanel.k(m, key))]].concat(e.shiftKey ? [['⇧', 'steps']] : []));
+    const o = ray.ray.origin.clone().applyMatrix4(_inv), dir = ray.ray.origin.clone().add(ray.ray.direction).applyMatrix4(_inv).sub(o).normalize();
+    let hit;
+    if (h.axes.length === 1) { // a side: the point of its axis line nearest the ray
+      const u = new THREE.Vector3().setComponent(h.axes[0], 1), w0 = A.clone().sub(o), bdu = u.dot(dir), den = 1 - bdu * bdu;
+      if (den < 1e-6) return; // (looking straight along it)
+      hit = A.clone().addScaledVector(u, (bdu * w0.dot(dir) - w0.dot(u)) / den);
+    } else { // a corner: where the ray meets the plane of its two axes
+      const n = new THREE.Vector3().setComponent(3 - h.axes[0] - h.axes[1], 1), dn = dir.dot(n);
+      if (Math.abs(dn) < 1e-6) return; // (seen edge-on)
+      const t = A.clone().sub(o).dot(n) / dn;
+      if (t <= 0) return;
+      hit = o.clone().addScaledVector(dir, t);
+    }
+    let ratios = h.axes.map((ax, i) => Math.max(Math.abs(hit.getComponent(ax) - base[i]), 1e-4) / ext0[i]);
+    if (e.shiftKey && ratios.length > 1) { const k = (ratios[0] + ratios[1]) / 2; ratios = [k, k]; } // a corner with Shift: in proportion
+    const step = e.shiftKey && ratios.length === 1 ? 0.01 * (settings.shiftMult || 10) : 0.001; // Shift on a side: whole steps; else millimetres
+    d.vals = h.keys.map((k, i) => +Math.max(Math.round((p0[k] * ratios[i]) / step) * step, step).toFixed(6)); // (no float noise kept)
+    d.pending = true; d.ev = e;
+    if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.flush(); }); // (one rebuild a frame)
+  }
+
+  /** The drag's newest sizes onto the shape (live) and the readout. */
+  flush() {
+    const d = this.drag;
+    if (!d?.pending) return;
+    d.pending = false;
+    const { m, h, p0, vals, ev } = d, app = this.app, next = { ...p0 };
+    h.keys.forEach((k, i) => { next[k] = vals[i]; });
+    app.primPanel.set(m, next, null, true);
+    const names = { w: 'Width', d: h.axes[1] === 1 ? 'Height' : 'Depth' };
+    const tip = h.keys.map((k, i) => [h.keys.length > 1 ? names[k] : h.label, formatLen(vals[i] * app.primPanel.k(m, k))]);
+    app.gizmo?.showTip(ev, ev.shiftKey ? tip.concat([['⇧', h.keys.length > 1 ? 'in proportion' : 'steps']]) : tip);
+    this.update();
   }
 
   up(cancel) {
     const d = this.drag; this.drag = null;
+    if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
     document.body.classList.remove('prim-handle-drag');
     this.app.gizmo?.hideTip();
     if (!d) return;
-    const [key, , , label] = d.h;
-    if (cancel || d.val === d.p0[key]) { if (d.val !== d.p0[key]) this.app.primPanel.set(d.m, d.p0, null, false); return; }
-    this.app.primPanel.set(d.m, { ...d.p0, [key]: d.val }, `Shape: ${label.toLowerCase()}`, false);
+    const same = d.h.keys.every((k, i) => d.vals[i] === d.p0[k]);
+    if (cancel || same) { if (!same) this.app.primPanel.set(d.m, d.p0, null, false); return; }
+    const next = { ...d.p0 }; d.h.keys.forEach((k, i) => { next[k] = d.vals[i]; });
+    this.app.primPanel.set(d.m, next, `Shape: ${d.h.label.toLowerCase()}`, false);
   }
 }
