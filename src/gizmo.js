@@ -1,6 +1,7 @@
 // One small gizmo for the selected layers, at the centre of the selection and always the same size on
 // screen: arrows move along an axis, the plates inside the arcs move in a plane, the dot moves in the
-// screen's plane, the grey cubes scale, the arcs (and their triangles) rotate. It opens towards the camera
+// screen's plane, the grey plates on the axes scale along them, the grey cubes where the arcs meet scale all three in
+// proportion, the arcs (and their triangles) rotate. It opens towards the camera
 // (the octant you look into), in world (Global) or the layer's own (Local) axes. The Transform section of the right panel shows and edits the same values.
 // Every change is one undo step (⌘Z / ⌘⇧Z).
 import { icon } from './icons.js';
@@ -108,10 +109,10 @@ function buildGuides() {
 /** Build every handle: { kind, axis, vis (Object3D), pick (Object3D), mats, base colours }. */
 function buildHandles() {
   const hs = [];
-  const add = (kind, axis, vis, pick, order) => {
+  const add = (kind, axis, vis, pick, order, extra = {}) => {
     const mats = [];
     vis.traverse((o) => { if (o.isMesh) { mats.push(o.material); o.renderOrder = order; } else if (o.isLine) o.renderOrder = order + 1; });
-    hs.push({ kind, axis, vis, pick, mats, base: mats.map((m) => m.color.getHex()) });
+    hs.push({ kind, axis, vis, pick, mats, base: mats.map((m) => m.color.getHex()), ...extra });
   };
   for (let i = 0; i < 3; i++) {
     const q = upTo(AX[i]);
@@ -124,12 +125,18 @@ function buildHandles() {
     mv.add(line, cone); mv.quaternion.copy(q);
     const mp = new THREE.Mesh(new THREE.BoxGeometry(0.11, TIP - s0, 0.11).translate(0, (TIP + s0) / 2, 0), PICK); mp.quaternion.copy(q);
     add('move', i, mv, mp, 1001);
-    // scale: a small grey cube on the axis
+    // scale along this axis: a small grey plate across the axis
+    const o = AX[(i + 1) % 3], t = AX[(i + 2) % 3], pc = AX[i].clone().multiplyScalar(CUBE_AT), pw = 0.04;
+    const pl = plate([pc.clone().addScaledVector(o, -pw).addScaledVector(t, -pw), pc.clone().addScaledVector(o, pw).addScaledVector(t, -pw),
+      pc.clone().addScaledVector(o, pw).addScaledVector(t, pw), pc.clone().addScaledVector(o, -pw).addScaledVector(t, pw)], GREY);
+    const pp = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), PICK); pp.position.copy(pc);
+    add('scale', i, pl, pp, 1003);
+    // scale all three in proportion: a grey cube where the rotation arcs meet on the axis
     const cube = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.085), mat(GREY, true));
     cube.add(frontEdges(cube.geometry));
-    cube.position.copy(AX[i]).multiplyScalar(CUBE_AT); cube.quaternion.copy(q);
+    cube.position.copy(AX[i]).multiplyScalar(ARC_R); cube.quaternion.copy(q);
     const cp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), PICK); cp.position.copy(cube.position);
-    add('scale', i, cube, cp, 1003);
+    add('scale', i, cube, cp, 1003, { uni: true });
   }
   for (let k = 0; k < 3; k++) {
     const i = (k + 1) % 3, j = (k + 2) % 3;
@@ -459,7 +466,7 @@ export class Gizmo {
     }
     if (h.kind === 'scale') {
       d.A = this.axis(h.axis);
-      const tip = this.screen(P0.clone().addScaledVector(d.A, this.root.scale.x ? Math.abs(this.root.scale.x) * CUBE_AT : 1));
+      const tip = this.screen(P0.clone().addScaledVector(d.A, this.root.scale.x ? Math.abs(this.root.scale.x) * (h.uni ? ARC_R : CUBE_AT) : 1));
       d.dir = tip.clone().sub(d.ps).normalize();
       d.s0 = Math.max(new THREE.Vector2(e.clientX, e.clientY).sub(d.ps).dot(d.dir), 8);
     }
@@ -551,7 +558,7 @@ export class Gizmo {
     } else if (h.kind === 'scale' || h.kind === 'scale2') {
       const s = new THREE.Vector2(e.clientX, e.clientY).sub(d.ps).dot(d.dir);
       let f = THREE.MathUtils.clamp(s / d.s0, 0.001, 1000);
-      const uni = e.metaKey || e.ctrlKey; // ⌘ (Ctrl): all three in proportion (1:1:1), keeping the aspect ratio
+      const uni = e.metaKey || e.ctrlKey || !!h.uni; // the cube where the arcs meet, or ⌘ (Ctrl): all three in proportion (1:1:1), keeping the aspect ratio
       if (e.shiftKey) { // Shift: the new size of the dragged axis in whole Shift steps (as a move's: Smart Shift follows the zoom)
         const ax = h.kind === 'scale' ? h.axis : [0, 1, 2].find((i) => i !== h.axis), s0 = d.size0?.getComponent(ax);
         if (s0 > 1e-9) { const st = this.dragStep(); f = Math.max(Math.round((s0 * f) / st), 1) * st / s0; }
@@ -894,7 +901,7 @@ export class Gizmo {
       return;
     }
     // a click on a handle (no drag): type how much instead — on the centre ball: pick the pivot among balls
-    if (!cancel && !d.moved) setTimeout(() => (d.h.kind === 'free' ? this.openPivotPick() : this.openEdit(d.h, d.x0, d.y0, d.cmd)), 0); // ⌘+click on a scale cube / square: one factor for X, Y and Z
+    if (!cancel && !d.moved) setTimeout(() => (d.h.kind === 'free' ? this.openPivotPick() : this.openEdit(d.h, d.x0, d.y0, d.cmd || !!d.h.uni)), 0); // ⌘+click on a scale cube / square: one factor for X, Y and Z
     if (d.pts) {
       const weld = !cancel && d.moved && d.weldTo != null;
       const gone = weld ? weldOnto(d.pts, d.weldTo) : 0;

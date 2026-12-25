@@ -1995,3 +1995,9 @@ body.tablet.phone-up:not(.sheets):not(.land) #apply-fab { bottom: calc(max(var(-
 /* tablets, mesh edit: Select's area tools are tiles in the Tool panel — no icon strip under "Select tool" too */
 body.tablet #right-panel:has(#rail-tools:not([hidden])) .vsel-shapes { display: none; }
 #rail-bar-tools .rail-tools-grid + .rail-tools-title { padding-top: 16px; }
+/* Tool: the tiles sit inside the pane's scrolling body (no part stuck above it, nothing spilling past the panel's end) */
+#tab-design > :is(#rail-bar-tools, #rail-tools) { margin-left: -16px; margin-right: -16px; }
+#tab-design > :first-child:is(#rail-bar-tools, #rail-tools) { margin-top: -16px; }
+body.tablet #tab-design { padding-bottom: calc(16px + var(--safe-bottom)); }
+/* tablets: the tiles a little smaller */
+body.tablet :is(#rail-tools, #rail-bar-tools) .rail-tools-grid { grid-auto-rows: 64px; }

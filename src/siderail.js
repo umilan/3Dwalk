@@ -43,7 +43,7 @@ export class SideRail {
     this.tools = document.createElement('div');
     this.tools.id = 'rail-tools';
     this.tools.hidden = true;
-    document.getElementById('tab-design').before(this.tools);
+    document.getElementById('tab-design').prepend(this.tools); // (inside the pane's scrolling body: the tiles scroll with the rest)
     // Tool, on top: the toolbar's tools as tiles (the toolbar stays too) — a tap is a tap on the toolbar's button
     this.bar = document.createElement('div');
     this.bar.id = 'rail-bar-tools'; this.bar.hidden = true;
