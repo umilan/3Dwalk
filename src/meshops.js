@@ -341,7 +341,7 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
   /** Faces pushed in out through the other side: not an extrusion but a hole — their prism (from just outside the
    *  face to past where they ended) is taken out of the mesh as it was (CSG). One ⌘Z. False if they end inside. */
   const hole = () => {
-    const P0 = before.attrs.position, D = oneWay() ? dirsG : dirs, dist = st.dist;
+    const P0 = before.attrs.position, D = dirsG, dist = st.dist; // (a hole goes straight: the faces' mean direction, so its walls don't lean)
     const off = new Map(), p = new THREE.Vector3(), w = new THREE.Vector3();
     const offOf = (g) => { // the point's move, in the mesh's own space
       if (off.has(g)) return off.get(g);

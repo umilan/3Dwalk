@@ -68,6 +68,25 @@ export function rebuildPolygons(geom, old) {
     used[t1] = used[t2] = 1;
     loops.push(loop);
   }
+  // ---- the triangles still left: each a piece of its own, then neighbouring coplanar pieces (also the polygons above)
+  //      join while they stay convex — a wall cut into a fan, a sliver beside a quad
+  const pieces = loops.map((L) => ({ L, n: normalOf(L.map(pt)) }));
+  for (let t = 0; t < nT; t++) if (!used[t]) pieces.push({ L: [idx[3 * t], idx[3 * t + 1], idx[3 * t + 2]], n: triN[t] });
+  for (let changed = true; changed;) {
+    changed = false;
+    const byV = new Map(); // corner → the pieces at it (only pieces that touch one: no pairs of far-apart faces)
+    pieces.forEach((q, k) => { if (q) for (const v of q.L) (byV.get(v) || byV.set(v, []).get(v)).push(k); });
+    for (let x = 0; x < pieces.length; x++) if (pieces[x]?.L.length === 3 || pieces[x]?.grown) for (const y of new Set(pieces[x].L.flatMap((v) => byV.get(v)))) {
+      if (y === x) continue;
+      const A = pieces[x], B = pieces[y];
+      if (!A || !B || (A.L.length > 3 && !A.grown && B.L.length > 3 && !B.grown) || A.n.dot(B.n) < 0.9999) continue; // (two whole faces stay two)
+      const M = join(A.L, B.L);
+      if (!M || !convexN(M.map(pt), A.n)) continue;
+      pieces[x] = { L: M, n: A.n, grown: true }; pieces[y] = null; changed = true; break;
+    }
+  }
+  loops.length = 0;
+  for (const q of pieces) if (q && q.L.length >= 4) loops.push(q.L);
   setPolygons(geom, loops);
   return geom;
 }
@@ -81,6 +100,34 @@ function boundary(ts, I) {
   const start = next.keys().next().value, loop = [start];
   for (let v = next.get(start); v !== start; v = next.get(v)) { if (v == null || loop.length > next.size) return null; loop.push(v); }
   return loop.length === next.size ? loop : null;
+}
+
+/** Two loops sharing one side (a → b in one, b → a in the other) as one loop, or null. */
+function join(A, B) {
+  for (let i = 0; i < A.length; i++) {
+    const a = A[i], b = A[(i + 1) % A.length], j = B.indexOf(b);
+    if (j < 0 || B[(j + 1) % B.length] !== a) continue;
+    const rest = []; for (let k = 2; k < B.length; k++) rest.push(B[(j + k) % B.length]); // (B from after a round to before b)
+    const M = [...A.slice(0, i + 1), ...rest, ...A.slice(i + 1)];
+    return new Set(M).size === M.length ? M : null; // (more than one side shared: not this way)
+  }
+  return null;
+}
+
+/** A loop's normal (Newell). */
+function normalOf(Q) {
+  const n = new THREE.Vector3();
+  for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length]; n.x += (a.y - b.y) * (a.z + b.z); n.y += (a.z - b.z) * (a.x + b.x); n.z += (a.x - b.x) * (a.y + b.y); }
+  return n.normalize();
+}
+
+/** Is the loop convex (no corner turning back; straight corners are fine)? */
+function convexN(Q, n) {
+  for (let i = 0; i < Q.length; i++) {
+    const a = Q[i], b = Q[(i + 1) % Q.length], c = Q[(i + 2) % Q.length];
+    if (b.clone().sub(a).cross(c.clone().sub(b)).dot(n) < -1e-12) return false;
+  }
+  return true;
 }
 
 /** Is the quad convex (turning the same way round its normal at every corner)? */
