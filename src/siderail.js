@@ -211,7 +211,7 @@ export class SideRail {
     if (this.pane === 'material') {
       if (!models) return none;
       if (!sel) return 'Nothing is selected — tap an object to see and change its material.';
-      if (a.meshEdit) return 'Mesh edit is on — the material shows once you finish editing (× in the bottom bar). Paint (in the bottom bar) colours parts of the mesh.';
+      if (a.meshEdit) return ''; // (the Edit view shows instead: editlook.js)
       return document.querySelector('#design-selection .mat-head') ? '' : 'The selection has no material — notes, dimension lines and mirrors have none.';
     }
     if (this.pane === 'tool') {

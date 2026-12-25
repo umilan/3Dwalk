@@ -2095,3 +2095,11 @@ body.tablet #tool-slot .tool-slot-close { width: 44px; height: 44px; min-width: 
 #mod-bar .mb-key.locked { background: var(--accent-hover, #60a5fa); box-shadow: inset 0 0 0 2px #06121f; }
 @media (hover: hover) { #mod-bar .mb-key:not(.on):hover { background: var(--surface-active); } }
 #side-rail .rail-modbar.on .rail-ic { background: var(--accent-soft); color: var(--accent); }
+
+/* ---------- Mesh edit: the Edit view in the Material pane (editlook.js) ---------- */
+#edit-look { padding: 0 16px 16px; }
+#edit-look[hidden] { display: none; }
+#edit-look .el-note { margin: 0 0 12px; font-size: 12px; line-height: 1.4; }
+#edit-look .el-label { font-size: 12px; color: var(--text); margin: 4px 0 6px; }
+#edit-look .el-seg { display: flex; width: 100%; margin-bottom: 12px; }
+#edit-look .el-seg button { flex: 1 1 0; min-width: 0; white-space: nowrap; padding-left: 2px; padding-right: 2px; }

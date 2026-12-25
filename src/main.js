@@ -89,6 +89,7 @@ import { PointSnap } from './snappoint.js';
 import { initTablet } from './tablet.js';
 import { initFab } from './fab.js';
 import { initModBar } from './modbar.js';
+import { initEditLook } from './editlook.js';
 import { SideRail } from './siderail.js';
 import { initViewDrop } from './viewdrop.js';
 import { initApplyFab } from './applyfab.js';
@@ -226,7 +227,7 @@ class App {
     initTablet(this); // tablets: two-finger tap undo, the pencil's slower drag and dead time, fingers as Shift / ⌘ (before the gizmo: it sees presses first)
     this.rail = new SideRail(this); // tablets: the navigation rail on the left (one panel at a time beside it)
     watchUpdates((v) => { this.newerVersion = v; $('#app-menu-btn')?.classList.add('has-update'); this.rail.newer(v); }); // a dot on the menu when a newer version is out
-    initFab(this); initModBar(this); // (the Mods bar: the ring's modifier keys as a row)
+    initFab(this); initModBar(this); initEditLook(this); // (the Mods bar: the ring's modifier keys as a row)
     // tablets: the floating action button (undo, redo, A, Tab and the modifier keys on a ring) — before the gizmo, so its keys reach the gizmo's presses
     this.gizmo = new Gizmo(this);
     this.healer = new Healer(this);
@@ -4063,9 +4064,11 @@ class App {
     const cur = this._editMat;
     if (!cur) return;
     for (const m of [cur.shown].flat()) {
-      const on = m.userData.editStyle !== 'clay'; // clay: solid; normals and x-ray: see-through
-      if (m.transparent === on) continue;
-      m.transparent = on; m.opacity = on ? 0.35 : 1; m.depthWrite = !on; m.needsUpdate = true;
+      const op = (settings.editOpacity ?? 35) / 100, on = m.userData.editStyle !== 'clay' && op < 1; // clay: solid; normals and x-ray: see-through (Edit view: opacity)
+      const dw = !on || !settings.editWiresBehind; // (wires behind walls off: the surfaces hide what is behind them)
+      if (m.transparent === on && m.opacity === (on ? op : 1) && m.depthWrite === dw) continue;
+      if (m.transparent !== on) m.needsUpdate = true;
+      m.transparent = on; m.opacity = on ? op : 1; m.depthWrite = dw;
     }
   }
 
@@ -4172,7 +4175,7 @@ class App {
     const d = Math.max(1e-3, cam.position.distanceTo(target));
     const pxPerM = this.viewer.ortho ? el.clientHeight / Math.max(1e-6, (cam.top - cam.bottom) / cam.zoom) : el.clientHeight / (2 * d * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));
     const px = w.userData.edge * pxPerM;
-    w.material.uniforms.opacity.value = THREE.MathUtils.clamp((px - 1.5) / 6, 0.1, 0.45); // white: a little lighter than the blue it was
+    w.material.uniforms.opacity.value = THREE.MathUtils.clamp((px - 1.5) / 6, 0.1, 0.45) * (settings.editWireOpacity ?? 100) / 100; // white: a little lighter than the blue it was (Edit view: wire opacity)
     EDIT_FACING.value = (settings.editFacing ?? 70) / 100;
   }
 

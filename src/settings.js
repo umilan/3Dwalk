@@ -84,6 +84,9 @@ export const DEFAULTS = {
   meshOp: 'extrude',     // the Modeling tool (mesh edit): 'extrude', 'inset', 'bevel', 'draw' or 'sculpt'
   editSurface: 'normals', // mesh edit: how the edited mesh's faces show — normals, clay, xray (white glass) or material (its own)
   editFacing: 70,        // mesh edit: faces / wire lines turned to the camera show stronger (0: flat see-through; 100–200 %: what is turned away fades out)
+  editOpacity: 35,       // mesh edit: how solid the see-through surfaces are (%)
+  editWireOpacity: 100,  // mesh edit: the wireframe's strength (% of what suits the zoom)
+  editWiresBehind: true, // mesh edit: wire lines behind other faces show (off: the surfaces hide them)
   sculptMode: 'draw',    // Sculpt (mesh edit): 'draw' | 'smooth' | 'flatten' | 'grab'
   sculptSize: 60,        // its radius on screen (px; [ and ])
   sculptSharp: 0.5,      // 0 a soft edge … 1 a narrow peak
