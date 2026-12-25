@@ -245,7 +245,23 @@ export function initFab(app) {
     window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
   });
   slot.addEventListener('click', (e) => e.stopPropagation());
-  svg.addEventListener('pointerdown', (e) => {
+  let downAt = 0;
+  svg.addEventListener('pointerdown', (e) => segDown(e));
+  // a second finger while another drags (a gizmo handle…): iPad Safari can leave out that finger's pointerdown — its
+  // touchstart always reaches the ring, so it presses the key then (and its touchend lets it go)
+  svg.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (performance.now() - downAt < 80) return; // (the pointerdown came: done)
+    for (const t of e.changedTouches) {
+      const el = document.elementFromPoint(t.clientX, t.clientY) || e.target;
+      segDown({ target: el, pointerId: `t${t.identifier}`, preventDefault() {}, stopPropagation() {} }, true);
+    }
+  }, { passive: false });
+  svg.addEventListener('touchend', (e) => { for (const t of e.changedTouches) release({ pointerId: `t${t.identifier}` }); });
+  svg.addEventListener('touchcancel', (e) => { for (const t of e.changedTouches) release({ pointerId: `t${t.identifier}` }); });
+  /** A press on the ring: a key (undo, Fit…) does its thing; a modifier is held while the finger stays, a tap cycles it. */
+  function segDown(e, fromTouch = false) {
+    if (!fromTouch) downAt = performance.now();
     const seg = e.target.closest?.('.fab-seg');
     e.preventDefault(); e.stopPropagation();
     if (!seg) return;
@@ -255,7 +271,7 @@ export function initFab(app) {
     // a modifier: held down like a key while the finger stays (another finger works the view); a tap cycles it
     held = { k: id, id: e.pointerId, was: state[id], used: false };
     if (!state[id]) { setMod(id, 1); show(); }
-  });
+  }
   const release = (e) => {
     if (!held || e.pointerId !== held.id) return;
     const h = held; held = null;

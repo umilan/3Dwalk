@@ -58,6 +58,9 @@ export class TreePanel {
       <div class="tree-iso" hidden></div>
       <div class="tree" role="tree"></div>`;
     this.list = el.querySelector('.tree');
+    // the eye and lock take no focus: iPad Safari scrolls a focused button back into view when its row is redrawn
+    this.list.addEventListener('pointerdown', (ev) => { if (ev.target.closest('.teye, .tlock')) ev.preventDefault(); });
+    this.list.addEventListener('mousedown', (ev) => { if (ev.target.closest('.teye, .tlock')) ev.preventDefault(); });
     // Filter (funnel button → multi-select menu): All, or only measurements / cameras / lights, inside their folders
     if (settings.layersView !== undefined) { // older versions: All / Added tabs (Added = measurements only)
       if (settings.layersView === 'added') setSetting('layersFilter', 'measure');
@@ -433,7 +436,14 @@ export class TreePanel {
     }
   }
 
+  /** Redraw the rows, keeping the list where it was scrolled (a lock or eye tapped far down stays in sight). */
   render() {
+    const top = this.list.scrollTop;
+    this.renderRows();
+    if (this.list.scrollTop !== top) this.list.scrollTop = top;
+  }
+
+  renderRows() {
     this.byId = new Map();
     this.rowOrder = [];
     const out = [];
