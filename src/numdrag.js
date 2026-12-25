@@ -1,6 +1,6 @@
 // Number fields are also invisible sliders: press on one and drag — right or up raises the value, left or down
 // lowers it (Shift ×10, Alt ×0.1); a press without a drag puts the caret in as usual. Works for every
-// <input type="number"> and the text fields that hold a number with a unit (class "num", e.g. "12 cm").
+// <input type="number"> and the text fields that hold a number with a unit (class "num" or inputmode="decimal", e.g. "12 cm").
 // Each move sends "input" (the app updates live, one ⌘Z for the whole drag where the field merges its steps) and
 // the release sends "change".
 const DRAG_PX = 3;
@@ -25,7 +25,7 @@ function stepOf(inp, n, unit) {
 export function initNumberDrag() {
   let st = null;
   document.addEventListener('pointerdown', (e) => {
-    const inp = e.target.closest?.('input[type="number"], input.num');
+    const inp = e.target.closest?.('input[type="number"], input.num, input[inputmode="decimal"]'); // (every number field)
     if (!inp || inp.disabled || inp.readOnly || e.button !== 0 || document.activeElement === inp) return; // editing: a normal caret
     const v = read(inp);
     if (!v) return;
@@ -39,7 +39,7 @@ export function initNumberDrag() {
       if (Math.hypot(dx, dy) < DRAG_PX) return;
       st.on = true;
       // the Transform fields scrub through their axis letter (it moves the layer live, one ⌘Z)
-      const ax = st.inp.closest('.xf-field')?.querySelector('.xf-ax[data-k]');
+      const ax = st.inp.closest('.xf-field')?.querySelector('.xf-ax[data-k], .xf-ax[data-pa]'); // (and a shape's sizes)
       if (ax) { const s = st; st = null; ax.dispatchEvent(new PointerEvent('pointerdown', { pointerId: s.id, clientX: s.x, clientY: s.y, button: 0, buttons: 1, bubbles: true, cancelable: true, pointerType: e.pointerType, isPrimary: true })); return; }
       document.body.classList.add('num-dragging');
       try { st.inp.setPointerCapture(e.pointerId); } catch { /* ignore */ }
