@@ -219,7 +219,9 @@ export class SideRail {
     pane?.classList.toggle('adj-only', adjOn); // (Grow, Loop… open: Through walls is not theirs)
     // Points · Edges · Faces: at the end of the tool's options (Select tool · Bevel…); with none showing, under the tiles
     const body = showing && !adjOn ? heads.find((h) => h.getClientRects().length)?.nextElementSibling : null, home = body?.classList.contains('section-body') ? body.querySelector(':scope > #me-points-slot') || body : null; // (mesh edit: inside the points slot — the pane shows only it)
-    if (home) { if (this.elems.parentNode !== home || home.lastElementChild !== this.elems) home.appendChild(this.elems); }
+    const before = home?.querySelector('#vsel-box > .sel-mod'); // (before Through walls: what a tap selects first, then how)
+    if (before) { if (before.previousElementSibling !== this.elems) before.before(this.elems); }
+    else if (home) { if (this.elems.parentNode !== home || home.lastElementChild !== this.elems) home.appendChild(this.elems); }
     else if (this.elems.previousElementSibling !== this.tools) this.tools.after(this.elems);
     for (const h of heads) {
       if (h.dataset.orig == null) h.dataset.orig = h.innerHTML;

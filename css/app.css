@@ -2172,3 +2172,16 @@ body.bar-top #toolbar .bar-ovf-sheet, body.phone-up #toolbar .bar-ovf-sheet { to
 .tool-head .rt-close { margin-left: auto; color: var(--text-dim); }
 .tool-head .rt-close svg { width: 16px; height: 16px; }
 #tab-design > #rail-tools.drop { margin: 0; }
+/* Tool pane spacing: Tools' title as close to the top as other panes' first title; the tool section's heading a plain 24 px line */
+#tab-design > #rail-bar-tools:first-child > .rail-tools-title { padding-top: 0; }
+#tab-design.pane-tool .tool-head { margin-top: 0; min-height: 24px; }
+/* Select's shapes fill the row (like the other switches) */
+#tab-design.pane-tool .vsel-shapes { display: flex; width: 100%; }
+#tab-design.pane-tool .vsel-shapes > button { flex: 1 1 0; min-width: 0; }
+/* Points · Edges · Faces inside the box, before Through walls */
+#vsel-box > #rail-elems { padding: 0; margin: 0 0 8px; border: 0; }
+#vsel-box > #rail-elems .rail-elems-seg { margin: 0; }
+#tab-design.pane-tool #rail-bar-tools > .rail-tools-title { padding-top: 0; }
+#tab-design.pane-tool #vsel-box .vsel-shapes > button.vsel-pick { flex: 1 1 0; width: auto; }
+#tab-design.pane-tool #vsel-box > .paint-row:has(> .vsel-shapes) { height: auto; min-height: 0; margin-bottom: 8px; }
+#tab-design.pane-tool #vsel-box .vsel-shapes { margin: 0; }
