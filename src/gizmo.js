@@ -103,11 +103,12 @@ function frontEdges(boxGeom) {
 
 /** The hover guides (see Gizmo.showGuides): a circle of the arcs' radius and a long line, both around +Y. */
 function buildGuides() {
-  const m = () => new THREE.LineBasicMaterial({ color: 0xffffff, opacity: 0.55, depthTest: false, depthWrite: false, transparent: true, fog: false, toneMapped: false });
+  const m = () => new THREE.LineBasicMaterial({ color: HOT, opacity: 0.8, depthTest: false, depthWrite: false, transparent: true, fog: false, toneMapped: false });
   const pts = [];
   for (let i = 0; i < 96; i++) { const t = (i / 96) * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(t) * ARC_R, 0, Math.sin(t) * ARC_R)); }
   const circle = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), m());
-  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 1, 0)]), m()); // (its length: set every frame)
+  // the axis line, in two pieces: a rotation's leaves out the part inside the arcs (centre to the handles); its length and gap: set every frame
+  const line = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0)]), m());
   const group = new THREE.Group();
   for (const o of [circle, line]) { o.visible = false; o.renderOrder = 1000; o.frustumCulled = false; group.add(o); }
   return { group, circle, line };
@@ -305,7 +306,8 @@ export class Gizmo {
     this.root.position.copy(P);
     this.root.quaternion.copy(this.proxy.quaternion);
     this.root.scale.set(this.sign[0] * k, this.sign[1] * k, this.sign[2] * k);
-    this.guides.line.scale.set(1, (0.9 * d) / k, 1); // the axis guide: past the screen's edges, its ends still in front of the camera
+    { const L = (0.9 * d) / k, g = this.guides.circle.visible ? ARC_R : 0, P = this.guides.line.geometry.attributes.position; // (a rotation: no line inside the arcs)
+      if (P.getY(3) !== L || P.getY(2) !== g) { P.setY(0, -L); P.setY(1, -g); P.setY(2, g); P.setY(3, L); P.needsUpdate = true; this.guides.line.geometry.computeBoundingSphere(); } } // the axis guide: past the screen's edges, its ends still in front of the camera
     for (const hd of this.handles) {
       let on = true;
       if (hd.kind === 'move' || hd.kind === 'scale') on = Math.abs(dots[hd.axis]) < 0.97; // pointing at you
