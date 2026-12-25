@@ -355,6 +355,13 @@ export class Gizmo {
     return best?.h || null;
   }
 
+  /** Is a part of the gizmo at this point of the screen? (The shape's size handles keep out from under it.) */
+  covers(x, y) {
+    if (!this.root.visible || !this.objs.length) return false;
+    this.ray({ clientX: x, clientY: y });
+    return this.handles.some((h) => h.on && this.rc.intersectObject(h.pick, true).length > 0);
+  }
+
   setHover(h) {
     if (h === this.hover) return;
     this.hover = h;

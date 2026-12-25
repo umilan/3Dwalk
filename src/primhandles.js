@@ -160,10 +160,11 @@ export class PrimHandles {
       const ax = hs[i].axes[0], eh = eff[i], pl = plates[i];
       if (!eh) { b.hidden = true; pl?.setAttribute('points', ''); const ce = pl?.nextElementSibling; if (ce?.classList?.contains('cube-of')) ce.remove(); return; }
       const loc = this.handlePos(m, eh, bb, c);
-      // behind the shape (none of its sides here faces the camera): dimmed
       const at = eh.pos || eh, away = !at.axes.some((a, j) => (camL.getComponent(a) - (at.signs[j] > 0 ? bb.max : bb.min).getComponent(a)) * at.signs[j] > 0);
       const s = _v.copy(loc).applyMatrix4(m.matrixWorld).project(cam);
-      const off = s.z > 1 || s.z < -1;
+      const sx = r.left + (s.x + 1) / 2 * r.width, sy = r.top + (1 - s.y) / 2 * r.height;
+      // hidden: behind the shape (none of its sides here faces the camera), or under the gizmo (the gizmo stays on top)
+      const off = s.z > 1 || s.z < -1 || (away && !(this.drag && this.drag.i === i)) || (!this.drag && !this.sizing && !!this.app.gizmo?.covers(sx, sy));
       b.hidden = off;
       if (pl) { // a side: its plate (the two other axes span it); hovered / dragged: bigger
         const P0 = toScreen(loc), [a1, a2] = [0, 1, 2].filter((a) => a !== ax);
@@ -172,7 +173,7 @@ export class PrimHandles {
         const u = vec(a1), v = vec(a2);
         if (hs[i].corner && !off && P0) { // a corner: a small cube, its three sides toward the camera shaded
           const V = [vec(0), vec(1), vec(2)];
-          const hot = (this.drag && this.drag.i === i) || this.hover === i;
+          const hot = (this.drag && this.drag.i === i) || this.hover === i || this.picked === i;
           if (V.every(Boolean)) {
             const k = (hot ? cub : cub / 3) / Math.max(...V.map((q) => Math.hypot(...q)), 1e-6);
             const pt = (sx, sy, sz) => `${(P0[0] + (sx * V[0][0] + sy * V[1][0] + sz * V[2][0]) * k).toFixed(1)},${(P0[1] + (sx * V[0][1] + sy * V[1][1] + sz * V[2][1]) * k).toFixed(1)}`;
@@ -189,7 +190,7 @@ export class PrimHandles {
           b.classList.add('plate');
         } else if (hs[i].corner || off || !P0 || !u || !v) pl.setAttribute('points', '');
         else {
-          const hot = (this.drag && this.drag.i === i) || this.hover === i;
+          const hot = (this.drag && this.drag.i === i) || this.hover === i || this.picked === i; // (tapped: the sizing view's)
           const k = (hot ? big * 1.5 : big) / Math.max(Math.hypot(...u), Math.hypot(...v), 1e-6);
           const pt = (su, sv) => `${(P0[0] + (su * u[0] + sv * v[0]) * k).toFixed(1)},${(P0[1] + (su * u[1] + sv * v[1]) * k).toFixed(1)}`;
           pl.setAttribute('points', `${pt(-1, -1)} ${pt(1, -1)} ${pt(1, 1)} ${pt(-1, 1)}`);
@@ -268,14 +269,14 @@ export class PrimHandles {
 
   endSizing() {
     if (!this.sizing) return;
-    this.sizing = null; this._down = null;
+    this.sizing = null; this._down = null; this.picked = null;
     window.removeEventListener('pointerdown', this._away, true); window.removeEventListener('pointerup', this._up, true); window.removeEventListener('keydown', this._key, true);
     this.app.gizmo?.sync();
   }
 
   down(e, m, h, i) {
     e.preventDefault(); e.stopPropagation();
-    this.startSizing(m);
+    this.startSizing(m); this.picked = i;
     const g = m.geometry; g.computeBoundingBox();
     const bb = g.boundingBox.clone(), c = bb.getCenter(new THREE.Vector3()), f = this.fractions(m, bb);
     // grows around the pivot: its point in the box (base), kept where it is
