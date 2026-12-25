@@ -22,7 +22,7 @@ const DEG = 180 / Math.PI;
 const PIVOTS = [['center', 'Centre of the box'], ['bottom', 'Bottom centre (floor)'], ['top', 'Top centre'],
   ['left', 'Left (−X)'], ['right', 'Right (+X)'], ['front', 'Front (+Y)'], ['back', 'Back (−Y)'],
   ['origin', 'Layer origin (its 0, 0, 0)'], ['world', 'Scene origin (0, 0, 0)']];
-const PIVOT_LINES = [['left', 'right'], ['front', 'back'], ['bottom', 'top']]; // (Set pivot…: lines through the middle)
+const PIVOT_LINES = ['left', 'right', 'front', 'back', 'bottom', 'top'].map((s) => ['center', s]); // (Set pivot…: spokes from the middle — opposite ones make lines through it)
 const PREC = { pos: 2, rot: 1, scale: 3 }; // decimals shown: centimetres, tenths of a degree
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _w = new THREE.Matrix4();
 
@@ -1340,7 +1340,15 @@ export class Gizmo {
       this.app.renderSelection();
       this.app.toast(`Pivot: ${label}`, '', 1000);
     });
-    this._pickAway = (e) => { if (!el.contains(e.target)) this.closePivotPick(); };
+    // a click away closes it; a drag (orbit, pan, pinch) or the wheel moves the view and it stays open
+    this._pickAway = (e) => { if (!el.contains(e.target)) this._pickDown = { x: e.clientX, y: e.clientY, n: (this._pickDown?.n || 0) + 1, multi: (this._pickDown?.n || 0) > 0 }; };
+    this._pickUp = (e) => {
+      const d = this._pickDown; if (!d) return;
+      if (--d.n > 0) { d.multi = true; return; }
+      this._pickDown = null;
+      if (!d.multi && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6 && !el.contains(e.target)) this.closePivotPick();
+    };
+    setTimeout(() => window.addEventListener('pointerup', this._pickUp, true), 0);
     this._pickKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); this.closePivotPick(); } };
     setTimeout(() => { window.addEventListener('pointerdown', this._pickAway, true); window.addEventListener('keydown', this._pickKey, true); }, 0);
     this.root.visible = false; this.setHover(null); // the gizmo hides while the dots show
@@ -1352,7 +1360,9 @@ export class Gizmo {
     this.pickEl.remove(); this.pickEl = null;
     this.sync(); // (the gizmo back)
     window.removeEventListener('pointerdown', this._pickAway, true);
+    window.removeEventListener('pointerup', this._pickUp, true);
     window.removeEventListener('keydown', this._pickKey, true);
+    this._pickDown = null;
   }
 
   /** Every frame while open: the balls follow the view (and the selection). */
@@ -1361,9 +1371,10 @@ export class Gizmo {
     if (!el) return;
     if (!this.objs.length || this.drag) { this.closePivotPick(); return; }
     const q = this.proxy.quaternion, cam = this.app.viewer.camera, r = this.el.getBoundingClientRect();
-    const placed = [], at = {};
+    const placed = [], at = {}, W = {};
     for (const b of el.querySelectorAll('.pv-ball')) {
       const p = this.pts ? pointsPivot(this.pts, q, new THREE.Vector3(), b.dataset.pv) : pivotOf(this.objs, q, new THREE.Vector3(), b.dataset.pv);
+      W[b.dataset.pv] = p;
       const s = p.clone().project(cam);
       if (s.z > 1 || s.z < -1) { b.hidden = true; continue; } // behind the camera
       let x = r.left + (s.x + 1) / 2 * r.width, y = r.top + (1 - s.y) / 2 * r.height;
@@ -1374,7 +1385,15 @@ export class Gizmo {
       b.hidden = off;
       b.style.translate = `${Math.round(x)}px ${Math.round(y)}px`; // (not transform: the hover scale would scale the offset too)
     }
+    // the sides facing away from the camera: their dot and spoke dimmed
+    const C = W.center, camP = cam.getWorldPosition(new THREE.Vector3()), away = {};
+    for (const b of el.querySelectorAll('.pv-ball')) {
+      const P = W[b.dataset.pv], n = P && C ? P.clone().sub(C) : null;
+      away[b.dataset.pv] = !!n && n.lengthSq() > 1e-12 && PIVOT_LINES.some(([, s]) => s === b.dataset.pv) && n.dot(camP.clone().sub(P)) < 0;
+      b.classList.toggle('away', away[b.dataset.pv]);
+    }
     for (const ln of el.querySelectorAll('.pv-lines line')) {
+      ln.classList.toggle('away', !!away[ln.dataset.b]);
       const A = at[ln.dataset.a], B = at[ln.dataset.b];
       ln.style.display = A && B ? '' : 'none';
       if (A && B) { ln.setAttribute('x1', A[0]); ln.setAttribute('y1', A[1]); ln.setAttribute('x2', B[0]); ln.setAttribute('y2', B[1]); }
