@@ -309,10 +309,11 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
     setGeomState(geom, s);
     vs.changed(geom);
   };
+  let watch = 0;
   const finish = (ok) => {
     window.removeEventListener('pointermove', move, true);
     window.removeEventListener('pointerdown', down, true);
-    window.removeEventListener('pointerup', up, true);
+    window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true); clearInterval(watch);
     window.removeEventListener('keydown', key, true);
     tipEl.remove();
     vs._extrude = null;
@@ -412,8 +413,9 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
   vs.changed(geom);
   if (opts.value != null) { st.dist = opts.value; place(st.dist); finish(true); return; } // typed in the panel
   window.addEventListener('pointermove', move, true);
-  if (drag) window.addEventListener('pointerup', up, true); else window.addEventListener('pointerdown', down, true);
+  if (drag) { window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true); } else window.addEventListener('pointerdown', down, true); // (iPad: a touch the system takes back ends it too)
   window.addEventListener('keydown', key, true);
+  watch = setInterval(() => { if (!app.meshEdit || vs.mesh?.geometry !== geom) finish(false); }, 200); // (mesh edit ended or the mesh changed under it: no drag left hanging)
 }
 
 // ------------------------------------------------------------------ the mesh-edit tools (Modeling menu)
@@ -708,10 +710,11 @@ export function bevel(app, drag = null, opts = {}) {
     opts.onDist?.(st.w);
     show(e.clientX, e.clientY);
   };
+  let watch = 0;
   const finish = (ok) => {
     window.removeEventListener('pointermove', move, true);
     window.removeEventListener('pointerdown', down, true);
-    window.removeEventListener('pointerup', up, true);
+    window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true); clearInterval(watch);
     window.removeEventListener('keydown', key, true);
     tip.remove();
     unfill();
@@ -743,8 +746,9 @@ export function bevel(app, drag = null, opts = {}) {
   };
   if (opts.value != null) { st.w = place(opts.value); finish(true); return; } // typed in the panel
   window.addEventListener('pointermove', move, true);
-  if (drag) window.addEventListener('pointerup', up, true); else window.addEventListener('pointerdown', down, true);
+  if (drag) { window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true); } else window.addEventListener('pointerdown', down, true); // (iPad: a touch the system takes back ends it too)
   window.addEventListener('keydown', key, true);
+  watch = setInterval(() => { if (!app.meshEdit || vs.mesh?.geometry !== geom) finish(false); }, 200); // (mesh edit ended or the mesh changed under it: no drag left hanging)
 }
 
 /** Where along the axis {o, n} (the scene) the pointer at x, y is: the nearest point of the line to the pointer's ray. */
