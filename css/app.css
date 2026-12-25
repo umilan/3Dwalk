@@ -297,11 +297,11 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .section-title:first-child { margin-top: 0; }
 /* Collapsible sections: the whole header toggles; the chevron sits before the name (the right end: the section's own buttons) */
 .section-title[data-fold] { display: flex; align-items: center; min-height: 24px; cursor: pointer; user-select: none; }
-.section-title[data-fold]:hover { color: var(--text); }
+@media (hover: hover) { .section-title[data-fold]:hover { color: var(--text); } } /* (touch: no hover look — iOS spends the first tap on it, so the row would need two taps) */
 .section-title .sec-label { flex: 1; min-width: 0; }
 .section-title .sec-count { font-weight: 500; opacity: 0.7; letter-spacing: 0; } /* (#) after Selection / Materials */
 .section-title .sec-toggle { flex: none; width: 24px; height: 24px; border-radius: 4px; color: var(--text-dim); margin-left: -6px; margin-right: 2px; } /* (before the name) */
-.section-title .sec-toggle:hover { color: var(--text); }
+@media (hover: hover) { .section-title .sec-toggle:hover { color: var(--text); } }
 .section-title .sec-toggle svg { width: 16px; height: 16px; transform: rotate(90deg); transition: transform .12s; }
 .section-title.folded .sec-toggle svg { transform: rotate(0deg); }
 .section-title.folded { margin-bottom: 0; }
@@ -2003,3 +2003,5 @@ body.tablet #tab-design { padding-bottom: calc(16px + var(--safe-bottom)); }
 body.tablet :is(#rail-tools, #rail-bar-tools) .rail-tools-grid { grid-auto-rows: 64px; }
 /* the floating Keys button, closed: a blue circle */
 #fab:not(.open) .fab-btn { background: var(--accent, #3b82f6); border-color: transparent; border-radius: 50%; color: #fff; }
+/* tablets: the chevron's glyph lines up with the rows' left edge (its button is 40 px wide) */
+body.tablet .section-title .sec-toggle { margin-left: -12px; }
