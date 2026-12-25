@@ -2028,13 +2028,14 @@ body.tablet .side { overflow-x: hidden; } body.tablet .side .side-body { overflo
 .gizmo-menu kbd { margin-left: auto; }
 .pivot-pick .pv-lines { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; overflow: visible; }
 .prim-handles .ph-guides { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-:is(.pivot-pick, .prim-handles) .pv-lines line { stroke: var(--accent, #4da3ff); stroke-width: 2; stroke-linecap: round; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 2px rgba(255, 255, 255, 0.6)); } /* (seen on light and dark) */
+:is(.pivot-pick, .prim-handles) .pv-lines line { stroke: #fff; stroke-width: 2; stroke-linecap: round; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 2px rgba(255, 255, 255, 0.6)); } /* (seen on light and dark) */
 .gizmo-menu .mi-ico { display: flex; color: var(--text-dim); } .gizmo-menu .mi-ico svg { width: 16px; height: 16px; }
 /* Set pivot…: the sides facing away dimmed */
 .pv-ball.away:not(:hover) { opacity: 0.35; }
 :is(.pivot-pick, .prim-handles) .pv-lines line.away { opacity: 0.3; }
+:is(.pivot-pick, .prim-handles) .pv-lines line.ax0 { stroke: #ff4d6a; } :is(.pivot-pick, .prim-handles) .pv-lines line.ax1 { stroke: #4da3ff; } :is(.pivot-pick, .prim-handles) .pv-lines line.ax2 { stroke: #5fd46a; } /* (spokes: the gizmo's axis colours — X red, Z (up) blue, Y green; the box and the rest white) */
 /* Set pivot…: the selection's bounding box */
-:is(.pivot-pick, .prim-handles) .pv-lines .pv-box line { stroke: var(--accent, #4da3ff); stroke-width: 1.5; stroke-dasharray: 6 4; stroke-linecap: round; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)); }
+:is(.pivot-pick, .prim-handles) .pv-lines .pv-box line { stroke: #fff; stroke-width: 1.5; stroke-dasharray: 6 4; stroke-linecap: round; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)); }
 /* size handles on a selected shape from Add (primhandles.js): small squares in the axis colour */
 .prim-handles { position: fixed; inset: 0; pointer-events: none; z-index: 39; }
 .prim-handle { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; padding: 0; border: 2px solid #fff; border-radius: 3px;
@@ -2067,8 +2068,8 @@ body.tablet .prim-handle { left: -6px; top: -6px; width: 12px; height: 12px; bor
 .prim-plates .cube-of { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)); }
 .prim-plates .cube-of.hot polygon.f1 { fill: #ffe27a; } .prim-plates .cube-of.hot polygon.f0 { fill: #ffd84d; } .prim-plates .cube-of.hot polygon.f2 { fill: #e6bd2e; }
 .prim-handle.plate { background: transparent !important; border-color: transparent; box-shadow: none; scale: 1 !important; } /* (a side: the plate is drawn; the button only takes the press) */
-.prim-handles .ph-pivot { fill: #fff; stroke: var(--accent, #4da3ff); stroke-width: 2; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7)); }
-.prim-handles .prim-faces polygon { fill: rgba(77, 163, 255, 0.22); stroke: rgba(77, 163, 255, 0.9); stroke-width: 1.5; stroke-linejoin: round; }
+.prim-handles .ph-pivot { fill: #fff; stroke: #0b1220; stroke-width: 2; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7)); }
+.prim-handles .prim-faces polygon { fill: rgba(255, 255, 255, 0.18); stroke: rgba(255, 255, 255, 0.9); stroke-width: 1.5; stroke-linejoin: round; }
 
 /* a closing ×: the tool's (its heading in the panel, in place of Done) */
 #tool-slot .tool-slot-title { display: flex; align-items: center; }

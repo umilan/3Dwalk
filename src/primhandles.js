@@ -77,7 +77,7 @@ export class PrimHandles {
     // while a handle is held: the lines Set pivot… shows (the box, spokes from its middle to its sides); the gizmo hides
     this.guides = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.guides.setAttribute('class', 'pv-lines ph-guides');
-    this.guides.innerHTML = `<g class="pv-box">${'<line/>'.repeat(12)}</g>${'<line class="spoke"/>'.repeat(6)}<circle class="ph-pivot" r="4"/>`;
+    this.guides.innerHTML = `<g class="pv-box">${'<line/>'.repeat(12)}</g>${[0, 0, 1, 1, 2, 2].map((ax) => `<line class="spoke ax${ax}"/>`).join('')}<circle class="ph-pivot" r="4"/>`;
     // a side's handle: a small flat plate on that side, facing along its axis (as the gizmo's scale plates), in perspective
     this.plates = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.plates.setAttribute('class', 'prim-plates');

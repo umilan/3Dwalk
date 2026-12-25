@@ -1335,7 +1335,8 @@ export class Gizmo {
     el.className = 'pivot-pick';
     const cur = settings.gizmoPivot || 'bottom';
     // lines joining the opposite dots (left–right, front–back, top–bottom): they cross in the middle
-    const lines = PIVOT_LINES.map(([a, b]) => `<line data-a="${a}" data-b="${b}"/>`).join('');
+    const AXC = { left: 0, right: 0, bottom: 1, top: 1, front: 2, back: 2 }; // (a spoke in its axis's colour)
+    const lines = PIVOT_LINES.map(([a, b]) => `<line class="ax${AXC[b]}" data-a="${a}" data-b="${b}"/>`).join('');
     el.innerHTML = PIVOTS.map(([id, label]) => `<button type="button" class="pv-ball${id === cur ? ' on' : ''}" data-pv="${id}" aria-label="Pivot: ${label}" data-label="${label}${id === cur ? ' — now' : ''}"></button>`).join('')
       + `<svg class="pv-lines"><g class="pv-box">${'<line/>'.repeat(12)}</g>${lines}</svg>`;
     document.body.appendChild(el);
