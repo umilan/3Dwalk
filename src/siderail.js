@@ -48,7 +48,11 @@ export class SideRail {
     this.bar = document.createElement('div');
     this.bar.id = 'rail-bar-tools'; this.bar.hidden = true;
     this.tools.before(this.bar);
-    this.bar.addEventListener('click', (e) => {
+    // mesh edit: Elements (Points · Edges · Faces) — under the Select tiles
+    this.elems = document.createElement('div');
+    this.elems.id = 'rail-elems'; this.elems.hidden = true;
+    this.tools.after(this.elems);
+    const barClick = (e) => {
       const b = e.target.closest('[data-bar]'), id = b?.dataset.bar, a = this.app;
       const o = b && document.querySelector(`#toolbar [data-id="${id}"]`);
       if (!o || o.disabled) return;
@@ -58,7 +62,8 @@ export class SideRail {
       if (id === 'pick' && a.toolMenus?.pick && !a.meshEdit) { a.toolMenus.pick.pick('select'); this.renderTools(true); return; }
       if (id === 'measure' && a.toolMenus?.measure) { a.toolMenus.measure.pick('distance'); this.renderTools(true); return; }
       o.click();
-    });
+    };
+    this.bar.addEventListener('click', barClick); this.elems.addEventListener('click', barClick);
     this.tools.addEventListener('click', (e) => {
       const b = e.target.closest('[data-item]');
       if (!b || !this.toolMenu) return;
@@ -178,7 +183,7 @@ export class SideRail {
     this.toolSig = sig; this.toolMenu = id;
     this.tools.hidden = !tm;
     if (!tm) return;
-    this.tools.innerHTML = `<div class="rail-tools-title">${esc(tm.title)}</div><div class="rail-tools-grid">${items.map((it) => (it.sep ? '<span class="rail-tools-sep"></span>'
+    this.tools.innerHTML = `<div class="rail-tools-title">${esc(tm.title)}</div><div class="rail-tools-grid">${items.filter((it) => !it.sep).map((it) => (it.sep ? '<span class="rail-tools-sep"></span>'
       : `<button type="button" data-item="${it.id}" class="${it.on ? 'on' : ''}"${it.off ? ' disabled' : ''} title="${esc(it.title || it.label)}">${it.ic ? icon(it.ic) : ''}<span>${esc(it.label.replace(/^Polyline lasso$/, 'Polyline'))}</span></button>`)).join('')}</div>`;
   }
 
@@ -193,7 +198,9 @@ export class SideRail {
     const ELEM = ['selPoint', 'selEdge', 'selFace']; // (mesh edit: what a click selects — its own section)
     const grid = (list) => `<div class="rail-tools-grid">${list.map((b) => `<button type="button" data-bar="${b.dataset.id}" class="${(this.menuPick === 'add' ? b.dataset.id === 'add' : b.classList.contains('active') || b.classList.contains('on')) ? 'on' : ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title)}">${b.innerHTML.replace(/<i[^>]*class="[^"]*caret[^"]*"[^>]*><\/i>/g, '')}<span>${esc(name(b))}</span></button>`).join('')}</div>`;
     const main = bs.filter((b) => !ELEM.includes(b.dataset.id)), elems = bs.filter((b) => ELEM.includes(b.dataset.id));
-    this.bar.innerHTML = bs.length ? `<div class="rail-tools-title">Tools</div>${grid(main)}${elems.length ? `<div class="rail-tools-title">Elements</div>${grid(elems)}` : ''}` : '';
+    this.bar.innerHTML = main.length ? `<div class="rail-tools-title">Tools</div>${grid(main)}` : '';
+    this.elems.hidden = !elems.length;
+    this.elems.innerHTML = elems.length ? `<div class="rail-tools-title">Elements</div>${grid(elems)}` : '';
   }
 
   /** Why the pane is empty ('' when it is not). */

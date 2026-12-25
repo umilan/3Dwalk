@@ -1692,14 +1692,15 @@ body.tablet :is(#measure-box, #annotate-box, #paint-box, #simplify-box, #vsel-bo
 #fab.to-dock { opacity: .5; }
 /* Tool: the other tools of the active tool's toolbar menu, on top */
 #rail-tools { flex: none; padding: 0 0 8px; border-bottom: var(--border); }
-:is(#rail-tools, #rail-bar-tools) .rail-tools-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 0 16px; }
-:is(#rail-tools, #rail-bar-tools) button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border: 0; border-radius: var(--radius); background: var(--surface-hover);
+#rail-tools:has(+ #rail-elems:not([hidden])) { border-bottom: 0; } #rail-elems { border-bottom: var(--border); } /* (the line under Elements when it follows) */
+:is(#rail-tools, #rail-bar-tools, #rail-elems) .rail-tools-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 0 16px; }
+:is(#rail-tools, #rail-bar-tools, #rail-elems) button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border: 0; border-radius: var(--radius); background: var(--surface-hover);
   color: var(--text); font: 500 11px/1.2 inherit; font-family: inherit; cursor: pointer; }
-:is(#rail-tools, #rail-bar-tools) button svg { width: 20px; height: 20px; }
-:is(#rail-tools, #rail-bar-tools) button:hover { background: var(--surface-active); }
-:is(#rail-tools, #rail-bar-tools) button.on { background: var(--accent); color: #06121f; } /* (dark ink on the accent, everywhere) */
-:is(#rail-tools, #rail-bar-tools) button:disabled { opacity: .4; cursor: default; }
-:is(#rail-tools, #rail-bar-tools) .rail-tools-sep { grid-column: 1 / -1; height: 4px; }
+:is(#rail-tools, #rail-bar-tools, #rail-elems) button svg { width: 20px; height: 20px; }
+:is(#rail-tools, #rail-bar-tools, #rail-elems) button:hover { background: var(--surface-active); }
+:is(#rail-tools, #rail-bar-tools, #rail-elems) button.on { background: var(--accent); color: #06121f; } /* (dark ink on the accent, everywhere) */
+:is(#rail-tools, #rail-bar-tools, #rail-elems) button:disabled { opacity: .4; cursor: default; }
+:is(#rail-tools, #rail-bar-tools, #rail-elems) .rail-tools-sep { grid-column: 1 / -1; height: 4px; }
 /* a newer version is out: a dot on the ☰ button */
 #app-menu-btn.has-update { position: relative; }
 #app-menu-btn.has-update::after { content: ''; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
@@ -1712,7 +1713,7 @@ body:not(.sheets):not(.land) .side.right:not([hidden]) { animation: side-in-r .2
 body.tablet:not(.sheets):not(.land) .side.right:not([hidden]) { animation-name: side-in-l; } /* (it sits on the left there) */
 body.tablet .side .tab.active, #tab-design.pane-anim, body.tablet #rail-tools:not([hidden]) { animation: pane-in .2s cubic-bezier(.2, .8, .2, 1); }
 @media (prefers-reduced-motion: reduce) { .side, .side .tab, #rail-tools { animation: none !important; } }
-:is(#rail-tools, #rail-bar-tools) .rail-tools-title { padding: 16px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+:is(#rail-tools, #rail-bar-tools, #rail-elems) .rail-tools-title { padding: 16px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
 /* the keyboard button: pops in when it shows, shrinks away with the ring when it goes back into the rail */
 @keyframes fab-pop { from { transform: scale(.5); opacity: 0; } }
 #fab:not([hidden]) .fab-btn { animation: fab-pop .18s cubic-bezier(.3, 1.4, .6, 1); }
@@ -1826,12 +1827,12 @@ body.tablet:not(.sheets):not(.land) #touch-row { left: auto; width: 136px; displ
 body.tablet:not(.sheets):not(.land) #touch-row [data-act="noclip"] { display: none; }
 body.tablet:not(.sheets):not(.land) #touch-row [data-act="gyro"] { order: -1; }
 /* the rail's tool tiles (Select · Lasso · … · All · None · Invert): all the same size, the label on one line */
-:is(#rail-tools, #rail-bar-tools) .rail-tools-grid { grid-auto-rows: 64px; }
-body.tablet :is(#rail-tools, #rail-bar-tools) .rail-tools-grid { grid-auto-rows: 72px; gap: 8px; }
-:is(#rail-tools, #rail-bar-tools) button { justify-content: center; min-width: 0; height: 100%; }
-:is(#rail-tools, #rail-bar-tools) button > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:is(#rail-tools, #rail-bar-tools) .rail-tools-sep { display: none; }
-:is(#rail-tools, #rail-bar-tools) .rail-tools-sep + * { grid-column-start: 1; } /* (the second group starts a new row, at the same spacing) */
+:is(#rail-tools, #rail-bar-tools, #rail-elems) .rail-tools-grid { grid-auto-rows: 64px; }
+body.tablet :is(#rail-tools, #rail-bar-tools, #rail-elems) .rail-tools-grid { grid-auto-rows: 72px; gap: 8px; }
+:is(#rail-tools, #rail-bar-tools, #rail-elems) button { justify-content: center; min-width: 0; height: 100%; }
+:is(#rail-tools, #rail-bar-tools, #rail-elems) button > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(#rail-tools, #rail-bar-tools, #rail-elems) .rail-tools-sep { display: none; }
+:is(#rail-tools, #rail-bar-tools, #rail-elems) .rail-tools-sep + * { grid-column-start: 1; } /* (the second group starts a new row, at the same spacing) */
 /* tablets: a line between the rail and the open panel (the rail keeps its edge line) */
 /* tablets: the app menu opens under the heading's ☰, whichever panel is open (or none) */
 body.tablet #app > #app-menu { position: absolute; z-index: 40; top: calc(56px + var(--safe-top) + 4px); left: calc(8px + var(--safe-left)); max-height: calc(100% - 56px - var(--safe-top) - 16px); overflow-y: auto; }
@@ -1938,12 +1939,12 @@ body.tablet.phone:not(.phone-up):not(.sheets):not(.land) #toolbar { flex-wrap: n
 body.tablet.phone:not(.phone-up):not(.sheets):not(.land) #toolbar .icon-btn { width: 36px; min-width: 36px; height: 36px; flex: none; }
 body.tablet.phone:not(.phone-up):not(.sheets):not(.land) #toolbar .sep { margin: 0 2px; }
 /* Tool, on top: the toolbar's tools (the toolbar stays) — 4 to a row; the active tool's own (Select · Lasso…) under them */
-#rail-bar-tools { flex: none; padding: 0 0 8px; }
-:is(#rail-bar-tools, #rail-tools) .rail-tools-grid { grid-template-columns: repeat(4, 1fr); } /* (the tool's own options: the same tiles as the tools above) */
-:is(#rail-bar-tools, #rail-tools) button > svg ~ svg { display: none; } /* (one icon a tile) */
+#rail-bar-tools, #rail-elems { flex: none; padding: 0 0 8px; }
+:is(#rail-bar-tools, #rail-tools, #rail-elems) .rail-tools-grid { grid-template-columns: repeat(4, 1fr); } /* (the tool's own options: the same tiles as the tools above) */
+:is(#rail-bar-tools, #rail-tools, #rail-elems) button > svg ~ svg { display: none; } /* (one icon a tile) */
 #rail-bar-tools + #rail-tools .rail-tools-title { padding-top: 8px; }
-:is(#rail-bar-tools, #rail-tools) button > span { font-size: 11px; }
-body.tablet :is(#rail-bar-tools, #rail-tools) button { padding-inline: 2px; } body.tablet :is(#rail-bar-tools, #rail-tools) .rail-tools-grid { gap: 6px; }
+:is(#rail-bar-tools, #rail-tools, #rail-elems) button > span { font-size: 11px; }
+body.tablet :is(#rail-bar-tools, #rail-tools, #rail-elems) button { padding-inline: 2px; } body.tablet :is(#rail-bar-tools, #rail-tools, #rail-elems) .rail-tools-grid { gap: 6px; }
 body.phone-up .side { overflow-x: hidden; } body.phone-up .side .side-body { overflow-x: hidden; touch-action: pan-y; }
 /* phones on their side: the rail uses the notch's inset too (no empty strip beside the notch) */
 body.tablet.phone:not(.phone-up) #side-rail { width: 64px; padding-left: 4px; }
@@ -2000,13 +2001,14 @@ body.bar-bottom:not(.sheets):not(.land) #apply-fab { bottom: calc(var(--under-b,
 body.tablet.phone-up:not(.sheets):not(.land) #apply-fab { bottom: calc(max(var(--under-b, 0px), var(--nav-h)) + 16px); }
 /* tablets, mesh edit: Select's area tools are tiles in the Tool panel — no icon strip under "Select tool" too */
 body.tablet #right-panel:has(#rail-tools:not([hidden])) .vsel-shapes { display: none; }
+body.tablet #right-panel:has(#rail-tools:not([hidden])) .paint-row:has(> .vsel-shapes):not(:has(.paint-sliders)) { display: none; } /* (its row too: no empty gap) */
 #rail-bar-tools .rail-tools-grid + .rail-tools-title { padding-top: 16px; }
 /* Tool: the tiles sit inside the pane's scrolling body (no part stuck above it, nothing spilling past the panel's end) */
-#tab-design > :is(#rail-bar-tools, #rail-tools) { margin-left: -16px; margin-right: -16px; }
-#tab-design > :first-child:is(#rail-bar-tools, #rail-tools) { margin-top: -16px; }
+#tab-design > :is(#rail-bar-tools, #rail-tools, #rail-elems) { margin-left: -16px; margin-right: -16px; }
+#tab-design > :first-child:is(#rail-bar-tools, #rail-tools, #rail-elems) { margin-top: -16px; }
 body.tablet #tab-design { padding-bottom: calc(16px + var(--safe-bottom)); }
 /* tablets: the tiles a little smaller */
-body.tablet :is(#rail-tools, #rail-bar-tools) .rail-tools-grid { grid-auto-rows: 64px; }
+body.tablet :is(#rail-tools, #rail-bar-tools, #rail-elems) .rail-tools-grid { grid-auto-rows: 64px; }
 /* the floating Keys button, closed: a blue circle */
 #fab:not(.open) .fab-btn { background: var(--accent, #3b82f6); border-color: transparent; border-radius: 50%; color: #06121f; }
 /* tablets: the chevron's glyph lines up with the rows' left edge (its button is 40 px wide) */
