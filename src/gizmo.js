@@ -466,8 +466,11 @@ export class Gizmo {
     }
     if (h.kind === 'scale') {
       d.A = this.axis(h.axis);
-      const tip = this.screen(P0.clone().addScaledVector(d.A, this.root.scale.x ? Math.abs(this.root.scale.x) * (h.uni ? ARC_R : CUBE_AT) : 1));
-      d.dir = tip.clone().sub(d.ps).normalize();
+      // outwards = from the pivot towards the handle itself, on screen (the gizmo can be flipped to face the camera:
+      // the axis then points away from the handle, and dragging out would shrink)
+      d.dir = this.screen(h.pick.getWorldPosition(new THREE.Vector3())).sub(d.ps);
+      if (d.dir.lengthSq() < 1) d.dir = this.screen(P0.clone().add(d.A)).sub(d.ps); // (pointing at you: along the axis)
+      d.dir.normalize();
       d.s0 = Math.max(new THREE.Vector2(e.clientX, e.clientY).sub(d.ps).dot(d.dir), 8);
     }
     if (h.kind === 'scale2') { // outwards = from the pivot towards the square, on screen
