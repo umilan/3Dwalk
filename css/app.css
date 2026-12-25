@@ -2185,3 +2185,4 @@ body.bar-top #toolbar .bar-ovf-sheet, body.phone-up #toolbar .bar-ovf-sheet { to
 #tab-design.pane-tool #vsel-box .vsel-shapes > button.vsel-pick { flex: 1 1 0; width: auto; }
 #tab-design.pane-tool #vsel-box > .paint-row:has(> .vsel-shapes) { height: auto; min-height: 0; margin-bottom: 8px; }
 #tab-design.pane-tool #vsel-box .vsel-shapes { margin: 0; }
+.tool-head:has(.sec-close) .rt-close { display: none; } /* (the heading has its own close already: one ×) */
