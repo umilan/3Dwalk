@@ -69,9 +69,20 @@ function plate(pts, color, edge = EDGE, cols = null) {
   g.computeVertexNormals();
   // cols: a colour per corner (a gradient between two axes' colours); the material's own colour white, so hover can
   // switch them off and show its yellow (see setHover)
-  if (cols) g.setAttribute('color', new THREE.Float32BufferAttribute(cols.flatMap((h) => new THREE.Color(h).toArray()), 3));
+  // cols: [colour a, colour b, t per corner (0: a … 1: b)] — a sharp split in the middle, not an even fade
+  if (cols) g.setAttribute('gt', new THREE.Float32BufferAttribute(cols[2], 1));
   const m = new THREE.Mesh(g, mat(cols ? 0xffffff : color));
-  if (cols) { m.material.vertexColors = true; m.material.userData.grad = true; }
+  if (cols) {
+    const u = { ga: { value: new THREE.Color(cols[0]) }, gb: { value: new THREE.Color(cols[1]) }, gOn: { value: 1 } };
+    Object.assign(m.material.userData, { grad: u });
+    m.material.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, u);
+      sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float gt;\nvarying float vGt;\nvoid main() {\n  vGt = gt;');
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 ga;\nuniform vec3 gb;\nuniform float gOn;\nvarying float vGt;\nvoid main() {')
+        .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( mix( diffuse, mix( ga, gb, smoothstep( 0.4, 0.6, vGt ) ), gOn ), opacity );');
+    };
+    m.material.customProgramCacheKey = () => 'gizmo-grad';
+  }
   const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: edge, depthTest: false, depthWrite: false, transparent: true, fog: false }));
   m.add(line);
   return m;
@@ -157,13 +168,12 @@ function buildHandles() {
     // scale along i and j: the small square inside the arc
     const c = b.clone().multiplyScalar(PLATE_AT), w = HS / 2;
     const corner = (su, sb) => c.clone().addScaledVector(u, su * w).addScaledVector(b, sb * w);
-    const sq = plate([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], GREY, EDGE, [COL[i], COL[j], COL[j], COL[i]]); // (−u: axis i's side, +u: j's)
+    const sq = plate([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], GREY, EDGE, [COL[i], COL[j], [0, 1, 1, 0]]); // (−u: axis i's side, +u: j's)
     const sp = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), PICK); sp.position.copy(c);
     add('scale2', k, sq, sp, 1002);
     // move in the plane of i and j: the triangle outside the arc
     const tri = (r, hw, l) => [b.clone().multiplyScalar(r + l), b.clone().multiplyScalar(r).addScaledVector(u, hw), b.clone().multiplyScalar(r).addScaledVector(u, -hw)];
-    const mid = new THREE.Color(COL[i]).lerp(new THREE.Color(COL[j]), 0.5).getHex();
-    const tv = plate(tri(TRI_AT, HS * 0.6, HS * 1.05), GREY, EDGE, [mid, COL[j], COL[i]]); // (tip in the middle, the base from i to j)
+    const tv = plate(tri(TRI_AT, HS * 0.6, HS * 1.05), GREY, EDGE, [COL[i], COL[j], [0.5, 1, 0]]); // (tip in the middle, the base from i to j)
     const tp = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.17), PICK); tp.position.copy(b).multiplyScalar(TRI_AT + 0.05);
     add('plane', k, tv, tp, 1002);
   }
@@ -350,7 +360,7 @@ export class Gizmo {
     this.showGuides(h);
     for (const hd of this.handles) hd.mats.forEach((m, i) => {
       m.color.setHex(hd === h ? HOT : hd.base[i]);
-      if (m.userData.grad && m.vertexColors !== (hd !== h)) { m.vertexColors = hd !== h; m.needsUpdate = true; } // (a gradient: off while hot)
+      if (m.userData.grad) m.userData.grad.gOn.value = hd === h ? 0 : 1; // (a gradient: off while hot)
     });
     document.body.classList.toggle('gizmo-hover', !!h);
   }
