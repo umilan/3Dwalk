@@ -13,7 +13,7 @@ export function initModBar(app) {
   const bar = document.createElement('div');
   bar.id = 'mod-bar'; bar.hidden = true;
   bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Modifier keys');
-  bar.innerHTML = KEYS.map(([id, g, label]) => `<button type="button" class="fab-seg mb-key" data-id="${id}" title="${label}: tap for the next action, tap twice to lock, hold like a key"><b>${g}</b><span>${label}</span></button>`).join('');
+  bar.innerHTML = KEYS.map(([id, g, label]) => `<button type="button" class="fab-seg mb-key" data-id="${id}" title="${label}: tap to turn on or off (like Caps Lock), hold to use only while held"><b>${g}</b><span>${label}</span></button>`).join('');
   document.getElementById('app').appendChild(bar);
   app.fab.bindKeys(bar);
 

@@ -4,9 +4,9 @@
 // opens the ring beside the rail, a drag takes it out to float again. A tap opens a
 // ring around it; the ring's grip in the middle still drags the whole thing, a tap on the grip closes it.
 //   Undo · Redo · A (the A key: fit to view; with ⌘ select all, with ⇧ isolate) · Tab · Close
-//   ⇧ Shift · ⌘ Cmd · ⌥ Alt — modifier keys that combine: a tap latches one for the next action (a tap or drag in
-//   the view, a click in a panel, or A / Tab here), a second tap locks it (a quick double-tap), a third turns it off;
-//   pressed and held, one works like a held key while another finger taps or drags (released with the finger). While latched the
+//   ⇧ Shift · ⌘ Cmd · ⌥ Alt — modifier keys that combine: like Caps Lock, a tap turns one on (it stays on) and the next
+//   tap turns it off; a long press (or one used while held) works like a held key while another finger taps or drags and
+//   turns off when the finger lifts. While on the
 //   button shows them, pointer events and keys carry them, and input.keys holds them.
 import { settings, setSetting, onSettingChange } from './settings.js';
 import { icon } from './icons.js';
@@ -14,6 +14,7 @@ import { icon } from './icons.js';
 const R_OUT = 92, R_IN = 40;            // the ring (px)
 const ROUND = 5, GAP = 4;               // segments: corner rounding (a round-joined stroke of their own colour) and the gap between them (px)
 const DRAG = 6;                         // px before a press on the button / grip becomes a drag
+const HOLD_MS = 350;                    // ms: a modifier pressed longer is held like a key (off when released), shorter is a tap (Caps Lock)
 const ELEMS = { enter: { text: 'Enter' }, point: { icon: 'selPoint', text: 'Points' }, edge: { icon: 'selEdge', text: 'Edges' }, face: { icon: 'selFace', text: 'Faces' } };
 const MODS = { shift: { key: 'Shift', code: 'ShiftLeft', glyph: '⇧', label: 'Shift' },
   meta: { key: 'Meta', code: 'MetaLeft', glyph: '⌘', label: 'Cmd' },
@@ -102,7 +103,7 @@ export function initFab(app) {
     l.innerHTML = m ? `<b>${m.glyph}</b><small>${m.label}</small>`
       : it.icon ? `${icon(it.icon)}${it.text ? `<small>${it.text}</small>` : ''}`
         : it.glyph ? `<b>${it.glyph}</b><small>${it.text}</small>` : `<b>${it.text}</b>${it.sub ? `<small>${it.sub}</small>` : ''}`;
-    p.innerHTML = `<title>${m ? `${m.label}: tap for the next action, tap again to lock, a third time to release` : it.title}</title>`;
+    p.innerHTML = `<title>${m ? `${m.label}: tap to turn on or off (like Caps Lock), hold to use only while held` : it.title}</title>`;
     labels.appendChild(l);
   });
 
@@ -180,7 +181,7 @@ export function initFab(app) {
   const press = (key, code) => { keyEvent('keydown', key, code); keyEvent('keyup', key, code); used(); };
   const act = (id) => {
     if (MODS[id]) {
-      setMod(id, (state[id] + 1) % 3); // off → latched (one action) → locked → off
+      setMod(id, state[id] ? 0 : 2); // like Caps Lock: on ↔ off
     } else if (id === 'undo') app.undoDelete();
     else if (id === 'redo') app.redo();
     else if (id === 'keyA') press('a', 'KeyA');
@@ -303,14 +304,14 @@ export function initFab(app) {
     seg.classList.add('pressed'); setTimeout(() => seg.classList.remove('pressed'), 140); navigator.vibrate?.(6);
     if (!MODS[id]) { act(id); return; }
     // a modifier: held down like a key while the finger stays (another finger works the view); a tap cycles it
-    held = { k: id, id: e.pointerId, was: state[id], used: false };
-    if (!state[id]) { setMod(id, 1); show(); }
+    held = { k: id, id: e.pointerId, was: state[id], used: false, t0: performance.now() };
+    if (!state[id]) { setMod(id, 2); show(); } // (on while pressed; a tap keeps it on)
   }
   const release = (e) => {
     if (!held || (e.pointerId !== held.id && e.pointerId !== held.tid)) return;
     const h = held; held = null;
-    if (h.used) setMod(h.k, h.was === 2 ? 2 : 0); // used while held: back as it was (a locked key stays locked)
-    else setMod(h.k, [1, 2, 0][h.was]); // a tap: off → latched (next action) → locked → off
+    if (h.used || performance.now() - h.t0 > HOLD_MS) setMod(h.k, 0); // a long press (or used while held): off as the finger lifts
+    else setMod(h.k, h.was ? 0 : 2); // a tap: like Caps Lock, on ↔ off
     show();
   };
   window.addEventListener('pointerup', release, true);
