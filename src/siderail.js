@@ -71,13 +71,6 @@ export class SideRail {
       this.app.toolMenus[m].pick(b.dataset.item);
       if (m === 'add' && document.body.classList.contains('phone-up')) { this.menuPick = null; this.app.setRight(false); } // (upright phones: the sheet goes, the new shape shows)
     });
-    // tablets: a × beside the open panel closes it (over the view, at the panel's top-right edge)
-    this.closer = document.createElement('button');
-    this.closer.type = 'button'; this.closer.id = 'rail-panel-close'; this.closer.className = 'icon-btn'; this.closer.hidden = true;
-    this.closer.title = 'Close the panel'; this.closer.setAttribute('aria-label', 'Close the panel');
-    this.closer.innerHTML = icon('close');
-    this.closer.addEventListener('click', () => { this.app.setLeft(false); this.app.setRight(false); this.sync(); });
-    document.getElementById('app').appendChild(this.closer);
     this.head = document.createElement('div'); // tablets: the app heading across the rail and the open panel
     this.head.id = 'rail-head';
     document.getElementById('app').appendChild(this.head);
@@ -110,16 +103,6 @@ export class SideRail {
     if (pane === 'tool' && document.body.classList.contains('phone-up')) { this.app.setLeft(false); this.app.setRight(false); this.sync(); return; }
     if (!this.app.rightOpen || this.app.rightTab !== 'design') { this.app.setLeft(false); this.app.setRight(true, 'design'); }
     this.sync();
-  }
-
-  /** The panel's ×: beside the open panel, below the heading (not on upright phones: their sheet has its grab bar). */
-  placeCloser() {
-    const a = this.app, b = document.body.classList;
-    const p = !b.contains('phone-up') && !b.contains('sheets') && (a.rightOpen ? document.getElementById('right-panel') : a.leftOpen ? document.getElementById('left-panel') : null);
-    const r = p?.getBoundingClientRect(), hb = this.head.getBoundingClientRect();
-    const show = !!r && r.width > 40;
-    this.closer.hidden = !show;
-    if (show) this.closer.style.translate = `${Math.round(r.right + 8)}px ${Math.round(Math.max(r.top, hb.bottom) + 8)}px`;
   }
 
   /** Tablets: the Layers panel's file bar (☰ · FreeDee · undo · redo · save · open) in the heading bar on top; elsewhere back in its panel. */
@@ -242,10 +225,9 @@ export class SideRail {
 
   /** Each frame (the panel's parts a few times a second): the Tool dot, the tool row, the empty note. */
   tick() {
-    if (!this.on) { if (this.head.firstChild) this.placeHead(); this.closer.hidden = true; return; }
-    this.placeCloser();
+    if (!this.on) { if (this.head.firstChild) this.placeHead(); return; }
     if (!this.head.firstChild) { this.placeHead(); this.sync(); }
-    const a = this.app, busy = !!(a.tool || a.meshEdit);
+    const a = this.app, busy = !!(a.tool || a.meshEdit) && !(a.rightOpen && a.rightTab === 'design' && this.pane === 'tool'); // (a tool is on — not said while its own pane shows)
     this.el.querySelector('[data-rail="tool"]').classList.toggle('busy', busy);
     // the Tool item shows the active tool's icon (the lit toolbar button's: Select, Lasso, Measure…; none lit: the toolbox)
     const lit = document.querySelector('#toolbar > .icon-btn[data-id].active, #toolbar > .icon-btn[data-id].on');
