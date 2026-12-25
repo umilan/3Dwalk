@@ -3,7 +3,7 @@
 // one changes that size live (the mesh is rebuilt from its parameters, like the Parametric shape fields) — one ⌘Z for
 // the drag. Widths and diameters grow on both sides of the middle; heights grow up from the base. Shift: steps of
 // 1 cm × the Shift multiplier. A box's top corners (a cube) and a rectangle's corners (a plane) are handles too: they
-// change both sizes at once (Shift: in proportion). Rebuilt at most once a frame, just before it is drawn.
+// change both sizes at once (⌘ / Ctrl: in proportion; Shift: whole steps, as everywhere). Rebuilt at most once a frame, just before it is drawn.
 import * as THREE from 'three';
 import { settings } from './settings.js';
 import { formatLen } from './scale.js';
@@ -164,8 +164,10 @@ export class PrimHandles {
       hit = o.clone().addScaledVector(dir, t);
     }
     let ratios = h.axes.map((ax, i) => Math.max(Math.abs(hit.getComponent(ax) - base[i]), 1e-4) / ext0[i]);
-    if (e.shiftKey && ratios.length > 1) { const k = (ratios[0] + ratios[1]) / 2; ratios = [k, k]; } // a corner with Shift: in proportion
-    const step = e.shiftKey && ratios.length === 1 ? 0.01 * (settings.shiftMult || 10) : 0.001; // Shift on a side: whole steps; else millimetres
+    const uni = (e.metaKey || e.ctrlKey) && ratios.length > 1;
+    if (uni) { const k = (ratios[0] + ratios[1]) / 2; ratios = [k, k]; } // a corner with ⌘ (Ctrl): in proportion
+    const step = e.shiftKey ? 0.01 * (settings.shiftMult || 10) : 0.001; // Shift: whole steps (both sizes of a corner); else millimetres
+    d.uni = uni;
     d.vals = h.keys.map((k, i) => +Math.max(Math.round((p0[k] * ratios[i]) / step) * step, step).toFixed(6)); // (no float noise kept)
     d.pending = true; d.ev = e;
     if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.flush(); }); // (one rebuild a frame)
@@ -181,7 +183,9 @@ export class PrimHandles {
     app.primPanel.set(m, next, null, true);
     const names = { w: 'Width', d: h.axes[1] === 1 ? 'Height' : 'Depth' };
     const tip = h.keys.map((k, i) => [h.keys.length > 1 ? names[k] : h.label, formatLen(vals[i] * app.primPanel.k(m, k))]);
-    app.gizmo?.showTip(ev, ev.shiftKey ? tip.concat([['⇧', h.keys.length > 1 ? 'in proportion' : 'steps']]) : tip);
+    if (d.uni) tip.push(['⌘', 'in proportion']);
+    if (ev.shiftKey) tip.push(['⇧', `steps of ${formatLen(0.01 * (settings.shiftMult || 10))}`]);
+    app.gizmo?.showTip(ev, tip);
     this.update();
   }
 
