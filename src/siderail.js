@@ -170,6 +170,7 @@ export class SideRail {
     this.renderBar(showing);
     let id = null;
     if (showing && this.menuPick === 'add' && a.mode?.orbit && !a.meshEdit) id = 'add';
+    else if (showing && a.meshEdit && a.mode?.orbit && (!a.tool || a.tool === 'vsel')) id = 'mePick'; // (mesh edit: Select's area tools as tiles too)
     else if (showing && !a.meshEdit && a.mode?.orbit) id = a.tool === 'measure' || a.tool === 'annotate' ? 'measure' : !a.tool || a.tool === 'osel' ? 'pick' : null;
     const tm = id && a.toolMenus?.[id], items = tm ? tm.items() : [];
     const sig = `${id}|${items.map((i) => `${i.id}${i.on ? '+' : ''}${i.off ? '-' : ''}`).join(',')}`;
@@ -189,7 +190,10 @@ export class SideRail {
     this.barSig = sig + this.menuPick;
     this.bar.hidden = !bs.length;
     const name = (b) => (b.title || '').split(/ \(| —|:/)[0].replace(/^Polyline lasso$/, 'Polyline').replace(/^Edit mesh$/, 'Edit');
-    this.bar.innerHTML = bs.length ? `<div class="rail-tools-title">Tools</div><div class="rail-tools-grid">${bs.map((b) => `<button type="button" data-bar="${b.dataset.id}" class="${(this.menuPick === 'add' ? b.dataset.id === 'add' : b.classList.contains('active') || b.classList.contains('on')) ? 'on' : ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title)}">${b.innerHTML.replace(/<i[^>]*class="[^"]*caret[^"]*"[^>]*><\/i>/g, '')}<span>${esc(name(b))}</span></button>`).join('')}</div>` : '';
+    const ELEM = ['selPoint', 'selEdge', 'selFace']; // (mesh edit: what a click selects — its own section)
+    const grid = (list) => `<div class="rail-tools-grid">${list.map((b) => `<button type="button" data-bar="${b.dataset.id}" class="${(this.menuPick === 'add' ? b.dataset.id === 'add' : b.classList.contains('active') || b.classList.contains('on')) ? 'on' : ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title)}">${b.innerHTML.replace(/<i[^>]*class="[^"]*caret[^"]*"[^>]*><\/i>/g, '')}<span>${esc(name(b))}</span></button>`).join('')}</div>`;
+    const main = bs.filter((b) => !ELEM.includes(b.dataset.id)), elems = bs.filter((b) => ELEM.includes(b.dataset.id));
+    this.bar.innerHTML = bs.length ? `<div class="rail-tools-title">Tools</div>${grid(main)}${elems.length ? `<div class="rail-tools-title">Elements</div>${grid(elems)}` : ''}` : '';
   }
 
   /** Why the pane is empty ('' when it is not). */
