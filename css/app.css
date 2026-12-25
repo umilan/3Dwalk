@@ -2016,3 +2016,5 @@ body.tablet .side { overflow-x: hidden; } body.tablet .side .side-body { overflo
 /* Set pivot…: the sides facing away dimmed */
 .pv-ball.away:not(:hover) { opacity: 0.35; }
 .pivot-pick .pv-lines line.away { opacity: 0.3; }
+/* Set pivot…: the selection's bounding box */
+.pivot-pick .pv-lines .pv-box line { stroke: var(--accent, #4da3ff); stroke-width: 1.5; stroke-dasharray: 6 4; stroke-linecap: round; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)); }

@@ -1327,7 +1327,7 @@ export class Gizmo {
     // lines joining the opposite dots (left–right, front–back, top–bottom): they cross in the middle
     const lines = PIVOT_LINES.map(([a, b]) => `<line data-a="${a}" data-b="${b}"/>`).join('');
     el.innerHTML = PIVOTS.map(([id, label]) => `<button type="button" class="pv-ball${id === cur ? ' on' : ''}" data-pv="${id}" aria-label="Pivot: ${label}" data-label="${label}${id === cur ? ' — now' : ''}"></button>`).join('')
-      + `<svg class="pv-lines">${lines}</svg>`;
+      + `<svg class="pv-lines"><g class="pv-box">${'<line/>'.repeat(12)}</g>${lines}</svg>`;
     document.body.appendChild(el);
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-pv]');
@@ -1392,7 +1392,16 @@ export class Gizmo {
       away[b.dataset.pv] = !!n && n.lengthSq() > 1e-12 && PIVOT_LINES.some(([, s]) => s === b.dataset.pv) && n.dot(camP.clone().sub(P)) < 0;
       b.classList.toggle('away', away[b.dataset.pv]);
     }
-    for (const ln of el.querySelectorAll('.pv-lines line')) {
+    // the bounding box: its corners from the side dots (centre + one offset per axis), its 12 edges
+    const box = el.querySelectorAll('.pv-box line'), ax = [['left', 'right'], ['bottom', 'top'], ['back', 'front']];
+    const ok = C && ax.every((pr) => pr.every((k) => W[k]));
+    if (ok) {
+      const corner = (bits) => { const v = C.clone(); ax.forEach((pr, i) => v.add(W[pr[(bits >> i) & 1]].clone().sub(C))); const s = v.project(cam); return s.z > 1 || s.z < -1 ? null : [r.left + (s.x + 1) / 2 * r.width, r.top + (1 - s.y) / 2 * r.height]; };
+      const cs = Array.from({ length: 8 }, (_, i) => corner(i)), edges = [];
+      for (let a = 0; a < 8; a++) for (let i = 0; i < 3; i++) if (!(a & (1 << i))) edges.push([a, a | (1 << i)]);
+      edges.forEach(([a, b], n) => { const A = cs[a], B = cs[b], ln = box[n]; ln.style.display = A && B ? '' : 'none'; if (A && B) { ln.setAttribute('x1', A[0]); ln.setAttribute('y1', A[1]); ln.setAttribute('x2', B[0]); ln.setAttribute('y2', B[1]); } });
+    } else box.forEach((ln) => { ln.style.display = 'none'; });
+    for (const ln of el.querySelectorAll('.pv-lines > line')) {
       ln.classList.toggle('away', !!away[ln.dataset.b]);
       const A = at[ln.dataset.a], B = at[ln.dataset.b];
       ln.style.display = A && B ? '' : 'none';
