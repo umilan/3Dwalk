@@ -2,8 +2,8 @@
 // square on the shape for each of its sizes (a cube: width, depth, height; a cylinder: diameter, height; …). Dragging
 // one changes that size live (the mesh is rebuilt from its parameters, like the Parametric shape fields) — one ⌘Z for
 // the drag. Widths and diameters grow on both sides of the middle; heights grow up from the base. Shift: steps of
-// 1 cm × the Shift multiplier. A box's top corners (a cube) and a rectangle's corners (a plane) are handles too: they
-// change both sizes at once. The gizmo's pivot stays put: the handles sit on the sides away from it, and the shape grows
+// 1 cm × the Shift multiplier. Every side's middle has a handle, and every corner too: a cube's corner changes all three sizes, a rectangle's
+// corner both. The gizmo's pivot stays put: the handles sit on the sides away from it, and the shape grows
 // around it (moved after each rebuild so the pivot's point of the shape stays where it was — one ⌘Z with the size).
 // change both sizes at once (⌘ / Ctrl: in proportion; Shift: whole steps, as everywhere). Rebuilt at most once a frame, just before it is drawn.
 import * as THREE from 'three';
@@ -13,25 +13,27 @@ import { formatLen } from './scale.js';
 /** Each kind's handles: [param, axis (0 x, 1 y up, 2 z), from ('c': the middle, 'min': the base), label]. */
 const HANDLES = {
   cube: [['w', 0, 'c', 'Width'], ['d', 2, 'c', 'Depth'], ['h', 1, 'min', 'Height']],
-  sphere: [['dia', 0, 'c', 'Diameter']],
-  cylinder: [['dia', 0, 'c', 'Diameter'], ['h', 1, 'min', 'Height']],
-  cone: [['dia', 0, 'c', 'Diameter'], ['h', 1, 'min', 'Height']],
-  pyramid: [['w', 0, 'c', 'Base'], ['h', 1, 'min', 'Height']],
-  torus: [['dia', 0, 'c', 'Diameter']],
-  capsule: [['dia', 0, 'c', 'Diameter'], ['h', 1, 'min', 'Height']],
-  plane: [['w', 0, 'c', 'Width'], ['d', 2, 'c', 'Depth'], ['dia', 0, 'c', 'Diameter']],
+  sphere: [['dia', 0, 'c', 'Diameter'], ['dia', 2, 'c', 'Diameter'], ['dia', 1, 'c', 'Diameter']],
+  cylinder: [['dia', 0, 'c', 'Diameter'], ['dia', 2, 'c', 'Diameter'], ['h', 1, 'min', 'Height']],
+  cone: [['dia', 0, 'c', 'Diameter'], ['dia', 2, 'c', 'Diameter'], ['h', 1, 'min', 'Height']],
+  pyramid: [['w', 0, 'c', 'Base'], ['w', 2, 'c', 'Base'], ['h', 1, 'min', 'Height']],
+  torus: [['dia', 0, 'c', 'Diameter'], ['dia', 2, 'c', 'Diameter']],
+  capsule: [['dia', 0, 'c', 'Diameter'], ['dia', 2, 'c', 'Diameter'], ['h', 1, 'min', 'Height']],
+  plane: [['w', 0, 'c', 'Width'], ['d', 2, 'c', 'Depth'], ['dia', 0, 'c', 'Diameter'], ['dia', 2, 'c', 'Diameter']],
 };
 /** Which of them apply to these parameters (a plane: rectangle or disc, lying or standing), as
  *  { keys, axes, from, signs, label, corner } — a side handle has one key, a corner two. */
 const handlesOf = (kind, p) => {
   const side = (HANDLES[kind] || []).filter(([key]) => kind !== 'plane' || (p.shape === 'disc' ? key === 'dia' : key !== 'dia'))
     .map((h) => (kind === 'plane' && h[0] === 'd' && p.orient === 'wall' ? ['d', 1, 'min', 'Height'] : h))
-    .map(([k, a, f, l]) => ({ keys: [k], axes: [a], from: [f], signs: [1], label: l }));
+    .filter((h) => !(kind === 'plane' && p.shape === 'disc' && p.orient === 'wall' && h[1] === 2)) // (a standing disc: no depth)
+    .flatMap(([k, a, f, l]) => [1, -1].map((sg) => ({ keys: [k], axes: [a], from: [f], signs: [sg], label: l }))); // (both sides of each axis)
   const corners = [];
-  const rect = kind === 'cube' || (kind === 'plane' && p.shape !== 'disc');
-  if (rect) {
-    const wall = kind === 'plane' && p.orient === 'wall', a2 = wall ? 1 : 2, f2 = wall ? 'min' : 'c', l = wall ? 'Width × height' : 'Width × depth';
-    for (const sx of [-1, 1]) for (const sz of (f2 === 'min' ? [1] : [-1, 1])) corners.push({ keys: ['w', 'd'], axes: [0, a2], from: ['c', f2], signs: [sx, sz], label: l, corner: true });
+  if (kind === 'cube') { // every corner: all three sizes
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) corners.push({ keys: ['w', 'h', 'd'], axes: [0, 1, 2], from: ['c', 'min', 'c'], signs: [sx, sy, sz], label: 'Size', corner: true });
+  } else if (kind === 'plane' && p.shape !== 'disc') { // a rectangle's four corners: its two sizes
+    const wall = p.orient === 'wall', a2 = wall ? 1 : 2, l = wall ? 'Width × height' : 'Width × depth';
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) corners.push({ keys: ['w', 'd'], axes: [0, a2], from: ['c', wall ? 'min' : 'c'], signs: [sx, sz], label: l, corner: true });
   }
   return [...side, ...corners];
 };
@@ -112,8 +114,12 @@ export class PrimHandles {
   /** A handle as it is placed for this pivot: a side on the side away from it; null for a corner on the pivot itself. */
   placed(h, f) {
     const at = (x, sg) => (sg > 0 ? x > 1 - 1e-3 : x < 1e-3);
-    if (h.corner) return h.axes.every((ax, i) => !at(f[ax], h.signs[i])) ? h : null;
-    return { ...h, signs: [f[h.axes[0]] > 0.5 + 1e-3 ? -1 : 1] };
+    if (!h.corner) return at(f[h.axes[0]], h.signs[0]) ? null : h; // (a side on the pivot: nothing to drag)
+    const keep = h.axes.map((ax, i) => !at(f[ax], h.signs[i])); // a corner: the sizes it can change (not along the pivot's side)
+    if (!keep.some(Boolean)) return null;
+    if (keep.every(Boolean)) return h;
+    const pick = (a) => a.filter((_, i) => keep[i]);
+    return { ...h, keys: pick(h.keys), axes: pick(h.axes), from: pick(h.from), signs: pick(h.signs), pos: { axes: h.axes, signs: h.signs } }; // (still drawn at its corner)
   }
 
   /** The faces of the shape's box that a handle moves, see-through (a width: both sides; a height: the top). */
@@ -138,8 +144,9 @@ export class PrimHandles {
   /** Where a handle sits on the shape, in its own coordinates. */
   handlePos(m, h, bb, c) {
     const v = c.clone();
-    h.axes.forEach((ax, i) => v.setComponent(ax, (h.signs[i] > 0 ? bb.max : bb.min).getComponent(ax)));
-    if (!h.axes.includes(1)) v.y = h.corner ? bb.max.y : AT_BASE.has(m.userData.prim) ? bb.min.y : c.y; // (a cube's corners: on top)
+    const at = h.pos || h;
+    at.axes.forEach((ax, i) => v.setComponent(ax, (at.signs[i] > 0 ? bb.max : bb.min).getComponent(ax)));
+    if (!at.axes.includes(1)) v.y = h.corner ? bb.max.y : AT_BASE.has(m.userData.prim) ? bb.min.y : c.y; // (a cube's corners: on top)
     return v;
   }
 
@@ -178,8 +185,8 @@ export class PrimHandles {
       const u = new THREE.Vector3().setComponent(h.axes[0], 1), w0 = A.clone().sub(o), bdu = u.dot(dir), den = 1 - bdu * bdu;
       if (den < 1e-6) return; // (looking straight along it)
       hit = A.clone().addScaledVector(u, (bdu * w0.dot(dir) - w0.dot(u)) / den);
-    } else { // a corner: where the ray meets the plane of its two axes
-      const n = new THREE.Vector3().setComponent(3 - h.axes[0] - h.axes[1], 1), dn = dir.dot(n);
+    } else { // a corner: where the ray meets the plane of its two axes (three: a plane facing the camera through it)
+      const n = h.axes.length === 3 ? dir.clone().negate() : new THREE.Vector3().setComponent(3 - h.axes[0] - h.axes[1], 1), dn = dir.dot(n);
       if (Math.abs(dn) < 1e-6) return; // (seen edge-on)
       const t = A.clone().sub(o).dot(n) / dn;
       if (t <= 0) return;
@@ -187,7 +194,7 @@ export class PrimHandles {
     }
     let ratios = h.axes.map((ax, i) => Math.max(Math.abs(hit.getComponent(ax) - base[i]), 1e-4) / ext0[i]);
     const uni = (e.metaKey || e.ctrlKey) && ratios.length > 1;
-    if (uni) { const k = (ratios[0] + ratios[1]) / 2; ratios = [k, k]; } // a corner with ⌘ (Ctrl): in proportion
+    if (uni) { const k = ratios.reduce((a, b) => a + b, 0) / ratios.length; ratios = ratios.map(() => k); } // a corner with ⌘ (Ctrl): in proportion
     const step = e.shiftKey ? 0.01 * (settings.shiftMult || 10) : 0.001; // Shift: whole steps (both sizes of a corner); else millimetres
     d.uni = uni;
     d.vals = h.keys.map((k, i) => +Math.max(Math.round((p0[k] * ratios[i]) / step) * step, step).toFixed(6)); // (no float noise kept)
@@ -204,7 +211,7 @@ export class PrimHandles {
     h.keys.forEach((k, i) => { next[k] = vals[i]; });
     app.primPanel.set(m, next, null, true);
     this.keepPivot(d);
-    const names = { w: 'Width', d: h.axes[1] === 1 ? 'Height' : 'Depth' };
+    const names = { w: 'Width', h: 'Height', d: h.axes.length === 2 && h.axes[1] === 1 ? 'Height' : 'Depth' };
     const tip = h.keys.map((k, i) => [h.keys.length > 1 ? names[k] : h.label, formatLen(vals[i] * app.primPanel.k(m, k))]);
     if (d.uni) tip.push(['⌘', 'in proportion']);
     if (ev.shiftKey) tip.push(['⇧', `steps of ${formatLen(0.01 * (settings.shiftMult || 10))}`]);
