@@ -56,8 +56,11 @@ export class PrimHandles {
     // while a handle is held: the lines Set pivot… shows (the box, spokes from its middle to its sides); the gizmo hides
     this.guides = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.guides.setAttribute('class', 'pv-lines ph-guides');
-    this.guides.innerHTML = `<g class="pv-box">${'<line/>'.repeat(12)}</g>${'<line class="spoke"/>'.repeat(6)}`;
-    this.el.append(this.guides, this.svg);
+    this.guides.innerHTML = `<g class="pv-box">${'<line/>'.repeat(12)}</g>${'<line class="spoke"/>'.repeat(6)}<circle class="ph-pivot" r="4"/>`;
+    // a side's handle: a small flat plate on that side, facing along its axis (as the gizmo's scale plates), in perspective
+    this.plates = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.plates.setAttribute('class', 'prim-plates');
+    this.el.append(this.guides, this.svg, this.plates);
   }
 
   /** The box's edges and the six spokes, on screen (only while a handle is held). */
@@ -80,6 +83,11 @@ export class PrimHandles {
       set(ln, cs, toScreen(f));
       ln.classList.toggle('away', (camL.getComponent(ax) - f.getComponent(ax)) * sg < 0); // (a side facing away: dimmed)
     });
+    // the gizmo's point (what the shape grows around): kept in view
+    const pv = this.app.gizmo?.proxy.position.clone().project(this.app.viewer.camera), rr = this.app.viewer.renderer.domElement.getBoundingClientRect(), dot = g.querySelector('.ph-pivot');
+    const okp = pv && pv.z <= 1 && pv.z >= -1;
+    dot.style.display = okp ? '' : 'none';
+    if (okp) { dot.setAttribute('cx', rr.left + (pv.x + 1) / 2 * rr.width); dot.setAttribute('cy', rr.top + (1 - pv.y) / 2 * rr.height); }
   }
 
   /** The shape the handles are for, or null (one parametric shape selected, the gizmo shown, nothing else going on). */
@@ -97,12 +105,13 @@ export class PrimHandles {
   /** Every frame: the handles follow the shape and the view. */
   update() {
     const m = this.target();
-    if (!m) { if (this.key) { this.el.replaceChildren(this.guides, this.svg); this.svg.replaceChildren(); this.guides.style.display = 'none'; this.key = ''; this.hover = null; } return; }
+    if (!m) { if (this.key) { this.el.replaceChildren(this.guides, this.svg, this.plates); this.svg.replaceChildren(); this.plates.replaceChildren(); this.guides.style.display = 'none'; this.key = ''; this.hover = null; } return; }
     const p = m.userData.primParams, hs = handlesOf(m.userData.prim, p), key = `${m.id}:${hs.map((h) => JSON.stringify(h)).join('|')}`;
     if (key !== this.key) { // (another shape, or another set of handles): build them
       this.key = key;
       this.hover = null;
-      this.el.replaceChildren(this.guides, this.svg, ...hs.map((h) => {
+      this.plates.replaceChildren(...hs.map(() => document.createElementNS('http://www.w3.org/2000/svg', 'polygon')));
+      this.el.replaceChildren(this.guides, this.svg, this.plates, ...hs.map((h) => {
         const b = document.createElement('button');
         b.type = 'button'; b.className = `prim-handle${h.corner ? ' corner' : ''}`; b.dataset.label = h.label;
         b.setAttribute('aria-label', `Drag to change the ${h.label.toLowerCase()}`);
@@ -123,13 +132,29 @@ export class PrimHandles {
     const hv = this.drag?.h || (this.hover && eff[hs.indexOf(this.hover)]);
     this.drawFaces(hv, bb, toScreen, f);
     this.drawGuides(m, bb, toScreen);
+    const plates = this.plates.children, big = document.body.classList.contains('tablet') ? 9 : 7; // (half a plate's side, px)
     [...this.el.querySelectorAll('.prim-handle')].forEach((b, i) => {
-      const ax = hs[i].axes[0], eh = eff[i];
-      if (!eh) { b.hidden = true; return; }
+      const ax = hs[i].axes[0], eh = eff[i], pl = plates[i];
+      if (!eh) { b.hidden = true; pl?.setAttribute('points', ''); return; }
       const loc = this.handlePos(m, eh, bb, c);
       const s = _v.copy(loc).applyMatrix4(m.matrixWorld).project(cam);
       const off = s.z > 1 || s.z < -1;
       b.hidden = off;
+      if (pl) { // a side: its plate (the two other axes span it); hovered / dragged: bigger
+        const P0 = toScreen(loc), [a1, a2] = [0, 1, 2].filter((a) => a !== ax);
+        const e = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) * 0.01 || 0.01;
+        const vec = (a) => { const q = loc.clone(); q.setComponent(a, q.getComponent(a) + e); const S = toScreen(q); return S && P0 ? [S[0] - P0[0], S[1] - P0[1]] : null; };
+        const u = vec(a1), v = vec(a2);
+        if (hs[i].corner || off || !P0 || !u || !v) pl.setAttribute('points', '');
+        else {
+          const hot = (this.drag && this.drag.i === i) || this.hover === hs[i];
+          const k = (hot ? big * 1.5 : big) / Math.max(Math.hypot(...u), Math.hypot(...v), 1e-6);
+          const pt = (su, sv) => `${(P0[0] + (su * u[0] + sv * v[0]) * k).toFixed(1)},${(P0[1] + (su * u[1] + sv * v[1]) * k).toFixed(1)}`;
+          pl.setAttribute('points', `${pt(-1, -1)} ${pt(1, -1)} ${pt(1, 1)} ${pt(-1, 1)}`);
+          pl.setAttribute('class', `ax${ax}${hot ? ' hot' : ''}`);
+        }
+      }
+      b.classList.toggle('plate', !hs[i].corner);
       if (!off) b.style.translate = `${Math.round(r.left + (s.x + 1) / 2 * r.width)}px ${Math.round(r.top + (1 - s.y) / 2 * r.height)}px`;
       b.classList.toggle('on', !!this.drag && this.drag.i === i);
       b.dataset.ax = hs[i].corner ? 'c' : ax;
@@ -217,7 +242,7 @@ export class PrimHandles {
     const b = e.currentTarget;
     try { b.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     const p0 = { ...m.userData.primParams };
-    this.drag = { m, h, i, f, A, base, ext0, p0, id: e.pointerId, vals: h.keys.map((k) => p0[k]), pos0: m.position.clone(), t0: { p: m.position.clone(), q: m.quaternion.clone(), s: m.scale.clone() } };
+    this.drag = { m, h, i, f, f0: f, bb0: bb, A, base, ext0, p0, id: e.pointerId, vals: h.keys.map((k) => p0[k]), pos0: m.position.clone(), t0: { p: m.position.clone(), q: m.quaternion.clone(), s: m.scale.clone() } };
     const move = (ev) => { if (ev.pointerId === e.pointerId) this.move(ev); };
     const up = (ev) => {
       if (ev.pointerId !== e.pointerId) return;
@@ -229,7 +254,14 @@ export class PrimHandles {
   }
 
   move(e) {
-    const d = this.drag, { m, h, A, base, ext0, p0 } = d, app = this.app;
+    const d = this.drag, { m, h, A, p0 } = d, app = this.app;
+    // ⌘ (Ctrl): only the dragged side moves (the opposite one stays); else it grows around the gizmo's point
+    const one = e.metaKey || e.ctrlKey, f = d.f0.slice();
+    if (one) h.axes.forEach((ax, i) => { f[ax] = h.signs[i] > 0 ? 0 : 1; });
+    const base = h.axes.map((ax) => THREE.MathUtils.lerp(d.bb0.min.getComponent(ax), d.bb0.max.getComponent(ax), f[ax]));
+    const ext0 = h.axes.map((ax, i) => Math.abs(A.getComponent(ax) - base[i]));
+    if (ext0.some((x) => x < 1e-9)) return;
+    d.f = f; d.base = base;
     // the pointer's ray, in the shape's own coordinates
     const cam = app.viewer.camera, r = app.viewer.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -248,11 +280,9 @@ export class PrimHandles {
       if (t <= 0) return;
       hit = o.clone().addScaledVector(dir, t);
     }
-    let ratios = h.axes.map((ax, i) => Math.max(Math.abs(hit.getComponent(ax) - base[i]), 1e-4) / ext0[i]);
-    const uni = (e.metaKey || e.ctrlKey) && ratios.length > 1;
-    if (uni) { const k = ratios.reduce((a, b) => a + b, 0) / ratios.length; ratios = ratios.map(() => k); } // a corner with ⌘ (Ctrl): in proportion
+    const ratios = h.axes.map((ax, i) => Math.max(Math.abs(hit.getComponent(ax) - base[i]), 1e-4) / ext0[i]);
     const step = e.shiftKey ? 0.01 * (settings.shiftMult || 10) : 0.001; // Shift: whole steps (both sizes of a corner); else millimetres
-    d.uni = uni;
+    d.one = one;
     d.vals = h.keys.map((k, i) => +Math.max(Math.round((p0[k] * ratios[i]) / step) * step, step).toFixed(6)); // (no float noise kept)
     d.pending = true; d.ev = e;
     if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.flush(); }); // (one rebuild a frame)
@@ -269,7 +299,7 @@ export class PrimHandles {
     this.keepPivot(d);
     const names = { w: 'Width', h: 'Height', d: h.axes.length === 2 && h.axes[1] === 1 ? 'Height' : 'Depth' };
     const tip = h.keys.map((k, i) => [h.keys.length > 1 ? names[k] : h.label, formatLen(vals[i] * app.primPanel.k(m, k))]);
-    if (d.uni) tip.push(['⌘', 'in proportion']);
+    if (d.one) tip.push(['⌘', 'one side']);
     if (ev.shiftKey) tip.push(['⇧', `steps of ${formatLen(0.01 * (settings.shiftMult || 10))}`]);
     app.gizmo?.showTip(ev, tip);
     this.update();
