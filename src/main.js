@@ -451,7 +451,8 @@ class App {
         setTimeout(() => $('.osym-row')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
         break;
       }
-      case 'objBool': { // a live Boolean group right away; on one: to its settings
+      case 'objBool': { // a live Boolean group right away; on one: to its settings (touch: a tap opens its menu — no hover there)
+        if (isTouch) { this.showToolMenu('objBool', $('#bool-menu').hidden); break; }
         const o = this.tree.selected, sel = this.tree.selection.length ? this.tree.selection : o ? [o] : [];
         if (!this.liveBool.groupOf(sel)) { if (this.boolTool.parts(sel).length < 2) { this.toast('Select two or more objects (⇧-click) to combine', '', 1600); break; } this.liveBool.make(sel); }
         setTimeout(() => $('[data-lbool-apply]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
@@ -598,6 +599,21 @@ class App {
         items: () => [{ id: 'distance', label: 'Distance', ic: 'measure', key: '⇧M', on: this.tool === 'measure', title: 'Click two points: a dimension line; a known length rescales the model' },
           { id: 'annotate', label: 'Annotation', ic: 'note', on: this.tool === 'annotate', title: 'Click the model to pin a numbered note there; click a note\'s circle to read or edit it' }],
         pick: (m) => { if (this.meshEdit) this.exitMeshEdit(); const t = m === 'annotate' ? 'annotate' : 'measure'; if (this.tool !== t) this.setTool(t); },
+      },
+      objBool: { // Boolean: its operations and Apply — none has options, so each runs at once
+        el: $('#bool-menu'), title: 'Boolean',
+        items: () => {
+          const sel = this.tree.selection, g = this.liveBool.groupOf(sel), op = g?.userData.boolLive.op, can = !!g || this.boolTool.parts(sel).length >= 2;
+          return [['union', 'Union', 'One shape: everything the objects cover'], ['subtract', 'Subtract', 'The others are taken out of the first one'], ['intersect', 'Intersect', 'Only what all of them share']]
+            .map(([id, label, title]) => ({ id, label, ic: 'boolean', on: op === id, off: !can, title: g ? `${title} (the selected Boolean group)` : `${title} — the selected objects into a live Boolean group` }))
+            .concat([{ sep: true }, { id: 'apply', label: 'Apply to geometry', ic: 'check', off: !g, title: 'Make the result a plain mesh in the group\'s place (one ⌘Z)' }]);
+        },
+        pick: (id) => {
+          const sel = this.tree.selection, g = this.liveBool.groupOf(sel);
+          if (id === 'apply') { if (g) this.liveBool.apply(g); return; }
+          if (g) { this.liveBool.setOp(g, id); return; }
+          setSetting('boolOp', id); this.liveBool.make(sel);
+        },
       },
       mePick: { // mesh edit: Select hosts the area selections of points
         el: $('#me-sel-menu'), title: 'Select',
