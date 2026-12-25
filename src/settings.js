@@ -64,7 +64,7 @@ export const DEFAULTS = {
   outlineHovColor: '#4da3ff', // the hovered object's outline
   hoverFill: 25,
   hoverPulse: true,      // the hover fill slowly pulses         // % white laid over the hovered object  // the outline as moving stripes (lighter and darker shade)
-  gizmoSize: 100,        // px from the gizmo's centre to an arrow tip
+  gizmoSize: 165,        // px from the gizmo's centre to an arrow tip (v0.446: two thirds bigger than the old 100)
   oselMode: 'marquee',   // Select area (object mode): 'marquee', 'lasso' or 'brush'
   oselThrough: false,    // Select area: also objects behind walls
   oselDeep: false,       // Select area: the objects themselves instead of the level a click picks
@@ -176,6 +176,7 @@ function load() {
     if (raw.meshOp === 'grow' || raw.meshOp === 'weld') raw.meshOp = 'extrude'; // v0.289: Grow / Weld are panel actions now
     if (!raw.railLeftOnce) { raw.railSide = 'left'; raw.railLeftOnce = true; } // v0.399: the rail back on the left (v0.398 had it right)
     if (!raw.panelDimOff) { raw.panelDim = false; raw.panelDimOff = true; } // v0.386: panel dimming off by default (once)
+    if (!raw.gizmoBig) { if (raw.gizmoSize == null || raw.gizmoSize === 100) raw.gizmoSize = 165; raw.gizmoBig = true; } // v0.446: the gizmo two thirds bigger (once; a size the user chose stays)
     return { ...DEFAULTS, ...raw };
   } catch {
     return { ...DEFAULTS };
