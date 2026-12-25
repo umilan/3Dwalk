@@ -294,6 +294,8 @@ class App {
     this.viewer.onUpdate((dt) => this.update(dt));
     this.loadFromQuery();
     if (isTouch) { $('#touch-ui').hidden = false; document.body.classList.add('touch'); }
+    // opened from the Home Screen (iOS): the page's 100% stops short of the screen's bottom there — see .standalone in the CSS
+    if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) document.documentElement.classList.add('standalone');
     this.initSheets();
   }
 

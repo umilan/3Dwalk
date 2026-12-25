@@ -38,6 +38,10 @@ html, body {
   user-select: none; -webkit-user-select: none;
   overscroll-behavior: none;
 }
+/* Home Screen app (iOS, see-through status bar): 100% / inset 0 are the screen less the status bar, which leaves a
+   strip at the bottom; the large viewport is the whole screen */
+html.standalone, html.standalone body { height: 100vh; height: 100lvh; }
+html.standalone #app { bottom: auto; height: 100vh; height: 100lvh; }
 [hidden] { display: none !important; }
 
 #app { position: fixed; inset: 0; display: flex; }
