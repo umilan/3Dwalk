@@ -9,6 +9,7 @@ import { formatLen } from './scale.js';
 import { drawPress } from './draw.js';
 import { geomState, setGeomState } from './geomstate.js';
 import { combine } from './boolean.js';
+import { rebuildPolygons } from './polyrebuild.js';
 import { growOnce } from './grow.js';
 /** The Shift step of a drag: the gizmo's (1 cm × the Shift step setting; Smart Shift: by the zoom). */
 const shiftStep = (app) => app.gizmo?.shiftStep?.() || 0.01 * (settings.shiftMult || 10);
@@ -375,12 +376,14 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
     const keep = new THREE.BufferGeometry();
     for (const [k, at2] of Object.entries(before.attrs)) keep.setAttribute(k, at2);
     keep.setIndex(before.index); for (const gr of before.groups) keep.addGroup(gr.start, gr.count, gr.materialIndex);
+    if (before.quads) keep.userData.quads = before.quads; if (before.ngons) keep.userData.ngons = before.ngons;
     const id = new THREE.Matrix4(), mat = mesh.material;
     let r;
     try { r = combine(id, [{ geometry: keep, material: mat, rel: id }], [[{ geometry: prism, material: Array.isArray(mat) ? mat[faceMat] || mat[0] : mat, rel: id }]], 'subtract', mesh.name); }
     catch (err) { console.warn('hole', err); return false; }
     if (!r) return false;
-    const holeState = { attrs: { ...r.geometry.attributes }, index: r.geometry.index, groups: r.geometry.groups.map((g) => ({ ...g })) };
+    rebuildPolygons(r.geometry, keep); // (welded again, with quads: the faces left whole and the hole's walls)
+    const holeState = { attrs: { ...r.geometry.attributes }, index: r.geometry.index, groups: r.geometry.groups.map((g) => ({ ...g })), quads: r.geometry.userData.quads, ngons: r.geometry.userData.ngons };
     if (Array.isArray(mat) && !Array.isArray(r.material)) holeState.groups = [{ start: 0, count: r.geometry.index.count, materialIndex: Math.max(0, mat.indexOf(r.material)) }];
     else if (Array.isArray(mat) && Array.isArray(r.material)) holeState.groups = holeState.groups.map((g) => ({ ...g, materialIndex: Math.max(0, mat.indexOf(r.material[g.materialIndex])) }));
     swap(holeState);
