@@ -1984,3 +1984,11 @@ body.tablet.phone-up:not(.sheets):not(.land) #right-panel:has(#tab-help.active) 
 body.tablet.phone-up:not(.sheets):not(.land) .side:not([hidden]):not(.closing) { animation: sheet-in .26s cubic-bezier(.2, .8, .2, 1); }
 body.tablet.phone-up:not(.sheets):not(.land) .side.closing:not([hidden]) { animation: sheet-out .16s cubic-bezier(.4, 0, 1, 1) forwards; }
 body.tablet.phone-up:not(.sheets):not(.land) #side-rail { z-index: 34; } /* (the sheet slides out from behind the nav bar) */
+/* the floating Apply over the view (tools that end with Apply): a dark tooltip-like pill, centred above the bottom edge / sheet */
+#apply-fab { position: absolute; left: 50%; bottom: calc(var(--under-b, 0px) + 16px); transform: translateX(-50%); z-index: 25; padding: 6px; border-radius: 14px; background: var(--surface-solid); box-shadow: 0 8px 24px rgba(0, 0, 0, .35), 0 0 0 1px rgba(255, 255, 255, .08); animation: apply-fab-in .18s ease-out; }
+#apply-fab[hidden] { display: none; }
+#apply-fab::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: var(--surface-solid); transform: rotate(45deg); box-shadow: 1px 1px 0 rgba(255, 255, 255, .08); }
+#apply-fab .btn { position: relative; z-index: 1; min-width: 120px; height: 40px; padding: 0 24px; font-weight: 600; }
+@keyframes apply-fab-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+body.bar-bottom:not(.sheets):not(.land) #apply-fab { bottom: calc(var(--under-b, 0px) + 88px); }
+body.tablet.phone-up:not(.sheets):not(.land) #apply-fab { bottom: calc(max(var(--under-b, 0px), var(--nav-h)) + 16px); }

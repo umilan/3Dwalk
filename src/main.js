@@ -89,6 +89,7 @@ import { initTablet } from './tablet.js';
 import { initFab } from './fab.js';
 import { SideRail } from './siderail.js';
 import { initViewDrop } from './viewdrop.js';
+import { initApplyFab } from './applyfab.js';
 import { reloadApp, watchUpdates } from './reload.js';
 import { initBarDock, placeBeside } from './bardock.js';
 import { MatPreview } from './matpreview.js';
@@ -391,6 +392,7 @@ class App {
     mk(mc, 'fitView', 'fit', 'Fit to view — the selection, or everything (A)');
     mk(mc, 'pegman', 'pegman', 'Walk mode (F) — Click, or drag and drop onto the model, to enable');
     initViewDrop(this); // phones: these controls are a dropdown from the toolbar
+    initApplyFab(); // tools ending with Apply: the button floats over the view too
     bindMeshTools(this);
     this.initToolMenus();
     this.initPanelTab();
