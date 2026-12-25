@@ -24,6 +24,9 @@ const ITEMS = [
 const PANES = ['design', 'material', 'tool', 'scene']; // the parts of the Design tab
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+/** Toolbar buttons that only open a menu: in the rail their tile shows the menu's items in the pane instead. */
+const MENU_ONLY = ['add', 'meSelOps', 'objBool'];
+
 export class SideRail {
   constructor(app) {
     this.app = app;
@@ -57,7 +60,7 @@ export class SideRail {
       const o = b && document.querySelector(`#toolbar [data-id="${id}"]`);
       if (!o || o.disabled) return;
       // a tool with a menu (Add, Select, Measure): its items show here, under the tiles — not the toolbar's dropdown
-      if (id === 'add') { this.menuPick = this.menuPick === 'add' ? null : 'add'; this.barSig = this.toolSig = null; this.renderTools(true); return; }
+      if (MENU_ONLY.includes(id)) { a.showToolMenu?.(id, false); this.menuPick = this.menuPick === id ? null : id; this.barSig = this.toolSig = null; this.renderTools(true); return; }
       this.menuPick = null; this.barSig = this.toolSig = null;
       if (id === 'pick' && a.toolMenus?.pick && !a.meshEdit) { a.toolMenus.pick.pick('select'); this.renderTools(true); return; }
       if (id === 'measure' && a.toolMenus?.measure) { a.toolMenus.measure.pick('distance'); this.renderTools(true); return; }
@@ -172,9 +175,10 @@ export class SideRail {
   /** Tool: the toolbar menu of the tool that is on (none in mesh edit: its select box has the same switch). */
   renderTools(showing) {
     const a = this.app;
+    if (this.menuPick === 'meSelOps' && !a.meshEdit) this.menuPick = null; // (mesh edit ended: its Selection tools go)
     this.renderBar(showing);
     let id = null;
-    if (showing && this.menuPick === 'add' && a.mode?.orbit && !a.meshEdit) id = 'add';
+    if (showing && this.menuPick && a.mode?.orbit && (this.menuPick === 'meSelOps' ? !!a.meshEdit : !a.meshEdit) && a.toolMenus?.[this.menuPick]) id = this.menuPick; // (Add, Selection, Boolean: their items here)
     else if (showing && a.meshEdit && a.mode?.orbit && (!a.tool || a.tool === 'vsel')) id = 'mePick'; // (mesh edit: Select's area tools as tiles too)
     else if (showing && !a.meshEdit && a.mode?.orbit) id = a.tool === 'measure' || a.tool === 'annotate' ? 'measure' : !a.tool || a.tool === 'osel' ? 'pick' : null;
     const tm = id && a.toolMenus?.[id], items = tm ? tm.items() : [];
@@ -196,7 +200,7 @@ export class SideRail {
     this.bar.hidden = !bs.length;
     const name = (b) => (b.title || '').split(/ \(| —|:/)[0].replace(/^Polyline lasso$/, 'Polyline').replace(/^Edit mesh$/, 'Edit');
     const ELEM = ['selPoint', 'selEdge', 'selFace']; // (mesh edit: what a click selects — its own section)
-    const grid = (list) => `<div class="rail-tools-grid">${list.map((b) => `<button type="button" data-bar="${b.dataset.id}" class="${(this.menuPick === 'add' ? b.dataset.id === 'add' : b.classList.contains('active') || b.classList.contains('on')) ? 'on' : ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title)}">${b.innerHTML.replace(/<i[^>]*class="[^"]*caret[^"]*"[^>]*><\/i>/g, '')}<span>${esc(name(b))}</span></button>`).join('')}</div>`;
+    const grid = (list) => `<div class="rail-tools-grid">${list.map((b) => `<button type="button" data-bar="${b.dataset.id}" class="${(this.menuPick && bs.some((x) => x.dataset.id === this.menuPick) ? b.dataset.id === this.menuPick : b.classList.contains('active') || b.classList.contains('on')) ? 'on' : ''}"${b.disabled ? ' disabled' : ''} title="${esc(b.title)}">${b.innerHTML.replace(/<i[^>]*class="[^"]*caret[^"]*"[^>]*><\/i>/g, '')}<span>${esc(name(b))}</span></button>`).join('')}</div>`;
     const main = bs.filter((b) => !ELEM.includes(b.dataset.id)), elems = bs.filter((b) => ELEM.includes(b.dataset.id));
     this.bar.innerHTML = main.length ? `<div class="rail-tools-title">Tools</div>${grid(main)}` : '';
     this.elems.hidden = !elems.length;
