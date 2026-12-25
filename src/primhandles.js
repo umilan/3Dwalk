@@ -63,8 +63,9 @@ export class PrimHandles {
   /** The box's edges and the six spokes, on screen (only while a handle is held). */
   drawGuides(m, bb, toScreen) {
     const g = this.guides;
-    g.style.display = this.drag ? '' : 'none';
-    if (!this.drag) return;
+    const on = !!(this.drag || this.sizing);
+    g.style.display = on ? '' : 'none';
+    if (!on) return;
     const c = bb.getCenter(new THREE.Vector3()), P = (x, y, z) => toScreen(new THREE.Vector3(x, y, z));
     const set = (ln, a, b) => { ln.style.display = a && b ? '' : 'none'; if (a && b) { ln.setAttribute('x1', a[0]); ln.setAttribute('y1', a[1]); ln.setAttribute('x2', b[0]); ln.setAttribute('y2', b[1]); } };
     const xs = [bb.min.x, bb.max.x], ys = [bb.min.y, bb.max.y], zs = [bb.min.z, bb.max.z], E = [];
@@ -85,6 +86,10 @@ export class PrimHandles {
   target() {
     const app = this.app, gz = app.gizmo;
     if (this.drag) return this.drag.m;
+    if (this.sizing) { // the sizing view: as long as its shape stays the one selected
+      if (app.primPanel?.target(app.tree.selection) === this.sizing && !app.meshEdit && !gz?.pickEl) return this.sizing;
+      this.endSizing();
+    }
     if (!gz?.root.visible || gz.drag || gz.pickEl || gz.pts || app.meshEdit) return null;
     return app.primPanel?.target(app.tree.selection) || null;
   }
@@ -176,8 +181,33 @@ export class PrimHandles {
     return v;
   }
 
+  /** The sizing view: a tap (or drag) on a handle — the gizmo hides, the box and spokes show; a tap away (no drag), Esc or
+   *  another selection ends it. A drag on the view (orbit, pan, pinch) keeps it. */
+  startSizing(m) {
+    if (this.sizing === m) return;
+    this.endSizing();
+    this.sizing = m;
+    this._away = (e) => { if (!e.target.closest?.('.prim-handle')) this._down = { x: e.clientX, y: e.clientY, n: (this._down?.n || 0) + 1, multi: (this._down?.n || 0) > 0 }; };
+    this._up = (e) => {
+      const d = this._down; if (!d) return;
+      if (--d.n > 0) { d.multi = true; return; }
+      this._down = null;
+      if (!d.multi && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6 && !e.target.closest?.('.prim-handle')) { this.endSizing(); this.endedAt = performance.now(); } // (a tap on the view: it only ends this, it selects nothing)
+    };
+    this._key = (e) => { if (e.key === 'Escape' && this.sizing && !this.drag) { e.stopPropagation(); e.preventDefault(); this.endSizing(); } };
+    window.addEventListener('pointerdown', this._away, true); window.addEventListener('pointerup', this._up, true); window.addEventListener('keydown', this._key, true);
+  }
+
+  endSizing() {
+    if (!this.sizing) return;
+    this.sizing = null; this._down = null;
+    window.removeEventListener('pointerdown', this._away, true); window.removeEventListener('pointerup', this._up, true); window.removeEventListener('keydown', this._key, true);
+    this.app.gizmo?.sync();
+  }
+
   down(e, m, h, i) {
     e.preventDefault(); e.stopPropagation();
+    this.startSizing(m);
     const g = m.geometry; g.computeBoundingBox();
     const bb = g.boundingBox.clone(), c = bb.getCenter(new THREE.Vector3()), f = this.fractions(m, bb);
     // grows around the pivot: its point in the box (base), kept where it is

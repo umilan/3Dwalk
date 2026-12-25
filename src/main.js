@@ -4441,6 +4441,7 @@ class App {
       const info = e.detail;
       if (this.spacePan) return; // Space held: the click belongs to panning, not selecting
       if (this.gizmo.tookClick || this.aligner?.tookClick) return; // a press on the gizmo: not a click on what is under it
+      if (performance.now() - (this.primHandles?.endedAt || 0) < 400) return; // the tap that ended the sizing view: only that (the selection stays)
       if (this.brushTool) return; // the brushes handle their own presses (src/paint.js, src/simplify.js)
       if (this.meshEdit) {
         if (this.tool === 'meshop' && (settings.meshOp === 'draw' || settings.meshOp === 'sculpt')) return; // Draw / Sculpt take their own presses
