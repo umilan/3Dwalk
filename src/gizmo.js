@@ -266,7 +266,7 @@ export class Gizmo {
     const on = settings.gizmo !== false && this.usable;
     this.objs = on ? this.targets() : [];
     this.pts = on ? this.pointsCtx() : null;
-    this.root.visible = (this.objs.length > 0 || !!this.pts) && !this.pickEl; // (Set pivot…: hidden, the dots show)
+    this.root.visible = (this.objs.length > 0 || !!this.pts) && !this.pickEl && !this.app.primHandles?.drag; // (Set pivot…, a size handle held: hidden)
     if (!this.root.visible) { this.setHover(null); if (this.pickEl && this.objs.length) this.place(); return; }
     this.place();
   }

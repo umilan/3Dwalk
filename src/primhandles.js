@@ -17,7 +17,7 @@ const HANDLES = {
   cylinder: [['dia', 0, 'c', 'Diameter'], ['dia', 2, 'c', 'Diameter'], ['h', 1, 'min', 'Height']],
   cone: [['dia', 0, 'c', 'Diameter'], ['dia', 2, 'c', 'Diameter'], ['h', 1, 'min', 'Height']],
   pyramid: [['w', 0, 'c', 'Base'], ['w', 2, 'c', 'Base'], ['h', 1, 'min', 'Height']],
-  torus: [['dia', 0, 'c', 'Diameter'], ['dia', 2, 'c', 'Diameter']],
+  torus: [['dia', 0, 'c', 'Diameter'], ['dia', 2, 'c', 'Diameter'], ['tube', 1, 'c', 'Thickness']],
   capsule: [['dia', 0, 'c', 'Diameter'], ['dia', 2, 'c', 'Diameter'], ['h', 1, 'min', 'Height']],
   plane: [['w', 0, 'c', 'Width'], ['d', 2, 'c', 'Depth'], ['dia', 0, 'c', 'Diameter'], ['dia', 2, 'c', 'Diameter']],
 };
@@ -53,7 +53,32 @@ export class PrimHandles {
     this.hover = null; // the handle under the pointer: its faces show see-through
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.svg.setAttribute('class', 'prim-faces');
-    this.el.appendChild(this.svg);
+    // while a handle is held: the lines Set pivot… shows (the box, spokes from its middle to its sides); the gizmo hides
+    this.guides = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.guides.setAttribute('class', 'pv-lines ph-guides');
+    this.guides.innerHTML = `<g class="pv-box">${'<line/>'.repeat(12)}</g>${'<line class="spoke"/>'.repeat(6)}`;
+    this.el.append(this.guides, this.svg);
+  }
+
+  /** The box's edges and the six spokes, on screen (only while a handle is held). */
+  drawGuides(m, bb, toScreen) {
+    const g = this.guides;
+    g.style.display = this.drag ? '' : 'none';
+    if (!this.drag) return;
+    const c = bb.getCenter(new THREE.Vector3()), P = (x, y, z) => toScreen(new THREE.Vector3(x, y, z));
+    const set = (ln, a, b) => { ln.style.display = a && b ? '' : 'none'; if (a && b) { ln.setAttribute('x1', a[0]); ln.setAttribute('y1', a[1]); ln.setAttribute('x2', b[0]); ln.setAttribute('y2', b[1]); } };
+    const xs = [bb.min.x, bb.max.x], ys = [bb.min.y, bb.max.y], zs = [bb.min.z, bb.max.z], E = [];
+    for (const y of ys) for (const z of zs) E.push([P(xs[0], y, z), P(xs[1], y, z)]);
+    for (const x of xs) for (const z of zs) E.push([P(x, ys[0], z), P(x, ys[1], z)]);
+    for (const x of xs) for (const y of ys) E.push([P(x, y, zs[0]), P(x, y, zs[1])]);
+    g.querySelectorAll('.pv-box line').forEach((ln, i) => set(ln, ...E[i]));
+    const cs = toScreen(c), camL = this.app.viewer.camera.position.clone().applyMatrix4(_inv.copy(m.matrixWorld).invert());
+    g.querySelectorAll('.spoke').forEach((ln, i) => {
+      const ax = i >> 1, sg = i & 1 ? 1 : -1, f = c.clone();
+      f.setComponent(ax, (sg > 0 ? bb.max : bb.min).getComponent(ax));
+      set(ln, cs, toScreen(f));
+      ln.classList.toggle('away', (camL.getComponent(ax) - f.getComponent(ax)) * sg < 0); // (a side facing away: dimmed)
+    });
   }
 
   /** The shape the handles are for, or null (one parametric shape selected, the gizmo shown, nothing else going on). */
@@ -67,12 +92,12 @@ export class PrimHandles {
   /** Every frame: the handles follow the shape and the view. */
   update() {
     const m = this.target();
-    if (!m) { if (this.key) { this.el.replaceChildren(this.svg); this.svg.replaceChildren(); this.key = ''; this.hover = null; } return; }
+    if (!m) { if (this.key) { this.el.replaceChildren(this.guides, this.svg); this.svg.replaceChildren(); this.guides.style.display = 'none'; this.key = ''; this.hover = null; } return; }
     const p = m.userData.primParams, hs = handlesOf(m.userData.prim, p), key = `${m.id}:${hs.map((h) => JSON.stringify(h)).join('|')}`;
     if (key !== this.key) { // (another shape, or another set of handles): build them
       this.key = key;
       this.hover = null;
-      this.el.replaceChildren(this.svg, ...hs.map((h) => {
+      this.el.replaceChildren(this.guides, this.svg, ...hs.map((h) => {
         const b = document.createElement('button');
         b.type = 'button'; b.className = `prim-handle${h.corner ? ' corner' : ''}`; b.dataset.label = h.label;
         b.setAttribute('aria-label', `Drag to change the ${h.label.toLowerCase()}`);
@@ -92,6 +117,7 @@ export class PrimHandles {
     this.eff = eff;
     const hv = this.drag?.h || (this.hover && eff[hs.indexOf(this.hover)]);
     this.drawFaces(hv, bb, toScreen, f);
+    this.drawGuides(m, bb, toScreen);
     [...this.el.querySelectorAll('.prim-handle')].forEach((b, i) => {
       const ax = hs[i].axes[0], eh = eff[i];
       if (!eh) { b.hidden = true; return; }
