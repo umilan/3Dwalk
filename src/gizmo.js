@@ -49,6 +49,7 @@ const mat = (color, lit = false) => {
   Object.assign(m, { depthTest: false, depthWrite: false, transparent: true, toneMapped: false, fog: false });
   return m;
 };
+const HS = 0.08; // the handles' common size (a scale plate's / square's side, a triangle about as big, a cube a little less)
 const PICK = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
 const upTo = (dir) => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
 
@@ -62,11 +63,15 @@ class QuarterArc extends THREE.Curve {
 }
 
 /** A flat polygon (points in gizmo space) with a thin outline. */
-function plate(pts, color, edge = EDGE) {
+function plate(pts, color, edge = EDGE, cols = null) {
   const g = new THREE.BufferGeometry().setFromPoints(pts);
   g.setIndex(pts.length === 3 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]);
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, mat(color));
+  // cols: a colour per corner (a gradient between two axes' colours); the material's own colour white, so hover can
+  // switch them off and show its yellow (see setHover)
+  if (cols) g.setAttribute('color', new THREE.Float32BufferAttribute(cols.flatMap((h) => new THREE.Color(h).toArray()), 3));
+  const m = new THREE.Mesh(g, mat(cols ? 0xffffff : color));
+  if (cols) { m.material.vertexColors = true; m.material.userData.grad = true; }
   const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: edge, depthTest: false, depthWrite: false, transparent: true, fog: false }));
   m.add(line);
   return m;
@@ -128,13 +133,13 @@ function buildHandles() {
     const mp = new THREE.Mesh(new THREE.BoxGeometry(0.11, TIP - s0, 0.11).translate(0, (TIP + s0) / 2, 0), PICK); mp.quaternion.copy(q);
     add('move', i, mv, mp, 1001);
     // scale along this axis: a small grey plate across the axis
-    const o = AX[(i + 1) % 3], t = AX[(i + 2) % 3], pc = AX[i].clone().multiplyScalar(CUBE_AT), pw = 0.04;
+    const o = AX[(i + 1) % 3], t = AX[(i + 2) % 3], pc = AX[i].clone().multiplyScalar(CUBE_AT), pw = HS / 2;
     const pl = plate([pc.clone().addScaledVector(o, -pw).addScaledVector(t, -pw), pc.clone().addScaledVector(o, pw).addScaledVector(t, -pw),
-      pc.clone().addScaledVector(o, pw).addScaledVector(t, pw), pc.clone().addScaledVector(o, -pw).addScaledVector(t, pw)], GREY);
+      pc.clone().addScaledVector(o, pw).addScaledVector(t, pw), pc.clone().addScaledVector(o, -pw).addScaledVector(t, pw)], COL[i]);
     const pp = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), PICK); pp.position.copy(pc);
     add('scale', i, pl, pp, 1003);
     // scale all three in proportion: a grey cube where the rotation arcs meet on the axis
-    const cube = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.085), mat(GREY, true));
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(HS * 0.9, HS * 0.9, HS * 0.9), mat(GREY, true)); // (a little under HS: a box reads bigger than a flat square)
     cube.add(frontEdges(cube.geometry));
     cube.position.copy(AX[i]).multiplyScalar(ARC_R); cube.quaternion.copy(q);
     const cp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), PICK); cp.position.copy(cube.position);
@@ -149,14 +154,15 @@ function buildHandles() {
     const rp = new THREE.Mesh(new THREE.TubeGeometry(new QuarterArc(i, j, ARC_R, 0.1, 0.9), 16, 0.055, 6), PICK);
     add('rotate', k, rv, rp, 1001);
     // scale along i and j: the small square inside the arc
-    const c = b.clone().multiplyScalar(PLATE_AT), w = 0.034;
+    const c = b.clone().multiplyScalar(PLATE_AT), w = HS / 2;
     const corner = (su, sb) => c.clone().addScaledVector(u, su * w).addScaledVector(b, sb * w);
-    const sq = plate([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], GREY);
+    const sq = plate([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], GREY, EDGE, [COL[i], COL[j], COL[j], COL[i]]); // (−u: axis i's side, +u: j's)
     const sp = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), PICK); sp.position.copy(c);
     add('scale2', k, sq, sp, 1002);
     // move in the plane of i and j: the triangle outside the arc
     const tri = (r, hw, l) => [b.clone().multiplyScalar(r + l), b.clone().multiplyScalar(r).addScaledVector(u, hw), b.clone().multiplyScalar(r).addScaledVector(u, -hw)];
-    const tv = plate(tri(TRI_AT, 0.06, 0.1), GREY, 0x8c95a0);
+    const mid = new THREE.Color(COL[i]).lerp(new THREE.Color(COL[j]), 0.5).getHex();
+    const tv = plate(tri(TRI_AT, HS * 0.6, HS * 1.05), GREY, EDGE, [mid, COL[j], COL[i]]); // (tip in the middle, the base from i to j)
     const tp = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.17), PICK); tp.position.copy(b).multiplyScalar(TRI_AT + 0.05);
     add('plane', k, tv, tp, 1002);
   }
@@ -341,7 +347,10 @@ export class Gizmo {
     if (h === this.hover) return;
     this.hover = h;
     this.showGuides(h);
-    for (const hd of this.handles) hd.mats.forEach((m, i) => m.color.setHex(hd === h ? HOT : hd.base[i]));
+    for (const hd of this.handles) hd.mats.forEach((m, i) => {
+      m.color.setHex(hd === h ? HOT : hd.base[i]);
+      if (m.userData.grad && m.vertexColors !== (hd !== h)) { m.vertexColors = hd !== h; m.needsUpdate = true; } // (a gradient: off while hot)
+    });
     document.body.classList.toggle('gizmo-hover', !!h);
   }
 
