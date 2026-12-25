@@ -4440,7 +4440,7 @@ class App {
       loopAt(this.vsel, c.h, c.x, c.y, e.shiftKey ? 'add' : 'set');
     });
     inp.addEventListener('click', (e) => {
-      const info = e.detail;
+      let info = e.detail;
       if (this.spacePan) return; // Space held: the click belongs to panning, not selecting
       if (this.gizmo.tookClick || this.aligner?.tookClick) return; // a press on the gizmo: not a click on what is under it
       if (performance.now() - (this.primHandles?.endedAt || 0) < 400) return; // the tap that ended the sizing view: only that (the selection stays)
@@ -4458,6 +4458,8 @@ class App {
             return;
           }
         }
+        // a tap beside the mesh lets go of the Mods bar's / Keys ring's keys (latched ones would keep it from finishing)
+        if ((!this.tool || this.tool === 'meshop') && !info.center && !this.vsel.faceAt(info.x, info.y) && this.fab?.clear()) info = { ...info, shift: false, alt: false };
         if ((!this.tool || this.tool === 'meshop') && !info.center && !info.shift && !info.alt) { // a double-click beside the mesh: finish editing
           const now = performance.now();
           const [ms, px] = this.isTouch ? [600, 40] : [450, 10]; // (a finger: slower, and lands a little apart)
@@ -4480,6 +4482,7 @@ class App {
         const hit = this.pick(info, { select: tool !== 'measure' && tool !== 'annotate' });
         if (!hit) {
           // clicked on the background: deselect (measure also tells you nothing was hit)
+          if (this.fab?.clear()) info = { ...info, shift: false, alt: false, meta: false }; // (and lets go of the Mods bar's / Keys ring's keys)
           if (this.tree.selected && !info.shift && !info.meta) this.tree.select(null);
           if (tool === 'measure' || tool === 'annotate') this.toast('Nothing there', '', 1200);
           return;

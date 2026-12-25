@@ -352,6 +352,8 @@ export function initFab(app) {
     for (const t of ['click', 'dblclick', 'pointerup']) el.addEventListener(t, (e) => e.stopPropagation());
     show();
   };
-  app.fab = { open: (v = true) => { open = v; show(); }, act, state, sync: () => show(), bindKeys, slot };
+  /** Let go of every modifier that is on (a tap away from everything); true if one was. Not one held down by a finger. */
+  const clear = () => { let ch = false; for (const k of Object.keys(MODS)) if (state[k] && held?.k !== k) { setMod(k, 0); ch = true; } if (ch) show(); return ch; };
+  app.fab = { open: (v = true) => { open = v; show(); }, act, state, sync: () => show(), bindKeys, slot, clear };
   show();
 }
