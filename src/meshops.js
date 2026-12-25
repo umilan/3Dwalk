@@ -8,6 +8,7 @@ import { settings, setSetting } from './settings.js';
 import { formatLen } from './scale.js';
 import { drawPress } from './draw.js';
 import { geomState, setGeomState } from './geomstate.js';
+import { combine } from './boolean.js';
 import { growOnce } from './grow.js';
 /** The Shift step of a drag: the gizmo's (1 cm × the Shift step setting; Smart Shift: by the zoom). */
 const shiftStep = (app) => app.gizmo?.shiftStep?.() || 0.01 * (settings.shiftMult || 10);
@@ -318,6 +319,7 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
     if (!ok || Math.abs(st.dist) < 1e-6) { // back as it was
       swap(before); vs.selectVerts(selVertsBefore); app.toast(`${Verb} cancelled`, '', 900); return;
     }
+    if (!inset && useFaces && st.dist < 0 && hole()) return; // pushed in through the other side: a hole
     vs.changed(geom);
     setSetting(inset ? 'insetDist' : 'extrudeDist', +st.dist.toFixed(4));
     const newVerts = moving.filter((_, k) => k % 2 === 0);
@@ -334,6 +336,64 @@ export function extrude(app, kind = 'extrude', drag = null, opts = {}) {
     app.pushUndo({ undo });
     app.renderSelection();
     app.toast(inset ? `${label} · ${formatLen(st.dist)} — E extrudes the inner faces · ⌘Z undoes` : `${label} · ${formatLen(st.dist)} — move them further with the gizmo (Local: along their normals) · ⌘Z undoes`, '', 2200);
+  };
+  /** Faces pushed in out through the other side: not an extrusion but a hole — their prism (from just outside the
+   *  face to past where they ended) is taken out of the mesh as it was (CSG). One ⌘Z. False if they end inside. */
+  const hole = () => {
+    const P0 = before.attrs.position, D = oneWay() ? dirsG : dirs, dist = st.dist;
+    const off = new Map(), p = new THREE.Vector3(), w = new THREE.Vector3();
+    const offOf = (g) => { // the point's move, in the mesh's own space
+      if (off.has(g)) return off.get(g);
+      p.fromBufferAttribute(P0, d.gItems[d.gOff[g]]);
+      w.copy(p).applyMatrix4(M).add(new THREE.Vector3(D[3 * g], D[3 * g + 1], D[3 * g + 2]).multiplyScalar(dist)).applyMatrix4(Minv);
+      const o = w.sub(p).clone(); off.set(g, o); return o;
+    };
+    // where the faces ended: outside the mesh (an even number of its sides crossed on a ray from there)?
+    const end = new THREE.Vector3(); let n = 0;
+    for (let g = 0; g < d.ng; g++) if (movG[g]) { p.fromBufferAttribute(P0, d.gItems[d.gOff[g]]); end.add(p.add(offOf(g))); n++; }
+    if (!n) return false;
+    end.divideScalar(n);
+    const old = new THREE.BufferGeometry(); old.setAttribute('position', P0); old.setIndex(before.index);
+    const probe = new THREE.Mesh(old, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    const inside = [new THREE.Vector3(0.31, 0.83, 0.47), new THREE.Vector3(-0.62, 0.21, 0.75)].filter((dv) => new THREE.Raycaster(end, dv.normalize()).intersectObject(probe).length % 2 === 1).length;
+    probe.material.dispose();
+    if (inside > 0) return false;
+    // the prism: the faces a little outside (top), the same past where they ended (bottom), walls along their outline
+    const PP = [], at = (v, k) => { p.fromBufferAttribute(P0, v).addScaledVector(offOf(gid[v]), k); PP.push(p.x, p.y, p.z); };
+    const atG = (g, k) => at(d.gItems[d.gOff[g]], k);
+    for (let t = 0; t < nI / 3; t++) if (moveTri[t]) {
+      const a = I[3 * t], b = I[3 * t + 1], c = I[3 * t + 2];
+      at(a, -0.05); at(b, -0.05); at(c, -0.05); // top: as the face (outward)
+      at(a, 1.05); at(c, 1.05); at(b, 1.05);    // bottom: turned over
+    }
+    for (let i = 0; i < sides.length; i += 2) {
+      const a = sides[i], b = sides[i + 1];
+      atG(a, -0.05); atG(a, 1.05); atG(b, 1.05);
+      atG(a, -0.05); atG(b, 1.05); atG(b, -0.05);
+    }
+    const prism = new THREE.BufferGeometry(); prism.setAttribute('position', new THREE.Float32BufferAttribute(PP, 3));
+    const keep = new THREE.BufferGeometry();
+    for (const [k, at2] of Object.entries(before.attrs)) keep.setAttribute(k, at2);
+    keep.setIndex(before.index); for (const gr of before.groups) keep.addGroup(gr.start, gr.count, gr.materialIndex);
+    const id = new THREE.Matrix4(), mat = mesh.material;
+    let r;
+    try { r = combine(id, [{ geometry: keep, material: mat, rel: id }], [[{ geometry: prism, material: Array.isArray(mat) ? mat[faceMat] || mat[0] : mat, rel: id }]], 'subtract', mesh.name); }
+    catch (err) { console.warn('hole', err); return false; }
+    if (!r) return false;
+    const holeState = { attrs: { ...r.geometry.attributes }, index: r.geometry.index, groups: r.geometry.groups.map((g) => ({ ...g })) };
+    if (Array.isArray(mat) && !Array.isArray(r.material)) holeState.groups = [{ start: 0, count: r.geometry.index.count, materialIndex: Math.max(0, mat.indexOf(r.material)) }];
+    else if (Array.isArray(mat) && Array.isArray(r.material)) holeState.groups = holeState.groups.map((g) => ({ ...g, materialIndex: Math.max(0, mat.indexOf(r.material[g.materialIndex])) }));
+    swap(holeState);
+    vs.selectVerts([]); vs.recordSel();
+    const undo = () => {
+      swap(before); if (vs.mesh?.geometry === geom) vs.selectVerts(selVertsBefore);
+      app.toast('Hole undone', '', 1000);
+      return () => { swap(holeState); if (vs.mesh?.geometry === geom) vs.selectVerts([]); app.toast('Hole redone', '', 1000); return undo; };
+    };
+    app.pushUndo({ undo });
+    app.renderSelection();
+    app.toast('Pushed through: a hole — ⌘Z undoes', '', 2200);
+    return true;
   };
   const down = (e) => { if (e.button !== 0 && e.pointerType === 'mouse') { e.preventDefault(); e.stopImmediatePropagation(); finish(false); return; } e.preventDefault(); e.stopImmediatePropagation(); finish(true); };
   const up = (e) => { if (drag && e.pointerId === drag.pointerId) { e.preventDefault(); e.stopImmediatePropagation(); finish(true); } };
