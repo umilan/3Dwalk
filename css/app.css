@@ -1963,3 +1963,6 @@ body.tablet.phone-up:not(.sheets):not(.land) .sheet-title .left-tabs { min-heigh
 .sheet-title-tx { padding: 4px 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); }
 body.tablet.phone-up:not(.sheets):not(.land) #right-panel #tab-design.active { padding-top: 0; }
 body.tablet.phone-up:not(.sheets):not(.land) #right-panel #tab-design.active > :first-child:not([hidden]), body.tablet.phone-up:not(.sheets):not(.land) #right-panel #design-selection > .section-title:first-of-type { margin-top: 0; }
+/* phones: the toolbar docked on top sits 8 px from the edge (16 on bigger screens) */
+body.phone.bar-top:not(.sheets):not(.land) #toolbar { top: calc(8px + var(--safe-top)); }
+body.tablet.phone-up:not(.sheets):not(.land) #map-ctrls { top: calc(64px + var(--safe-top)); }
