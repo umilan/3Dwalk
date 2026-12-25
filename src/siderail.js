@@ -205,6 +205,8 @@ export class SideRail {
     const pane = document.getElementById('tab-design'), heads = pane ? [...pane.querySelectorAll('.tool-head')] : [];
     const name = showing ? pane.querySelector('.vsel-op-name') : null, opOn = document.querySelector('#toolbar :is([data-id^="op"], [data-id="simplify"]):is(.on, .active)'), html = name && opOn && !name.closest('[hidden]') ? name.innerHTML : null; // (a mesh tool is on: Bevel, Extrude…)
     pane?.classList.toggle('op-in-head', !!html);
+    const adj = showing && !opOn && pane?.querySelector('#me-adjust-slot'), adjOn = !!(adj && !adj.hidden && adj.children.length);
+    pane?.classList.toggle('adj-only', adjOn); // (Grow, Loop… open: Through walls is not theirs)
     for (const h of heads) {
       if (h.dataset.orig == null) h.dataset.orig = h.innerHTML;
       const want = html ? `<span class="vsel-op-name">${html}</span>` : h.dataset.orig;

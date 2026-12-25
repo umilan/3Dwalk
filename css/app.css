@@ -2137,3 +2137,18 @@ body.bar-top #toolbar .bar-ovf-sheet, body.phone-up #toolbar .bar-ovf-sheet { to
 #rail-elems .rail-elems-seg button { flex: 1 1 0; min-width: 0; flex-direction: row; gap: 6px; padding: 6px 4px; background: transparent; }
 #rail-elems .rail-elems-seg button.active { background: var(--accent); color: #06121f; }
 #rail-elems .rail-elems-seg button svg { width: 16px; height: 16px; }
+
+/* Tool pane: its tile sections' titles look like the panel's section titles (size, weight, chevron, indent), lines between */
+:is(#rail-tools, #rail-bar-tools) .rail-tools-title { padding: 16px 16px 8px; min-height: 24px; gap: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+:is(#rail-tools, #rail-bar-tools) .rail-tools-title svg { width: 16px; height: 16px; margin-left: -2px; margin-right: 6px; opacity: 1; color: var(--text-dim); }
+#rail-bar-tools + #rail-tools .rail-tools-title { padding-top: 16px; }
+:is(#rail-tools, #rail-bar-tools).folded .rail-tools-title { padding-bottom: 16px; }
+:is(#rail-tools, #rail-bar-tools).folded .rt-pick { font-weight: 700; }
+#rail-bar-tools:not([hidden]) { border-bottom: var(--border); }
+#rail-bar-tools:not(.folded) { padding-bottom: 16px; }
+#rail-tools:not(.folded) { padding-bottom: 16px; }
+#rail-elems:not([hidden]) { padding-top: 12px; }
+#rail-elems .rail-elems-seg { margin-top: 0; margin-bottom: 16px; }
+/* Tool pane: while a selection tool's settings show (Grow, Loop…) the Select tool section (Through walls) steps aside */
+#tab-design.adj-only .tool-head, #tab-design.adj-only .tool-head + .section-body, #tab-design.adj-only .divider:has(+ .tool-head) { display: none; }
+:is(#rail-tools, #rail-bar-tools) .rt-pick { white-space: pre; }
