@@ -87,6 +87,7 @@ export const DEFAULTS = {
   editOpacity: 35,       // mesh edit: how solid the see-through surfaces are (%)
   editWireOpacity: 100,  // mesh edit: the wireframe's strength (% of what suits the zoom)
   editWiresBehind: true, // mesh edit: wire lines behind other faces show (off: the surfaces hide them)
+  editFill: '',          // mesh edit: the surfaces' colour (Clay, X-ray, Own); '' = the style's own
   sculptMode: 'draw',    // Sculpt (mesh edit): 'draw' | 'smooth' | 'flatten' | 'grab'
   sculptSize: 60,        // its radius on screen (px; [ and ])
   sculptSharp: 0.5,      // 0 a soft edge … 1 a narrow peak

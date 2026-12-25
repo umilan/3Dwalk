@@ -189,7 +189,7 @@ export class SideRail {
 
   /** Tool, on top: tiles for the toolbar's buttons (its menus and tools), lit like them; rebuilt only when they change. */
   renderBar(showing) {
-    const bs = showing ? [...document.querySelectorAll('#toolbar > .icon-btn[data-id]')].filter((b) => getComputedStyle(b).display !== 'none') : [];
+    const bs = showing ? [...document.querySelectorAll('#toolbar > .icon-btn[data-id], #toolbar > .bar-ovf-sheet > .icon-btn[data-id]')].filter((b) => getComputedStyle(b).display !== 'none') : [];
     const sig = bs.map((b) => `${b.dataset.id}${b.classList.contains('active') || b.classList.contains('on') ? '+' : ''}${b.disabled ? '-' : ''}${b.dataset.shown || ''}`).join(',');
     if (sig + this.menuPick === this.barSig) return;
     this.barSig = sig + this.menuPick;
@@ -230,7 +230,7 @@ export class SideRail {
     const a = this.app, busy = !!(a.tool || a.meshEdit) && !(a.rightOpen && a.rightTab === 'design' && this.pane === 'tool'); // (a tool is on — not said while its own pane shows)
     this.el.querySelector('[data-rail="tool"]').classList.toggle('busy', busy);
     // the Tool item shows the active tool's icon (the lit toolbar button's: Select, Lasso, Measure…; none lit: the toolbox)
-    const lit = document.querySelector('#toolbar > .icon-btn[data-id].active, #toolbar > .icon-btn[data-id].on');
+    const lit = document.querySelector('#toolbar > .icon-btn[data-id].active, #toolbar > .icon-btn[data-id].on, #toolbar > .bar-ovf-sheet > .icon-btn[data-id].active, #toolbar > .bar-ovf-sheet > .icon-btn[data-id].on');
     const ic = lit?.querySelector('svg')?.outerHTML || icon('toolbox');
     if (ic !== this.toolIc) { this.toolIc = ic; this.el.querySelector('[data-rail="tool"] .rail-ic').innerHTML = ic; }
     if (this.frame++ % 8) return;

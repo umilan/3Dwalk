@@ -90,6 +90,7 @@ import { initTablet } from './tablet.js';
 import { initFab } from './fab.js';
 import { initModBar } from './modbar.js';
 import { initEditLook } from './editlook.js';
+import { initBarOverflow } from './baroverflow.js';
 import { SideRail } from './siderail.js';
 import { initViewDrop } from './viewdrop.js';
 import { initApplyFab } from './applyfab.js';
@@ -156,6 +157,7 @@ function editNormalsOf(o) {
 /** Mesh edit's stand-in for a material in the chosen style (Settings → Mesh edit: surfaces). */
 function editSurfaceOf(o, style) {
   if (style === 'normals') return editNormalsOf(o);
+  if (style === 'material') { const m = o.clone(); m.userData = { ...o.userData, editDim: true, dimOf: o, editStyle: style }; return m; } // its own, lent as a copy (the Edit view's opacity / fill)
   const m = new THREE.MeshStandardMaterial({ color: style === 'clay' ? 0xb8bcc2 : 0xdfe6ef, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, flatShading: false });
   m.userData = { editDim: true, dimOf: o, editStyle: style };
   return m;
@@ -227,7 +229,7 @@ class App {
     initTablet(this); // tablets: two-finger tap undo, the pencil's slower drag and dead time, fingers as Shift / ⌘ (before the gizmo: it sees presses first)
     this.rail = new SideRail(this); // tablets: the navigation rail on the left (one panel at a time beside it)
     watchUpdates((v) => { this.newerVersion = v; $('#app-menu-btn')?.classList.add('has-update'); this.rail.newer(v); }); // a dot on the menu when a newer version is out
-    initFab(this); initModBar(this); initEditLook(this); // (the Mods bar: the ring's modifier keys as a row)
+    initFab(this); initModBar(this); initEditLook(this); initBarOverflow(this); // (the Mods bar: the ring's modifier keys as a row)
     // tablets: the floating action button (undo, redo, A, Tab and the modifier keys on a ring) — before the gizmo, so its keys reach the gizmo's presses
     this.gizmo = new Gizmo(this);
     this.healer = new Healer(this);
@@ -4034,7 +4036,6 @@ class App {
     if (on && m && !cur) {
       const orig = m.material;
       const style = settings.editSurface || 'normals';
-      if (style === 'material') return; // Settings → Mesh edit: surfaces — its own material, as it is
       const of = (o) => editSurfaceOf(o, style);
       const shown = Array.isArray(orig) ? orig.map(of) : of(orig);
       m.material = shown;
@@ -4071,7 +4072,9 @@ class App {
     const cur = this._editMat;
     if (!cur) return;
     for (const m of [cur.shown].flat()) {
-      const op = (settings.editOpacity ?? 35) / 100, on = m.userData.editStyle !== 'clay' && op < 1; // clay: solid; normals and x-ray: see-through (Edit view: opacity)
+      const op = (settings.editOpacity ?? 35) / 100, on = op < 1; // see-through as the Edit view's opacity says
+      const st = m.userData.editStyle, base = st === 'clay' ? 0xb8bcc2 : st === 'xray' ? 0xdfe6ef : m.userData.dimOf?.color;
+      if (st && st !== 'normals' && m.color && base != null) m.color.set(settings.editFill || base); // (Fill: the Edit view's colour, else the style's own)
       const dw = !on || !settings.editWiresBehind; // (wires behind walls off: the surfaces hide what is behind them)
       if (m.transparent === on && m.opacity === (on ? op : 1) && m.depthWrite === dw) continue;
       if (m.transparent !== on) m.needsUpdate = true;
