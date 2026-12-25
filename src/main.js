@@ -1152,7 +1152,8 @@ class App {
       let dirSign = sideSign;
       let st = null;
       panel.addEventListener('pointerdown', (e) => {
-        if (e.pointerType !== 'touch' || this.sheets || document.body.classList.contains('phone-up') || e.target.closest('input, select, textarea, .resize-handle, .sheet-grab')) return;
+        if (e.pointerType !== 'touch' || this.sheets || document.body.classList.contains('phone-up') || this.rail?.on || // (tablets: the rail opens and closes the panels — no sideways swipe)
+           e.target.closest('input, select, textarea, .resize-handle, .sheet-grab')) return;
         dirSign = document.body.classList.contains('land') ? 1 : sideSign; // landscape phones: both panels sit on the right
         st = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), drag: false, w: panel.offsetWidth };
       });

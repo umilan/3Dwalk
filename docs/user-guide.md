@@ -313,6 +313,7 @@ Settings are saved in the browser. Walking settings are in the **Walk** tab, sho
 
 ## 14. Phones and tablets
 
+- **Tablet panels and Keys mid-drag:** On tablets the panels no longer move sideways on a swipe: the rail opens and closes them. The Keys ring also sees a second finger that iPad Safari only reports in the dragging finger's events, so ⇧ / ⌘ / ⌥ can be tapped mid-drag.
 - **Section headers:** A tap anywhere on a section's header row folds or unfolds it (one tap on touch, too); the chevron lines up with the rows below.
 - **Keys button on phones:** On phones the Keys button floats in the view's bottom-left corner by default (above the nav bar and an open sheet), a blue circle while closed; drag it into the nav bar to dock it there.
 - **Long-press (touch):** in the 3D view, press and hold an object. On an object inside groups, the hold steps in one level each second, the touch form of ⌘+click: after about half a second the outer group is selected, then the group inside it, and so on down to the object itself (a short buzz each step; lift when the right level is selected). On an object with nothing deeper to reach, the hold fits it to the view (same as A). Turning, panning and zooming the view stop as soon as you let go (no momentum).

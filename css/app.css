@@ -2005,3 +2005,5 @@ body.tablet :is(#rail-tools, #rail-bar-tools) .rail-tools-grid { grid-auto-rows:
 #fab:not(.open) .fab-btn { background: var(--accent, #3b82f6); border-color: transparent; border-radius: 50%; color: #fff; }
 /* tablets: the chevron's glyph lines up with the rows' left edge (its button is 40 px wide) */
 body.tablet .section-title .sec-toggle { margin-left: -12px; }
+/* tablets: the panels don't move sideways (no swipe, no sideways scroll) */
+body.tablet .side { overflow-x: hidden; } body.tablet .side .side-body { overflow-x: hidden; touch-action: pan-y; }

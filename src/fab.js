@@ -254,7 +254,7 @@ export function initFab(app) {
     window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
   });
   slot.addEventListener('click', (e) => e.stopPropagation());
-  let downAt = 0;
+  let downAt = 0, touchAt = 0;
   svg.addEventListener('pointerdown', (e) => segDown(e));
   // a second finger while another drags (a gizmo handle…): iPad Safari can leave out that finger's pointerdown — its
   // touchstart always reaches the ring, so it presses the key then (and its touchend lets it go)
@@ -267,9 +267,32 @@ export function initFab(app) {
     }
   }, { passive: false });
   svg.addEventListener('touchend', (e) => { for (const t of e.changedTouches) release({ pointerId: `t${t.identifier}` }); });
+  // and if even that never comes (iPad Safari can send a second finger's events to the element the first finger is on):
+  // every touch event of the window lists all fingers — a new one on a key presses it, and it lets go once it's gone
+  const seen = new Set(), seg0 = (t) => { const el = document.elementFromPoint(t.clientX, t.clientY); return el && root.contains(el) ? el.closest('.fab-seg') : null; };
+  const scan = (e) => {
+    if (root.hidden || !root.classList.contains('open')) { seen.clear(); return; }
+    const now = new Set();
+    for (const t of e.touches) {
+      now.add(t.identifier);
+      if (seen.has(t.identifier)) continue;
+      seen.add(t.identifier);
+      const sg = seg0(t);
+      if (sg && !(held && held.id === `t${t.identifier}`) && performance.now() - downAt > 80) {
+        segDown({ target: sg, pointerId: `t${t.identifier}`, preventDefault() {}, stopPropagation() {} }, true);
+        downAt = performance.now(); // (its own pointerdown / touchstart, if they come after all: already done)
+      }
+    }
+    for (const id of [...seen]) if (!now.has(id)) { seen.delete(id); release({ pointerId: `t${id}` }); }
+  };
+  for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) window.addEventListener(t, scan, { capture: true, passive: true });
   svg.addEventListener('touchcancel', (e) => { for (const t of e.changedTouches) release({ pointerId: `t${t.identifier}` }); });
   /** A press on the ring: a key (undo, Fit…) does its thing; a modifier is held while the finger stays, a tap cycles it. */
   function segDown(e, fromTouch = false) {
+    if (!fromTouch && performance.now() - touchAt < 120) { // (the touch fallback already pressed it: this finger's own pointerdown, late)
+      e.preventDefault(); e.stopPropagation(); if (held && String(held.id).startsWith('t')) { held.tid = held.id; held.id = e.pointerId; } return;
+    }
+    if (fromTouch) touchAt = performance.now();
     if (!fromTouch) downAt = performance.now();
     const seg = e.target.closest?.('.fab-seg');
     e.preventDefault(); e.stopPropagation();
@@ -282,7 +305,7 @@ export function initFab(app) {
     if (!state[id]) { setMod(id, 1); show(); }
   }
   const release = (e) => {
-    if (!held || e.pointerId !== held.id) return;
+    if (!held || (e.pointerId !== held.id && e.pointerId !== held.tid)) return;
     const h = held; held = null;
     if (h.used) setMod(h.k, h.was === 2 ? 2 : 0); // used while held: back as it was (a locked key stays locked)
     else setMod(h.k, [1, 2, 0][h.was]); // a tap: off → latched (next action) → locked → off
