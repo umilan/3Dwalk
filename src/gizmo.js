@@ -309,7 +309,7 @@ export class Gizmo {
     const d = this.app.viewer.ortho && this.app.viewer.orthoTarget ? cam.position.distanceTo(this.app.viewer.orthoTarget)
       : Math.max(_v.copy(P).sub(cam.position).dot(cam.getWorldDirection(_v2)), 1e-4);
     const h = cam.view?.enabled ? cam.view.fullHeight : this.el.clientHeight || 600;
-    const k = (2 * d * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / h) * (settings.gizmoSize || 100);
+    const k = (2 * d * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / h) * (settings.gizmoSize || 100) * (document.body.classList.contains('phone') ? 0.5 : 1); // (phones: half size — a small screen)
     const tc = this.toCam(new THREE.Vector3());
     const dots = [0, 1, 2].map((i) => this.axis(i).dot(tc));
     if (!this.drag) this.sign = dots.map((x, i) => (Math.abs(x) < 0.02 ? this.sign[i] : x >= 0 ? 1 : -1)); // keep it still while dragging

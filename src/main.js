@@ -1980,8 +1980,10 @@ class App {
       return;
     }
     const sel = this.tree.selection.length ? this.tree.selection : [o];
+    el.classList.remove('cut-open');
     if (this.boolTool.open === 'cut') { // Cut: the panel holds only it (the cutter is what the gizmo moves)
       el.innerHTML = this.boolTool.sectionHtml(sel);
+      el.classList.add('cut-open'); // (the Tool pane shows it: Cut is a tool)
       this.boolTool.bind(el);
       return;
     }

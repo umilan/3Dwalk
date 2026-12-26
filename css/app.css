@@ -1680,8 +1680,8 @@ body.tablet .side-toggle { display: none; }
 #tab-design.pane-scene :is(#design-selection, #design-models, #tool-slot) { display: none; }
 #tab-design.pane-tool :is(#design-models, #design-scene) { display: none; }
 /* Tool: only the tool slots (sec-slot), and in mesh edit the Select tool section (its title: .tool-head) */
-#tab-design.pane-tool #design-selection > :not(.sec-slot, .tool-head, .section-body:has(#me-points-slot)) { display: none; }
-#tab-design.pane-tool #design-selection > .section-body:has(#me-points-slot) > :not(#me-points-slot) { display: none; }
+#tab-design.pane-tool #design-selection:not(.cut-open) > :not(.sec-slot, .tool-head, .section-body:has(#me-points-slot)) { display: none; }
+#tab-design.pane-tool #design-selection:not(.cut-open) > .section-body:has(#me-points-slot) > :not(#me-points-slot) { display: none; }
 /* tool boxes never float over the view on tablets: they are in Tool */
 body.tablet :is(#measure-box, #annotate-box, #paint-box, #simplify-box, #vsel-box, #osel-box):not(.docked) { display: none !important; }
 #tab-design.pane-scene #design-scene > .divider:first-child { display: none; }
@@ -2192,3 +2192,4 @@ body.bar-top #toolbar .bar-ovf-sheet, body.phone-up #toolbar .bar-ovf-sheet { to
 .tool-box .paint-row { min-width: 0; max-width: 100%; }
 .tool-box .paint-row > .segmented { flex: 1 1 0; min-width: 0; max-width: 100%; }
 .tool-box .paint-row > .segmented > button { min-width: 0; }
+body.phone-up #tab-design.bar-under-head > :is(#rail-bar-tools, #rail-tools) { display: none; } /* (upright phones: a tool's heading is the sheet's header — the folded tiles above it go) */

@@ -142,13 +142,19 @@ export class SideRail {
     const phone = this.on && document.body.classList.contains('phone-up') && tab.classList.contains('active');
     const first = phone ? [...tab.querySelectorAll('.section-title[data-fold]')].find((h) => h.getClientRects().length) : null;
     // Tool: a tool's own heading (Measure, Draw… with its ×) is the sheet's header when no tiles sit above it — one row, not two
-    const toolHead = this.pane === 'tool' && (first?.matches('.tool-close, .tool-slot-title, .tool-head') || !!first?.querySelector('.sec-close')) && !this.bar.getClientRects().length;
+    const isTool = !!first && (first.matches('.tool-close, .tool-slot-title, .tool-head') || !!first.querySelector('.sec-close')); // (Measure, Cut…: named by itself, in any pane)
+    const barFolded = phone && this.pane === 'tool' && this.bar.classList.contains('folded');
+    const toolHead = isTool && (this.pane !== 'tool' || barFolded || !this.bar.getClientRects().length);
+    // folded tiles above a tool (Cut…): hidden, the tool's heading is the one header; the tool gone → the tiles again
+    const under = toolHead && barFolded;
+    if (under) this.barUnder = true; else if (this.barUnder) { this.barUnder = false; if (phone && this.pane === 'tool' && !isTool) this.fold(false); }
+    tab.classList.toggle('bar-under-head', under);
     const want = phone && (['design', 'material', 'scene'].includes(this.pane) || toolHead) ? first : null;
     for (const h of tab.querySelectorAll('.section-title.sheet-head')) if (h !== want) h.classList.remove('sheet-head');
     if (!want) return;
     want.classList.add('sheet-head');
     const lab = want.querySelector('.sec-label');
-    const name = toolHead ? [...lab.childNodes].filter((n) => n.nodeType === 3 || !n.matches?.('button, .sec-close, .sec-more, .sec-acts, kbd')).map((n) => n.textContent).join('').trim() // (its own name: Measure)
+    const name = toolHead ? [...lab.childNodes].filter((n) => n.nodeType === 3 || !n.matches?.('button, .sec-close, .sec-more, .sec-acts, .sec-count, kbd')).map((n) => n.textContent).join('').trim() // (its own name: Measure)
       : (ITEMS.find((it) => it?.[0] === this.pane) || [])[2] || '';
     if (lab && lab.dataset.title !== name) lab.dataset.title = name;
   }
