@@ -1954,10 +1954,12 @@ body.tablet.phone:not(.phone-up):not(.sheets):not(.land) #toolbar .sep { margin:
 :is(#rail-bar-tools, #rail-tools, #rail-elems) button > span { font-size: 11px; }
 body.tablet :is(#rail-bar-tools, #rail-tools, #rail-elems) button { padding-inline: 2px; } body.tablet :is(#rail-bar-tools, #rail-tools, #rail-elems) .rail-tools-grid { gap: 6px; }
 body.phone-up .side { overflow-x: hidden; } body.phone-up .side .side-body { overflow-x: hidden; touch-action: pan-y; }
-/* phones on their side: the rail uses the notch's inset too (no empty strip beside the notch) */
-body.tablet.phone:not(.phone-up) #side-rail { width: 64px; padding-left: 4px; }
-body.tablet.phone:not(.phone-up) #rail-head { width: 64px; padding-left: 0; }
-body.tablet.phone.rail-open:not(.phone-up) #rail-head { width: calc(64px + var(--right-w, 296px)); }
+/* phones on their side: the rail keeps clear of the notch / Dynamic Island (its inset added to its width) */
+body.tablet.phone:not(.phone-up):not(.rail-right) #side-rail { width: calc(64px + var(--safe-left)); padding-left: calc(4px + var(--safe-left)); }
+body.tablet.phone:not(.phone-up):not(.rail-right) #rail-head { width: calc(64px + var(--safe-left)); padding-left: var(--safe-left); }
+body.tablet.phone.rail-open:not(.phone-up):not(.rail-right) #rail-head { width: calc(64px + var(--safe-left) + var(--right-w, 296px)); }
+/* …and the panel beside it is away from the screen's edges: no notch inset of its own (no empty strip on its right) */
+body.tablet.phone:not(.phone-up):not(.rail-right) .side.right { padding-right: 0; }
 body.tablet.phone:not(.phone-up) #app > #app-menu { left: 8px; }
 #tab-design.pane-material #design-selection > .mat-head { margin-top: 0; } /* (first in the pane: no gap above it) */
 /* phones: the big material preview goes — the material field's swatch shows it */
@@ -2186,3 +2188,7 @@ body.bar-top #toolbar .bar-ovf-sheet, body.phone-up #toolbar .bar-ovf-sheet { to
 #tab-design.pane-tool #vsel-box > .paint-row:has(> .vsel-shapes) { height: auto; min-height: 0; margin-bottom: 8px; }
 #tab-design.pane-tool #vsel-box .vsel-shapes { margin: 0; }
 .tool-head:has(.sec-close) .rt-close { display: none; } /* (the heading has its own close already: one ×) */
+/* a tool box's switches never run past the panel (narrow panels: phones on their side) */
+.tool-box .paint-row { min-width: 0; max-width: 100%; }
+.tool-box .paint-row > .segmented { flex: 1 1 0; min-width: 0; max-width: 100%; }
+.tool-box .paint-row > .segmented > button { min-width: 0; }
